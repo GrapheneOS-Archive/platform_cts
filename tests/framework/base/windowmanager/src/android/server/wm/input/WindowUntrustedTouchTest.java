@@ -124,10 +124,8 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .9f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
         // Opacity will be automatically capped and touches will pass through.
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -138,9 +136,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .7f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -151,9 +147,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, 0f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -164,9 +158,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, MAXIMUM_OBSCURING_OPACITY);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -180,9 +172,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_2, .5f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -196,9 +186,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .7f);
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_2, .7f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -211,9 +199,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .7f);
         addSawOverlay(THIRD_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_2, .7f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -226,10 +212,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .9f);
         addSawOverlay(SAME_UID_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .7f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        // Opacity will be automatically capped and touches will pass through.
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -242,9 +225,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .7f);
         addSawOverlay(SAME_UID_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .7f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -259,9 +240,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
         addSawOverlay(SAME_UID_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .7f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -274,9 +253,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         setMaximumObscuringOpacityForTouch(0);
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, 0);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -289,10 +266,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         setMaximumObscuringOpacityForTouch(0);
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .1f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        // Opacity will be automatically capped and touches will pass through.
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -305,9 +279,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         setMaximumObscuringOpacityForTouch(1);
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, 1);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -320,9 +292,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         setMaximumObscuringOpacityForTouch(1);
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .9f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     /** Activity windows */
@@ -336,9 +306,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .5f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -350,9 +318,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .9f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @RequiresFlagsDisabled(com.android.window.flags.Flags.FLAG_TOUCH_PASS_THROUGH_OPT_IN)
@@ -365,9 +331,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ 0f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_TOUCH_PASS_THROUGH_OPT_IN)
@@ -380,9 +344,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ 0f, /* allowPassThrough */ true);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_TOUCH_PASS_THROUGH_OPT_IN)
@@ -395,9 +357,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ 0f, /* allowPassThrough */ false);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -409,9 +369,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ MIN_POSITIVE_OPACITY);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -423,9 +381,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .01f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -436,9 +392,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addActivityOverlay(SAME_UID_OVERLAY_ACTIVITY, /* opacity */ .9f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -451,9 +405,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .7f);
         addActivityOverlay(THIRD_OVERLAY_ACTIVITY, /* opacity */ .7f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -466,9 +418,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .5f);
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -482,9 +432,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addToastOverlay(SAME_UID_TOAST_ACTIVITY, /* custom */ true);
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .5f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -497,9 +445,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .5f);
         addSawOverlay(SAME_UID_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -512,9 +458,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .5f);
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -527,9 +471,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ .5f);
         addSawOverlay(THIRD_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     /** Activity-type child windows on same activity */
@@ -544,9 +486,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         IBinder token = mActivity.getWindow().getAttributes().token;
         addActivityChildWindow(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, token);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -564,9 +504,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         IBinder token = receiver.getData(TIMEOUT_MS).getBinder(EXTRA_TOKEN);
         addActivityChildWindow(THIRD_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, token);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @RequiresFlagsDisabled(com.android.window.flags.Flags.FLAG_TOUCH_PASS_THROUGH_OPT_IN)
@@ -584,9 +522,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         IBinder token = receiver.getData(TIMEOUT_MS).getBinder(EXTRA_TOKEN);
         addActivityChildWindow(SAME_UID_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, token);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_TOUCH_PASS_THROUGH_OPT_IN)
@@ -602,16 +538,13 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         ActivityOptions options = ActivityOptions.makeBasic();
         options.setAllowPassThroughOnTouchOutside(true);
         addActivityOverlay(SECOND_OVERLAY_ACTIVITY, /* opacity */ 0f, receiver, options.toBundle());
-        mTouchHelper.tapOnViewCenter(mContainer);
-        assertTouchReceived();
+        assertTouchCanPassThrough();
 
         // Now get its token and put a child window owned by us
         IBinder token = receiver.getData(TIMEOUT_MS).getBinder(EXTRA_TOKEN);
         addActivityChildWindow(SAME_UID_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, token);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_TOUCH_PASS_THROUGH_OPT_IN)
@@ -629,9 +562,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         IBinder token = receiver.getData(TIMEOUT_MS).getBinder(EXTRA_TOKEN);
         addActivityChildWindow(SAME_UID_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, token);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     /** Activity transitions */
@@ -900,9 +831,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addToastOverlay(SECOND_TOAST_ACTIVITY, /* custom */ true);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -913,9 +842,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
 
         addToastOverlay(SAME_UID_TOAST_ACTIVITY, /* custom */ true);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     @Test
@@ -928,9 +855,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SAME_UID_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .9f);
         addToastOverlay(SECOND_TOAST_ACTIVITY, /* custom */ true);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -943,9 +868,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
         addToastOverlay(SECOND_TOAST_ACTIVITY, /* custom */ true);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -958,9 +881,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
         addToastOverlay(THIRD_TOAST_ACTIVITY, /* custom */ true);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchNotReceived();
+        assertTouchCanNotPassThrough();
     }
 
     @Test
@@ -974,9 +895,7 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
         addSawOverlay(SECOND_UNTRUSTED_TOUCH_TEST_SERVICE, WINDOW_1, .5f);
         addToastOverlay(SAME_UID_TOAST_ACTIVITY, /* custom */ true);
 
-        mTouchHelper.tapOnViewCenter(mContainer);
-
-        assertTouchReceived();
+        assertTouchCanPassThrough();
     }
 
     private void launchHomeActivity() {
