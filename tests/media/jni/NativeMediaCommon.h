@@ -32,6 +32,23 @@
     if (result == nullptr) {             \
         return val;                      \
     }
+#define NOT_NULL_OR_RET(result) \
+    if (result == nullptr) {    \
+        return;                 \
+    }
+#define NOT_FALSE_OR_RET_VAL(result, val) \
+    if (!result) {                        \
+        return val;                       \
+    }
+#define NO_EXCEPTION_OR_RET(env)          \
+    if (JniExceptionCheckAndClear(env)) { \
+        return;                           \
+    }
+#define NOT_FALSE_OR_RET(result) \
+    if (!result) {               \
+        return;                  \
+    }
+
 
 // Migrate this method to std::format when C++20 becomes available
 template <typename... Args>

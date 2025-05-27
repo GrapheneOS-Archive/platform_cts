@@ -22,12 +22,14 @@ import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420P
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar;
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUVP010;
 import static android.media.MediaCodecInfo.CodecProfileLevel.APVLevel1Band0;
+import static android.mediav2.common.cts.CodecTestBase.byteArrayToHexString;
 
 import android.media.AudioFormat;
 import android.media.MediaFormat;
 
 import androidx.annotation.NonNull;
 
+import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -265,7 +267,6 @@ public class EncoderConfigParams {
         java.util.Set<String> keys = format.getKeys();
         for (String key : keys) {
             int valueTypeForKey = format.getValueTypeForKey(key);
-            if (valueTypeForKey == MediaFormat.TYPE_BYTE_BUFFER) continue;
             msg.append(key).append(TOKEN_SEPARATOR);
             msg.append(valueTypeForKey).append(TOKEN_SEPARATOR);
             if (valueTypeForKey == MediaFormat.TYPE_INTEGER) {
@@ -276,6 +277,11 @@ public class EncoderConfigParams {
                 msg.append(format.getFloat(key)).append(TOKEN_SEPARATOR);
             } else if (valueTypeForKey == MediaFormat.TYPE_STRING) {
                 msg.append(format.getString(key)).append(TOKEN_SEPARATOR);
+            } else if (valueTypeForKey == MediaFormat.TYPE_BYTE_BUFFER) {
+                ByteBuffer buffer = format.getByteBuffer(key).duplicate();
+                byte[] bytes = new byte[buffer.remaining()];
+                buffer.get(bytes);
+                msg.append(byteArrayToHexString(bytes)).append(TOKEN_SEPARATOR);
             } else {
                 throw new RuntimeException("unrecognized Type for Key: " + key);
             }

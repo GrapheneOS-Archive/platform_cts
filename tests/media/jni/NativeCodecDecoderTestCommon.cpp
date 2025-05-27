@@ -34,6 +34,7 @@
 #include "NativeCodecDecoderTestCommon.h"
 #include "NativeCodecTestBase.h"
 #include "NativeMediaCommon.h"
+#include "Media3ExtractorNativeImpl.h"
 
 class ImageReaderHelper {
   public:
@@ -140,10 +141,11 @@ void ImageReaderHelper::onImageAvailable(void* obj, AImageReader*) {
 
 class CodecDecoderTest final : public CodecTestBase {
   private:
+    JNIEnv* mEnv;
     bool mIsInterlaced;
     uint8_t* mRefData;
     size_t mRefLength;
-    AMediaExtractor* mExtractor;
+    MediaExtractorProvider* mExtractor;
     AMediaFormat* mInpDecFormat;
     AMediaFormat* mInpDecDupFormat;
     std::vector<std::pair<void*, size_t>> mCsdBuffers;
@@ -165,9 +167,8 @@ class CodecDecoderTest final : public CodecTestBase {
     bool enqueueCodecConfig(int32_t bufferIndex);
     bool decodeToMemory(const char* decoder, AMediaFormat* format, int frameLimit,
                         OutputManager* ref, int64_t pts, SeekMode mode);
-
   public:
-    explicit CodecDecoderTest(const char* mediaType, ANativeWindow* window);
+    explicit CodecDecoderTest(const char* mediaType, JNIEnv* env, ANativeWindow* window);
     ~CodecDecoderTest();
 
     bool testSimpleDecode(const char* decoder, const char* testFile, const char* refFile,
@@ -178,8 +179,9 @@ class CodecDecoderTest final : public CodecTestBase {
     bool testSimpleDecodeToImageSurface(const char* decoder, const char* testFile, int colorFormat);
 };
 
-CodecDecoderTest::CodecDecoderTest(const char* mediaType, ANativeWindow* window)
+CodecDecoderTest::CodecDecoderTest(const char* mediaType, JNIEnv* env, ANativeWindow* window)
     : CodecTestBase(mediaType),
+      mEnv(env),
       mRefData(nullptr),
       mRefLength(0),
       mExtractor(nullptr),
@@ -226,23 +228,23 @@ bool CodecDecoderTest::setUpExtractor(const char* srcFile, int colorFormat) {
     struct stat buf {};
     if (!fstat(fileno(fp), &buf)) {
         deleteExtractor();
-        mExtractor = AMediaExtractor_new();
+        mExtractor = MediaExtractor_new(mEnv);
         media_status_t res =
-                AMediaExtractor_setDataSourceFd(mExtractor, fileno(fp), 0, buf.st_size);
+                MediaExtractor_setDataSourceFd(mExtractor, fileno(fp), 0, buf.st_size, srcFile);
         if (res != AMEDIA_OK) {
             deleteExtractor();
             RETURN_IF_TRUE(true,
-                           StringFormat("AMediaExtractor_setDataSourceFd failed with error %d",
+                           StringFormat("MediaExtractor_setDataSourceFd failed with error %d",
                                         res))
         } else {
             mBytesPerSample = (colorFormat == COLOR_FormatYUVP010) ? 2 : 1;
-            for (size_t trackID = 0; trackID < AMediaExtractor_getTrackCount(mExtractor);
+            for (size_t trackID = 0; trackID < MediaExtractor_getTrackCount(mExtractor);
                  trackID++) {
-                AMediaFormat* currFormat = AMediaExtractor_getTrackFormat(mExtractor, trackID);
+                AMediaFormat* currFormat = MediaExtractor_getTrackFormat(mExtractor, trackID);
                 const char* mediaType = nullptr;
                 AMediaFormat_getString(currFormat, AMEDIAFORMAT_KEY_MIME, &mediaType);
                 if (mediaType && strcmp(mMediaType, mediaType) == 0) {
-                    AMediaExtractor_selectTrack(mExtractor, trackID);
+                    MediaExtractor_selectTrack(mExtractor, trackID);
                     if (!mIsAudio && colorFormat != -1) {
                         AMediaFormat_setInt32(currFormat, AMEDIAFORMAT_KEY_COLOR_FORMAT,
                                               colorFormat);
@@ -265,7 +267,7 @@ bool CodecDecoderTest::setUpExtractor(const char* srcFile, int colorFormat) {
 
 void CodecDecoderTest::deleteExtractor() {
     if (mExtractor) {
-        AMediaExtractor_delete(mExtractor);
+        MediaExtractor_delete(mExtractor);
         mExtractor = nullptr;
     }
     if (mInpDecFormat) {
@@ -327,7 +329,7 @@ bool CodecDecoderTest::enqueueCodecConfig(int32_t bufferIndex) {
 }
 
 bool CodecDecoderTest::enqueueInput(size_t bufferIndex) {
-    ssize_t size = AMediaExtractor_getSampleSize(mExtractor);
+    ssize_t size = MediaExtractor_getSampleSize(mExtractor);
     if (size < 0) {
         return enqueueEOS(bufferIndex);
     } else {
@@ -335,13 +337,13 @@ bool CodecDecoderTest::enqueueInput(size_t bufferIndex) {
         size_t bufSize;
         uint8_t* buf = AMediaCodec_getInputBuffer(mCodec, bufferIndex, &bufSize);
         RETURN_IF_NULL(buf, std::string{"AMediaCodec_getInputBuffer returned nullptr"})
-        int64_t pts = AMediaExtractor_getSampleTime(mExtractor);
+        int64_t pts = MediaExtractor_getSampleTime(mExtractor);
         RETURN_IF_TRUE(size > bufSize,
                        StringFormat("extractor sample size %zd exceeds codec input buffer size %zu",
                                     size, bufSize))
-        RETURN_IF_TRUE(size != AMediaExtractor_readSampleData(mExtractor, buf, bufSize),
-                       std::string{"AMediaExtractor_readSampleData failed"})
-        if (!AMediaExtractor_advance(mExtractor) && mSignalEOSWithLastFrame) {
+        RETURN_IF_TRUE(size != MediaExtractor_readSampleData(mExtractor, buf, bufSize),
+                       std::string{"MediaExtractor_readSampleData failed"})
+        if (!MediaExtractor_advance(mExtractor) && mSignalEOSWithLastFrame) {
             flags |= AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM;
             mSawInputEOS = true;
         }
@@ -503,7 +505,7 @@ bool CodecDecoderTest::decodeToMemory(const char* decoder, AMediaFormat* format,
                                       OutputManager* ref, int64_t pts, SeekMode mode) {
     mSaveToMem = (mWindow == nullptr);
     mOutputBuff = ref;
-    AMediaExtractor_seekTo(mExtractor, pts, mode);
+    MediaExtractor_seekTo(mExtractor, pts, mode);
     mCodec = AMediaCodec_createCodecByName(decoder);
     RETURN_IF_NULL(mCodec, StringFormat("unable to create codec %s", decoder))
     if (!configureCodec(format, false, true, false)) return false;
@@ -532,7 +534,7 @@ bool CodecDecoderTest::testSimpleDecode(const char* decoder, const char* testFil
             bool validateFormat = true;
             mOutputBuff = loopCounter == 0 ? ref : test;
             mOutputBuff->reset();
-            AMediaExtractor_seekTo(mExtractor, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
+            MediaExtractor_seekTo(mExtractor, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
             /* TODO(b/149981033) */
             /* Instead of create and delete codec at every iteration, we would like to create
              * once and use it for all iterations and delete before exiting */
@@ -621,7 +623,7 @@ bool CodecDecoderTest::testFlush(const char* decoder, const char* testFile, int 
          * once and use it for all iterations and delete before exiting */
         mCodec = AMediaCodec_createCodecByName(decoder);
         RETURN_IF_NULL(mCodec, StringFormat("unable to create codec %s", decoder))
-        AMediaExtractor_seekTo(mExtractor, 0, mode);
+        MediaExtractor_seekTo(mExtractor, 0, mode);
         if (!configureCodec(mInpDecFormat, isAsync, true, false)) return false;
         AMediaFormat* defFormat = AMediaCodec_getOutputFormat(mCodec);
         bool validateFormat = true;
@@ -645,7 +647,7 @@ bool CodecDecoderTest::testFlush(const char* decoder, const char* testFile, int 
             RETURN_IF_FAIL(AMediaCodec_start(mCodec), "AMediaCodec_start failed")
         }
         if (!queueCodecConfig()) return false; /* flushed codec too soon, resubmit csd */
-        AMediaExtractor_seekTo(mExtractor, 0, mode);
+        MediaExtractor_seekTo(mExtractor, 0, mode);
         test->reset();
         if (!doWork(23)) return false;
         RETURN_IF_TRUE(!mIsInterlaced && !test->isPtsStrictlyIncreasing(mPrevOutputPts),
@@ -659,7 +661,7 @@ bool CodecDecoderTest::testFlush(const char* decoder, const char* testFile, int 
         }
         mSaveToMem = (mWindow == nullptr);
         test->reset();
-        AMediaExtractor_seekTo(mExtractor, pts, mode);
+        MediaExtractor_seekTo(mExtractor, pts, mode);
         if (!doWork(INT32_MAX)) return false;
         if (!queueEOS()) return false;
         if (!waitForAllOutputs()) return false;
@@ -673,7 +675,7 @@ bool CodecDecoderTest::testFlush(const char* decoder, const char* testFile, int 
             RETURN_IF_FAIL(AMediaCodec_start(mCodec), "AMediaCodec_start failed")
         }
         test->reset();
-        AMediaExtractor_seekTo(mExtractor, pts, mode);
+        MediaExtractor_seekTo(mExtractor, pts, mode);
         if (!doWork(INT32_MAX)) return false;
         if (!queueEOS()) return false;
         if (!waitForAllOutputs()) return false;
@@ -758,7 +760,7 @@ bool CodecDecoderTest::testSimpleDecodeQueueCSD(const char* decoder, const char*
                  * once and use it for all iterations and delete before exiting */
                 mCodec = AMediaCodec_createCodecByName(decoder);
                 RETURN_IF_NULL(mCodec, StringFormat("unable to create codec %s", decoder))
-                AMediaExtractor_seekTo(mExtractor, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
+                MediaExtractor_seekTo(mExtractor, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
                 if (!configureCodec(fmt, isAsync, eosType, false)) return false;
                 AMediaFormat* defFormat = AMediaCodec_getOutputFormat(mCodec);
                 if (isFormatSimilar(defFormat, mInpDecFormat)) {
@@ -804,7 +806,7 @@ bool CodecDecoderTest::testSimpleDecodeToImageSurface(const char* decoder, const
     mSaveToMem = false;
     mOutputBuff = mRefBuff;
     mOutputBuff->reset();
-    AMediaExtractor_seekTo(mExtractor, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
+    MediaExtractor_seekTo(mExtractor, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
     mCodec = AMediaCodec_createCodecByName(decoder);
     RETURN_IF_NULL(mCodec, StringFormat("unable to create codec %s", decoder))
     if (!configureCodec(mInpDecFormat, true, false, false)) return false;
@@ -829,7 +831,7 @@ jboolean nativeTestSimpleDecode(JNIEnv* env, jobject, jstring jDecoder, jobject 
     float cRmsError = jrmsError;
     uLong cChecksum = jChecksum;
     ANativeWindow* window = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
-    auto* codecDecoderTest = new CodecDecoderTest(cMediaType, window);
+    auto* codecDecoderTest = new CodecDecoderTest(cMediaType, env, window);
     bool isPass = codecDecoderTest->testSimpleDecode(cDecoder, cTestFile, cRefFile, jColorFormat,
                                                      cRmsError, cChecksum);
     std::string msg = isPass ? std::string{} : codecDecoderTest->getErrorMsg();
@@ -856,7 +858,7 @@ jboolean nativeTestOnlyEos(JNIEnv* env, jobject, jstring jDecoder, jstring jMedi
     const char* cDecoder = env->GetStringUTFChars(jDecoder, nullptr);
     const char* cMediaType = env->GetStringUTFChars(jMediaType, nullptr);
     const char* cTestFile = env->GetStringUTFChars(jtestFile, nullptr);
-    auto* codecDecoderTest = new CodecDecoderTest(cMediaType, nullptr);
+    auto* codecDecoderTest = new CodecDecoderTest(cMediaType, env, nullptr);
     bool isPass = codecDecoderTest->testOnlyEos(cDecoder, cTestFile, jColorFormat);
     std::string msg = isPass ? std::string{} : codecDecoderTest->getErrorMsg();
     delete codecDecoderTest;
@@ -877,7 +879,7 @@ jboolean nativeTestFlush(JNIEnv* env, jobject, jstring jDecoder, jobject surface
     const char* cMediaType = env->GetStringUTFChars(jMediaType, nullptr);
     const char* cTestFile = env->GetStringUTFChars(jtestFile, nullptr);
     ANativeWindow* window = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
-    auto* codecDecoderTest = new CodecDecoderTest(cMediaType, window);
+    auto* codecDecoderTest = new CodecDecoderTest(cMediaType, env, window);
     bool isPass = codecDecoderTest->testFlush(cDecoder, cTestFile, jColorFormat);
     std::string msg = isPass ? std::string{} : codecDecoderTest->getErrorMsg();
     delete codecDecoderTest;
@@ -900,7 +902,7 @@ jboolean nativeTestSimpleDecodeQueueCSD(JNIEnv* env, jobject, jstring jDecoder, 
     const char* cDecoder = env->GetStringUTFChars(jDecoder, nullptr);
     const char* cMediaType = env->GetStringUTFChars(jMediaType, nullptr);
     const char* cTestFile = env->GetStringUTFChars(jtestFile, nullptr);
-    auto codecDecoderTest = new CodecDecoderTest(cMediaType, nullptr);
+    auto codecDecoderTest = new CodecDecoderTest(cMediaType, env, nullptr);
     bool isPass = codecDecoderTest->testSimpleDecodeQueueCSD(cDecoder, cTestFile, jColorFormat);
     std::string msg = isPass ? std::string{} : codecDecoderTest->getErrorMsg();
     delete codecDecoderTest;
@@ -919,7 +921,7 @@ jboolean nativeTestImageSurfaceCropRect(JNIEnv* env, jobject, jstring jDecoder, 
     const char* cDecoder = env->GetStringUTFChars(jDecoder, nullptr);
     const char* cMediaType = env->GetStringUTFChars(jMediaType, nullptr);
     const char* cTestFile = env->GetStringUTFChars(jtestFile, nullptr);
-    auto codecDecoderTest = new CodecDecoderTest(cMediaType, nullptr);
+    auto codecDecoderTest = new CodecDecoderTest(cMediaType, env, nullptr);
     bool isPass =
             codecDecoderTest->testSimpleDecodeToImageSurface(cDecoder, cTestFile, jColorFormat);
     std::string msg = isPass ? std::string{} : codecDecoderTest->getErrorMsg();
