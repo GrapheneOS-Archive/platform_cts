@@ -8,5 +8,18 @@
         }
       ]
     }
+  ],
+  "mediaprovider-mainline-presubmit": [
+    {
+      "name": "CtsModernMediaProviderTests",
+      "options": [
+        {
+          "exclude-annotation": "android.platform.test.annotations.LargeTest"
+        },
+        {
+          "exclude-annotation": "androidx.test.filters.FlakyTest"
+        }
+      ]
+    }
   ]
 }
