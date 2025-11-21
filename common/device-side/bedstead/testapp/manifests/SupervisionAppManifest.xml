@@ -20,20 +20,29 @@
     package="com.android.bedstead.testapp.SupervisionApp">
     <uses-permission android:name="android.permission.MANAGE_SUPERVISION" />
     <application android:testOnly="true" android:label="SupervisionApp">
-            <!-- Target to-be-bound service. -->
-            <service android:name=".BaseTestSupervisionAppService"
-                android:persistent="true"
-                android:exported="true"
-                android:process=":remote"
-                android:permission="android.permission.BIND_SUPERVISION_APP_SERVICE">
-                <intent-filter>
-                    <action android:name="android.app.action.SUPERVISION_APP_SERVICE"/>
-                </intent-filter>
-            </service>
+        <!-- Target to-be-bound service. -->
+        <service android:name=".BaseTestSupervisionAppService"
+            android:persistent="true"
+            android:exported="true"
+            android:process=":remote"
+            android:permission="android.permission.BIND_SUPERVISION_APP_SERVICE">
+            <intent-filter>
+                <action android:name="android.app.action.SUPERVISION_APP_SERVICE"/>
+            </intent-filter>
+        </service>
         <!-- The Bedstead QueryService for events -->
         <service
             android:name="com.android.eventlib.QueryService"
             android:exported="true"
             android:process=":remote" />
+        <activity
+            android:name="com.android.bedstead.testapp.supervisionapp.SupervisionConfirmCredentialsActivity"
+            android:exported="true"
+            android:label="Test Supervision App">
+            <intent-filter>
+                <action android:name="android.app.supervision.action.CONFIRM_SUPERVISION_APPROVAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
