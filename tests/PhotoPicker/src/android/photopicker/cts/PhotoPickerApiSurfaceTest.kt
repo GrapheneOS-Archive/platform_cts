@@ -20,7 +20,12 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.cts.photopicker.lib.LEGACY_PHOTOPICKER_PACKAGE_NAME
+import android.cts.photopicker.lib.LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE
 import android.cts.photopicker.lib.LegacyPhotopickerOnly
+import android.cts.photopicker.lib.MODERN_PHOTOPICKER_PACKAGE_NAME
+import android.cts.photopicker.lib.MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE
 import android.cts.photopicker.lib.MediaType
 import android.cts.photopicker.lib.ModernPhotopickerOnly
 import android.cts.photopicker.lib.PhotoPickerTestRule
@@ -62,7 +67,40 @@ class PhotoPickerApiSurfaceTest {
         Assume.assumeTrue(PhotoPickerTestRule.isHardwareSupported())
     }
 
+    private val MODERN_PHOTOPICKER_ACTIVITY = "com.android.photopicker.MainActivity"
+    private val LEGACY_PHOTOPICKER_ACTIVITY =
+        "com.android.providers.media.photopicker.PhotoPickerActivity"
+
     // ACTION_PICK_IMAGES
+
+    @Test
+    fun testActionPickImagesResolvesToPhotopicker() {
+        val packageManager =
+            InstrumentationRegistry.getInstrumentation().targetContext.packageManager
+
+        // Create a new intent and resolve the activity corresponding to it
+        val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
+        val resolvedInfo = packageManager.resolveActivity(
+            intent, PackageManager.MATCH_DEFAULT_ONLY) ?: throw IllegalStateException(
+            "Could not resolve to a valid activity for ACTION_PICK_IMAGES."
+        )
+
+        val resolvedPickerPackageName = resolvedInfo.activityInfo.packageName
+        val resolvedPickerActivityName = resolvedInfo.activityInfo.name
+
+        val validModernPickerResolution =
+            (resolvedPickerPackageName == MODERN_PHOTOPICKER_PACKAGE_NAME ||
+                    resolvedPickerPackageName == MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE) &&
+                    resolvedPickerActivityName == MODERN_PHOTOPICKER_ACTIVITY
+        val validLegacyPickerResolution =
+            (resolvedPickerPackageName == LEGACY_PHOTOPICKER_PACKAGE_NAME ||
+                    resolvedPickerPackageName == LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE) &&
+                    resolvedPickerActivityName == LEGACY_PHOTOPICKER_ACTIVITY
+
+        // Assert that ACTION_PICK_IMAGES must resolve to either the modern picker or the legacy
+        // picker.
+        assertThat(validLegacyPickerResolution || validModernPickerResolution).isTrue()
+    }
 
     @Test
     @WithTestMedia(

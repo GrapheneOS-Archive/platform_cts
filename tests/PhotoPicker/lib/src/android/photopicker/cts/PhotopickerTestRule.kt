@@ -99,6 +99,13 @@ import org.junit.runners.model.Statement
  *    }
  * ```
  */
+
+const val MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE = "com.google.android.photopicker"
+const val MODERN_PHOTOPICKER_PACKAGE_NAME = "com.android.photopicker"
+const val LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE =
+    "com.google.android.providers.media.module"
+const val LEGACY_PHOTOPICKER_PACKAGE_NAME = "com.android.providers.media.module"
+
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION)
 annotation class WithTestMedia(vararg val media: TestMedia)
@@ -343,13 +350,22 @@ class PhotoPickerTestRule(private val context: Context) : TestRule {
             resolveInfo.activityInfo.packageName
                 ?: throw IllegalStateException("Resolved activity has no package name.")
 
-        return when {
-            packageName.contains("android.photopicker") -> PhotoPickerVersion.MODERN
-            packageName.contains("providers.media.module") -> PhotoPickerVersion.LEGACY
-            else ->
-                throw IllegalStateException(
-                    "Unknown PhotoPicker implementation with package: $packageName"
-                )
+        return getActivePhotoPickerVersion(packageName)
+    }
+
+    private fun getActivePhotoPickerVersion(packageName: String): PhotoPickerVersion {
+        return if (packageName == MODERN_PHOTOPICKER_PACKAGE_NAME ||
+            packageName == MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE
+        ) {
+            PhotoPickerVersion.MODERN
+        } else if (packageName == LEGACY_PHOTOPICKER_PACKAGE_NAME ||
+            packageName == LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE
+        ) {
+            PhotoPickerVersion.LEGACY
+        } else {
+            throw IllegalStateException(
+                "Unknown PhotoPicker implementation with package: $packageName"
+            )
         }
     }
 
