@@ -45,6 +45,7 @@ import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.FrameworkSpecificTest;
 
 import org.junit.Test;
 
@@ -53,6 +54,7 @@ import java.util.List;
 
 // This class verifies the resource management aspects of MediaCodecs.
 @SmallTest
+@FrameworkSpecificTest
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 public class MediaCodecResourceTest {
     private static final String TAG = "MediaCodecResourceTest";
