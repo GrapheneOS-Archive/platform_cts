@@ -38,6 +38,7 @@ import android.graphics.Gainmap;
 import android.graphics.ImageDecoder;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.cts.utils.DecoderUtils;
 import android.hardware.HardwareBuffer;
 import android.os.Parcel;
 import android.platform.test.annotations.DisabledOnRavenwood;
@@ -55,7 +56,9 @@ import com.google.testing.junit.testparameterinjector.TestParameter;
 import com.google.testing.junit.testparameterinjector.TestParameterInjector;
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
 
+import org.junit.After;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Ignore;
 import org.junit.Rule;
@@ -144,6 +147,20 @@ public class GainmapTest {
     @BeforeClass
     public static void setupClass() {
         sContext = InstrumentationRegistry.getInstrumentation().getContext();
+    }
+
+    @TestParameter boolean mSandbox;
+
+    @Before
+    public void enableSandboxing() {
+        if (mSandbox) {
+            DecoderUtils.forceSandboxing();
+        }
+    }
+
+    @After
+    public void disableSandboxing() {
+        DecoderUtils.disableSandboxing();
     }
 
     private static void assertAllAre(float expected, float[] value) {

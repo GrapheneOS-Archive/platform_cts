@@ -45,6 +45,7 @@ import android.graphics.ImageDecoder.OnPartialImageListener;
 import android.graphics.PixelFormat;
 import android.graphics.PostProcessor;
 import android.graphics.Rect;
+import android.graphics.cts.utils.DecoderUtils;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -79,6 +80,7 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector;
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
 
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -109,6 +111,20 @@ import java.util.stream.Collectors;
 public class ImageDecoderTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @TestParameter boolean mSandbox;
+
+    @Before
+    public void enableSandboxing() {
+        if (mSandbox) {
+            DecoderUtils.forceSandboxing();
+        }
+    }
+
+    @After
+    public void disableSandboxing() {
+        DecoderUtils.disableSandboxing();
+    }
 
     @After
     public void clearDefaultListeners() {

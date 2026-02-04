@@ -27,6 +27,7 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import android.graphics.ImageDecoder.DecodeException;
+import android.graphics.cts.utils.DecoderUtils;
 import android.os.RemoteException;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -56,21 +57,9 @@ public class ImageDecoderSandboxTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private void enableSandboxing() {
-        try {
-            ImageDecoder.setSandboxEnabled(true);
-        } catch (IOException e) {
-            fail("Failed to enable sandboxing: " + e);
-        }
-    }
 
-    @After
-    public void disableSandboxing() {
-        try {
-            ImageDecoder.setSandboxEnabled(false);
-        } catch (IOException e) {
-            fail("Failed to disable sandboxing: " + e);
-        }
+    @After public void cleanup() {
+        DecoderUtils.disableSandboxing();
     }
 
     private static Resources getResources() {
@@ -80,7 +69,7 @@ public class ImageDecoderSandboxTest {
     @Test
     public void testSandboxCrashRecovery()
             throws IOException, RemoteException, InterruptedException {
-        enableSandboxing();
+        DecoderUtils.enableSandboxing();
 
         // establish initial connection
         ImageDecoder.pingSandbox();
@@ -109,7 +98,7 @@ public class ImageDecoderSandboxTest {
 
     @Test
     public void testSandboxInFlightCrash() throws IOException, RemoteException {
-        enableSandboxing();
+        DecoderUtils.enableSandboxing();
         ImageDecoder.Source src =
                     ImageDecoder.createSource(getResources(), R.drawable.png_test);
 
@@ -138,7 +127,7 @@ public class ImageDecoderSandboxTest {
 
     @Test
     public void testTrustedSourceSkipsSandbox() throws IOException {
-        enableSandboxing();
+        DecoderUtils.enableSandboxing();
         ImageDecoder.Source src = ImageDecoder.createSource(getResources(), R.drawable.png_test);
         assertTrue(src.isTrusted()); // Verify it's trusted by default
 
@@ -158,7 +147,7 @@ public class ImageDecoderSandboxTest {
 
     @Test
     public void testUntrustedSourceUsesSandbox() throws IOException {
-        enableSandboxing();
+        DecoderUtils.enableSandboxing();
         ImageDecoder.Source src = ImageDecoder.createSource(getResources(), R.drawable.png_test);
         src.setTrusted(false); // Force it to be untrusted
         assertFalse(src.isTrusted());
