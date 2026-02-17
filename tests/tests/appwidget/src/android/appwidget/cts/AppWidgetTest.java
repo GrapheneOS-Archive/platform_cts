@@ -18,6 +18,8 @@ package android.appwidget.cts;
 
 import static android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN;
 import static android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD;
+import static android.content.pm.cts.util.PackageTestUtils.setLskfScoped;
+import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -50,6 +52,8 @@ import android.appwidget.flags.Flags;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.pm.cts.util.AppLockSupportRule;
+import android.content.pm.cts.util.RequiresAppLockSupported;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -61,6 +65,7 @@ import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
 import android.platform.test.annotations.DesktopTest;
+import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -108,6 +113,9 @@ public class AppWidgetTest extends AppWidgetTestCase {
         getInstrumentation().getTargetContext(), UserSettings.Namespace.SYSTEM,
         Settings.System.FONT_SCALE
     );
+
+    @Rule
+    public final AppLockSupportRule appLockSupportRule = new AppLockSupportRule();
 
     private static final long OPERATION_TIMEOUT = 20 * 1000; // 20 sec
 
@@ -1735,6 +1743,80 @@ public class AppWidgetTest extends AppWidgetTestCase {
         }
     }
 
+    /**
+     * This test verifies that when a package providing a widget is locked with App Lock, its
+     * AppWidgetProvider is removed, and any existing widget instances are also removed. It also
+     * verifies that the provider is restored when the package is unlocked.
+     */
+    @AppModeFull(reason = "App Lock is a full app feature")
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled({
+        Flags.FLAG_APP_LOCK_WIDGET_REMOVAL,
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
+    public void testAppWidget_onAppLock_isRemovedAndNotified() throws Exception {
+        final AppWidgetManager appWidgetManager = getAppWidgetManager();
+        final AtomicInteger onProvidersChangedCounter = new AtomicInteger();
+        final AtomicInteger onAppWidgetRemovedCounter = new AtomicInteger();
+        final AtomicInteger removedWidgetId = new AtomicInteger();
+        final Context context = getInstrumentation().getTargetContext();
+        final AppWidgetHost host = new AppWidgetHost(context, /* hostId= */ 0) {
+            @Override
+            public void onProvidersChanged() {
+                synchronized (mLock) {
+                    onProvidersChangedCounter.incrementAndGet();
+                    mLock.notifyAll();
+                }
+            }
+
+            @Override
+            public void onAppWidgetRemoved(int widgetId) {
+                synchronized (mLock) {
+                    onAppWidgetRemovedCounter.incrementAndGet();
+                    removedWidgetId.set(widgetId);
+                    mLock.notifyAll();
+                }
+            }
+        };
+
+        try (AutoCloseable withPermission = grantBindAppWidgetPermissionScoped();
+                AutoCloseable withHost = startHostListeningScoped(host)) {
+            final AppWidgetProviderInfo providerInfo = getFirstAppWidgetProviderInfo();
+            assertThat(providerInfo).isNotNull();
+
+            final ComponentName provider = providerInfo.provider;
+            final String packageName = provider.getPackageName();
+
+            try (ScopedAppWidgetId widget = new ScopedAppWidgetId(host)) {
+                final int appWidgetId = widget.mId;
+                appWidgetManager.bindAppWidgetIdIfAllowed(appWidgetId, providerInfo.getProfile(),
+                        provider, /* options= */ null);
+
+                assertThat(appWidgetManager.getAppWidgetInfo(appWidgetId)).isNotNull();
+
+                try (AutoCloseable withLskf = setLskfScoped();
+                        AutoCloseable withAppLock = setPackageAppLockEnabledScoped(packageName,
+                                context.getPackageManager())) {
+                    waitForCallCount(onProvidersChangedCounter, /* expectedCount= */ 1);
+                    waitForCallCount(onAppWidgetRemovedCounter, /* expectedCount= */ 1);
+
+                    assertThat(removedWidgetId.get()).isEqualTo(appWidgetId);
+                    assertThat(getFirstAppWidgetProviderInfo()).isNull();
+                    assertThat(appWidgetManager.getAppWidgetInfo(appWidgetId))
+                            .isNull();
+                }
+
+                waitForCallCount(onProvidersChangedCounter, /* expectedCount= */ 2);
+
+                assertThat(getFirstAppWidgetProviderInfo()).isNotNull();
+                assertThat(appWidgetManager.getAppWidgetInfo(appWidgetId)).isNull();
+            }
+        }
+    }
+
     private void setGeneratedPreviewRateLimit(long resetIntervalMs, int maxCallsPerInterval) {
         final DeviceConfig.Properties props = new DeviceConfig.Properties.Builder(
                 DeviceConfig.NAMESPACE_SYSTEMUI)
@@ -1969,6 +2051,48 @@ public class AppWidgetTest extends AppWidgetTestCase {
             if (latch != null) {
                 latch.countDown();
             }
+        }
+    }
+
+    /**
+     * Grants the {@code BIND_APPWIDGET} permission and returns a closer that revokes it.
+     *
+     * @return an {@link AutoCloseable} that revokes the bind app widget permission on close.
+     * @throws Exception if granting the permission fails.
+     */
+    private AutoCloseable grantBindAppWidgetPermissionScoped() throws Exception {
+        grantBindAppWidgetPermission();
+        return () -> revokeBindAppWidgetPermission();
+    }
+
+    /**
+     * Prepares an {@link AppWidgetHost} by deleting any existing state and starting to listen for
+     * updates.
+     *
+     * @param host the host to start listening.
+     * @return an {@link AutoCloseable} that stops the host listening and deletes it on close.
+     */
+    private AutoCloseable startHostListeningScoped(AppWidgetHost host) {
+        host.deleteHost();
+        host.startListening();
+        return () -> host.deleteHost();
+    }
+
+    /**
+     * A utility class to manage the lifecycle of an allocated AppWidgetId.
+     */
+    private static final class ScopedAppWidgetId implements AutoCloseable {
+        private final AppWidgetHost mHost;
+        final int mId;
+
+        ScopedAppWidgetId(AppWidgetHost host) {
+            mHost = host;
+            mId = host.allocateAppWidgetId();
+        }
+
+        @Override
+        public void close() {
+            mHost.deleteAppWidgetId(mId);
         }
     }
 }
