@@ -43,8 +43,10 @@ public class CtsContentSafetyPccService extends ContentSafetySandboxedService {
         Log.i(TAG, "Received onCheckContent");
         Map<String, List<Integer>> map = new HashMap<>();
         ArrayList<Integer> l = new ArrayList<>();
-        l.add(2);
-        map.putIfAbsent("1", l);
+        if (!ContentSafetyManagerTest.checkContentTestFlagFailureCase) {
+            l.add(2);
+            map.putIfAbsent("1", l);
+        }
         callback.accept(map);
     }
 
@@ -54,6 +56,11 @@ public class CtsContentSafetyPccService extends ContentSafetySandboxedService {
             @Nullable CancellationSignal cancellationSignal,
             @NonNull OutcomeReceiver<Void, ContentSafetyException> callback) {
         Log.i(TAG, "Received onLoadFeature");
-        callback.onResult(null);
+        if (ContentSafetyManagerTest.checkContentTestFlagFailureCase) {
+            // ContentSafetyException.CONTENT_SAFETY_LOAD_FEATURE_ERROR value is 1
+            callback.onError(new ContentSafetyException(1));
+        } else {
+            callback.onResult(null);
+        }
     }
 }
