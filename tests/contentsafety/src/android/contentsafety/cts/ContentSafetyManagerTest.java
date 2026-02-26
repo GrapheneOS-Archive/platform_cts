@@ -468,6 +468,111 @@ public class ContentSafetyManagerTest {
         }
     }
 
+    @Test
+    @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void checkContentFailedWhenServiceIsNotAvailable()
+            throws IOException, InterruptedException {
+        // enable test flag for failure case
+        checkContentTestFlagFailureCase = true;
+        int errorCode = ContentSafetyManager.CONTENT_SAFETY_SANDBOXED_SERVICE_ERROR_NOT_AVAILABLE;
+
+        try {
+            CountDownLatch latch = new CountDownLatch(1);
+            // Disable the service
+            setIsServiceEnabled(false);
+
+            // Start testing checks
+            File content = File.createTempFile("content_safety", "checkContentWithFilesFail");
+            try (ParcelFileDescriptor pfd =
+                    ParcelFileDescriptor.open(content, ParcelFileDescriptor.MODE_READ_ONLY)) {
+                Files.writeString(Paths.get(content.getAbsolutePath()), "42");
+                Consumer<Map<Integer, List<Integer>>> checkContentConsumer =
+                        result -> {
+                            assertThat(result).containsExactly(SENSITIVE_VIDEO, List.of(errorCode));
+                            latch.countDown();
+                        };
+                mContentSafetyManager.requestCheckContent(
+                        SENSITIVE_VIDEO,
+                        Map.of(SENSITIVE_VIDEO, List.of(pfd)),
+                        null,
+                        EXECUTOR,
+                        checkContentConsumer);
+            }
+            assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+            checkContentTestFlagFailureCase = false;
+            // Re-enable the service again
+            setIsServiceEnabled(true);
+
+        } catch (java.io.IOException e) {
+            e.printStackTrace();
+            Assert.fail("Shell command failed: " + e.getMessage());
+        }
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void checkContentFailedWhenInputNotReadOnly() throws Exception {
+        int errorCode = ContentSafetyManager.CONTENT_SAFETY_PAYLOAD_NOT_READ_ONLY_ERROR;
+        CountDownLatch latch = new CountDownLatch(1);
+        CancellationSignal cancellationSignal = new CancellationSignal();
+        File content =
+                File.createTempFile(
+                        "content_safety",
+                        "cancellationSignalSentWhenAttemptingRequestCheckContent");
+        try (ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(content, ParcelFileDescriptor.MODE_READ_WRITE)) {
+            Files.writeString(Paths.get(content.getAbsolutePath()), "42");
+            Consumer<Map<Integer, List<Integer>>> checkContentConsumer =
+                    result -> {
+                        assertThat(result).containsExactly(SENSITIVE_VIDEO, List.of(errorCode));
+                        cancellationSignal.cancel();
+                        latch.countDown();
+                    };
+            cancellationSignal.cancel();
+            mContentSafetyManager.requestCheckContent(
+                    SENSITIVE_VIDEO,
+                    Map.of(SENSITIVE_VIDEO, List.of(pfd)),
+                    cancellationSignal,
+                    EXECUTOR,
+                    checkContentConsumer);
+        }
+        assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void checkContentFailedWhenInputKeysAreInvalid() throws Exception {
+        int errorCode = ContentSafetyManager.CONTENT_SAFETY_PAYLOAD_NOT_READ_ONLY_ERROR;
+        int invalid_key = 100; /* 100 is invalid key in ContentSafetyManager.FeatureType */
+        CountDownLatch latch = new CountDownLatch(1);
+        CancellationSignal cancellationSignal = new CancellationSignal();
+        File content =
+                File.createTempFile(
+                        "content_safety",
+                        "cancellationSignalSentWhenAttemptingRequestCheckContent");
+        try (ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(content, ParcelFileDescriptor.MODE_READ_WRITE)) {
+            Files.writeString(Paths.get(content.getAbsolutePath()), "42");
+            Consumer<Map<Integer, List<Integer>>> checkContentConsumer =
+                    result -> {
+                        assertThat(result).containsExactly(invalid_key, List.of(errorCode));
+                        cancellationSignal.cancel();
+                        latch.countDown();
+                    };
+            cancellationSignal.cancel();
+            mContentSafetyManager.requestCheckContent(
+                    invalid_key,
+                    Map.of(invalid_key, List.of(pfd)),
+                    cancellationSignal,
+                    EXECUTOR,
+                    checkContentConsumer);
+        }
+        assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
     // ========== Helper functions ================== //
 
     private void clearTestableContentSafetyService() {
@@ -505,6 +610,10 @@ public class ContentSafetyManagerTest {
 
     private void clearFeatureMap() {
         runShellCommand("cmd content_safety clear-feature-bundle-map %s", "");
+    }
+
+    private void setIsServiceEnabled(boolean val) {
+        runShellCommand("cmd content_safety set-is-service-enabled %b", val);
     }
 
     private void assumeUnhandledDevice() {
