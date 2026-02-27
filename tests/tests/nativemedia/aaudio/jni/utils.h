@@ -73,6 +73,7 @@ const static std::set<AAudio_DeviceType> ALL_VALID_OUTPUT_DEVICES = {
         AAUDIO_DEVICE_BLE_SPEAKER,
         AAUDIO_DEVICE_BLE_BROADCAST,
         AAUDIO_DEVICE_BLE_HEARING_AID,
+        AAUDIO_DEVICE_BLE_CENTRAL,
 };
 const static std::set<AAudio_DeviceType> ALL_VALID_INPUT_DEVICES = {
         AAUDIO_DEVICE_BUILTIN_MIC,
@@ -97,6 +98,8 @@ const static std::set<AAudio_DeviceType> ALL_VALID_INPUT_DEVICES = {
         AAUDIO_DEVICE_HDMI_ARC,
         AAUDIO_DEVICE_HDMI_EARC,
         AAUDIO_DEVICE_BLE_HEARING_AID,
+        AAUDIO_DEVICE_BLE_CENTRAL,
+        AAUDIO_DEVICE_BLE_CENTRAL_BROADCAST,
 };
 
 class StreamBuilderHelper {
@@ -306,6 +309,10 @@ bool isOffloadSupported(aaudio_format_t format, aaudio_channel_mask_t channelMas
 int getSdkVersionFull();
 
 int getVersionCodeFullBaklava();
+
+int getMediaPerformanceClass();
+
+int getSpeakerDeviceId();
 
 void permissionBarrier();
 

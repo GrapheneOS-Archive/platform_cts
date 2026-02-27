@@ -21,37 +21,31 @@ import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.test
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 
+import android.Manifest;
 import android.app.Instrumentation;
-import android.content.ComponentName;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.service.autofill.FillEventHistory;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.PersonalContextManager;
 import android.service.personalcontext.RenderToken;
-import android.service.personalcontext.hint.AutofillInlineRequestHint;
 import android.service.personalcontext.hint.BundleHint;
 import android.service.personalcontext.hint.ContextHint;
-import android.service.personalcontext.hint.ContextHintWithSignature;
+import android.service.personalcontext.hint.PublishedContextHint;
 import android.util.Size;
-import android.view.autofill.AutofillId;
-import android.view.autofill.AutofillValue;
-import android.view.inputmethod.InlineSuggestionsRequest;
 import android.widget.inline.InlinePresentationSpec;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.EnsureTestAppInstalled;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.PermissionContext;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.testapp.TestAppInstance;
+import com.android.bedstead.testapps.annotations.EnsureTestAppInstalled;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.After;
@@ -60,10 +54,8 @@ import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -81,7 +73,6 @@ public class PersonalContextManagerTest {
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
 
-    @Mock private AutofillInlineRequestHint.AugmentedAutofillProxy mAugmentedAutofillProxy;
     private AutoCloseable mMockCloseable;
 
     private PersonalContextManager mPersonalContextManager;
@@ -108,7 +99,7 @@ public class PersonalContextManagerTest {
         final List<ContextHint> hints =
                 List.of(new BundleHint.Builder().build(), new BundleHint.Builder().build());
 
-        final List<RenderToken> renderTokens = List.of(new RenderToken(UUID.randomUUID()));
+        final List<RenderToken> renderTokens = List.of(new RenderToken(UUID.randomUUID(), null));
 
         mPersonalContextManager.publishTriggeringHint(hints, renderTokens);
         // TODO: Check that hints are received by service.
@@ -125,7 +116,7 @@ public class PersonalContextManagerTest {
         final List<ContextHint> attributionHints =
                 List.of(new BundleHint.Builder().build(), new BundleHint.Builder().build());
 
-        final List<RenderToken> renderTokens = List.of(new RenderToken(UUID.randomUUID()));
+        final List<RenderToken> renderTokens = List.of(new RenderToken(UUID.randomUUID(), null));
 
         mPersonalContextManager.publishTriggeringHint(mainHints, renderTokens, attributionHints);
         // TODO: Check that hints are received by service.
@@ -133,7 +124,7 @@ public class PersonalContextManagerTest {
 
     @ApiTest(
             apis = {
-                "android.service.personalcontext.PersonalContextManager#signHint",
+                "android.service.personalcontext.PersonalContextManager#preparePublishedHint",
             })
     @Test
     public void testSignHintWithAttributionHints() {
@@ -141,14 +132,14 @@ public class PersonalContextManagerTest {
         final ContextHint attributionHint1 = new BundleHint.Builder().build();
         final ContextHint attributionHint2 = new BundleHint.Builder().build();
 
-        final ContextHintWithSignature signedHint =
-                mPersonalContextManager.signHint(
+        final PublishedContextHint publishedHint =
+                mPersonalContextManager.preparePublishedHint(
                         mainHint, List.of(attributionHint1, attributionHint2));
 
-        assertThat(signedHint.getContextHint().getHintId()).isEqualTo(mainHint.getHintId());
+        assertThat(publishedHint.getContextHint().getHintId()).isEqualTo(mainHint.getHintId());
         assertThat(
-                        signedHint.getAttributionHints().stream()
-                                .map(chws -> chws.getContextHint().getHintId()))
+                        publishedHint.getAttributionHints().stream()
+                                .map(pch -> pch.getContextHint().getHintId()))
                 .containsExactly(attributionHint1.getHintId(), attributionHint2.getHintId());
     }
 
@@ -157,11 +148,15 @@ public class PersonalContextManagerTest {
                 "android.service.personalcontext.PersonalContextManager#isEnabled",
                 "android.service.personalcontext.PersonalContextManager#setEnabled",
             })
+    @EnsureHasPermission(
+            value = {
+                Manifest.permission.PERSONAL_CONTEXT_WRITE_SETTINGS,
+                Manifest.permission.PERSONAL_CONTEXT_READ_SETTINGS,
+            })
     @Test
     public void testIsEnabled() {
         try (PermissionContext ignored =
                 TestApis.permissions()
-                        .withPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS)
                         .withPermission(android.Manifest.permission.INTERACT_ACROSS_USERS)) {
             mPersonalContextManager.setEnabled(true);
             assertThat(mPersonalContextManager.isEnabled()).isTrue();
@@ -173,11 +168,15 @@ public class PersonalContextManagerTest {
                 "android.service.personalcontext.PersonalContextManager#isEnabled",
                 "android.service.personalcontext.PersonalContextManager#setEnabled",
             })
+    @EnsureHasPermission(
+            value = {
+                Manifest.permission.PERSONAL_CONTEXT_WRITE_SETTINGS,
+                Manifest.permission.PERSONAL_CONTEXT_READ_SETTINGS,
+            })
     @Test
     public void testIsDisabled() {
         try (PermissionContext ignored =
                 TestApis.permissions()
-                        .withPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS)
                         .withPermission(android.Manifest.permission.INTERACT_ACROSS_USERS)) {
             mPersonalContextManager.setEnabled(false);
             assertThat(mPersonalContextManager.isEnabled()).isFalse();
@@ -188,52 +187,11 @@ public class PersonalContextManagerTest {
             apis = {
                 "android.service.personalcontext.PersonalContextManager#setEnabled",
             })
+    @RequiresFlagsEnabled(Flags.FLAG_ENFORCE_PERSONAL_CONTEXT_PERMISSIONS)
+    @EnsureDoesNotHavePermission(Manifest.permission.PERSONAL_CONTEXT_WRITE_SETTINGS)
     @Test
     public void testSetEnabledNoPermissions() {
         assertThrows(SecurityException.class, () -> mPersonalContextManager.setEnabled(true));
-    }
-
-    @Test
-    public void testGetFocusedViewNode() {
-        AutofillId focusedId = new AutofillId(3);
-        final AutofillInlineRequestHint hint = getAutofillHint(focusedId);
-
-        mPersonalContextManager.getFocusedViewNode(hint);
-
-        verify(mAugmentedAutofillProxy).getFocusedViewNode(eq(focusedId));
-    }
-
-    @Test
-    public void testGetViewCoordinates() {
-        AutofillId focusedId = new AutofillId(3);
-        final AutofillInlineRequestHint hint = getAutofillHint(focusedId);
-
-        mPersonalContextManager.getViewCoordinates(hint);
-
-        verify(mAugmentedAutofillProxy).getViewCoordinates(eq(focusedId));
-    }
-
-    private AutofillInlineRequestHint getAutofillHint(AutofillId focusedId) {
-        final int sessionId = 6;
-        final int taskId = 7;
-        final Instant requestTimestamp = Instant.ofEpochSecond(500);
-        final ComponentName activityComponent = new ComponentName("test_package", "class");
-        final AutofillValue autofillValue = AutofillValue.forText("test");
-        final InlineSuggestionsRequest inlineSuggestionsRequest =
-                new InlineSuggestionsRequest.Builder(List.of(INLINE_PRESENTATION_SPEC)).build();
-        final FillEventHistory fillEventHistory = new FillEventHistory(sessionId, null);
-
-        return new AutofillInlineRequestHint.Builder()
-                .setSessionId(sessionId)
-                .setTaskId(taskId)
-                .setRequestTimestamp(requestTimestamp)
-                .setActivityComponent(activityComponent)
-                .setFocusedId(focusedId)
-                .setAutofillValue(autofillValue)
-                .setInlineSuggestionsRequest(inlineSuggestionsRequest)
-                .setAugmentedAutofillProxy(mAugmentedAutofillProxy)
-                .setFillEventHistory(fillEventHistory)
-                .build();
     }
 
     @ApiTest(

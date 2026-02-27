@@ -24,6 +24,7 @@ import android.os.Build
 import android.os.Bundle
 import com.android.bedstead.enterprise.annotations.DEFAULT_DPC_KEY
 import com.android.bedstead.enterprise.annotations.DEFAULT_KEY
+import com.android.bedstead.enterprise.annotations.EnsureBackupNotActive
 import com.android.bedstead.enterprise.annotations.EnsureHasDelegate
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceAdmin
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceController
@@ -63,9 +64,7 @@ import com.android.bedstead.enterprise.policies.DisallowBluetooth
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.harrier.annotations.EnsureTestAppInstalled
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
-import com.android.bedstead.harrier.annotations.enterprise.AdditionalQueryParameters
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
 import com.android.bedstead.multiuser.profile
@@ -84,6 +83,8 @@ import com.android.bedstead.permissions.CommonPermissions
 import com.android.bedstead.remotedpc.RemoteDelegate
 import com.android.bedstead.remotedpc.RemoteDevicePolicyManagerRoleHolder
 import com.android.bedstead.remotedpc.RemoteDpc
+import com.android.bedstead.testapps.annotations.AdditionalQueryParameters
+import com.android.bedstead.testapps.annotations.EnsureTestAppInstalled
 import com.android.bedstead.testapps.testApp
 import com.android.queryable.annotations.BooleanQuery
 import com.android.queryable.annotations.IntegerQuery
@@ -911,6 +912,16 @@ class EnterpriseAnnotationExecutorTest {
     @Test
     fun additionalQueryParameters_ensureTestAppInstalled_isRespected() {
         assertThat(sDeviceState.dpc().testApp().targetSdkVersion()).isEqualTo(28)
+    }
+
+    @Test
+    @IncludeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile
+    @EnsureBackupNotActive(onUser = UserType.INSTRUMENTED_USER)
+    fun ensureBackupNotActive_secondaryUser_backupIsInactive() {
+        assertThat(
+            sDeviceState.dpc().devicePolicyManager()
+                .isBackupServiceEnabled(sDeviceState.dpc().componentName())
+        ).isFalse()
     }
 
     companion object {

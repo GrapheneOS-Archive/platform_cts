@@ -30,13 +30,14 @@ import static android.graphics.gpuprofiling.cts.RenderStagesChecksKt.checkRender
 import static android.graphics.gpuprofiling.cts.RenderStagesChecksKt.checkRenderStagesNotEmpty;
 import static android.graphics.gpuprofiling.cts.RenderStagesChecksKt.checkRenderStagesValidity;
 
+import static org.hamcrest.Matchers.both;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assume.assumeFalse;
 
-import static java.lang.Math.abs;
 import static java.util.Collections.emptySet;
 
 import com.android.tradefed.log.Log;
@@ -353,7 +354,7 @@ public class CtsGpuProfilingDataTest extends BaseHostJUnit4Test {
             }
         }
 
-        if (getProperty(GPU_FREQUENCY_CAPABILITY_PROPERTY)) {
+        if (getProperty(GPU_FREQUENCY_CAPABILITY_PROPERTY) && shouldCheckGpuFrequency()) {
             errorCollector.checkThat(
                     "Trace does not contain valid GPU frequency.",
                     containsGpuFrequencyEvent(traceFrequencyRenderStagesDefaultCounters5Ms),
@@ -442,8 +443,9 @@ public class CtsGpuProfilingDataTest extends BaseHostJUnit4Test {
 
         errorCollector.checkThat(
                 "Most common sampling rate too different from expected: ",
-                abs(mostCommonRateBucket - expectedNanos),
-                is(lessThan((long) (0.5 * expectedNanos))));
+                mostCommonRateBucket,
+                both(greaterThan((long) (0.5 * expectedNanos)))
+                        .and(lessThan((long) (1.5 * expectedNanos))));
     }
 
     private static String getSummaryDescriptionOfIdsInTrace(
@@ -589,6 +591,23 @@ public class CtsGpuProfilingDataTest extends BaseHostJUnit4Test {
     private boolean getProperty(String propertyName) throws Exception {
         String property = getDevice().getProperty(propertyName);
         return (property != null && property.equals("true"));
+    }
+
+    private boolean shouldCheckGpuFrequency() throws Exception {
+        CommandResult gpuFreqsStatus =
+                getDevice().executeShellV2Command(
+                    "cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies");
+        if (gpuFreqsStatus.getStatus() != CommandStatus.SUCCESS) {
+            return true;
+        }
+        String gpuFreqs = gpuFreqsStatus.getStdout();
+        if (gpuFreqs != null && !gpuFreqs.trim().isEmpty()) {
+            String[] freqs = gpuFreqs.trim().split("\\s+");
+            if (freqs.length <= 1) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void bypassTestForFeatures(String... features) throws Exception {

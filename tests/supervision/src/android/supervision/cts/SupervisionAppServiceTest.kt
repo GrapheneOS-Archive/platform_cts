@@ -19,10 +19,10 @@ package android.supervision.cts
 import android.app.supervision.flags.Flags
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
-import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
 import com.android.compatibility.common.util.ApiTest
 import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,9 +44,8 @@ class SupervisionAppServiceTest : BaseSupervisionTest() {
                 "android.app.supervision.SupervisionAppService#onSupervisionDisabled",
             ]
     )
-    @EnsureHasNoAdditionalUser
-    fun testSupervisionAppService_withSystemSupervisionRoleHeld() {
-        withSupervisionApp { app ->
+    fun testSupervisionAppService_withSupervisionApp() {
+        withSupervisionApps(count = 1) { (app) ->
             val events = app.events()
 
             setSupervisionEnabled(true)
@@ -56,6 +55,35 @@ class SupervisionAppServiceTest : BaseSupervisionTest() {
             setSupervisionEnabled(false)
             assertThat(events.supervisionDisabled()).eventOccurred()
             assertThat(events.serviceUnbound()).eventOccurred()
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.SupervisionAppService#onSupervisionEnabled",
+                "android.app.supervision.SupervisionAppService#onSupervisionDisabled",
+            ]
+    )
+    fun testSupervisionAppService_witMultipleSupervisionApps() {
+        withSupervisionApps(count = 2) { apps ->
+
+            setSupervisionEnabled(true)
+            runBlocking {
+                apps.forEachParallel {
+                    assertThat(it.events().serviceBound()).eventOccurred()
+                    assertThat(it.events().supervisionEnabled()).eventOccurred()
+                }
+            }
+
+            setSupervisionEnabled(false)
+            runBlocking {
+                apps.forEachParallel {
+                    assertThat(it.events().supervisionDisabled()).eventOccurred()
+                    assertThat(it.events().serviceUnbound()).eventOccurred()
+                }
+            }
         }
     }
 }

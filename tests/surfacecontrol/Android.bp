@@ -53,9 +53,11 @@ java_defaults {
         "cts_backported_fixes",
         "surfaceflinger_flags_java_lib",
         "ravenwood-junit",
-        "HarrierCommonAndroid",
         "bedstead-enterprise",
+        "TestParameterInjector",
     ],
+
+    javacflags: ["-parameters"],
 }
 
 android_test {

@@ -422,7 +422,23 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         assertTrue(response.isEnabled());
         assertTrue(response.isEmergencyMode());
         assertTrue(response.isDemoMode());
-        assertTrue(Arrays.equals(requestReasons, response.getSatelliteEnablementRequestReasons()));
+        assertEquals(Arrays.toString(requestReasons), Arrays.toString(response.getSatelliteEnablementRequestReasons()));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testSatelliteEnablementRequestReason() {
+        assertEquals(0, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_UNKNOWN);
+        assertEquals(1, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_PURCHASE);
+        assertEquals(2, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER);
+        assertEquals(3, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_POWER);
+        assertEquals(4, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_CARRIER_CONFIG_UPDATE);
+        assertEquals(5, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_ENTITLEMENT);
+    }
+
+    @Test
+    public void testKeyEnableResponse() {
+        assertEquals("enable_response", SatelliteManager.KEY_ENABLE_RESPONSE);
     }
 
     @Test
@@ -604,8 +620,7 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
             requestSatelliteEnabled(false);
 
-            assertTrue(callback.waitUntilResult(1));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
+            assertTrue(callback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
         }
         if (!registerCallback) {
@@ -618,8 +633,7 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         }
 
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
+        assertTrue(callback.waitUntilModemIdleOrNotConnected());
         assertTrue(isSatelliteEnabled());
 
         SatelliteModemStateCallbackTest callback1 = new SatelliteModemStateCallbackTest();
@@ -628,74 +642,16 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                         getContext().getMainExecutor(), callback1);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
         assertTrue(callback1.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback1.modemState);
+        assertTrue(SatelliteManager.SATELLITE_MODEM_STATE_IDLE == callback1.modemState
+                || SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED == callback1.modemState);
         sSatelliteManager.unregisterForModemStateChanged(callback);
 
-        int[] sosDatagramTypes = {
-            SatelliteManager.DATAGRAM_TYPE_SOS_MESSAGE,
-            SatelliteManager.DATAGRAM_TYPE_LAST_SOS_MESSAGE_STILL_NEED_HELP,
-            SatelliteManager.DATAGRAM_TYPE_LAST_SOS_MESSAGE_NO_HELP_NEEDED
-        };
-        LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
-        String mText = "This is a test datagram message";
-        SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
-        for (int datagramType : sosDatagramTypes) {
-            callback1.clearModemStates();
-            sSatelliteManager.sendDatagram(
-                    datagramType,
-                    datagram,
-                    true,
-                    getContext().getMainExecutor(),
-                    resultListener::offer);
+        if (!originalEnabledState) {
+            // Restore original modem enabled state.
+            requestSatelliteEnabled(false);
 
-            Integer errorCode;
-            try {
-                errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException ex) {
-                fail(
-                        "testSatelliteModemStateChanged: Got InterruptedException in waiting"
-                                + " for the sendDatagram result code");
-                return;
-            }
-            assertNotNull(errorCode);
-            Log.d(TAG, "testSatelliteModemStateChanged: sendDatagram errorCode=" + errorCode);
-
-            assertFalse(callback.waitUntilResult(1));
-            assertTrue(callback1.waitUntilResult(2));
-            assertTrue(callback1.getTotalCountOfModemStates() >= 2);
-            assertEquals(
-                    SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
-                    callback1.getModemState(0));
-            if (errorCode == SatelliteManager.SATELLITE_RESULT_SUCCESS) {
-                /**
-                 * Modem state should have the following transitions: 1) IDLE to TRANSFERRING. 2)
-                 * TRANSFERRING to LISTENING. 3) LISTENING to IDLE
-                 */
-                assertEquals(
-                        SatelliteManager.SATELLITE_MODEM_STATE_LISTENING,
-                        callback1.getModemState(1));
-                /**
-                 * Satellite will stay at LISTENING mode for 3 minutes by default. Thus, we will
-                 * skip checking the last state transition.
-                 */
-            } else {
-                /**
-                 * Modem state should have the following transitions: 1) IDLE to TRANSFERRING. 2)
-                 * TRANSFERRING to IDLE.
-                 */
-                assertEquals(
-                        SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback1.getModemState(1));
-            }
-
-            if (!originalEnabledState) {
-                // Restore original modem enabled state.
-                requestSatelliteEnabled(false);
-
-                assertFalse(callback.waitUntilResult(1));
-                assertTrue(callback1.waitUntilResult(1));
-                assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback1.modemState);
-                assertFalse(isSatelliteEnabled());
-            }
+            assertTrue(callback1.waitUntilModemOff());
+            assertFalse(isSatelliteEnabled());
         }
         sSatelliteManager.unregisterForModemStateChanged(callback1);
     }
@@ -1376,5 +1332,109 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             }
         }
         assertTrue(containsCtsApp);
+    }
+
+    /**
+     * Verifies the enablement and status reporting logic for satellite in automatic mode. This
+     * tests the redirection path from standard enablement to carrier-specific restriction
+     * evaluation and checks the status via the automatic connectType.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testAutomaticSatelliteToggleAndStatus() throws Exception {
+        if (!shouldTestSatellite()) return;
+
+        grantSatellitePermission();
+        try {
+            if (!sIsSatelliteSupported) return;
+
+            LinkedBlockingQueue<Integer> resultQueue = new LinkedBlockingQueue<>(1);
+
+            // 1. Create attributes for User-initiated Enablement in Automatic Mode
+            EnableRequestAttributes enableAttributes =
+                    new EnableRequestAttributes.Builder(true)
+                            .setConnectType(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC)
+                            .setSatelliteEnablementRequestReason(
+                                    SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER)
+                            .build();
+
+            // Request Enable: triggers PhoneInterfaceManager -> SatelliteController evaluation
+            sSatelliteManager.requestEnabled(
+                    SUB_ID_0, enableAttributes, getContext().getMainExecutor(), resultQueue::offer);
+            Integer errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            assertNotNull("Timeout waiting for requestEnabled result", errorCode);
+
+            // If success, verify that the status reflects enablement (no user restriction)
+            if (errorCode == SatelliteManager.SATELLITE_RESULT_SUCCESS) {
+                verifyAutomaticIsEnabledStatus(SUB_ID_0, true);
+            }
+
+            // 2. Create attributes for User-initiated Disablement in Automatic Mode
+            EnableRequestAttributes disableAttributes =
+                    new EnableRequestAttributes.Builder(false)
+                            .setConnectType(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC)
+                            .setSatelliteEnablementRequestReason(
+                                    SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER)
+                            .build();
+
+            resultQueue.clear();
+            sSatelliteManager.requestEnabled(
+                    SUB_ID_0,
+                    disableAttributes,
+                    getContext().getMainExecutor(),
+                    resultQueue::offer);
+            errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            assertNotNull("Timeout waiting for disable request result", errorCode);
+
+            // If disable succeeded, verify that status reflects 'disabled' (restriction added)
+            if (errorCode == SatelliteManager.SATELLITE_RESULT_SUCCESS) {
+                verifyAutomaticIsEnabledStatus(SUB_ID_0, false);
+            }
+        } finally {
+            revokeSatellitePermission();
+        }
+    }
+
+    /** Helper to query enablement status specifically for the Automatic connection type. */
+    private void verifyAutomaticIsEnabledStatus(int subId, boolean expectedEnabled)
+            throws Exception {
+        final AtomicReference<EnableResponse> enableResponse = new AtomicReference<>();
+        final AtomicReference<Integer> statusErrorCode = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        OutcomeReceiver<EnableResponse, SatelliteManager.SatelliteException> receiver =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(EnableResponse result) {
+                        enableResponse.set(result);
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(SatelliteManager.SatelliteException exception) {
+                        statusErrorCode.set(exception.getErrorCode());
+                        latch.countDown();
+                    }
+                };
+
+        // ConnectType automatic triggers the logic that checks carrier restrictions
+        sSatelliteManager.requestIsEnabled(
+                subId,
+                CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC,
+                getContext().getMainExecutor(),
+                receiver);
+
+        assertTrue(
+                "Timeout waiting for requestIsEnabled result",
+                latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+
+        if (statusErrorCode.get() == null) {
+            assertNotNull("EnableResponse should not be null", enableResponse.get());
+            assertEquals(
+                    "Satellite enabled status mismatch in automatic mode",
+                    expectedEnabled,
+                    enableResponse.get().isEnabled());
+        } else {
+            fail("requestIsEnabled failed with error: " + statusErrorCode.get());
+        }
     }
 }

@@ -28,7 +28,6 @@ import static android.media.audiopolicy.AudioMixingRule.RULE_MATCH_AUDIO_SESSION
 import static android.media.audiopolicy.AudioMixingRule.RULE_MATCH_UID;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -169,27 +168,55 @@ public class AudioMixTest {
 
     @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     @Test
-    public void testEqualsInjectSilence() {
+    public void testEqualsPersistentInjector() {
         // TODO move this test to testEquals() test once flag is removed
         final EqualsTester equalsTester = new EqualsTester();
 
         final AudioAttributes camcorderAttr = new AudioAttributes.Builder()
                 .setCapturePreset(MediaRecorder.AudioSource.CAMCORDER)
                 .build();
-        final boolean injectSilenceOnStarvation = true;
+        final boolean isPersistent = true;
         final AudioMix recordAudioMixWithCamcorderPreset = new AudioMix.Builder(
                 new AudioMixingRule.Builder()
                         .addRule(camcorderAttr, RULE_MATCH_ATTRIBUTE_CAPTURE_PRESET)
                         .build())
                 .setFormat(OUTPUT_FORMAT_MONO_16KHZ_PCM)
                 .setRouteFlags(AudioMix.ROUTE_FLAG_LOOP_BACK)
-                .setInjectSilenceOnStarvation(injectSilenceOnStarvation)
+                .setPersistent(isPersistent)
                 .build();
         assertEquals(OUTPUT_FORMAT_MONO_16KHZ_PCM, recordAudioMixWithCamcorderPreset.getFormat());
-        assertEquals(injectSilenceOnStarvation,
-                recordAudioMixWithCamcorderPreset.isInjectingSilenceOnStarvation());
+        assertEquals(isPersistent,
+                recordAudioMixWithCamcorderPreset.isPersistent());
         equalsTester.addEqualityGroup(recordAudioMixWithCamcorderPreset,
                 writeToAndFromParcel(recordAudioMixWithCamcorderPreset));
+
+        equalsTester.testEquals();
+    }
+
+    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
+    @Test
+    public void testEqualsPersistentPlayers() {
+        final EqualsTester equalsTester = new EqualsTester();
+
+        final boolean isPersistent = true;
+        final AudioMix playbackAudioMixPersistent =
+                new AudioMix.Builder(
+                                new AudioMixingRule.Builder()
+                                        .setTargetMixRole(MIX_ROLE_PLAYERS)
+                                        .addRule(
+                                                AUDIO_ATTRIBUTES_MEDIA_MUSIC,
+                                                AudioMixingRule.RULE_MATCH_ATTRIBUTE_USAGE)
+                                        .build())
+                        .setFormat(OUTPUT_FORMAT_STEREO_44KHZ_PCM)
+                        .setRouteFlags(AudioMix.ROUTE_FLAG_LOOP_BACK)
+                        .setPersistent(isPersistent)
+                        .build();
+        assertEquals(OUTPUT_FORMAT_STEREO_44KHZ_PCM, playbackAudioMixPersistent.getFormat());
+        assertEquals(isPersistent, playbackAudioMixPersistent.isPersistent());
+        assertEquals(MIX_ROLE_PLAYERS, playbackAudioMixPersistent.getRule().getTargetMixRole());
+
+        equalsTester.addEqualityGroup(
+                playbackAudioMixPersistent, writeToAndFromParcel(playbackAudioMixPersistent));
 
         equalsTester.testEquals();
     }
@@ -249,6 +276,43 @@ public class AudioMixTest {
         assertEquals(AudioMix.ROUTE_FLAG_LOOP_BACK, audioMix.getRouteFlags());
     }
 
+    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
+    @Test
+    public void buildPersistentLoopbackForPlayerMix_success() {
+        final AudioMix audioMix =
+                new AudioMix.Builder(
+                                new AudioMixingRule.Builder()
+                                        .setTargetMixRole(MIX_ROLE_PLAYERS)
+                                        .addMixRule(RULE_MATCH_UID, 42)
+                                        .build())
+                        .setFormat(OUTPUT_FORMAT_MONO_16KHZ_PCM)
+                        .setRouteFlags(AudioMix.ROUTE_FLAG_LOOP_BACK)
+                        .setPersistent(true)
+                        .build();
+
+        assertEquals(OUTPUT_FORMAT_MONO_16KHZ_PCM, audioMix.getFormat());
+        assertEquals(AudioMix.ROUTE_FLAG_LOOP_BACK, audioMix.getRouteFlags());
+        assertTrue(audioMix.isPersistent());
+    }
+
+    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
+    @Test
+    public void buildPersistentRenderOnly_throws() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new AudioMix.Builder(
+                                        new AudioMixingRule.Builder()
+                                                .setTargetMixRole(MIX_ROLE_PLAYERS)
+                                                .addMixRule(RULE_MATCH_UID, 42)
+                                                .build())
+                                .setFormat(OUTPUT_FORMAT_MONO_16KHZ_PCM)
+                                .setRouteFlags(AudioMix.ROUTE_FLAG_RENDER)
+                                .setDevice(AudioSystem.DEVICE_OUT_SPEAKER, "")
+                                .setPersistent(true)
+                                .build());
+    }
+
     @Test
     public void buildLoopbackForInjectorMix_success() {
         final AudioMix audioMix = new AudioMix.Builder(new AudioMixingRule.Builder()
@@ -302,64 +366,6 @@ public class AudioMixTest {
                 .setFormat(OUTPUT_FORMAT_MONO_16KHZ_PCM)
                 .setRouteFlags(AudioMix.ROUTE_FLAG_RENDER)
                 .setDevice(AudioSystem.DEVICE_OUT_SPEAKER, /*address=*/"").build());
-    }
-
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
-    @Test
-    public void testSetInjectSilenceOnStarvation() {
-        // can set setInjectSilenceOnStarvation on a recorders/injector loopback mix
-        final AudioMix mixTrue =
-                new AudioMix.Builder(
-                                new AudioMixingRule.Builder()
-                                        .setTargetMixRole(MIX_ROLE_INJECTOR)
-                                        .addMixRule(RULE_MATCH_UID, 42)
-                                        .build())
-                        .setFormat(OUTPUT_FORMAT_MONO_16KHZ_PCM)
-                        .setRouteFlags(AudioMix.ROUTE_FLAG_LOOP_BACK)
-                        .setInjectSilenceOnStarvation(true)
-                        .build();
-        assertTrue(mixTrue.isInjectingSilenceOnStarvation());
-
-        // injectSilenceOnStarvation on a recorders/injector loopback mix is false by default
-        final AudioMix mixDefault =
-                new AudioMix.Builder(
-                                new AudioMixingRule.Builder()
-                                        .setTargetMixRole(MIX_ROLE_INJECTOR)
-                                        .addMixRule(RULE_MATCH_UID, 42)
-                                        .build())
-                        .setFormat(OUTPUT_FORMAT_MONO_16KHZ_PCM)
-                        .setRouteFlags(AudioMix.ROUTE_FLAG_LOOP_BACK)
-                        .build();
-        assertFalse(mixDefault.isInjectingSilenceOnStarvation());
-
-        // can not set setInjectSilenceOnStarvation on a players mix
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new AudioMix.Builder(
-                                        new AudioMixingRule.Builder()
-                                                .setTargetMixRole(MIX_ROLE_PLAYERS)
-                                                .addMixRule(RULE_MATCH_UID, 42)
-                                                .build())
-                                .setFormat(OUTPUT_FORMAT_MONO_16KHZ_PCM)
-                                .setRouteFlags(AudioMix.ROUTE_FLAG_LOOP_BACK)
-                                .setInjectSilenceOnStarvation(true)
-                                .build());
-
-        // can not set setInjectSilenceOnStarvation on a recorders/injector render mix
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new AudioMix.Builder(
-                                        new AudioMixingRule.Builder()
-                                                .setTargetMixRole(MIX_ROLE_INJECTOR)
-                                                .addMixRule(RULE_MATCH_UID, 42)
-                                                .build())
-                                .setFormat(OUTPUT_FORMAT_MONO_16KHZ_PCM)
-                                .setRouteFlags(AudioMix.ROUTE_FLAG_RENDER)
-                                .setDevice(AudioSystem.DEVICE_OUT_SPEAKER, /* address= */ "")
-                                .setInjectSilenceOnStarvation(true)
-                                .build());
     }
 
     private static AudioMix writeToAndFromParcel(AudioMix audioMix) {
