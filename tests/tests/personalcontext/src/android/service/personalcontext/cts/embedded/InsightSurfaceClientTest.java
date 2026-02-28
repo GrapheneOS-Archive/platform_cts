@@ -31,7 +31,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.embedded.InsightSurfaceClient;
-import android.service.personalcontext.hint.BundleHint;
 import android.view.Display;
 import android.view.View;
 
@@ -47,8 +46,6 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-import java.util.concurrent.Executor;
-
 /** Build/Install/Run: atest CtsPersonalContextTestCases:InsightSurfaceClientTest */
 @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE)
 @RunWith(AndroidJUnit4.class)
@@ -59,10 +56,7 @@ public class InsightSurfaceClientTest {
     @Mock private Context mContext;
     @Mock private Resources mResources;
     private final Configuration mConfiguration = new Configuration();
-    @Mock private InsightSurfaceClient.ClientCallback mClientCallbacks;
     @Mock private InsightSurfaceClient.InsightReceiver mInsightReceiver;
-    private final Executor mExecutor = Runnable::run;
-    private final BundleHint mHint = new BundleHint.Builder().build();
 
     @Before
     public void setup() {
@@ -89,9 +83,8 @@ public class InsightSurfaceClientTest {
                 "android.service.personalcontext.embedded.InsightSurfaceClient.Builder"
                         + "#setNestedScrollAxisLocked",
                 "android.service.personalcontext.embedded.InsightSurfaceClient.Builder"
-                        + "#setThemeResourceName",
+                        + "#setThemeResourceId",
                 "android.service.personalcontext.embedded.InsightSurfaceClient.Builder#addReceiver",
-                "android.service.personalcontext.embedded.InsightSurfaceClient.Builder#addHint",
                 "android.service.personalcontext.embedded.InsightSurfaceClient.Builder#build",
                 "android.service.personalcontext.embedded.InsightSurfaceClient#getMeasureSpecWidth",
                 "android.service.personalcontext.embedded.InsightSurfaceClient"
@@ -102,8 +95,7 @@ public class InsightSurfaceClientTest {
                         + "#isNestedScrollAxisLocked",
                 "android.service.personalcontext.embedded.InsightSurfaceClient#shouldBlur",
                 "android.service.personalcontext.embedded.InsightSurfaceClient"
-                        + "#getThemeResourceName",
-                "android.service.personalcontext.embedded.InsightSurfaceClient#getHints",
+                        + "#getThemeResourceId",
                 "android.service.personalcontext.embedded.InsightSurfaceClient#getReceivers",
             })
     @Test
@@ -116,17 +108,16 @@ public class InsightSurfaceClientTest {
         final int nestedScrollAxes = View.SCROLL_AXIS_HORIZONTAL | View.SCROLL_AXIS_VERTICAL;
         final boolean isNestedScrollAxisLocked = true;
         final boolean shouldBlur = true;
-        final String themeResourceName = "theme";
+        final int themeResourceId = 7;
         final InsightSurfaceClient client =
-                new InsightSurfaceClient.Builder(mContext, mExecutor, mClientCallbacks)
+                new InsightSurfaceClient.Builder(mContext)
                         .setMeasureSpecs(widthMeasureSpec, heightMeasureSpec)
                         .setBackgroundColor(backgroundColor)
                         .setNestedScrollAxes(nestedScrollAxes)
                         .setNestedScrollAxisLocked(isNestedScrollAxisLocked)
                         .setShouldBlur(shouldBlur)
-                        .setThemeResourceName(themeResourceName)
+                        .setThemeResourceId(themeResourceId)
                         .addReceiver(mInsightReceiver)
-                        .addHint(mHint)
                         .build();
 
         assertThat(client.getMeasureSpecWidth()).isEqualTo(widthMeasureSpec);
@@ -135,8 +126,7 @@ public class InsightSurfaceClientTest {
         assertThat(client.getNestedScrollAxes()).isEqualTo(nestedScrollAxes);
         assertThat(client.isNestedScrollAxisLocked()).isEqualTo(isNestedScrollAxisLocked);
         assertThat(client.shouldBlur()).isEqualTo(shouldBlur);
-        assertThat(client.getThemeResourceName()).isEqualTo(themeResourceName);
-        assertThat(client.getHints()).contains(mHint);
+        assertThat(client.getThemeResourceId()).isEqualTo(themeResourceId);
         assertThat(client.getReceivers()).contains(mInsightReceiver);
     }
 }

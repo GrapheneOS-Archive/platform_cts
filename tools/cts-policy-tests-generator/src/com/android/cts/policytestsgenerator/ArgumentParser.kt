@@ -20,6 +20,8 @@ public data class ParsedArguments(
     val override: Boolean,
     val help: Boolean,
     val stdout: Boolean,
+    val all: Boolean,
+    val format: Boolean,
     val policies: List<String>,
 )
 
@@ -28,6 +30,8 @@ object ArgumentParser {
         var override = false
         var help = false
         var stdout = false
+        var all = false
+        var format = true
         val policies = mutableListOf<String>()
         val remainingArguments = ArrayDeque(commandlineArguments.toList())
 
@@ -47,6 +51,14 @@ object ArgumentParser {
                 "--stdout" -> {
                     stdout = true
                 }
+                "-a",
+                "--all" -> {
+                    all = true
+                }
+                "--no-format",
+                "-F" -> {
+                    format = false
+                }
                 else -> {
                     if (arg.startsWith("-")) {
                         throw IllegalArgumentException("Unknown argument $arg")
@@ -61,6 +73,8 @@ object ArgumentParser {
             help = help,
             stdout = stdout,
             policies = policies,
+            all = all,
+            format = format,
         )
     }
 
@@ -69,14 +83,15 @@ object ArgumentParser {
                   Usage: $SCRIPT_NAME [--override] POLICY_NAME
 
                   Generates the CTS tests for the given policy.
-                  The tests will be written to
-                  cts/tests/devicepolicy/src/android/devicepolicy/cts/{PolicyName}Test.kt .
+                  The tests will be written to cts/tests/devicepolicy/src/android/devicepolicy/cts/generated/{PolicyName}GeneratedTest.kt .
 
                   Arguments:
                     -o/--override: Allows overriding a pre-existing output file.
                     -s/--stdout: Prints to stdout instead.
+                    -a/--all: Generate CTS tests for all policies.
+                    -F/--no-format: Do not format generated output file.
                     -h/--help: Print this help.
                """
-                   .trimIndent()
+            .trimIndent()
     }
 }

@@ -139,6 +139,8 @@
     <!-- Needed for self-movable tasks tests -->
     <uses-permission android:name="android.permission.REPOSITION_SELF_WINDOWS"/>
 
+    <uses-permission android:name="android.permission.USE_PINNED_WINDOWING_LAYER" />
+
     <application android:debuggable="true"
                  android:networkSecurityConfig="@xml/network_security_config"
                  android:label="@string/app_name"
@@ -2925,7 +2927,7 @@
                                android.media.MediaRecorder#stop" />
         </activity>
 
-        <activity android:name=".camera.its.ItsTestActivity"
+        <activity android:name=".camera.its.ItsDefaultTestActivity"
                   android:label="@string/camera_its_test"
                   android:launchMode="singleTop"
                   android:configChanges="keyboardHidden|screenSize|screenLayout"
@@ -2942,6 +2944,29 @@
                        android:value="android.hardware.type.automotive"/>
             <meta-data android:name="display_mode"
                        android:value="multi_display_mode" />
+            <meta-data android:name="NonApiTest"
+                       android:value="This is a renaming of an existing test" />
+        </activity>
+
+        <activity android:name=".camera.its.FeatureCombinationTestActivity"
+            android:label="@string/camera_its_feature_combination_test"
+            android:launchMode="singleTop"
+            android:configChanges="keyboardHidden|screenSize|screenLayout"
+            android:exported="true"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_camera" />
+            <meta-data android:name="test_required_configs" android:value="config_no_emulator"/>
+            <meta-data android:name="test_required_features" android:value="android.hardware.camera.any" />
+            <meta-data android:name="test_excluded_features"
+                android:value="android.hardware.type.automotive"/>
+            <meta-data android:name="display_mode"
+                android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest"
+              android:value="android.hardware.camera2.CameraDevice.CameraDeviceSetup#isSessionConfigurationSupported" />
         </activity>
 
         <activity android:name=".camera.webcam.WebcamTestActivity"
@@ -4162,6 +4187,8 @@
             <meta-data android:name="test_category" android:value="@string/test_category_features" />
             <meta-data android:name="ApiTest"
                        android:value="com.android.content.Intent#ACTION_OPEN_EYE_DROPPER" />
+            <meta-data android:name="test_excluded_features"
+                       android:value="android.hardware.type.watch:android.software.leanback:android.hardware.type.automotive" />
         </activity>
 
 <!-- TODO: enable when not requiring to tap the screen and timeouts are tuned -->
@@ -5246,6 +5273,18 @@
                 android.media.audiofx.AcousticEchoCanceler#getEnabled" />
         </activity>
 
+        <activity android:name=".audio.AudioPlaybackParametersActivity"
+            android:exported="true"
+            android:label="@string/audio_playback_params_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_audio" />
+            <meta-data android:name="test_required_features" android:value="android.hardware.microphone:android.hardware.audio.output" />
+            <meta-data android:name="CddTest" android:value="5.5.5/C-1-1" />
+        </activity>
+
         <activity android:name=".audio.AudioDisconnectActivity"
             android:exported="true"
             android:label="@string/audio_disconnect_test">
@@ -5459,6 +5498,24 @@
                     android.media.AudioTrack#stop" />
         </activity>
 
+        <activity android:name=".audio.AudioDataPathsUSBMultichannelActivity"
+            android:exported="true"
+            android:label="@string/audio_datapaths_USB_multichannel_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_audio" />
+            <meta-data android:name="test_required_features" android:value="android.hardware.microphone:android.hardware.audio.output:android.software.webview" />
+            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest"
+                android:value="android.media.AudioRecord#startRecording|
+                    android.media.AudioRecord#stopRecording|
+                    android.media.AudioTrack#play|
+                    android.media.AudioTrack#stop" />
+            <meta-data android:name="CddTest" android:value="5.6/H-1-10" />
+        </activity>
+
         <activity android:name=".audio.AudioLoopbackLatencyActivity"
             android:exported="true"
             android:label="@string/audio_loopback_latency_test">
@@ -5472,6 +5529,18 @@
                 android:value="android.hardware.type.watch:android.hardware.type.television:android.hardware.type.automotive" />
             <meta-data android:name="display_mode" android:value="multi_display_mode" />
             <meta-data android:name="CddTest" android:value="5.10/C-1-2,C-1-5|5.6/H-1-3" />
+        </activity>
+
+        <activity android:name=".audio.AudioMmapOffloadTestActivity"
+            android:exported="true"
+            android:label="@string/audio_mmap_offload_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_audio" />
+            <meta-data android:name="test_required_features" android:value="android.hardware.audio.output" />
+            <meta-data android:name="CddTest" android:value="5.5.4/C-1-1,C-1-2" />
         </activity>
 
         <activity android:name=".audio.AudioMultichannelMixdownActivity"
@@ -6851,6 +6920,7 @@
             </intent-filter>
 
             <meta-data android:name="test_category" android:value="SysUI" />
+            <meta-data android:name="test_required_features" android:value="android.software.freeform_window_management" />
             <meta-data android:name="display_mode"
                        android:value="multi_display_mode" />
             <meta-data android:name="CddTest" android:value="3.8.14/C-1-5" />
@@ -6858,6 +6928,29 @@
 
         <activity
             android:name=".sysui.SampleActivity"
+            android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen">
+
+            <meta-data android:name="NonApiTest" android:value="Helper class" />
+        </activity>
+
+        <activity android:name=".sysui.PinnedLayerTestActivity"
+            android:label="@string/pinned_layer_test_title"
+            android:exported="true"
+            android:configChanges="keyboardHidden|orientation|screenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="ApiTest"
+                android:value="android.app.ActivityManager.AppTask#requestWindowingLayer" />
+            <meta-data android:name="test_category" android:value="SysUI" />
+            <meta-data android:name="test_required_features" android:value="android.software.freeform_window_management" />
+            <meta-data android:name="display_mode"
+                android:value="multi_display_mode" />
+        </activity>
+
+        <activity
+            android:name=".sysui.PinnedSampleActivity"
             android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen">
 
             <meta-data android:name="NonApiTest" android:value="Helper class" />

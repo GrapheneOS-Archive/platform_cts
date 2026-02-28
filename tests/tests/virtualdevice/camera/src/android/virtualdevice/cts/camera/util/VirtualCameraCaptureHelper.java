@@ -382,9 +382,12 @@ public class VirtualCameraCaptureHelper {
         }
     }
 
-    /**
-     * Returns the {@link CameraDevice} corresponding to the virtual camera.
-     */
+    /** Returns the mock for {@link CameraDevice.StateCallback}. */
+    public CameraDevice.StateCallback getCameraStateCallback() {
+        return mCameraStateCallback;
+    }
+
+    /** Returns the {@link CameraDevice} corresponding to the virtual camera. */
     public CameraDevice getOrOpenCameraDevice() {
         try {
             if (mCameraDevice != null) {
@@ -410,6 +413,7 @@ public class VirtualCameraCaptureHelper {
         return mVirtualCameraCallback.mConfiguredStreams.values().iterator().next();
     }
 
+    /** Create a new capture session with the provided ImageReader as output targets. */
     public CameraCaptureSession createCaptureSession(Collection<ImageReader> readers)
             throws CameraAccessException {
         CameraDevice cameraDevice = getOrOpenCameraDevice();
@@ -807,7 +811,7 @@ public class VirtualCameraCaptureHelper {
         @Override
         public void onStreamClosed(int streamId) {
             Log.d(TAG, "onStreamClosed() called with: streamId = [" + streamId + "]");
-            mConfiguredStreams.remove(streamId);
+            Surface surface = mConfiguredStreams.remove(streamId);
             mCallbackDelegate.onStreamClosed(streamId);
         }
 
@@ -896,6 +900,7 @@ public class VirtualCameraCaptureHelper {
 
         /** Returns the number of stream configured */
         public int getConfiguredStreamCount() {
+            Log.w(TAG, "mConfiguredStream=" + mConfiguredStreams.size());
             return mConfiguredStreams.size();
         }
 

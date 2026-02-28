@@ -16,6 +16,7 @@
 package com.android.bedstead.enterprise
 
 import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestriction
+import com.android.bedstead.enterprise.annotations.EnsureBackupNotActive
 import com.android.bedstead.enterprise.annotations.EnsureHasDelegate
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceAdmin
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceController
@@ -29,6 +30,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoTestDeviceAdmin
 import com.android.bedstead.enterprise.annotations.EnsureHasNoUserController
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
+import com.android.bedstead.enterprise.annotations.EnsureHasSystemSupervisionRoleHolder
 import com.android.bedstead.enterprise.annotations.EnsureHasUserController
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
@@ -62,6 +64,8 @@ class EnterpriseAnnotationExecutor(locator: BedsteadServiceLocator) : Annotation
             is EnsureHasDelegate -> enterpriseComponent.ensureHasDelegate(this)
             is EnsureHasDevicePolicyManagerRoleHolder ->
                 enterpriseComponent.ensureHasDevicePolicyManagerRoleHolder(onUser, isPrimary)
+            is EnsureHasSystemSupervisionRoleHolder ->
+                enterpriseComponent.ensureHasSystemSupervisionRoleHolder(onUser, isPrimary)
 
             is EnsureHasDeviceOwner ->
                 deviceOwnerComponent.ensureHasDeviceOwner(
@@ -107,6 +111,7 @@ class EnterpriseAnnotationExecutor(locator: BedsteadServiceLocator) : Annotation
             is EnsureHasNoUserController -> profileOwnersComponent.ensureHasNoUserController(this)
             is EnsureHasDeviceController -> enterpriseComponent.ensureHasDeviceController(this)
             is EnsureHasNoDeviceController -> enterpriseComponent.ensureHasNoDeviceController()
+            is EnsureBackupNotActive -> enterpriseComponent.ensureBackupNotActive(onUser)
         }
     }
 }

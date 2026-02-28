@@ -51,8 +51,8 @@ import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.users.UserReference
 import com.android.compatibility.common.util.DeviceConfigStateChangerRule
-import com.android.compatibility.common.util.SystemUtil
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -86,7 +86,10 @@ class AppFunctionInteractionHistoryTest {
         TestAppFunctionServiceLifecycleReceiver.reset()
         if (Flags.enableAppFunctionPermissionV2()) {
             AppFunctionUtils.enableAllowlist()
-            setInteractionAllowlist(CtsApp.PACKAGE_NAME, listOf(LegacySchemaHelperApp.PACKAGE_NAME))
+            setInteractionAllowlist(
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+            )
         }
     }
 
@@ -238,6 +241,65 @@ class AppFunctionInteractionHistoryTest {
             }
         }
 
+    @Test
+    fun uninstallTargetPackage_shouldDeleteInteractionHistory() = doBlocking {
+        runWithShellPermission(READ_APP_INTERACTION_PERMISSION) {
+            installApkAsUser(TestApis.users().instrumented(), LegacySchemaHelperApp.APK_PATH)
+            val testStartTime = System.currentTimeMillis()
+            assertMetadataIndexed(context)
+            executeAll(
+                context,
+                listOf(
+                    ExecuteAppFunctionRequest.Builder(LegacySchemaHelperApp.PACKAGE_NAME, "noOp")
+                        .setAttribution(
+                            AppInteractionAttribution.Builder(
+                                    AppInteractionAttribution.INTERACTION_TYPE_USER_QUERY
+                                )
+                                .build()
+                        )
+                        .build()
+                ),
+            )
+            assertInteractionHistoryContainsExactly(
+                after = testStartTime,
+                currentContext = context,
+                targetContext = context,
+                expected =
+                    arrayOf(
+                        InteractionHistory(
+                            agentPackageName = CtsApp.PACKAGE_NAME,
+                            targetPackageName = LegacySchemaHelperApp.PACKAGE_NAME,
+                            interactionType = AppInteractionAttribution.INTERACTION_TYPE_USER_QUERY,
+                            customInteractionType = null,
+                            interactionUri = null,
+                            accessTime = 0,
+                        )
+                    ),
+            )
+
+            TestApis.packages()
+                .find(LegacySchemaHelperApp.PACKAGE_NAME)
+                .uninstall(TestApis.users().instrumented())
+
+            try {
+                retryAssert {
+                    val accessHistories =
+                        context.contentResolver.queryAllInteractionHistoryAfter(
+                            context.getAppInteractionHistoryUri(),
+                            timestamp = testStartTime,
+                        )
+                    val helperHistories =
+                        accessHistories?.filter { it.targetPackageName == CtsApp.PACKAGE_NAME }
+                    assertThat(helperHistories).isEmpty()
+                }
+            }
+            // Reinstall the package to avoid breaking the next test.
+            finally {
+                installApkAsUser(TestApis.users().instrumented(), LegacySchemaHelperApp.APK_PATH)
+            }
+        }
+    }
+
     private fun ContentResolver.queryAllInteractionHistoryAfter(
         uri: Uri,
         timestamp: Long,
@@ -373,9 +435,11 @@ class AppFunctionInteractionHistoryTest {
     }
 
     private fun installExistingPackageAsUser(packageName: String, user: UserReference) {
-        val userId = user.id()
-        assertThat(SystemUtil.runShellCommand("pm install-existing --user $userId $packageName"))
-            .isEqualTo("Package $packageName installed for user: $userId\n")
+        TestApis.packages().find(packageName).installExisting(user)
+    }
+
+    private fun installApkAsUser(user: UserReference, apkPath: String) {
+        TestApis.packages().install(user, File(apkPath))
     }
 
     private suspend fun assertInteractionHistoryContainsExactly(

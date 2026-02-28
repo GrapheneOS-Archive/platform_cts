@@ -15,11 +15,13 @@
 """
 
 import collections
+import enum
 import fnmatch
 import glob
 import json
 import logging
 import math
+import operator
 import os
 import re
 import socket
@@ -82,13 +84,11 @@ TABLET_ALLOWLIST = (
     'gta9p',  # Samsung Galaxy Tab A9+ 5G
     'gts10fewifi',  # Samsung Galaxy Tab S10 FE
     'gts10fe',  # Samsung Galaxy Tab S10 FE 5G
-    'gts10p',   # Samsung Galaxy Tab S10+
     'dpd2221',  # Vivo Pad2
     'nabu',  # Xiaomi Pad 5
     'nabu_tw',  # Xiaomi Pad 5
     'xun',  # Xiaomi Redmi Pad SE
     'yunluo',  # Xiaomi Redmi Pad
-    'tb520fu',  # Lenovo Yoga Tab plus
 )
 TABLET_DEFAULT_BRIGHTNESS = 192  # 8-bit tablet 75% brightness
 TABLET_LEGACY_BRIGHTNESS = 96
@@ -112,6 +112,8 @@ JPG_SCENES = ('scene_wide_gamut',)
 NOT_YET_MANDATED_MESSAGE = 'Not yet mandated test'
 MARGINAL_PASSING_MESSAGE = '***Marginally passing test***'
 MARGINAL_PASS_FACTOR = 0.90
+MARGINAL_PASS_FACTOR_FLASH = 1.1  # Flash tests passes when above threshold
+MARGINAL_PASS_THRESHOLD = 0.1  # 10% marginal pass threshold
 RESULT_OK_STATUS = '-1'
 
 _FLASH_MODE_OFF = 0
@@ -149,6 +151,12 @@ _DST_SCENE_DIR = '/sdcard/Download/'
 _BIT_HLG10 = 0x01  # bit 1 for feature mask
 _BIT_STABILIZATION = 0x02  # bit 2 for feature mask
 _CAMERA_RESTART_DELAY_SEC = 10
+
+
+class TestPassingStatus(enum.Enum):
+  PASS = 'PASS'
+  MARGINAL = 'MARGINAL'
+  FAIL = 'FAIL'
 
 
 def validate_tablet(tablet_name, brightness, device_id):
@@ -1544,6 +1552,7 @@ class ItsSession(object):
         'raw': [],
         'raw10': [],
         'raw12': [],
+        'raw14': [],
         'rawStats': [],
         'dng': [],
         'jpeg': [],
@@ -1688,7 +1697,12 @@ class ItsSession(object):
         out_surface,
         reuse_session=True
     )
-    return image_processing_utils.convert_capture_to_rgb_image(cap)
+    img = image_processing_utils.convert_capture_to_rgb_image(cap)
+    sensor_orientation = self.props['android.sensor.orientation']
+    logging.debug('Sensor orientation: %d', sensor_orientation)
+    if sensor_orientation != 0:
+      return numpy.rot90(img, k=-sensor_orientation // 90)
+    return img
 
   def do_jca_capture(
       self, dut, log_path, flash_mode_desc, lens_facing, zoom_ratio=1.0,
@@ -1951,7 +1965,7 @@ class ItsSession(object):
       * width: the width of the captured image.
       * height: the height of the captured image.
       * format: image the format, in [
-                        "yuv","jpeg","raw","raw10","raw12","rawStats","dng"].
+                        "yuv","jpeg","raw","raw10","raw12","raw14","rawStats","dng"].
       * metadata: the capture result object (Python dictionary).
     """
     cmd = {}
@@ -1987,7 +2001,7 @@ class ItsSession(object):
 
     The out_surfaces field can specify the width(s), height(s), and
     format(s) of the captured image. The formats may be "yuv", "jpeg",
-    "dng", "raw", "raw10", "raw12", "rawStats" or "y8". The default is a
+    "dng", "raw", "raw10", "raw12", "raw14", "rawStats" or "y8". The default is a
     YUV420 frame ("yuv") corresponding to a full sensor frame.
 
     1. Optionally the out_surfaces field can specify physical camera id(s) if
@@ -2119,7 +2133,7 @@ class ItsSession(object):
       * width: the width of the captured image.
       * height: the height of the captured image.
       * format: image the format, in [
-                        "yuv","jpeg","raw","raw10","raw12","rawStats","dng"].
+                        "yuv","jpeg","raw","raw10","raw12","raw14","rawStats","dng"].
       * metadata: the capture result object (Python dictionary).
     """
     cmd = {}
@@ -2192,6 +2206,7 @@ class ItsSession(object):
             'raw': [],
             'raw10': [],
             'raw12': [],
+            'raw14': [],
             'rawStats': [],
             'dng': [],
             'jpeg': [],
@@ -2262,6 +2277,7 @@ class ItsSession(object):
     raw_formats += 1 if 'raw' in formats else 0
     raw_formats += 1 if 'raw10' in formats else 0
     raw_formats += 1 if 'raw12' in formats else 0
+    raw_formats += 1 if 'raw14' in formats else 0
     raw_formats += 1 if 'rawStats' in formats else 0
     raw_formats += 1 if 'rawQuadBayer' in formats else 0
     raw_formats += 1 if 'rawQuadBayerStats' in formats else 0
@@ -3507,6 +3523,7 @@ def define_raw_stats_fmt_exposure(props, img_stats_grid):
           'gridWidth': aa_width // img_stats_grid,
           'gridHeight': aa_height // img_stats_grid}
 
+
 def verify_tablet_display_wide_gamut(tablet):
   """Verify if the tablet supports display wide gamut image and in the right color mode."""
   # The command to get the SurfaceFlinger dump
@@ -3514,24 +3531,92 @@ def verify_tablet_display_wide_gamut(tablet):
   output = tablet.adb.shell(command)
 
   if output is None:
-      raise error_util.CameraItsError('Failed to fetch color mode info from device')
+    raise error_util.CameraItsError('Failed to fetch color mode info from device')
   lines = output.decode('utf-8').strip().split('\n')
   # The output is lines of color mode related message, we go through each line to verify
   # wide color support and current color mode
   for line in lines:
-      # Search for wide color support
-      wide_color_support_match = re.search(r'Device supports wide color:\s*(.+)', line.strip())
-      if wide_color_support_match:
-          wide_color_support = wide_color_support_match.group(1).strip()
-          if wide_color_support != '1':
-              raise error_util.CameraItsError('Device does not support wide gamut')
+    # Search for wide color support
+    wide_color_support_match = re.search(r'Device supports wide color:\s*(.+)', line.strip())
+    if wide_color_support_match:
+      wide_color_support = wide_color_support_match.group(1).strip()
+      if wide_color_support != '1':
+        raise error_util.CameraItsError('Device does not support wide gamut')
 
-      # Search for current color mode
-      current_color_mode_match = re.search(r'Current color mode:\s*(.+)', line.strip())
-      if current_color_mode_match:
-          current_color_mode = current_color_mode_match.group(1).strip().lower()
-          if 'p3' not in current_color_mode:
-              raise error_util.CameraItsError('Device current color mode is not in wide gamut')
-          else:
-              return
+    # Search for current color mode
+    current_color_mode_match = re.search(r'Current color mode:\s*(.+)', line.strip())
+    if current_color_mode_match:
+      current_color_mode = current_color_mode_match.group(1).strip().lower()
+      if 'p3' not in current_color_mode:
+        raise error_util.CameraItsError('Device current color mode is not in wide gamut')
+      else:
+        return
   raise error_util.CameraItsError('Device does not have color mode info')
+
+
+def check_threshold_with_marginal_pass(
+    value, threshold, operation, marginal_factor, message_context):
+  """Checks value against threshold with a marginal pass logic.
+
+  Args:
+    value: The mean value to be checked.
+    threshold: The optimal value to check against.
+    operation: The operator to be used for the check.
+    marginal_factor: The marginal factor to be used for the check.
+    message_context: The context of the message to be logged.
+  Returns:
+    A tuple of (TestPassingStatus, message)
+  Raises:
+    AssertionError: If the value is not within the threshold.
+  """
+
+  # FAIL case
+  if not operation(value, threshold):
+    msg = (
+        f'{message_context} FAILED: {value:.2f}. Value is outside {threshold}')
+    return TestPassingStatus.FAIL, msg
+
+  # Determine marginal_threshold for greater than and less than cases
+  if operation in (operator.gt, operator.ge):
+    marginal_threshold = threshold * (1 + marginal_factor)
+  else:
+    marginal_threshold = threshold * (1 - marginal_factor)
+  # PASS* case
+  if not operation(value, marginal_threshold):
+    msg = (f'{message_context} is MARGINAL: {value:.2f} '
+           f'(Limit: {threshold}, Marginal Limit: {marginal_threshold:.2f})')
+    return TestPassingStatus.MARGINAL, msg
+
+  # PASS Case
+  else:
+    return TestPassingStatus.PASS, None
+
+
+def check_close_threshold_with_marginal_pass(
+    value, threshold, abs_tol, marginal_factor, context):
+  """Checks if value is within abs_tol of threshold with a marginal pass logic.
+
+  Args:
+    value: The value to be checked.
+    threshold: The threshold value for the check.
+    abs_tol: The absolute tolerance for the check.
+    marginal_factor: The marginal factor for the check.
+    context: The context of the check.
+
+  Returns:
+    A tuple of (TestPassingStatus, message)
+  """
+
+  diff = abs(value - threshold)
+  # FAIL case
+  if diff > abs_tol:
+    return (TestPassingStatus.FAIL,
+            f'{context} FAILED: {value:.3f} (Expected {threshold} ± {abs_tol})')
+  # MARGINAL case
+  marginal_threshold = abs_tol * (1 - marginal_factor)
+  if diff >= marginal_threshold:
+    return (TestPassingStatus.MARGINAL,
+            f'{context} is marginal: {value:.3f} '
+            f'(Limit: {abs_tol}, Diff: {diff:.4f})')
+  # PASS case
+  return TestPassingStatus.PASS, None

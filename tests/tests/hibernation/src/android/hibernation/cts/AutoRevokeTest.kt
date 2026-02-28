@@ -645,7 +645,7 @@ class AutoRevokeTest {
 
     private fun clickUninstallOk() {
         val uninstallSelector = if (hasFeatureWatch()) {
-                By.res(Pattern.compile(".*(button1|positive_button)"))
+                By.desc(Pattern.compile("Confirm", Pattern.CASE_INSENSITIVE))
             } else {
                 // Text may be different depending on package uninstall UI and device config
                 // "Uninstall" text is flagged by new use_pia_v2 flag in package manager
@@ -692,10 +692,13 @@ class AutoRevokeTest {
     }
 
     private fun goToPermissions(packageName: String = supportedAppPackageName) {
-        context.startActivity(Intent(ACTION_AUTO_REVOKE_PERMISSIONS)
+        val intent = Intent(ACTION_AUTO_REVOKE_PERMISSIONS)
                 .setData(Uri.fromParts("package", packageName, null))
                 .addFlags(FLAG_ACTIVITY_NEW_TASK)
-                .addFlags(FLAG_ACTIVITY_CLEAR_TASK))
+                .addFlags(FLAG_ACTIVITY_CLEAR_TASK)
+        val options = android.app.ActivityOptions.makeBasic()
+        options.setLaunchWindowingMode(1) // Fullscreen
+        context.startActivity(intent, options.toBundle())
 
         waitForIdle()
         scrollToLabel("Permissions")

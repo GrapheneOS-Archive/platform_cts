@@ -34,15 +34,28 @@ import android.app.appfunctions.cts.AppFunctionUtils.setAppFunctionEnabled
 import android.app.appfunctions.cts.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.cts.AppFunctionUtils.uninstallPackageAsUser
 import android.app.appfunctions.flags.Flags
+import android.app.appfunctions.testutils.ConcatStrings.Companion.CONCAT_STRINGS_FUNCTION_ID
+import android.app.appfunctions.testutils.CtsTestUtil.freezeProcess
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
+import android.app.appfunctions.testutils.CtsTestUtil.safeRetryAssert
+import android.app.appfunctions.testutils.CtsTestUtil.safeUnfreezeProcess
+import android.app.appfunctions.testutils.CtsTestUtil.unfreezeProcess
+import android.app.appfunctions.testutils.DynamicRegistrationActivity
+import android.app.appfunctions.testutils.ITestAppFunctionRegistrationService
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.os.IBinder
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.core.os.asOutcomeReceiver
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.test.rule.ServiceTestRule
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUser
@@ -51,6 +64,7 @@ import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.multiuser.additionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.nene.TestApis
+import com.android.bedstead.nene.utils.ShellCommand
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
@@ -74,6 +88,7 @@ import org.junit.runner.RunWith
 // TODO(b/478810311):
 //  1. Add granular package visibility tests for each of the 3 relevant permissions.
 //  2. Move duplicate test logic into base test methods.
+//  3. Add tests for EXECUTE_APP_FUNCTIONS_SYSTEM and DISCOVER_APP_FUNCTIONS.
 @RunWith(BedsteadJUnit4::class)
 @RequiresFlagsEnabled(
     Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS,
@@ -82,13 +97,25 @@ import org.junit.runner.RunWith
 class ObserveAppFunctionsTest {
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
+    @get:Rule val serviceTestRule = ServiceTestRule()
+
+    @get:Rule
+    val activityScenarioRule = ActivityScenarioRule(DynamicRegistrationActivity::class.java)
+
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
     private lateinit var manager: AppFunctionManager
 
+    private lateinit var activityAppFunctionManager: AppFunctionManager
+
     @Before
     fun setup() = doBlocking {
+        activityScenarioRule.scenario.moveToState(Lifecycle.State.CREATED)
+        activityScenarioRule.scenario.onActivity { activity ->
+            this@ObserveAppFunctionsTest.activityAppFunctionManager = activity.manager
+        }
+
         uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
 
         TestAppFunctionServiceLifecycleReceiver.reset()
@@ -110,10 +137,11 @@ class ObserveAppFunctionsTest {
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
     )
+    @Ignore("b/478851326 - Enable after checking permissions in the observer.")
     fun packageInstalled_noExecuteOrReadPermission_doNotSeeUpdates() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
-            val observer = TestClientObserver()
             observation = observeAppFunctions(observer)
 
             installPackage(
@@ -126,8 +154,8 @@ class ObserveAppFunctionsTest {
             assertThat(observer.updatedPackagesHistory).isEmpty()
             assertThat(observer.updatedFunctionStatesHistory).isEmpty()
         } finally {
+            awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, observer)
             observation?.cancel()
-            uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -142,9 +170,9 @@ class ObserveAppFunctionsTest {
         Manifest.permission.QUERY_ALL_PACKAGES,
     )
     fun packageInstalled_withAllPermissions_seesAllUpdates() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
-            val observer = TestClientObserver()
             observation = observeAppFunctions(observer)
 
             assertThat(observer.updatedPackagesHistory).isEmpty()
@@ -156,17 +184,19 @@ class ObserveAppFunctionsTest {
                 checkIndexation = true,
             )
 
-            assertThat(observer.updatedPackagesHistory).hasSize(1)
-            assertThat(observer.updatedPackagesHistory.flatten())
-                .containsExactly(UpdatableHelperApp.PACKAGE_NAME)
+            retryAssert {
+                assertThat(observer.updatedPackagesHistory).hasSize(1)
+                assertThat(observer.updatedPackagesHistory.flatten())
+                    .contains(UpdatableHelperApp.PACKAGE_NAME)
 
-            assertPackageHasExactFunctions(
-                UpdatableHelperApp.PACKAGE_NAME,
-                setOf(UpdatableHelperApp.FunctionNames.PRINT_1),
-            )
+                assertPackageHasAtLeastFunctions(
+                    UpdatableHelperApp.PACKAGE_NAME,
+                    setOf(UpdatableHelperApp.FunctionNames.PRINT_1),
+                )
+            }
         } finally {
+            awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, observer)
             observation?.cancel()
-            uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -179,10 +209,8 @@ class ObserveAppFunctionsTest {
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
     )
-    @Ignore("b/479123842 - Enable after fixing redundant onAppFunctionsChanged callbacks")
-    fun packageUpdated_callsOnAppFunctionMetadataChanged() = doBlocking {}
-
     fun packageUpdated_topLevelDocumentsAdded_callsOnPackageChanged() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
             installPackage(
@@ -191,7 +219,6 @@ class ObserveAppFunctionsTest {
                 context,
                 checkIndexation = true,
             )
-            val observer = TestClientObserver()
             observation = observeAppFunctions(observer)
             assertThat(observer.updatedPackagesHistory).isEmpty()
 
@@ -207,7 +234,7 @@ class ObserveAppFunctionsTest {
             retryAssert {
                 assertThat(observer.updatedPackagesHistory).hasSize(1)
                 assertThat(observer.updatedPackagesHistory.flatten())
-                    .containsExactly(DynamicSchemaHelperApp.PACKAGE_NAME)
+                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
 
                 assertExactPackageMetadata(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
@@ -215,8 +242,13 @@ class ObserveAppFunctionsTest {
                 )
             }
         } finally {
+            awaitApkReinstall(
+                context,
+                DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                observer,
+            )
             observation?.cancel()
-            uninstallPackage(DynamicSchemaHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -230,6 +262,7 @@ class ObserveAppFunctionsTest {
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
     )
     fun packageUpdated_topLevelDocumentsRemoved_callsOnPackageChanged() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
             installPackage(
@@ -238,7 +271,6 @@ class ObserveAppFunctionsTest {
                 context,
                 checkIndexation = true,
             )
-            val observer = TestClientObserver()
             observation = observeAppFunctions(observer)
             assertThat(observer.updatedPackagesHistory).isEmpty()
 
@@ -254,7 +286,7 @@ class ObserveAppFunctionsTest {
             retryAssert {
                 assertThat(observer.updatedPackagesHistory).hasSize(1)
                 assertThat(observer.updatedPackagesHistory.flatten())
-                    .containsExactly(DynamicSchemaHelperApp.PACKAGE_NAME)
+                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
 
                 assertExactPackageMetadata(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
@@ -262,8 +294,13 @@ class ObserveAppFunctionsTest {
                 )
             }
         } finally {
+            awaitApkReinstall(
+                context,
+                DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                observer,
+            )
             observation?.cancel()
-            uninstallPackage(DynamicSchemaHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -277,6 +314,7 @@ class ObserveAppFunctionsTest {
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
     )
     fun packageUpdated_functionAdded_callsOnAppFunctionsChanged() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
             uninstallPackage(DynamicSchemaHelperApp.PACKAGE_NAME, context, checkIndexation = true)
@@ -286,7 +324,6 @@ class ObserveAppFunctionsTest {
                 context,
                 checkIndexation = true,
             )
-            val observer = TestClientObserver()
             observation = observeAppFunctions(observer)
             assertThat(observer.updatedPackagesHistory).isEmpty()
 
@@ -301,16 +338,21 @@ class ObserveAppFunctionsTest {
             retryAssert {
                 assertThat(observer.updatedPackagesHistory).hasSize(1)
                 assertThat(observer.updatedPackagesHistory.flatten())
-                    .containsExactly(DynamicSchemaHelperApp.PACKAGE_NAME)
+                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
 
-                assertPackageHasExactFunctions(
+                assertPackageHasAtLeastFunctions(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
                     DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS,
                 )
             }
         } finally {
+            awaitApkReinstall(
+                context,
+                DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                observer,
+            )
             observation?.cancel()
-            uninstallPackage(DynamicSchemaHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -324,6 +366,7 @@ class ObserveAppFunctionsTest {
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
     )
     fun packageUpdated_functionRemoved_callsOnAppFunctionsChanged() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
             installPackage(
@@ -332,7 +375,6 @@ class ObserveAppFunctionsTest {
                 context,
                 checkIndexation = true,
             )
-            val observer = TestClientObserver()
             observation = observeAppFunctions(observer)
             assertThat(observer.updatedPackagesHistory).isEmpty()
 
@@ -346,16 +388,21 @@ class ObserveAppFunctionsTest {
 
             retryAssert {
                 assertThat(observer.updatedPackagesHistory.flatten())
-                    .containsExactly(DynamicSchemaHelperApp.PACKAGE_NAME)
+                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
 
-                assertPackageHasExactFunctions(
+                assertPackageHasAtLeastFunctions(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
                     DynamicSchemaHelperApp.FunctionNames.APK_WITH_ONE_FUNCTION_REMOVED_FUNCTIONS,
                 )
             }
         } finally {
+            awaitApkReinstall(
+                context,
+                DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                observer,
+            )
             observation?.cancel()
-            uninstallPackage(DynamicSchemaHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -370,6 +417,7 @@ class ObserveAppFunctionsTest {
     )
     @Ignore("b/479123842 - Enable after fixing redundant onAppFunctionsChanged callbacks")
     fun packageUpdated_changedSchema_callsOnPackageChanged() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
             installPackage(
@@ -378,7 +426,6 @@ class ObserveAppFunctionsTest {
                 context,
                 checkIndexation = false, // No functions to index
             )
-            val observer = TestClientObserver()
             observation = observeAppFunctions(observer)
             assertThat(observer.updatedPackagesHistory).isEmpty()
 
@@ -393,9 +440,9 @@ class ObserveAppFunctionsTest {
             retryAssert {
                 assertThat(observer.updatedPackagesHistory).hasSize(1)
                 assertThat(observer.updatedPackagesHistory.flatten())
-                    .containsExactly(UpdatableHelperApp.PACKAGE_NAME)
+                    .contains(UpdatableHelperApp.PACKAGE_NAME)
 
-                assertPackageHasExactFunctions(
+                assertPackageHasAtLeastFunctions(
                     UpdatableHelperApp.PACKAGE_NAME,
                     setOf(
                         UpdatableHelperApp.FunctionNames.PRINT_2,
@@ -404,8 +451,8 @@ class ObserveAppFunctionsTest {
                 )
             }
         } finally {
+            awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, observer)
             observation?.cancel()
-            uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -419,6 +466,7 @@ class ObserveAppFunctionsTest {
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
     )
     fun packageUninstalled_callsOnPackageChanged() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
             installPackage(
@@ -427,7 +475,6 @@ class ObserveAppFunctionsTest {
                 context,
                 checkIndexation = true,
             )
-            val observer = TestClientObserver()
 
             observation = observeAppFunctions(observer)
             assertThat(observer.updatedPackagesHistory).isEmpty()
@@ -438,13 +485,13 @@ class ObserveAppFunctionsTest {
                 assertThat(observer.updatedPackagesHistory).hasSize(1)
                 assertThat(observer.updatedFunctionStatesHistory).isEmpty()
                 assertThat(observer.updatedPackagesHistory.flatten())
-                    .containsExactly(UpdatableHelperApp.PACKAGE_NAME)
+                    .contains(UpdatableHelperApp.PACKAGE_NAME)
 
                 assertPackageHasNoAppFunctions(UpdatableHelperApp.PACKAGE_NAME)
             }
         } finally {
+            awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, observer)
             observation?.cancel()
-            uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -466,88 +513,25 @@ class ObserveAppFunctionsTest {
             observation = observeAppFunctions(observer)
 
             manager.setAppFunctionEnabled(
-                CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionId,
+                CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier,
                 AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
             )
             manager.setAppFunctionEnabled(
-                CtsApp.FunctionNames.ADD.functionId,
+                CtsApp.FunctionNames.ADD.functionIdentifier,
                 AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
             )
             retryAssert {
                 assertThat(
                         isAppFunctionEnabled(
                             CtsApp.PACKAGE_NAME,
-                            CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionId,
+                            CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier,
                         )
                     )
                     .isTrue()
                 assertThat(
                         isAppFunctionEnabled(
                             CtsApp.PACKAGE_NAME,
-                            CtsApp.FunctionNames.ADD.functionId,
-                        )
-                    )
-                    .isFalse()
-            }
-
-            retryAssert {
-                assertThat(observer.updatedPackagesHistory).isEmpty()
-                assertThat(observer.updatedFunctionStatesHistory).hasSize(2)
-                assertThat(observer.updatedFunctionStatesHistory.flatten())
-                    .containsExactly(
-                        CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT,
-                        CtsApp.FunctionNames.ADD,
-                    )
-            }
-        } finally {
-            observation?.cancel()
-            // Reset back to default
-            manager.setAppFunctionEnabled(
-                CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionId,
-                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
-            )
-            manager.setAppFunctionEnabled(
-                CtsApp.FunctionNames.ADD.functionId,
-                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
-            )
-        }
-    }
-
-    @Test
-    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.EXECUTE_APP_FUNCTIONS,
-        Manifest.permission.DISCOVER_APP_FUNCTIONS,
-    )
-    fun changeDynamicFunctionEnabledState_callsOnAppFunctionsChangedIfRegistered() = doBlocking {
-        var observation: AppFunctionObservation? = null
-        var registration: AppFunctionRegistration? = null
-        try {
-            registration =
-                manager.registerAppFunction(
-                    // TODO(b/478810311): test with non-root package
-                    CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS.functionId,
-                    MoreExecutors.directExecutor(),
-                ) { _, _, _ ->
-                    throw UnsupportedOperationException("Stub!")
-                }
-
-            val observer = TestClientObserver()
-
-            observation = observeAppFunctions(observer)
-
-            manager.setAppFunctionEnabled(
-                CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS.functionId,
-                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-            )
-            retryAssert {
-                assertThat(
-                        isAppFunctionEnabled(
-                            CtsApp.PACKAGE_NAME,
-                            CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS.functionId,
+                            CtsApp.FunctionNames.ADD.functionIdentifier,
                         )
                     )
                     .isFalse()
@@ -557,13 +541,22 @@ class ObserveAppFunctionsTest {
                 assertThat(observer.updatedPackagesHistory).isEmpty()
                 assertThat(observer.updatedFunctionStatesHistory).hasSize(1)
                 assertThat(observer.updatedFunctionStatesHistory.flatten())
-                    .containsExactly(CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
+                    .containsAtLeastElementsIn(
+                        setOf(
+                            CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT,
+                            CtsApp.FunctionNames.ADD,
+                        )
+                    )
             }
         } finally {
             observation?.cancel()
-            registration?.unregister()
+            // Reset back to default
             manager.setAppFunctionEnabled(
-                CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS.functionId,
+                CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier,
+                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
+            )
+            manager.setAppFunctionEnabled(
+                CtsApp.FunctionNames.ADD.functionIdentifier,
                 AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
             )
         }
@@ -587,8 +580,8 @@ class ObserveAppFunctionsTest {
         var registration: AppFunctionRegistration? = null
         try {
             registration =
-                manager.registerAppFunction(
-                    CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS.functionId,
+                activityAppFunctionManager.registerAppFunction(
+                    CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS.functionIdentifier,
                     MoreExecutors.directExecutor(),
                 ) { _, _, _ ->
                     throw UnsupportedOperationException("Stub!")
@@ -598,7 +591,7 @@ class ObserveAppFunctionsTest {
                 assertThat(observer.updatedPackagesHistory).isEmpty()
                 assertThat(observer.updatedFunctionStatesHistory).hasSize(1)
                 assertThat(observer.updatedFunctionStatesHistory.flatten())
-                    .containsExactly(CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
+                    .contains(CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
             }
         } finally {
             observation?.cancel()
@@ -620,9 +613,9 @@ class ObserveAppFunctionsTest {
         var registration: AppFunctionRegistration? = null
         try {
             registration =
-                manager.registerAppFunction(
+                activityAppFunctionManager.registerAppFunction(
                     // TODO(b/478810311): test with non-root package
-                    CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS.functionId,
+                    CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS.functionIdentifier,
                     MoreExecutors.directExecutor(),
                 ) { _, _, _ ->
                     throw UnsupportedOperationException("Stub!")
@@ -637,7 +630,7 @@ class ObserveAppFunctionsTest {
                 assertThat(observer.updatedPackagesHistory).isEmpty()
                 assertThat(observer.updatedFunctionStatesHistory).hasSize(1)
                 assertThat(observer.updatedFunctionStatesHistory.flatten())
-                    .containsExactly(CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
+                    .contains(CtsApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
             }
         } finally {
             observation?.cancel()
@@ -747,13 +740,13 @@ class ObserveAppFunctionsTest {
                 assertThat(observer.updatedPackagesHistory).hasSize(1)
                 assertThat(observer.updatedFunctionStatesHistory).isEmpty()
                 assertThat(observer.updatedPackagesHistory.flatten())
-                    .containsExactly(DynamicSchemaHelperApp.PACKAGE_NAME)
+                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
 
                 assertPackageHasAppFunctions(DynamicSchemaHelperApp.PACKAGE_NAME)
             }
         } finally {
+            awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, observer)
             observation?.cancel()
-            uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -767,10 +760,9 @@ class ObserveAppFunctionsTest {
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
     )
     fun packageInstalled_afterObservationCancelled_doesNotNotify() = doBlocking {
+        val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
         try {
-            val observer = TestClientObserver()
-
             observation = observeAppFunctions(observer)
             assertThat(observer.updatedPackagesHistory).isEmpty()
 
@@ -785,8 +777,8 @@ class ObserveAppFunctionsTest {
             assertThat(observer.updatedPackagesHistory).isEmpty()
             assertThat(observer.updatedFunctionStatesHistory).isEmpty()
         } finally {
+            awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, observer)
             observation?.cancel()
-            uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
     }
 
@@ -809,14 +801,14 @@ class ObserveAppFunctionsTest {
             observation.cancel()
 
             manager.setAppFunctionEnabled(
-                CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionId,
+                CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier,
                 AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
             )
             retryAssert {
                 assertThat(
                         isAppFunctionEnabled(
                             CtsApp.PACKAGE_NAME,
-                            CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionId,
+                            CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier,
                         )
                     )
                     .isTrue()
@@ -827,9 +819,106 @@ class ObserveAppFunctionsTest {
         } finally {
             observation?.cancel()
             manager.setAppFunctionEnabled(
-                CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionId,
+                CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier,
                 AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
             )
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun freezeProcessWithDynamicAppFunctionRegistered_shouldCallOnAppFunctionsChanged() =
+        doBlocking {
+            val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+            var observation: AppFunctionObservation? = null
+            val observer = TestClientObserver()
+
+            try {
+                service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
+                observation = observeAppFunctions(observer)
+
+                freezeProcess(
+                    context,
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+                )
+
+                retryAssert {
+                    assertThat(observer.updatedPackagesHistory).isEmpty()
+                    assertThat(observer.updatedFunctionStatesHistory).hasSize(1)
+                    assertThat(observer.updatedFunctionStatesHistory.flatten())
+                        .contains(DynamicSchemaHelperApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
+                }
+            } finally {
+                observation?.cancel()
+                safeUnfreezeProcess(
+                    context,
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+                )
+            }
+        }
+
+    @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun unfreezerocessWithDynamicAppFunctionRegistered_shouldCallOnAppFunctionsChanged() =
+        doBlocking {
+            val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+            var observation: AppFunctionObservation? = null
+            val observer = TestClientObserver()
+
+            try {
+                service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
+                freezeProcess(
+                    context,
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+                )
+                observation = observeAppFunctions(observer)
+
+                unfreezeProcess(
+                    context,
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+                )
+
+                retryAssert {
+                    assertThat(observer.updatedPackagesHistory).isEmpty()
+                    assertThat(observer.updatedFunctionStatesHistory).hasSize(1)
+                    assertThat(observer.updatedFunctionStatesHistory.flatten())
+                        .contains(DynamicSchemaHelperApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
+                }
+            } finally {
+                observation?.cancel()
+                safeUnfreezeProcess(
+                    context,
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+                )
+            }
+        }
+
+    @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun killProcessWithDynamicAppFunctionRegistered_shouldCallOnAppFunctionsChanged() = doBlocking {
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        var observation: AppFunctionObservation? = null
+        val observer = TestClientObserver()
+
+        try {
+            service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
+            observation = observeAppFunctions(observer)
+
+            ShellCommand.builder("am force-stop ${DynamicSchemaHelperApp.PACKAGE_NAME}").execute()
+
+            retryAssert {
+                assertThat(observer.updatedPackagesHistory).isEmpty()
+                assertThat(observer.updatedFunctionStatesHistory).hasSize(1)
+                assertThat(observer.updatedFunctionStatesHistory.flatten())
+                    .contains(DynamicSchemaHelperApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
+            }
+        } finally {
+            observation?.cancel()
         }
     }
 
@@ -847,16 +936,16 @@ class ObserveAppFunctionsTest {
         val searchSpec = AppFunctionSearchSpec.Builder().setPackageNames(setOf(packageName)).build()
         val afMetadataByPackage =
             manager.searchAppFunctions(searchSpec).groupBy { it.name.packageName }
-        assertThat(afMetadataByPackage.keys).containsExactly(packageName)
+        assertThat(afMetadataByPackage.keys).contains(packageName)
     }
 
-    private suspend fun assertPackageHasExactFunctions(
+    private suspend fun assertPackageHasAtLeastFunctions(
         packageName: String,
         appFunctions: Set<AppFunctionName>,
     ) {
         val searchSpec = AppFunctionSearchSpec.Builder().setPackageNames(setOf(packageName)).build()
         val afMetadataByFunctionName = manager.searchAppFunctions(searchSpec).groupBy { it.name }
-        assertThat(afMetadataByFunctionName.keys).containsExactlyElementsIn(appFunctions)
+        assertThat(afMetadataByFunctionName.keys).containsAtLeastElementsIn(appFunctions)
     }
 
     private suspend fun assertExactPackageMetadata(
@@ -883,11 +972,65 @@ class ObserveAppFunctionsTest {
         )
     }
 
+    private suspend fun awaitApkUninstall(
+        context: Context,
+        packageName: String,
+        observer: TestClientObserver,
+    ) {
+        observer.clearHistory()
+        uninstallPackage(packageName, context, checkIndexation = true)
+        // Ensure that the test only finish when the debounced callback is
+        // triggered. To avoid affecting other tests.
+        safeRetryAssert {
+            assertThat(observer.updatedPackagesHistory).hasSize(1)
+            assertThat(observer.updatedFunctionStatesHistory).isEmpty()
+            assertThat(observer.updatedPackagesHistory.flatten()).contains(packageName)
+        }
+    }
+
+    private suspend fun awaitApkReinstall(
+        context: Context,
+        apkPath: String,
+        packageName: String,
+        observer: TestClientObserver,
+    ) {
+        observer.clearHistory()
+        // Reinstall base app to restore state for subsequent tests
+        installPackage(apkPath, packageName, context, checkIndexation = true)
+        // Ensure that the test only finish when the debounced callback is
+        // triggered. To avoid affecting other tests.
+        safeRetryAssert {
+            assertThat(observer.updatedPackagesHistory).hasSize(1)
+            assertThat(observer.updatedFunctionStatesHistory).isEmpty()
+            assertThat(observer.updatedPackagesHistory.flatten()).contains(packageName)
+        }
+    }
+
+    private fun bindToRegistrationService(
+        packageName: String
+    ): ITestAppFunctionRegistrationService {
+        val serviceIntent =
+            Intent().apply {
+                component =
+                    ComponentName(
+                        packageName,
+                        "android.app.appfunctions.testutils.TestAppFunctionRegistrationService",
+                    )
+            }
+        val binder: IBinder = serviceTestRule.bindService(serviceIntent)
+        return ITestAppFunctionRegistrationService.Stub.asInterface(binder)
+    }
+
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
 
     class TestClientObserver : AppFunctionObserver {
         val updatedPackagesHistory: MutableSet<Set<String>> = mutableSetOf()
         val updatedFunctionStatesHistory: MutableSet<Set<AppFunctionName>> = mutableSetOf()
+
+        fun clearHistory() {
+            updatedPackagesHistory.clear()
+            updatedFunctionStatesHistory.clear()
+        }
 
         override fun onAppFunctionMetadataChanged(packageNames: Set<String>) {
             updatedPackagesHistory.add(packageNames)

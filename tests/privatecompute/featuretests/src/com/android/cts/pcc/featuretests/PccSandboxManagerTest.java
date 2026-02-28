@@ -18,6 +18,7 @@ package com.android.cts.pcc.featuretests;
 
 import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -25,10 +26,13 @@ import static org.junit.Assert.assertTrue;
 import android.app.privatecompute.MigrationException;
 import android.app.privatecompute.MigrationRequestResult;
 import android.app.privatecompute.PccSandboxManager;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.os.Process;
+import android.os.UserHandle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -80,9 +84,11 @@ public class PccSandboxManagerTest {
 
     @Test
     public void testIsPrivateComputeServicesUid_forSystemUid_returnsFalse() {
+        int currentUserId = UserHandle.myUserId();
+        int systemUidForUser = UserHandle.getUid(currentUserId, Process.SYSTEM_UID);
         assertFalse(
                 "PCC UID should not be a PCS process",
-                mPccSandboxManager.isPrivateComputeServicesUid(Process.SYSTEM_UID));
+                mPccSandboxManager.isPrivateComputeServicesUid(systemUidForUser));
     }
 
     @Test
@@ -132,6 +138,9 @@ public class PccSandboxManagerTest {
                 new OutcomeReceiver<MigrationRequestResult, MigrationException>() {
                     @Override
                     public void onResult(MigrationRequestResult result) {
+                        PersistableBundle extras = result.getExtras();
+                        assertNotNull("Extras should not be null", extras);
+                        assertEquals("test_value", extras.getString("test_key"));
                         if (result.getStatus()
                                 == MigrationRequestResult.MIGRATION_REQUEST_ACCEPTED) {
                             resultLatch.countDown();
@@ -148,6 +157,44 @@ public class PccSandboxManagerTest {
         assertTrue(
                 "Migration result should have been received",
                 resultLatch.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    public void testStartNonPccProcessForDataMigration_serviceConnectionFailed() throws Exception {
+        ComponentName componentName = new ComponentName(mContext, MigrationTestService.class);
+        int originalState = mContext.getPackageManager().getComponentEnabledSetting(componentName);
+        mContext.getPackageManager()
+                .setComponentEnabledSetting(
+                        componentName,
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP);
+
+        try {
+            CountDownLatch errorLatch = new CountDownLatch(1);
+            final int[] errorCode = new int[1];
+            mPccSandboxManager.startNonPccProcessForDataMigration(
+                    mContext.getMainExecutor(),
+                    new OutcomeReceiver<MigrationRequestResult, MigrationException>() {
+                        @Override
+                        public void onResult(MigrationRequestResult result) {}
+
+                        @Override
+                        public void onError(MigrationException error) {
+                            errorCode[0] = error.getErrorCode();
+                            errorLatch.countDown();
+                        }
+                    });
+
+            assertTrue("Should receive an error", errorLatch.await(5, TimeUnit.SECONDS));
+            assertEquals(
+                    "Received unexpected error code",
+                    MigrationException.ERROR_INVOCATION_FAILED,
+                    errorCode[0]);
+        } finally {
+            mContext.getPackageManager()
+                    .setComponentEnabledSetting(
+                            componentName, originalState, PackageManager.DONT_KILL_APP);
+        }
     }
 
     @Test
@@ -191,19 +238,23 @@ public class PccSandboxManagerTest {
     @Test
     public void testIsPccTrustedSystemComponent_forSystemUid_returnsTrue() {
         // System UID is always trusted
+        int currentUserId = UserHandle.myUserId();
+        int systemUidForUser = UserHandle.getUid(currentUserId, Process.SYSTEM_UID);
         boolean isTrusted =
-                mPccSandboxManager.isPccTrustedSystemComponent(Process.SYSTEM_UID, "android");
+                mPccSandboxManager.isPccTrustedSystemComponent(systemUidForUser, "android");
         assertTrue("System UID should be trusted", isTrusted);
     }
 
     @Test
     public void testIsPccTrustedSystemComponent_forBluetoothUid_returnsTrue() {
         // Bluetooth UID is always trusted
-        String[] packages = mContext.getPackageManager().getPackagesForUid(Process.BLUETOOTH_UID);
+        int currentUserId = UserHandle.myUserId();
+        int bluetoothUidForUser = UserHandle.getUid(currentUserId, Process.BLUETOOTH_UID);
+        String[] packages = mContext.getPackageManager().getPackagesForUid(bluetoothUidForUser);
         if (packages != null && packages.length > 0) {
             boolean isTrusted =
                     mPccSandboxManager.isPccTrustedSystemComponent(
-                            Process.BLUETOOTH_UID, packages[0]);
+                            bluetoothUidForUser, packages[0]);
             assertTrue("Bluetooth UID should be trusted", isTrusted);
         }
     }
@@ -211,10 +262,12 @@ public class PccSandboxManagerTest {
     @Test
     public void testIsPccTrustedSystemComponent_forPhoneUid_returnsTrue() {
         // Phone UID is always trusted
-        String[] packages = mContext.getPackageManager().getPackagesForUid(Process.PHONE_UID);
+        int currentUserId = UserHandle.myUserId();
+        int phoneUidForUser = UserHandle.getUid(currentUserId, Process.PHONE_UID);
+        String[] packages = mContext.getPackageManager().getPackagesForUid(phoneUidForUser);
         if (packages != null && packages.length > 0) {
             boolean isTrusted =
-                    mPccSandboxManager.isPccTrustedSystemComponent(Process.PHONE_UID, packages[0]);
+                    mPccSandboxManager.isPccTrustedSystemComponent(phoneUidForUser, packages[0]);
             assertTrue("Phone UID should be trusted", isTrusted);
         }
     }

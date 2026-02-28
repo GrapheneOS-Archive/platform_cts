@@ -16,6 +16,7 @@
 package android.app.appfunctions.cts
 
 import android.Manifest
+import android.app.AppInteractionAttribution
 import android.app.appfunctions.AppFunction
 import android.app.appfunctions.AppFunctionException
 import android.app.appfunctions.AppFunctionManager
@@ -31,8 +32,8 @@ import android.app.appfunctions.cts.AppFunctionUtils.clearInteractionAllowlist
 import android.app.appfunctions.cts.AppFunctionUtils.executeAppFunction
 import android.app.appfunctions.cts.AppFunctionUtils.installPackage
 import android.app.appfunctions.cts.AppFunctionUtils.isAppFunctionEnabled
-import android.app.appfunctions.cts.AppFunctionUtils.setAppFunctionEnabled
 import android.app.appfunctions.cts.AppFunctionUtils.setInteractionAllowlist
+import android.app.appfunctions.testutils.CheckAttribution.Companion.CHECK_ATTRIBUTION_FUNCTION_ID
 import android.app.appfunctions.testutils.ConcatStrings
 import android.app.appfunctions.testutils.ConcatStrings.Companion.ACTIVITY_CONCAT_STRINGS_FUNCTION_ID
 import android.app.appfunctions.testutils.ConcatStrings.Companion.CONCAT_STRINGS_FUNCTION_ID
@@ -40,11 +41,14 @@ import android.app.appfunctions.testutils.CtsTestUtil.assertReadAccessible
 import android.app.appfunctions.testutils.CtsTestUtil.assertReadInaccessible
 import android.app.appfunctions.testutils.CtsTestUtil.assertWriteAccessible
 import android.app.appfunctions.testutils.CtsTestUtil.assertWriteInaccessible
+import android.app.appfunctions.testutils.CtsTestUtil.freezeProcess
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
+import android.app.appfunctions.testutils.CtsTestUtil.safeUnfreezeProcess
+import android.app.appfunctions.testutils.CtsTestUtil.unfreezeProcess
 import android.app.appfunctions.testutils.DisabledByDefault
 import android.app.appfunctions.testutils.DisabledByDefault.Companion.DISABLED_BY_DEFAULT_FUNCTION_ID
-import android.app.appfunctions.testutils.FunctionType
+import android.app.appfunctions.testutils.DynamicRegistrationActivity
 import android.app.appfunctions.testutils.GetUris.Companion.GET_URIS_FUNCTION_ID
 import android.app.appfunctions.testutils.ITestAppFunctionRegistrationService
 import android.app.appfunctions.testutils.LongRunning
@@ -70,13 +74,16 @@ import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.rule.ServiceTestRule
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUser
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.nene.utils.ShellCommand
+import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.SystemUtil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -103,13 +110,18 @@ class AppFunctionRegistrationTest {
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
     @get:Rule val serviceTestRule = ServiceTestRule()
 
+    @get:Rule
+    val activityScenarioRule = ActivityScenarioRule(DynamicRegistrationActivity::class.java)
+
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
     private val contentResolver: ContentResolver
         get() = context.contentResolver
 
-    private lateinit var manager: AppFunctionManager
+    private lateinit var activityAppFunctionManager: AppFunctionManager
+
+    private lateinit var appContextAppFunctionManager: AppFunctionManager
 
     private val registrations = mutableListOf<AppFunctionRegistration>()
 
@@ -119,22 +131,21 @@ class AppFunctionRegistrationTest {
 
     @Before
     fun setup() = doBlocking {
-        val manager = context.getSystemService(AppFunctionManager::class.java)
-        assumeNotNull(manager)
-        this@AppFunctionRegistrationTest.manager = manager
-        uninstallPackage(UpdatableHelperApp.PACKAGE_NAME)
+        activityScenarioRule.scenario.moveToState(Lifecycle.State.CREATED)
+        activityScenarioRule.scenario.onActivity { activity ->
+            this@AppFunctionRegistrationTest.activityAppFunctionManager = activity.manager
+        }
+        val appAppFunctionManager = context.getSystemService(AppFunctionManager::class.java)
+        assumeNotNull(appAppFunctionManager)
+        this@AppFunctionRegistrationTest.appContextAppFunctionManager = appAppFunctionManager
 
-        setAppFunctionEnabled(
-            DynamicSchemaHelperApp.PACKAGE_NAME,
-            CONCAT_STRINGS_FUNCTION_ID,
-            AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
-        )
+        uninstallPackage(UpdatableHelperApp.PACKAGE_NAME)
 
         if (android.app.appfunctions.flags.Flags.enableAppFunctionPermissionV2()) {
             AppFunctionUtils.enableAllowlist()
             setInteractionAllowlist(
-                CtsApp.PACKAGE_NAME,
-                listOf(DynamicSchemaHelperApp.PACKAGE_NAME),
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
             )
         }
     }
@@ -152,6 +163,8 @@ class AppFunctionRegistrationTest {
             AppFunctionUtils.disableAllowlist()
             clearInteractionAllowlist()
         }
+
+        activityScenarioRule.scenario.moveToState(Lifecycle.State.DESTROYED)
     }
 
     @Test
@@ -165,7 +178,11 @@ class AppFunctionRegistrationTest {
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun register_disabledByDefaultFunction_success() {
-        registerAppFunction(DISABLED_BY_DEFAULT_FUNCTION_ID, DisabledByDefault())
+        registerAppFunction(
+            DISABLED_BY_DEFAULT_FUNCTION_ID,
+            DisabledByDefault(),
+            activityAppFunctionManager,
+        )
     }
 
     @Test
@@ -184,7 +201,7 @@ class AppFunctionRegistrationTest {
     fun register_theSameIdTwiceDifferentProcesses_fail() {
         val service = bindToRegistrationService(CURRENT_PKG)
 
-        service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
 
         assertFailsWith<IllegalStateException>() { registerConcatStringsAppFunction() }
     }
@@ -197,6 +214,7 @@ class AppFunctionRegistrationTest {
         registerAppFunctions(
             listOf(CONCAT_STRINGS_FUNCTION_ID, DISABLED_BY_DEFAULT_FUNCTION_ID),
             listOf(ConcatStrings(), ConcatStrings()),
+            activityAppFunctionManager,
         )
     }
 
@@ -209,6 +227,7 @@ class AppFunctionRegistrationTest {
             registerAppFunctions(
                 listOf(CONCAT_STRINGS_FUNCTION_ID, CONCAT_STRINGS_FUNCTION_ID),
                 listOf(ConcatStrings(), ConcatStrings()),
+                activityAppFunctionManager,
             )
         }
     }
@@ -219,39 +238,41 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun register_theSameIdTwiceDifferentProcesses_failAllBatchRegistration() = doBlocking {
         val service = bindToRegistrationService(CURRENT_PKG)
-        assertThat(service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())).isTrue()
+        assertThat(service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
 
         assertFunctionEnabledState(
             CURRENT_PKG,
             CONCAT_STRINGS_FUNCTION_ID,
-            manager,
-            isEnabled = true
+            appContextAppFunctionManager,
+            isEnabled = true,
         )
 
         assertFailsWith<IllegalStateException>() {
             registerAppFunctions(
                 listOf(LONG_RUNNING_FUNCTION_ID, CONCAT_STRINGS_FUNCTION_ID),
                 listOf(ConcatStrings(), ConcatStrings()),
+                activityAppFunctionManager,
             )
         }
         assertFunctionEnabledState(
             CURRENT_PKG,
             LONG_RUNNING_FUNCTION_ID,
-            manager,
-            isEnabled = false
+            appContextAppFunctionManager,
+            isEnabled = false,
         )
 
         assertFailsWith<IllegalStateException>() {
             registerAppFunctions(
                 listOf(CONCAT_STRINGS_FUNCTION_ID, LONG_RUNNING_FUNCTION_ID),
                 listOf(ConcatStrings(), ConcatStrings()),
+                activityAppFunctionManager,
             )
         }
         assertFunctionEnabledState(
             CURRENT_PKG,
             LONG_RUNNING_FUNCTION_ID,
-            manager,
-            isEnabled = false
+            appContextAppFunctionManager,
+            isEnabled = false,
         )
     }
 
@@ -263,10 +284,11 @@ class AppFunctionRegistrationTest {
         registerAppFunctions(
             listOf(CONCAT_STRINGS_FUNCTION_ID, DISABLED_BY_DEFAULT_FUNCTION_ID),
             listOf(ConcatStrings(), ConcatStrings()),
+            activityAppFunctionManager,
         )
 
         val service = bindToRegistrationService(CURRENT_PKG)
-        assertThat(service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())).isFalse()
+        assertThat(service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isFalse()
     }
 
     @Test
@@ -274,7 +296,9 @@ class AppFunctionRegistrationTest {
     @IncludeRunOnSecondaryUser
     @Throws(Exception::class)
     fun register_emptyBatch_reportsInvalidArgumentError() {
-        assertFailsWith<IllegalArgumentException>() { registerAppFunctions(listOf(), listOf()) }
+        assertFailsWith<IllegalArgumentException>() {
+            registerAppFunctions(listOf(), listOf(), activityAppFunctionManager)
+        }
     }
 
     @Test
@@ -283,7 +307,11 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun register_serviceLevelFunction_reportsInvalidArgumentError() {
         assertFailsWith<IllegalArgumentException>() {
-            registerAppFunction(CtsApp.FunctionNames.ADD.functionId, ConcatStrings())
+            registerAppFunction(
+                CtsApp.FunctionNames.ADD.functionIdentifier,
+                ConcatStrings(),
+                activityAppFunctionManager,
+            )
         }
     }
 
@@ -293,7 +321,7 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun register_unknownFunction_reportsInvalidArgumentError() {
         assertFailsWith<IllegalArgumentException>() {
-            registerAppFunction("unknownFunctionId", ConcatStrings())
+            registerAppFunction("unknownFunctionId", ConcatStrings(), activityAppFunctionManager)
         }
     }
 
@@ -301,9 +329,27 @@ class AppFunctionRegistrationTest {
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     @Throws(Exception::class)
-    fun register_activityScopedFunction_fails() {
-        assertFailsWith<IllegalArgumentException>() {
-            registerAppFunction(ACTIVITY_CONCAT_STRINGS_FUNCTION_ID, ConcatStrings())
+    fun register_activityScopedFunctionFromAppContext_fails() {
+        assertFailsWith<IllegalStateException>() {
+            appContextAppFunctionManager.registerAppFunction(
+                ACTIVITY_CONCAT_STRINGS_FUNCTION_ID,
+                testRegistrationExecutor,
+                ConcatStrings(),
+            )
+        }
+    }
+
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    @Throws(Exception::class)
+    fun register_globalScopedFunctionFromAppContext_fails() {
+        assertFailsWith<IllegalStateException>() {
+            appContextAppFunctionManager.registerAppFunction(
+                CONCAT_STRINGS_FUNCTION_ID,
+                testRegistrationExecutor,
+                ConcatStrings(),
+            )
         }
     }
 
@@ -332,8 +378,7 @@ class AppFunctionRegistrationTest {
             )
             val service = bindToRegistrationService(UpdatableHelperApp.PACKAGE_NAME)
             retryAssert {
-                assertThat(service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString()))
-                    .isEqualTo(true)
+                assertThat(service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isEqualTo(true)
             }
         } finally {
             uninstallPackage(UpdatableHelperApp.PACKAGE_NAME)
@@ -360,8 +405,7 @@ class AppFunctionRegistrationTest {
             )
             val service = bindToRegistrationService(UpdatableHelperApp.PACKAGE_NAME)
             retryAssert {
-                assertThat(service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString()))
-                    .isEqualTo(true)
+                assertThat(service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isEqualTo(true)
             }
         } finally {
             uninstallPackage(UpdatableHelperApp.PACKAGE_NAME)
@@ -388,8 +432,7 @@ class AppFunctionRegistrationTest {
             )
             val service = bindToRegistrationService(UpdatableHelperApp.PACKAGE_NAME)
             retryAssert {
-                assertThat(service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString()))
-                    .isEqualTo(true)
+                assertThat(service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isEqualTo(true)
             }
         } finally {
             uninstallPackage(UpdatableHelperApp.PACKAGE_NAME)
@@ -410,8 +453,8 @@ class AppFunctionRegistrationTest {
         assertFunctionEnabledState(
             CURRENT_PKG,
             CONCAT_STRINGS_FUNCTION_ID,
-            manager,
-            isEnabled = true
+            appContextAppFunctionManager,
+            isEnabled = true,
         )
     }
 
@@ -422,18 +465,26 @@ class AppFunctionRegistrationTest {
     fun unregister_callTwice_shouldNotAffectActiveRegistrationWithSameIdAndFunction() = doBlocking {
         val function = ConcatStrings()
         val staleRegistration =
-            registerAppFunction(function = function, functionId = CONCAT_STRINGS_FUNCTION_ID)
+            registerAppFunction(
+                functionId = CONCAT_STRINGS_FUNCTION_ID,
+                function = function,
+                manager = activityAppFunctionManager,
+            )
         staleRegistration.unregister()
         val activeRegistration =
-            registerAppFunction(function = function, functionId = CONCAT_STRINGS_FUNCTION_ID)
+            registerAppFunction(
+                functionId = CONCAT_STRINGS_FUNCTION_ID,
+                function = function,
+                manager = activityAppFunctionManager,
+            )
 
         staleRegistration.unregister() // This call should be no-op
 
         assertFunctionEnabledState(
             CURRENT_PKG,
             CONCAT_STRINGS_FUNCTION_ID,
-            manager,
-            isEnabled = true
+            appContextAppFunctionManager,
+            isEnabled = true,
         )
     }
 
@@ -445,15 +496,15 @@ class AppFunctionRegistrationTest {
         val staleRegistration = registerConcatStringsAppFunction()
         staleRegistration.unregister()
         val service = bindToRegistrationService(CURRENT_PKG)
-        service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
 
         staleRegistration.unregister() // This call should be no-op
 
         assertFunctionEnabledState(
             CURRENT_PKG,
             CONCAT_STRINGS_FUNCTION_ID,
-            manager,
-            isEnabled = true
+            appContextAppFunctionManager,
+            isEnabled = true,
         )
     }
 
@@ -464,7 +515,7 @@ class AppFunctionRegistrationTest {
     fun execute_unregisteredFunction_returnsError() = doBlocking {
         val request = createConcatStringsRequest(CURRENT_PKG)
 
-        val response = manager.executeAppFunction(request)
+        val response = appContextAppFunctionManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         assertThat(response.appFunctionException().errorCode)
@@ -477,10 +528,10 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun execute_functionFromTheSamePackageDifferentProcess_success() = doBlocking {
         val service = bindToRegistrationService(CURRENT_PKG)
-        service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
         val request = createConcatStringsRequest(targetPackage = CURRENT_PKG)
 
-        val response = manager.executeAppFunction(request)
+        val response = appContextAppFunctionManager.executeAppFunction(request)
 
         assertConcatStringsResponseCorrect(response)
     }
@@ -491,14 +542,76 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun execute_functionFromDifferentPackage_success() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
 
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val request =
                 createConcatStringsRequest(targetPackage = DynamicSchemaHelperApp.PACKAGE_NAME)
 
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
             assertConcatStringsResponseCorrect(response)
+        }
+    }
+
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun execute_functionFromFrozenProcess_fail() = doBlocking {
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
+        freezeProcess(
+            context,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+        )
+        try {
+            val request =
+                createConcatStringsRequest(targetPackage = DynamicSchemaHelperApp.PACKAGE_NAME)
+
+            val response = appContextAppFunctionManager.executeAppFunction(request)
+            assertThat(response.isSuccess).isFalse()
+            assertThat(response.appFunctionException().errorCode)
+                .isEqualTo(AppFunctionException.ERROR_DISABLED)
+        } finally {
+            safeUnfreezeProcess(
+                context,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+            )
+        }
+    }
+
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun execute_functionFromUnfrozenProcess_success() = doBlocking {
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
+        freezeProcess(
+            context,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+        )
+        unfreezeProcess(
+            context,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+        )
+        try {
+            val request =
+                createConcatStringsRequest(targetPackage = DynamicSchemaHelperApp.PACKAGE_NAME)
+
+            val response = appContextAppFunctionManager.executeAppFunction(request)
+            assertThat(response.exceptionOrNull()).isNull()
+            assertConcatStringsResponseCorrect(response)
+        } finally {
+            safeUnfreezeProcess(
+                context,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+            )
         }
     }
 
@@ -508,7 +621,7 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun execute_outputsInvalidArgumentException_propagatesToCaller() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        service.registerAppFunction(FunctionType.OUTPUT_INVALID_ARGUMENT_EXCEPTION.toString())
+        service.registerAppFunction(OUTPUT_INVALID_ARGUMENT_EXCEPTION_FUNCTION_ID)
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val request =
                 ExecuteAppFunctionRequest.Builder(
@@ -517,7 +630,7 @@ class AppFunctionRegistrationTest {
                     )
                     .build()
 
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
             assertThat(response.isSuccess).isFalse()
             assertThat(response.appFunctionException().errorCode)
                 .isEqualTo(AppFunctionException.ERROR_INVALID_ARGUMENT)
@@ -534,9 +647,9 @@ class AppFunctionRegistrationTest {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
         assertThat(
                 service.registerAppFunctions(
-                    listOf<String>(
-                        FunctionType.OUTPUT_INVALID_ARGUMENT_EXCEPTION.toString(),
-                        FunctionType.CONCAT_STRINGS.toString(),
+                    listOf(
+                        OUTPUT_INVALID_ARGUMENT_EXCEPTION_FUNCTION_ID,
+                        CONCAT_STRINGS_FUNCTION_ID,
                     )
                 )
             )
@@ -545,7 +658,7 @@ class AppFunctionRegistrationTest {
             val request =
                 createConcatStringsRequest(targetPackage = DynamicSchemaHelperApp.PACKAGE_NAME)
 
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
             assertConcatStringsResponseCorrect(response)
 
             val request2 =
@@ -555,7 +668,7 @@ class AppFunctionRegistrationTest {
                     )
                     .build()
 
-            val response2 = manager.executeAppFunction(request2)
+            val response2 = appContextAppFunctionManager.executeAppFunction(request2)
             assertThat(response2.isSuccess).isFalse()
             assertThat(response2.appFunctionException().errorCode)
                 .isEqualTo(AppFunctionException.ERROR_INVALID_ARGUMENT)
@@ -570,7 +683,7 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun execute_throwsUnknownException_reportsAppError() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        service.registerAppFunction(FunctionType.THROW_UNKNOWN_EXCEPTION.toString())
+        service.registerAppFunction(THROW_UNKNOWN_EXCEPTION_FUNCTION_ID)
         val request =
             ExecuteAppFunctionRequest.Builder(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
@@ -579,7 +692,7 @@ class AppFunctionRegistrationTest {
                 .build()
 
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isFalse()
             assertThat(response.appFunctionException().errorCode)
@@ -595,7 +708,7 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun execute_throwsInvalidArgument_convertsToAppFunctionException() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        service.registerAppFunction(FunctionType.THROW_INVALID_ARGUMENT_EXCEPTION.toString())
+        service.registerAppFunction(THROW_INVALID_ARGUMENT_FUNCTION_ID)
         val request =
             ExecuteAppFunctionRequest.Builder(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
@@ -604,7 +717,7 @@ class AppFunctionRegistrationTest {
                 .build()
 
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isFalse()
             assertThat(response.appFunctionException().errorCode)
@@ -620,7 +733,7 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun execute_sendCancellationSignal_cancelled() {
         val service = bindToRegistrationService(CURRENT_PKG)
-        service.registerAppFunction(FunctionType.LONG_RUNNING.toString())
+        service.registerAppFunction(LONG_RUNNING_FUNCTION_ID)
         val request =
             ExecuteAppFunctionRequest.Builder(CURRENT_PKG, LONG_RUNNING_FUNCTION_ID).build()
         val cancellationSignal = CancellationSignal()
@@ -628,7 +741,7 @@ class AppFunctionRegistrationTest {
         val exceptionQueue = LinkedBlockingQueue<AppFunctionException>()
         val latch = CountDownLatch(1)
 
-        manager.executeAppFunction(
+        appContextAppFunctionManager.executeAppFunction(
             request,
             executionExecutor,
             cancellationSignal,
@@ -649,73 +762,16 @@ class AppFunctionRegistrationTest {
     @Test
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
-    fun execute_disabledByDefaultFunction_throwsDisabledException() = doBlocking {
+    fun execute_disabledByDefaultFunction_success() = doBlocking {
         val service = bindToRegistrationService(CURRENT_PKG)
-        service.registerAppFunction(FunctionType.DISABLED_BY_DEFAULT.toString())
+        service.registerAppFunction(DISABLED_BY_DEFAULT_FUNCTION_ID)
         val request =
             ExecuteAppFunctionRequest.Builder(CURRENT_PKG, DISABLED_BY_DEFAULT_FUNCTION_ID).build()
 
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
 
-            assertThat(response.isSuccess).isFalse()
-            assertThat(response.appFunctionException().errorCode)
-                .isEqualTo(AppFunctionException.ERROR_DISABLED)
-        }
-    }
-
-    @Test
-    @IncludeRunOnPrimaryUser
-    @IncludeRunOnSecondaryUser
-    fun execute_afterEnablingDisabledByDefaultFunction_success() = doBlocking {
-        val service = bindToRegistrationService(CURRENT_PKG)
-        service.registerAppFunction(FunctionType.DISABLED_BY_DEFAULT.toString())
-        val request =
-            ExecuteAppFunctionRequest.Builder(CURRENT_PKG, DISABLED_BY_DEFAULT_FUNCTION_ID).build()
-
-        try {
-            manager.setAppFunctionEnabled(
-                DISABLED_BY_DEFAULT_FUNCTION_ID,
-                AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
-            )
-            runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
-                val response = manager.executeAppFunction(request)
-
-                assertThat(response.isSuccess).isTrue()
-            }
-        } finally {
-            manager.setAppFunctionEnabled(
-                DISABLED_BY_DEFAULT_FUNCTION_ID,
-                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
-            )
-        }
-    }
-
-    @Test
-    @IncludeRunOnPrimaryUser
-    @IncludeRunOnSecondaryUser
-    fun execute_afterRegistrationOfEnabledFunction_success() = doBlocking {
-        try {
-            manager.setAppFunctionEnabled(
-                DISABLED_BY_DEFAULT_FUNCTION_ID,
-                AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
-            )
-
-            val service = bindToRegistrationService(CURRENT_PKG)
-            service.registerAppFunction(FunctionType.DISABLED_BY_DEFAULT.toString())
-            val request =
-                ExecuteAppFunctionRequest.Builder(CURRENT_PKG, DISABLED_BY_DEFAULT_FUNCTION_ID)
-                    .build()
-            runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
-                val response = manager.executeAppFunction(request)
-
-                assertThat(response.isSuccess).isTrue()
-            }
-        } finally {
-            manager.setAppFunctionEnabled(
-                DISABLED_BY_DEFAULT_FUNCTION_ID,
-                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
-            )
+            assertThat(response.isSuccess).isTrue()
         }
     }
 
@@ -729,19 +785,22 @@ class AppFunctionRegistrationTest {
         val emptyDocument = GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "").build()
 
         val registration =
-            registerAppFunction(LONG_RUNNING_FUNCTION_ID) { request, cancelSignal, outcomeReceiver
-                ->
-                executionStartedLatch.countDown()
-                executionFinishLatch.await(LONG_TIMEOUT_SECOND, TimeUnit.SECONDS)
-                outcomeReceiver.onResult(ExecuteAppFunctionResponse(emptyDocument))
-            }
+            registerAppFunction(
+                LONG_RUNNING_FUNCTION_ID,
+                { request, cancelSignal, outcomeReceiver ->
+                    executionStartedLatch.countDown()
+                    executionFinishLatch.await(LONG_TIMEOUT_SECOND, TimeUnit.SECONDS)
+                    outcomeReceiver.onResult(ExecuteAppFunctionResponse(emptyDocument))
+                },
+                activityAppFunctionManager,
+            )
         val request =
             ExecuteAppFunctionRequest.Builder(CURRENT_PKG, LONG_RUNNING_FUNCTION_ID).build()
         val blockingQueue = LinkedBlockingQueue<ExecuteAppFunctionResponse>()
         val exceptionQueue = LinkedBlockingQueue<AppFunctionException>()
         val onResultLatch = CountDownLatch(1)
 
-        manager.executeAppFunction(
+        appContextAppFunctionManager.executeAppFunction(
             request,
             executionExecutor,
             CancellationSignal(),
@@ -755,7 +814,11 @@ class AppFunctionRegistrationTest {
 
         // While the function is "running" (awaiting), unregister it and register a new one.
         registration.unregister()
-        registerAppFunction(LONG_RUNNING_FUNCTION_ID, LongRunning(context))
+        registerAppFunction(
+            LONG_RUNNING_FUNCTION_ID,
+            LongRunning(context),
+            activityAppFunctionManager,
+        )
 
         // Allow the original function to complete.
         executionFinishLatch.countDown()
@@ -774,7 +837,7 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun register_registrationProcessDied_functionIsDisabled() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
 
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val request =
@@ -782,7 +845,7 @@ class AppFunctionRegistrationTest {
             serviceTestRule.unbindService()
             ShellCommand.builder("am force-stop $DynamicSchemaHelperApp.PACKAGE_NAME").execute()
 
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isFalse()
             assertThat(response.appFunctionException().errorCode)
@@ -796,7 +859,7 @@ class AppFunctionRegistrationTest {
     @Throws(Exception::class)
     fun execute_toolProviderProcessStopped_reportsAppError() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        service.registerAppFunction(FunctionType.STOP_PROCESS.toString())
+        service.registerAppFunction(STOP_PROCESS_FUNCTION_ID)
 
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val request =
@@ -806,7 +869,7 @@ class AppFunctionRegistrationTest {
                     )
                     .build()
 
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isFalse()
             assertThat(response.appFunctionException().errorCode)
@@ -822,7 +885,7 @@ class AppFunctionRegistrationTest {
     )
     fun execute_getUrisFunction_hasAccessToReturnedUris() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        service.registerAppFunction(FunctionType.GET_URIS.toString())
+        service.registerAppFunction(GET_URIS_FUNCTION_ID)
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val request =
                 ExecuteAppFunctionRequest.Builder(
@@ -831,7 +894,7 @@ class AppFunctionRegistrationTest {
                     )
                     .build()
 
-            val response = manager.executeAppFunction(request)
+            val response = appContextAppFunctionManager.executeAppFunction(request)
             assertThat(response.isSuccess).isTrue()
             assertThat(response.getOrNull()).isNotNull()
             val uris = response.getOrNull()!!.uriGrants
@@ -851,21 +914,14 @@ class AppFunctionRegistrationTest {
     @Test
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
-    fun isAppFunctionEnabled_shouldReturnFalse_whenFunctionNotRegisteredAndDisabled() = doBlocking {
-        setAppFunctionEnabled(
-            DynamicSchemaHelperApp.PACKAGE_NAME,
-            CONCAT_STRINGS_FUNCTION_ID,
-            AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-        )
-
+    fun isAppFunctionEnabled_shouldReturnFalse_whenFunctionNotRegistered() = doBlocking {
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val result =
-                manager.isAppFunctionEnabled(
+                appContextAppFunctionManager.isAppFunctionEnabled(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
                     CONCAT_STRINGS_FUNCTION_ID,
                 )
 
-            assertThat(result.exceptionOrNull()).isNull()
             assertThat(result.getOrThrow()).isFalse()
         }
     }
@@ -873,76 +929,124 @@ class AppFunctionRegistrationTest {
     @Test
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
-    fun isAppFunctionEnabled_shouldReturnFalse_whenFunctionNotRegisteredButEnabled() = doBlocking {
-        setAppFunctionEnabled(
-            DynamicSchemaHelperApp.PACKAGE_NAME,
-            CONCAT_STRINGS_FUNCTION_ID,
-            AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
-        )
-
-        runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
-            val result =
-                manager.isAppFunctionEnabled(
-                    DynamicSchemaHelperApp.PACKAGE_NAME,
-                    CONCAT_STRINGS_FUNCTION_ID,
-                )
-
-            assertThat(result.exceptionOrNull()).isNull()
-            assertThat(result.getOrThrow()).isFalse()
-        }
-    }
-
-    @Test
-    @IncludeRunOnPrimaryUser
-    @IncludeRunOnSecondaryUser
-    fun isAppFunctionEnabled_shouldReturnFalse_whenFunctionRegisteredButDisabled() = doBlocking {
+    fun isAppFunctionEnabled_shouldReturnTrue_whenFunctionRegistered() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        setAppFunctionEnabled(
-            DynamicSchemaHelperApp.PACKAGE_NAME,
-            CONCAT_STRINGS_FUNCTION_ID,
-            AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-        )
-        assertThat(service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())).isTrue()
+        assertThat(service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
 
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val result =
-                manager.isAppFunctionEnabled(
+                appContextAppFunctionManager.isAppFunctionEnabled(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
                     CONCAT_STRINGS_FUNCTION_ID,
                 )
 
-            assertThat(result.exceptionOrNull()).isNull()
-            assertThat(result.getOrThrow()).isFalse()
+            assertThat(result.getOrThrow()).isTrue()
         }
     }
 
     @Test
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
-    fun isAppFunctionEnabled_shouldReturnTrue_whenFunctionRegisteredAndEnabled() = doBlocking {
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun isAppFunctionEnabled_shouldReturnFalse_whenProcessIsFrozen() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        setAppFunctionEnabled(
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
+        freezeProcess(
+            context,
             DynamicSchemaHelperApp.PACKAGE_NAME,
-            CONCAT_STRINGS_FUNCTION_ID,
-            AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
+            DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
         )
-        assertThat(service.registerAppFunction(FunctionType.CONCAT_STRINGS.toString())).isTrue()
-
-        runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
+        try {
             val result =
-                manager.isAppFunctionEnabled(
+                appContextAppFunctionManager.isAppFunctionEnabled(
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    CONCAT_STRINGS_FUNCTION_ID,
+                )
+
+            assertThat(result.exceptionOrNull()).isNull()
+            assertThat(result.getOrThrow()).isFalse()
+        } finally {
+            safeUnfreezeProcess(
+                context,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+            )
+        }
+    }
+
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun isAppFunctionEnabled_shouldReturnTrue_whenProcessIsUnfrozen() = doBlocking {
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
+        freezeProcess(
+            context,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+        )
+        unfreezeProcess(
+            context,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+        )
+        try {
+            val result =
+                appContextAppFunctionManager.isAppFunctionEnabled(
                     DynamicSchemaHelperApp.PACKAGE_NAME,
                     CONCAT_STRINGS_FUNCTION_ID,
                 )
 
             assertThat(result.exceptionOrNull()).isNull()
             assertThat(result.getOrThrow()).isTrue()
+        } finally {
+            safeUnfreezeProcess(
+                context,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                DynamicSchemaHelperApp.REGISTRATION_SERVICE_PROCESS_NAME,
+            )
+        }
+    }
+
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    @RequiresFlagsEnabled(android.app.appfunctions.flags.Flags.FLAG_ENABLE_APP_INTERACTION_API)
+    fun execute_withAttribution_attributionNotPropagated() = doBlocking {
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        service.registerAppFunction(CHECK_ATTRIBUTION_FUNCTION_ID)
+        runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
+            val attribution =
+                AppInteractionAttribution.Builder(
+                        AppInteractionAttribution.INTERACTION_TYPE_USER_QUERY
+                    )
+                    .build()
+            val request =
+                ExecuteAppFunctionRequest.Builder(
+                        DynamicSchemaHelperApp.PACKAGE_NAME,
+                        CHECK_ATTRIBUTION_FUNCTION_ID,
+                    )
+                    .setAttribution(attribution)
+                    .build()
+
+            val response = appContextAppFunctionManager.executeAppFunction(request)
+
+            assertThat(response.isSuccess).isTrue()
+            assertThat(
+                    response
+                        .getOrNull()!!
+                        .resultDocument
+                        .getPropertyBoolean(ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE)
+                )
+                .isFalse()
         }
     }
 
     private fun registerAppFunction(
         functionId: String,
         function: AppFunction,
+        manager: AppFunctionManager,
     ): AppFunctionRegistration {
         val registration =
             manager.registerAppFunction(functionId, testRegistrationExecutor, function)
@@ -953,6 +1057,7 @@ class AppFunctionRegistrationTest {
     private fun registerAppFunctions(
         functionIds: List<String>,
         functions: List<AppFunction>,
+        manager: AppFunctionManager,
     ): AppFunctionRegistration {
         val requests =
             functionIds.zip(functions).map { (id, function) ->
@@ -964,7 +1069,11 @@ class AppFunctionRegistrationTest {
     }
 
     private fun registerConcatStringsAppFunction(): AppFunctionRegistration {
-        return registerAppFunction(CONCAT_STRINGS_FUNCTION_ID, ConcatStrings())
+        return registerAppFunction(
+            CONCAT_STRINGS_FUNCTION_ID,
+            ConcatStrings(),
+            activityAppFunctionManager,
+        )
     }
 
     /** Creates an OutcomeReceiver for testing purposes. */

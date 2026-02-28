@@ -22,14 +22,20 @@ import android.app.appfunctions.AppFunctionMetadata.PROPERTY_SCHEMA_VERSION
 import android.app.appfunctions.AppFunctionName
 import android.app.appfunctions.AppFunctionPackageMetadata
 import android.app.appfunctions.AppFunctionStaticMetadataHelper
+import android.app.appfunctions.cts.AppFunctionUtils.TestAllowlistPackage
 import android.app.appsearch.GenericDocument
 import kotlin.collections.minus
 
 class AppFunctionMetadataTestHelper {
     object LegacySchemaHelperApp {
         const val PACKAGE_NAME = "android.app.appfunctions.cts.helper"
+        const val APK_PATH = TEST_APP_ROOT_FOLDER + "CtsAppFunctionTestHelper.apk"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
 
         object FunctionNames {
+            val ADD_LEGACY_FUNCTION_ID = AppFunctionName(PACKAGE_NAME, "add_legacyFunctionId")
             val ADD_ENABLED_BY_DEFAULT = AppFunctionName(PACKAGE_NAME, "add")
             val ADD_DISABLED_BY_DEFAULT = AppFunctionName(PACKAGE_NAME, "add_disabledByDefault")
             val NO_OP = AppFunctionName(PACKAGE_NAME, "noOp")
@@ -48,6 +54,7 @@ class AppFunctionMetadataTestHelper {
 
             val ALL_FUNCTIONS =
                 setOf(
+                    ADD_LEGACY_FUNCTION_ID,
                     ADD_ENABLED_BY_DEFAULT,
                     ADD_DISABLED_BY_DEFAULT,
                     NO_OP,
@@ -124,7 +131,11 @@ class AppFunctionMetadataTestHelper {
     }
 
     object DynamicSchemaHelperApp {
+        const val REGISTRATION_SERVICE_PROCESS_NAME = "appfunctions_callback"
         const val PACKAGE_NAME = "android.app.appfunctions.cts.dynamic.schema"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
 
         object FunctionNames {
             val ENABLED_BY_DEFAULT = AppFunctionName(PACKAGE_NAME, "appFunctionEnabledByDefault")
@@ -137,6 +148,9 @@ class AppFunctionMetadataTestHelper {
 
             val DYNAMIC_ACTIVITY_CONCAT_STRINGS =
                 AppFunctionName(PACKAGE_NAME, "activityConcatStrings")
+
+            val DYNAMIC_ACTIVITY_DISABLED_BY_DEFAULT =
+                AppFunctionName(PACKAGE_NAME, "activityDisabledByDefault")
 
             val DYNAMIC_LONG_RUNNING = AppFunctionName(PACKAGE_NAME, "contextLongRunning")
 
@@ -154,9 +168,13 @@ class AppFunctionMetadataTestHelper {
 
             val GLOBAL_SCOPE = AppFunctionName(PACKAGE_NAME, "appFunctionGlobalScope")
             val ACTIVITY_SCOPE = AppFunctionName(PACKAGE_NAME, "appFunctionActivityScope")
+            val CONTEXT_CHECK_ATTRIBUTION = AppFunctionName(PACKAGE_NAME, "contextCheckAttribution")
 
             val APP_LEVEL_FUNCTIONS: Set<AppFunctionName> =
                 setOf(
+                    DYNAMIC_ACTIVITY_CONCAT_STRINGS,
+                    DYNAMIC_ACTIVITY_DISABLED_BY_DEFAULT,
+                    ACTIVITY_SCOPE,
                     DYNAMIC_CONCAT_STRINGS,
                     DYNAMIC_LONG_RUNNING,
                     DYNAMIC_OUTPUT_INVALID_ARGUMENT,
@@ -166,8 +184,7 @@ class AppFunctionMetadataTestHelper {
                     DYNAMIC_STOP_PROCESS,
                     DYNAMIC_GET_URIS,
                     GLOBAL_SCOPE,
-                    ACTIVITY_SCOPE,
-                    DYNAMIC_ACTIVITY_CONCAT_STRINGS,
+                    CONTEXT_CHECK_ATTRIBUTION,
                 )
 
             val SERVICE_LEVEL_FUNCTIONS: Set<AppFunctionName> =
@@ -175,7 +192,12 @@ class AppFunctionMetadataTestHelper {
 
             val ALL_FUNCTIONS = APP_LEVEL_FUNCTIONS + SERVICE_LEVEL_FUNCTIONS
 
-            val ACTIVITY_SCOPED_FUNCTIONS = setOf(ACTIVITY_SCOPE, DYNAMIC_ACTIVITY_CONCAT_STRINGS)
+            val ACTIVITY_SCOPED_FUNCTIONS =
+                setOf(
+                    ACTIVITY_SCOPE,
+                    DYNAMIC_ACTIVITY_CONCAT_STRINGS,
+                    DYNAMIC_ACTIVITY_DISABLED_BY_DEFAULT,
+                )
 
             val ALL_GLOBAL_FUNCTIONS = ALL_FUNCTIONS - ACTIVITY_SCOPED_FUNCTIONS
 
@@ -236,7 +258,6 @@ class AppFunctionMetadataTestHelper {
                                 "packageName",
                                 "android.app.appfunctions.cts.dynamic.schema",
                             )
-                            .setPropertyString("functionId", "appFunctionEnabledByDefault")
                             .setPropertyBoolean(
                                 AppFunctionStaticMetadataHelper.STATIC_PROPERTY_ENABLED_BY_DEFAULT,
                                 true,
@@ -278,10 +299,6 @@ class AppFunctionMetadataTestHelper {
                                 false,
                             )
                             .setPropertyString(
-                                "functionId",
-                                "appFunctionDisabledByDefault_noSchema",
-                            )
-                            .setPropertyString(
                                 "packageName",
                                 "android.app.appfunctions.cts.dynamic.schema",
                             )
@@ -300,7 +317,6 @@ class AppFunctionMetadataTestHelper {
                                 "AppFunctionStaticMetadata-android.app.appfunctions.cts" +
                                     ".dynamic.schema",
                             )
-                            .setPropertyString("functionId", "appFunctionWithHighSchemaVersion")
                             .setPropertyString(
                                 "packageName",
                                 "android.app.appfunctions.cts.dynamic.schema",
@@ -334,6 +350,8 @@ class AppFunctionMetadataTestHelper {
 
     object CtsApp {
         const val PACKAGE_NAME = "android.app.appfunctions.cts"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
 
         object FunctionNames {
             val THROW_EXCEPTION = AppFunctionName(PACKAGE_NAME, "throwException")
@@ -354,6 +372,29 @@ class AppFunctionMetadataTestHelper {
             val NO_SCHEMA = AppFunctionName(PACKAGE_NAME, "noSchema")
             val CONTEXT = AppFunctionName(PACKAGE_NAME, "contextDisabledByDefault")
             val ACTIVITY_CONCAT_STRINGS = AppFunctionName(PACKAGE_NAME, "activityConcatStrings")
+            val CHECK_ATTRIBUTION = AppFunctionName(PACKAGE_NAME, "checkAttribution")
+
+            val ALL_FUNCTIONS =
+                setOf(
+                    THROW_EXCEPTION,
+                    UNCAUGHT_CLIENT_EXCEPTION,
+                    ADD_INVOKE_CALLBACK_TWICE,
+                    DYNAMIC_LONG_RUNNING,
+                    ADD_ASYNC,
+                    NOT_INVOKE_CALLBACK,
+                    DYNAMIC_CONCAT_STRINGS,
+                    ACTIVITY_SCOPE_CONCAT_STRINGS,
+                    RUN_FOREVER,
+                    ADD,
+                    ADD_DISABLED_BY_DEFAULT,
+                    NO_OP,
+                    KILL,
+                    LONG_RUNNING_FUNCTION,
+                    NO_SCHEMA,
+                    CONTEXT,
+                    ACTIVITY_CONCAT_STRINGS,
+                    CHECK_ATTRIBUTION,
+                )
         }
 
         object FunctionMetadata {
@@ -364,7 +405,6 @@ class AppFunctionMetadataTestHelper {
                                 "$PACKAGE_NAME/add",
                                 "AppFunctionStaticMetadata-android.app.appfunctions.cts",
                             )
-                            .setPropertyString("functionId", "add")
                             .setPropertyString("packageName", "android.app.appfunctions.cts")
                             .setPropertyBoolean(
                                 AppFunctionStaticMetadataHelper.STATIC_PROPERTY_ENABLED_BY_DEFAULT,
@@ -412,6 +452,22 @@ class AppFunctionMetadataTestHelper {
             const val DYNAMIC_ONLY_FUNCTIONS =
                 TEST_APP_ROOT_FOLDER + "CtsAppSearchIndexerTestAppAAppLevelFunctionsReg.apk"
         }
+    }
+
+    object ServiceHelperApp {
+        const val PACKAGE_NAME = "android.app.appfunctions.cts.service.helper"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
+
+        object FunctionNames {
+            val TEST_FUNCTION = AppFunctionName(PACKAGE_NAME, "test")
+        }
+    }
+
+    object SideCarTestHelper {
+        const val PACKAGE_NAME = "android.app.appfunctions.cts.helper.sidecar"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
     }
 
     companion object {
