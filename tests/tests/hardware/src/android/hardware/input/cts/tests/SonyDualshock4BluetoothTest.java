@@ -55,8 +55,6 @@ public class SonyDualshock4BluetoothTest extends InputHidTestCase {
 
     @Test
     public void testAllMotions() {
-        assumeFalse("b/337286136 - Broken since kernel 6.2 from driver changes",
-                KernelInfo.isKernelVersionGreaterThan("6.2"));
         testInputEvents(R.raw.sony_dualshock4_bluetooth_motioneventtests);
     }
 
