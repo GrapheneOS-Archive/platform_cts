@@ -25,11 +25,26 @@ specs {
       "MUST be able to handle switching from playing 1 sine wave to 50 sine "
       "waves with no underrun of audio buffers."
     required_values {
+      key: "alternate_num_voices"
+      value {
+        int_value: 50
+      }
+    }
+    required_values {
       key: "underrun_count"
       value {
         int_value: 0
       }
     }
+  }
+}
+measurements {
+  key: "alternate_num_voices"
+  value {
+    description: "The number of voices for high workload in the test."
+    measurement_type: MEASUREMENT_TYPE_INT
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 4
   }
 }
 measurements {

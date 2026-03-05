@@ -32,22 +32,22 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_S
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
 import com.android.bedstead.enterprise.annotations.canSetPolicyTest
 import com.android.bedstead.enterprise.annotations.cannotSetPolicyTest
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnCloneProfileAlongsideOrganizationOwnedProfile
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance
+import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAdditionalUserWithDeviceController
+import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAdditionalUserWithInitialUserController
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAffiliatedDeviceOwnerSecondaryUser
+import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnCloneProfileAlongsideOrganizationOwnedProfile
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnFinancedDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSingleDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSystemDeviceOwnerUser
+import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSystemUserWithDeviceController
+import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnUserController
 import com.android.bedstead.enterprise.annotations.policyAppliesTest
 import com.android.bedstead.enterprise.annotations.policyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.usesEnterprisePolicies
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnUserController
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAdditionalUserWithDeviceController
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAdditionalUserWithInitialUserController
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSystemUserWithDeviceController
-import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.harrier.BedsteadAnnotationGenerator
 import com.android.bedstead.harrier.DynamicParameterizedAnnotation
 import com.android.bedstead.harrier.annotations.parameterized.includeNone
 import com.android.bedstead.nene.utils.Assert.assertThrows
@@ -55,7 +55,6 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-
 
 @EnterprisePolicy(dpc = [APPLIED_BY_SYSTEM_DEVICE_OWNER or APPLIES_TO_OWN_USER])
 class AppliedBySystemDeviceOwner
@@ -74,102 +73,111 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun canSetPolicyTest_policy_returnsUnionParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     canSetPolicyTest(
-                        policy = arrayOf(
-                            AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-                            AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java
-                        )
+                        policy =
+                            arrayOf(
+                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class
+                                    .java,
+                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf()
+                classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).containsExactly(
-            includeRunOnSystemDeviceOwnerUser(),
-            includeRunOnSingleDeviceOwnerUser(),
-            includeRunOnAffiliatedProfileOwnerAdditionalUser(),
-            includeRunOnProfileOwnerPrimaryUser(),
-            includeRunOnProfileOwnerProfileWithNoDeviceOwner()
-        )
+        assertThat(parameterizedAnnotations)
+            .containsExactly(
+                includeRunOnSystemDeviceOwnerUser(),
+                includeRunOnSingleDeviceOwnerUser(),
+                includeRunOnAffiliatedProfileOwnerAdditionalUser(),
+                includeRunOnProfileOwnerPrimaryUser(),
+                includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
+            )
     }
 
     @Test
     fun canSetPolicyTest_policyUnion_returnsUnionParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     canSetPolicyTest(
-                        policyUnion = arrayOf(
-                            AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-                            AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java
-                        )
+                        policyUnion =
+                            arrayOf(
+                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class
+                                    .java,
+                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).containsExactly(
-            includeRunOnSystemDeviceOwnerUser(),
-            includeRunOnSingleDeviceOwnerUser(),
-            includeRunOnAffiliatedProfileOwnerAdditionalUser(),
-            includeRunOnProfileOwnerPrimaryUser(),
-            includeRunOnProfileOwnerProfileWithNoDeviceOwner()
-        )
+        assertThat(parameterizedAnnotations)
+            .containsExactly(
+                includeRunOnSystemDeviceOwnerUser(),
+                includeRunOnSingleDeviceOwnerUser(),
+                includeRunOnAffiliatedProfileOwnerAdditionalUser(),
+                includeRunOnProfileOwnerPrimaryUser(),
+                includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
+            )
     }
 
     @Test
     fun canSetPolicyTest_policyIntersection_returnsIntersectParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     canSetPolicyTest(
-                        policyIntersection = arrayOf(
-                            AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-                            AppliedByAffiliatedProfileOwnerProfileOrSystemDeviceOwnerOrAffiliatedProfileOwnerUserAppliesToParentPolicy::class.java,
-                            AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java
-                        )
+                        policyIntersection =
+                            arrayOf(
+                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class
+                                    .java,
+                                AppliedByAffiliatedProfileOwnerProfileOrSystemDeviceOwnerOrAffiliatedProfileOwnerUserAppliesToParentPolicy::class
+                                    .java,
+                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).containsExactly(
-            includeRunOnSystemDeviceOwnerUser())
-
+        assertThat(parameterizedAnnotations).containsExactly(includeRunOnSystemDeviceOwnerUser())
     }
 
     @Test
     fun canSetPolicyTest_policyIntersection_singlePolicy_returnsIntersectParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     canSetPolicyTest(
-                        policyIntersection = arrayOf(
-                            AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java
-                        )
+                        policyIntersection =
+                            arrayOf(
+                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).containsExactly(
-            includeRunOnSystemDeviceOwnerUser(),
-            includeRunOnSingleDeviceOwnerUser(),
-            includeRunOnAffiliatedProfileOwnerAdditionalUser(),
-            includeRunOnProfileOwnerPrimaryUser(),
-            includeRunOnProfileOwnerProfileWithNoDeviceOwner()
-        )
+        assertThat(parameterizedAnnotations)
+            .containsExactly(
+                includeRunOnSystemDeviceOwnerUser(),
+                includeRunOnSingleDeviceOwnerUser(),
+                includeRunOnAffiliatedProfileOwnerAdditionalUser(),
+                includeRunOnProfileOwnerPrimaryUser(),
+                includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
+            )
     }
 
     @Test
     fun canSetPolicyTest_missingUsesEnterprisePoliciesAnnotationOnParentClass_throws() {
         val error =
             assertThrows(IllegalStateException::class.java) {
-                BedsteadJUnit4.getParameterizedAnnotations(
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
                     arrayOf(canSetPolicyTest(scope = POLICY_SCOPE_USER)),
-                    /* classAnnotations= */ listOf(),
+                    classAnnotations = listOf(),
                 )
             }
 
@@ -183,15 +191,17 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun canSetPolicyTest_scopeUser_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(canSetPolicyTest(scope = POLICY_SCOPE_USER)),
-                /* classAnnotations= */ listOf(
-                    usesEnterprisePolicies(
-                        scopeUser = AppliedBySystemDeviceOwner::class.java,
-                        scopeDevice = AppliedByFinancedDeviceOwner::class.java,
-                        scopeParentUser = AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
-                    )
-                ),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            scopeUser = AppliedBySystemDeviceOwner::class.java,
+                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                            scopeParentUser =
+                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                        )
+                    ),
             )
         assertThat(parameterizedAnnotations).containsExactly(includeRunOnSystemDeviceOwnerUser())
     }
@@ -199,15 +209,17 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun canSetPolicyTest_scopeDevice_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(canSetPolicyTest(scope = POLICY_SCOPE_DEVICE)),
-                /* classAnnotations= */ listOf(
-                    usesEnterprisePolicies(
-                        scopeUser = AppliedBySystemDeviceOwner::class.java,
-                        scopeDevice = AppliedByFinancedDeviceOwner::class.java,
-                        scopeParentUser = AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
-                    )
-                ),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            scopeUser = AppliedBySystemDeviceOwner::class.java,
+                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                            scopeParentUser =
+                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                        )
+                    ),
             )
         assertThat(parameterizedAnnotations).containsExactly(includeRunOnFinancedDeviceOwnerUser())
     }
@@ -215,15 +227,17 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun canSetPolicyTest_scopeParentUser_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(canSetPolicyTest(scope = POLICY_SCOPE_PARENT_USER)),
-                /* classAnnotations= */ listOf(
-                    usesEnterprisePolicies(
-                        scopeUser = AppliedBySystemDeviceOwner::class.java,
-                        scopeDevice = AppliedByFinancedDeviceOwner::class.java,
-                        scopeParentUser = AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
-                    )
-                ),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            scopeUser = AppliedBySystemDeviceOwner::class.java,
+                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                            scopeParentUser =
+                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                        )
+                    ),
             )
         assertThat(parameterizedAnnotations)
             .containsExactly(includeRunOnOrganizationOwnedProfileOwner())
@@ -233,16 +247,17 @@ class BedsteadJUnit4AnnotationTest {
     fun canSetPolicyTest_invalidScope_throws() {
         val error =
             assertThrows(IllegalStateException::class.java) {
-                BedsteadJUnit4.getParameterizedAnnotations(
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
                     arrayOf(canSetPolicyTest(scope = 123)),
-                    /* classAnnotations= */ listOf(
-                        usesEnterprisePolicies(
-                            scopeUser = AppliedBySystemDeviceOwner::class.java,
-                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
-                            scopeParentUser =
-                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
-                        )
-                    ),
+                    classAnnotations =
+                        listOf(
+                            usesEnterprisePolicies(
+                                scopeUser = AppliedBySystemDeviceOwner::class.java,
+                                scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                                scopeParentUser =
+                                    AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            )
+                        ),
                 )
             }
 
@@ -252,16 +267,17 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun canSetPolicyTest_policyIntersection_noIntersectPolicy_returnsIncludeNone() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     canSetPolicyTest(
-                        policyIntersection = arrayOf(
-                            AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
-                            AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java
-                        )
+                        policyIntersection =
+                            arrayOf(
+                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
+                                AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java,
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
         assertThat(parameterizedAnnotations).containsExactly(includeNone())
@@ -270,35 +286,36 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun canSetPolicyTest_noPolicy_throws() {
         assertThrows(IllegalStateException::class.java) {
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(canSetPolicyTest()),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
         }
     }
 
     @Test
     fun canSetPolicyTest_multiplePolicy_throws() {
-        val policyIntersectPolicies = arrayOf(
-            AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-            AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java
-        )
+        val policyIntersectPolicies =
+            arrayOf(
+                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
+                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
+            )
 
         val policyUnionPolicies =
             arrayOf(
                 AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java
+                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
             )
 
         assertThrows(IllegalStateException::class.java) {
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     canSetPolicyTest(
                         policyIntersection = policyIntersectPolicies,
-                        policyUnion = policyUnionPolicies
+                        policyUnion = policyUnionPolicies,
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
         }
     }
@@ -309,9 +326,9 @@ class BedsteadJUnit4AnnotationTest {
 
         val exception =
             assertThrows(IllegalStateException::class.java) {
-                BedsteadJUnit4.getParameterizedAnnotations(
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
                     arrayOf(canSetPolicyTest(policy = arrayOf(policy), scope = POLICY_SCOPE_USER)),
-                    /* classAnnotations= */ listOf(),
+                    classAnnotations = listOf(),
                 )
             }
 
@@ -323,33 +340,36 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun policyAppliesTest_hasPolicy_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     policyAppliesTest(
-                        policy = arrayOf(
-                            AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-                            AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java
-                        )
+                        policy =
+                            arrayOf(
+                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class
+                                    .java,
+                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).containsExactly(
-            includeRunOnSystemDeviceOwnerUser(),
-            includeRunOnSingleDeviceOwnerUser(),
-            includeRunOnUnaffiliatedProfileOwnerAdditionalUser(),
-            includeRunOnProfileOwnerPrimaryUser(),
-            includeRunOnProfileOwnerProfileWithNoDeviceOwner()
-        )
+        assertThat(parameterizedAnnotations)
+            .containsExactly(
+                includeRunOnSystemDeviceOwnerUser(),
+                includeRunOnSingleDeviceOwnerUser(),
+                includeRunOnUnaffiliatedProfileOwnerAdditionalUser(),
+                includeRunOnProfileOwnerPrimaryUser(),
+                includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
+            )
     }
 
     @Test
     fun policyAppliesTest_hasNoPolicy_returnsNoAnnotations() {
         assertThrows(IllegalStateException::class.java) {
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(policyAppliesTest(policy = arrayOf())),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
         }
     }
@@ -357,32 +377,35 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun policyDoesNotApplyTest_hasPolicy_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     policyDoesNotApplyTest(
-                        policy = arrayOf(
-                            AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-                            AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java
-                        )
+                        policy =
+                            arrayOf(
+                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class
+                                    .java,
+                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).containsExactly(
-            includeRunOnAffiliatedDeviceOwnerSecondaryUser(),
-            includeRunOnCloneProfileAlongsideOrganizationOwnedProfile(),
-            includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile(),
-            includeRunOnParentOfOrganizationOwnedProfileOwner()
-        )
+        assertThat(parameterizedAnnotations)
+            .containsExactly(
+                includeRunOnAffiliatedDeviceOwnerSecondaryUser(),
+                includeRunOnCloneProfileAlongsideOrganizationOwnedProfile(),
+                includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile(),
+                includeRunOnParentOfOrganizationOwnedProfileOwner(),
+            )
     }
 
     @Test
     fun policyDoesNotApplyTest_hasNoPolicy_throws() {
         assertThrows(IllegalStateException::class.java) {
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(policyDoesNotApplyTest(policy = arrayOf())),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
         }
     }
@@ -390,25 +413,28 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun cannotSetPolicyTest_hasPolicy_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     cannotSetPolicyTest(
-                        policy = arrayOf(
-                            AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-                            AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java
-                        )
+                        policy =
+                            arrayOf(
+                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class
+                                    .java,
+                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
         assertThat(parameterizedAnnotations.size).isEqualTo(3)
 
-        val expectedAnnotationTypes = arrayOf(
-            IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance::class.java,
-            IncludeRunOnFinancedDeviceOwnerUser::class.java,
-            DynamicParameterizedAnnotation::class.java
-        )
+        val expectedAnnotationTypes =
+            arrayOf(
+                IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance::class.java,
+                IncludeRunOnFinancedDeviceOwnerUser::class.java,
+                DynamicParameterizedAnnotation::class.java,
+            )
 
         for (type in expectedAnnotationTypes) {
             val containsType = parameterizedAnnotations.stream().anyMatch { type.isInstance(it) }
@@ -419,9 +445,9 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun cannotSetPolicyTest_hasNoPolicy_throws() {
         assertThrows(IllegalStateException::class.java) {
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(cannotSetPolicyTest(policy = arrayOf())),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
         }
     }
@@ -430,9 +456,9 @@ class BedsteadJUnit4AnnotationTest {
     fun cannotSetPolicyTest_missingUsesEnterprisePoliciesAnnotationOnParentClass_throws() {
         val error =
             assertThrows(IllegalStateException::class.java) {
-                BedsteadJUnit4.getParameterizedAnnotations(
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
                     arrayOf(cannotSetPolicyTest(scope = POLICY_SCOPE_USER)),
-                    /* classAnnotations= */ listOf(),
+                    classAnnotations = listOf(),
                 )
             }
 
@@ -446,15 +472,17 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun cannotSetPolicyTest_scopeUser_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(cannotSetPolicyTest(scope = POLICY_SCOPE_USER)),
-                /* classAnnotations= */ listOf(
-                    usesEnterprisePolicies(
-                        scopeUser = AppliedBySystemDeviceOwner::class.java,
-                        scopeDevice = AppliedByFinancedDeviceOwner::class.java,
-                        scopeParentUser = AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
-                    )
-                ),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            scopeUser = AppliedBySystemDeviceOwner::class.java,
+                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                            scopeParentUser =
+                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                        )
+                    ),
             )
 
         // It would be unmaintainable to check for all possible test cases here, so we check that
@@ -466,15 +494,17 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun cannotSetPolicyTest_scopeDevice_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(cannotSetPolicyTest(scope = POLICY_SCOPE_DEVICE)),
-                /* classAnnotations= */ listOf(
-                    usesEnterprisePolicies(
-                        scopeUser = AppliedBySystemDeviceOwner::class.java,
-                        scopeDevice = AppliedByFinancedDeviceOwner::class.java,
-                        scopeParentUser = AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
-                    )
-                ),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            scopeUser = AppliedBySystemDeviceOwner::class.java,
+                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                            scopeParentUser =
+                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                        )
+                    ),
             )
 
         // It would be unmaintainable to check for all possible test cases here, so we check that
@@ -486,15 +516,17 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun cannotSetPolicyTest_scopeParentUser_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(cannotSetPolicyTest(scope = POLICY_SCOPE_PARENT_USER)),
-                /* classAnnotations= */ listOf(
-                    usesEnterprisePolicies(
-                        scopeUser = AppliedBySystemDeviceOwner::class.java,
-                        scopeDevice = AppliedByFinancedDeviceOwner::class.java,
-                        scopeParentUser = AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
-                    )
-                ),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            scopeUser = AppliedBySystemDeviceOwner::class.java,
+                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                            scopeParentUser =
+                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                        )
+                    ),
             )
 
         // It would be unmaintainable to check for all possible test cases here, so we check that
@@ -508,16 +540,17 @@ class BedsteadJUnit4AnnotationTest {
     fun cannotSetPolicyTest_invalidScope_throws() {
         val error =
             assertThrows(IllegalStateException::class.java) {
-                BedsteadJUnit4.getParameterizedAnnotations(
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
                     arrayOf(cannotSetPolicyTest(scope = 123)),
-                    /* classAnnotations= */ listOf(
-                        usesEnterprisePolicies(
-                            scopeUser = AppliedBySystemDeviceOwner::class.java,
-                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
-                            scopeParentUser =
-                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
-                        )
-                    ),
+                    classAnnotations =
+                        listOf(
+                            usesEnterprisePolicies(
+                                scopeUser = AppliedBySystemDeviceOwner::class.java,
+                                scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                                scopeParentUser =
+                                    AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            )
+                        ),
                 )
             }
 
@@ -530,11 +563,11 @@ class BedsteadJUnit4AnnotationTest {
 
         val exception =
             assertThrows(IllegalStateException::class.java) {
-                BedsteadJUnit4.getParameterizedAnnotations(
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
                     arrayOf(
                         cannotSetPolicyTest(policy = arrayOf(policy), scope = POLICY_SCOPE_USER)
                     ),
-                    /* classAnnotations= */ listOf(),
+                    classAnnotations = listOf(),
                 )
             }
 
@@ -544,116 +577,103 @@ class BedsteadJUnit4AnnotationTest {
     @Test
     fun policyAppliesTest_userControllerAppliesToOwnUser_userControllerAppliesToOwnUser() {
         assertThat(
-            BedsteadJUnit4.getParameterizedAnnotations(
-                arrayOf(
-                    policyAppliesTest(
-                        policy = arrayOf(
-                            AppliedByUserControllerToOwnUserPolicy::class.java
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
+                    arrayOf(
+                        policyAppliesTest(
+                            policy = arrayOf(AppliedByUserControllerToOwnUserPolicy::class.java)
                         )
-                    )
-                ),
-                /* classAnnotations= */ listOf(),
+                    ),
+                    classAnnotations = listOf(),
+                )
             )
-        ).containsExactly(
-            includeRunOnUserController(),
-        )
+            .containsExactly(includeRunOnUserController())
     }
 
     @Test
     fun policyDoesNotApplyTest_userControllerAppliesToOwnUser_returnsUserControllerRunOnAdditionalUser() {
         assertThat(
-            BedsteadJUnit4.getParameterizedAnnotations(
-                arrayOf(
-                    policyDoesNotApplyTest(
-                        policy = arrayOf(
-                            AppliedByUserControllerToOwnUserPolicy::class.java
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
+                    arrayOf(
+                        policyDoesNotApplyTest(
+                            policy = arrayOf(AppliedByUserControllerToOwnUserPolicy::class.java)
                         )
-                    )
-                ),
-                /* classAnnotations= */ listOf(),
+                    ),
+                    classAnnotations = listOf(),
+                )
             )
-        ).containsExactly(
-            includeRunOnAdditionalUserWithInitialUserController(),
-        )
+            .containsExactly(includeRunOnAdditionalUserWithInitialUserController())
     }
 
     @Test
     fun cannotSetPolicyTest_noUserControllerInDpc_doesNotReturnUserControllerState() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     cannotSetPolicyTest(
-                        policy = arrayOf(
-                            AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java
-                        )
+                        policy =
+                            arrayOf(
+                                AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).doesNotContain(
-            includeRunOnUserController(),
-        )
-        assertThat(parameterizedAnnotations).doesNotContain(
-            includeRunOnAdditionalUserWithInitialUserController(),
-        )
+        assertThat(parameterizedAnnotations).doesNotContain(includeRunOnUserController())
+        assertThat(parameterizedAnnotations)
+            .doesNotContain(includeRunOnAdditionalUserWithInitialUserController())
     }
 
     @Test
     fun policyAppliesTest_deviceControllerAppliesToSystemUser_returnsIncludeRunOnSystemUserWithDeviceController() {
         assertThat(
-            BedsteadJUnit4.getParameterizedAnnotations(
-                arrayOf(
-                    policyAppliesTest(
-                        policy = arrayOf(
-                            AppliedByDeviceControllerToAppliesSystemUser::class.java
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
+                    arrayOf(
+                        policyAppliesTest(
+                            policy =
+                                arrayOf(AppliedByDeviceControllerToAppliesSystemUser::class.java)
                         )
-                    )
-                ),
-                /* classAnnotations= */ listOf(),
+                    ),
+                    classAnnotations = listOf(),
+                )
             )
-        ).containsExactly(
-            includeRunOnSystemUserWithDeviceController(),
-        )
+            .containsExactly(includeRunOnSystemUserWithDeviceController())
     }
 
     @Test
     fun policyDoesNotApplyTest_deviceControllerAppliesToSystemUser_returnsIncludeRunOnAdditionalUserWithDeviceController() {
         assertThat(
-            BedsteadJUnit4.getParameterizedAnnotations(
-                arrayOf(
-                    policyDoesNotApplyTest(
-                        policy = arrayOf(
-                            AppliedByDeviceControllerToAppliesSystemUser::class.java
+                BedsteadAnnotationGenerator.getParameterizedAnnotations(
+                    arrayOf(
+                        policyDoesNotApplyTest(
+                            policy =
+                                arrayOf(AppliedByDeviceControllerToAppliesSystemUser::class.java)
                         )
-                    )
-                ),
-                /* classAnnotations= */ listOf(),
+                    ),
+                    classAnnotations = listOf(),
+                )
             )
-        ).containsExactly(
-            includeRunOnAdditionalUserWithDeviceController(),
-        )
+            .containsExactly(includeRunOnAdditionalUserWithDeviceController())
     }
 
     @Test
     fun cannotSetPolicyTest_noDeviceControllerInDpc_doesNotReturnDeviceControllerState() {
         val parameterizedAnnotations =
-            BedsteadJUnit4.getParameterizedAnnotations(
+            BedsteadAnnotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     cannotSetPolicyTest(
-                        policy = arrayOf(
-                            AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java
-                        )
+                        policy =
+                            arrayOf(
+                                AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java
+                            )
                     )
                 ),
-                /* classAnnotations= */ listOf(),
+                classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).doesNotContain(
-            includeRunOnSystemUserWithDeviceController(),
-        )
-        assertThat(parameterizedAnnotations).doesNotContain(
-            includeRunOnAdditionalUserWithDeviceController(),
-        )
+        assertThat(parameterizedAnnotations)
+            .doesNotContain(includeRunOnSystemUserWithDeviceController())
+        assertThat(parameterizedAnnotations)
+            .doesNotContain(includeRunOnAdditionalUserWithDeviceController())
     }
 }

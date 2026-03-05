@@ -49,7 +49,6 @@ import android.content.Context;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.ParcelUuid;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
@@ -57,18 +56,15 @@ import android.provider.Settings;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.bluetooth.flags.Flags;
 import com.android.compatibility.common.util.CddTest;
 
 import com.google.common.truth.Expect;
 
-import org.hamcrest.core.AllOf;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-
 import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.mockito.hamcrest.MockitoHamcrest;
@@ -165,7 +161,6 @@ public class SystemBluetoothTest {
      */
     @CddTest(requirements = {"7.4.3/C-2-1"})
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ZOOMED_IN_ICON_METADATA)
     public void setGetMetadataZoomedInIcon() {
         final byte[] testByteData = "Test Data".getBytes();
         final BluetoothDevice device = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");

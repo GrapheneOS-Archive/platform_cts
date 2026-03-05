@@ -80,6 +80,7 @@ class AppFunctionMetadataTestHelper {
                                 "AppFunctionStaticMetadata-$PACKAGE_NAME",
                             )
                             .setPropertyString("packageName", PACKAGE_NAME)
+                            .setPropertyLong("packageNameHash", PACKAGE_NAME.hashCode().toLong())
                             .setPropertyString("functionId", "add")
                             .setPropertyBoolean(
                                 AppFunctionStaticMetadataHelper.STATIC_PROPERTY_ENABLED_BY_DEFAULT,
@@ -108,6 +109,7 @@ class AppFunctionMetadataTestHelper {
                                 "AppFunctionStaticMetadata-$PACKAGE_NAME",
                             )
                             .setPropertyString("packageName", PACKAGE_NAME)
+                            .setPropertyLong("packageNameHash", PACKAGE_NAME.hashCode().toLong())
                             .setPropertyString("functionId", "add_disabledByDefault")
                             .setPropertyBoolean(
                                 AppFunctionStaticMetadataHelper.STATIC_PROPERTY_ENABLED_BY_DEFAULT,
@@ -149,6 +151,9 @@ class AppFunctionMetadataTestHelper {
             val DYNAMIC_ACTIVITY_CONCAT_STRINGS =
                 AppFunctionName(PACKAGE_NAME, "activityConcatStrings")
 
+            val DYNAMIC_ACTIVITY_RETURN_INSTANCE_ID =
+                AppFunctionName(PACKAGE_NAME, "activityReturnInstanceId")
+
             val DYNAMIC_ACTIVITY_DISABLED_BY_DEFAULT =
                 AppFunctionName(PACKAGE_NAME, "activityDisabledByDefault")
 
@@ -174,6 +179,7 @@ class AppFunctionMetadataTestHelper {
                 setOf(
                     DYNAMIC_ACTIVITY_CONCAT_STRINGS,
                     DYNAMIC_ACTIVITY_DISABLED_BY_DEFAULT,
+                    DYNAMIC_ACTIVITY_RETURN_INSTANCE_ID,
                     ACTIVITY_SCOPE,
                     DYNAMIC_CONCAT_STRINGS,
                     DYNAMIC_LONG_RUNNING,
@@ -197,6 +203,7 @@ class AppFunctionMetadataTestHelper {
                     ACTIVITY_SCOPE,
                     DYNAMIC_ACTIVITY_CONCAT_STRINGS,
                     DYNAMIC_ACTIVITY_DISABLED_BY_DEFAULT,
+                    DYNAMIC_ACTIVITY_RETURN_INSTANCE_ID
                 )
 
             val ALL_GLOBAL_FUNCTIONS = ALL_FUNCTIONS - ACTIVITY_SCOPED_FUNCTIONS
@@ -254,10 +261,8 @@ class AppFunctionMetadataTestHelper {
                                 "AppFunctionStaticMetadata-android.app.appfunctions.cts" +
                                     ".dynamic.schema",
                             )
-                            .setPropertyString(
-                                "packageName",
-                                "android.app.appfunctions.cts.dynamic.schema",
-                            )
+                            .setPropertyString("packageName", PACKAGE_NAME)
+                            .setPropertyLong("packageNameHash", PACKAGE_NAME.hashCode().toLong())
                             .setPropertyBoolean(
                                 AppFunctionStaticMetadataHelper.STATIC_PROPERTY_ENABLED_BY_DEFAULT,
                                 true,
@@ -300,7 +305,11 @@ class AppFunctionMetadataTestHelper {
                             )
                             .setPropertyString(
                                 "packageName",
-                                "android.app.appfunctions.cts.dynamic.schema",
+                                PACKAGE_NAME,
+                            )
+                            .setPropertyLong(
+                                "packageNameHash",
+                                PACKAGE_NAME.hashCode().toLong(),
                             )
                             .setPropertyString("serviceName", TEST_SERVICE_NAME)
                             .setPropertyString("scope", "global")
@@ -319,7 +328,11 @@ class AppFunctionMetadataTestHelper {
                             )
                             .setPropertyString(
                                 "packageName",
-                                "android.app.appfunctions.cts.dynamic.schema",
+                                PACKAGE_NAME,
+                            )
+                            .setPropertyLong(
+                                "packageNameHash",
+                                PACKAGE_NAME.hashCode().toLong()
                             )
                             .setPropertyBoolean(
                                 AppFunctionStaticMetadataHelper.STATIC_PROPERTY_ENABLED_BY_DEFAULT,
@@ -405,7 +418,8 @@ class AppFunctionMetadataTestHelper {
                                 "$PACKAGE_NAME/add",
                                 "AppFunctionStaticMetadata-android.app.appfunctions.cts",
                             )
-                            .setPropertyString("packageName", "android.app.appfunctions.cts")
+                            .setPropertyString("packageName", PACKAGE_NAME)
+                            .setPropertyLong("packageNameHash", PACKAGE_NAME.hashCode().toLong())
                             .setPropertyBoolean(
                                 AppFunctionStaticMetadataHelper.STATIC_PROPERTY_ENABLED_BY_DEFAULT,
                                 true,
