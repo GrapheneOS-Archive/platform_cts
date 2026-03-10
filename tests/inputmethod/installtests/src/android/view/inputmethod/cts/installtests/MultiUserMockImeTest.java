@@ -303,6 +303,10 @@ public final class MultiUserMockImeTest {
                 expectImeVisible(TIMEOUT);
 
                 additionalUser.switchTo();
+                // On some devices (e.g. TV), the home activity or setup activities may be
+                // brought to front after user switch, displacing the test activity.
+                // Wait for the switch to settle to prevent focus race conditions.
+                mWmState.waitForHomeActivityVisible();
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
                 try (var activity2 = MockTestActivityUtil.launchAsUser(
@@ -330,6 +334,9 @@ public final class MultiUserMockImeTest {
             // Prevent test isolation bugs by switching back to the initial user as this is what the
             // other tests expect.
             currentUser.switchTo(6 /* timeoutInMinutes */);
+            // On some devices (e.g. TV), switching back to the initial user may also bring
+            // system activities to the front. Wait for it to settle for test isolation.
+            mWmState.waitForHomeActivityVisible();
         }
     }
 
@@ -422,6 +429,10 @@ public final class MultiUserMockImeTest {
                     expectImeVisible(TIMEOUT);
 
                     additionalUser.switchTo();
+                    // On some devices (e.g. TV), the home activity or setup activities may be
+                    // brought to front after user switch, displacing the test activity.
+                    // Wait for the switch to settle to prevent focus race conditions.
+                    mWmState.waitForHomeActivityVisible();
 
                     final String marker3 = getTestMarker("additionalUser-editText");
                     try (var activity3 = MockTestActivityUtil.launchAsUser(
@@ -453,6 +464,9 @@ public final class MultiUserMockImeTest {
             // Prevent test isolation bugs by switching back to the initial user as this is what the
             // other tests expect.
             currentUser.switchTo();
+            // On some devices (e.g. TV), switching back to the initial user may also bring
+            // system activities to the front. Wait for it to settle for test isolation.
+            mWmState.waitForHomeActivityVisible();
         }
     }
 
