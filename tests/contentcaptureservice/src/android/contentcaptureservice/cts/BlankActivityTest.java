@@ -35,6 +35,7 @@ import android.app.Instrumentation;
 import android.app.assist.ActivityId;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.LocusId;
 import android.contentcaptureservice.cts.CtsContentCaptureService.Session;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsDisabled;
@@ -44,8 +45,11 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
 import android.support.test.uiautomator.UiDevice;
 import android.util.Log;
+import android.view.contentcapture.ContentCaptureContext;
+import android.view.contentcapture.ContentCaptureSession;
 import android.view.contentcapture.flags.Flags;
 
+import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 
@@ -59,6 +63,8 @@ import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -329,6 +335,65 @@ public class BlankActivityTest
         assertThat(receiver1.awaitForBroadcast(5000)).isNull();
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CCAPI_NEXT_ENABLED)
+    public void testContentCaptureVersionApis() throws Exception {
+        enableService();
+        final ActivityWatcher watcher = startWatcher();
+
+        final BlankActivity activity = launchActivity();
+        watcher.waitFor(RESUMED);
+
+        final ContentCaptureSession mainSession =
+                activity.getDecorView().getContentCaptureSession();
+        assertThat(mainSession).isNotNull();
+
+        final boolean isV1EnabledMain =
+                mainSession.getContentCaptureVersion() == ContentCaptureSession.VERSION_1;
+        final boolean isV2EnabledMain =
+                mainSession.getContentCaptureVersion() == ContentCaptureSession.VERSION_2;
+        assertThat(isV1EnabledMain || isV2EnabledMain).isTrue();
+
+        final ContentCaptureSession childSession =
+                mainSession.createContentCaptureSession(
+                        newContentCaptureContextBuilder("child").build());
+        assertThat(childSession).isNotNull();
+
+        final boolean isV1EnabledChild =
+                childSession.getContentCaptureVersion() == ContentCaptureSession.VERSION_1;
+        final boolean isV2EnabledChild =
+                childSession.getContentCaptureVersion() == ContentCaptureSession.VERSION_2;
+
+        assertThat(isV1EnabledChild || isV2EnabledChild).isTrue();
+        assertThat(isV1EnabledMain).isEqualTo(isV1EnabledChild);
+        assertThat(isV2EnabledMain).isEqualTo(isV2EnabledChild);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CCAPI_NEXT_ENABLED)
+    public void testContentCaptureVersionApis_matchesOptions() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = startWatcher();
+
+        final BlankActivity activity = launchActivity();
+        watcher.waitFor(RESUMED);
+
+        final ContentCaptureSession mainSession =
+                activity.getDecorView().getContentCaptureSession();
+        assertThat(mainSession).isNotNull();
+
+        assertThat(mainSession.getContentCaptureVersion())
+                .isEqualTo(ContentCaptureSession.VERSION_2);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+    }
+
     private BlockingBroadcastReceiver registerResultReceiver() {
         final String action = "ACTION_ACTIVITY_CC_STATUS_TEST";
         BlockingBroadcastReceiver receiver = new BlockingBroadcastReceiver(sContext, action);
@@ -364,8 +429,17 @@ public class BlankActivityTest
             boolean defaultValue) {
         assertThat(intent).isNotNull();
         boolean isEnabled = intent.getBooleanExtra("cc_enable", defaultValue);
-        Log.d(TAG, "assertContentCaptureEnableStatus, isEnabled=" + isEnabled + " expectedStatus="
-                + expectedStatus);
+        Log.d(
+                TAG,
+                "assertContentCaptureEnableStatus, isEnabled="
+                        + isEnabled
+                        + " expectedStatus="
+                        + expectedStatus);
         assertThat(isEnabled).isEqualTo(expectedStatus);
+    }
+
+    @NonNull
+    private ContentCaptureContext.Builder newContentCaptureContextBuilder(@NonNull String id) {
+        return new ContentCaptureContext.Builder(new LocusId(id));
     }
 }
