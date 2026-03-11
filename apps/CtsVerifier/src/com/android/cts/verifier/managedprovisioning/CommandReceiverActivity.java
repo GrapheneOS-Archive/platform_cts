@@ -26,7 +26,9 @@ import android.app.ActivityManager;
 import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.AdvancedSecurityOverrides;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -126,6 +128,9 @@ public class CommandReceiverActivity extends Activity {
     public static final String COMMAND_SET_WIFI_SECURITY_LEVEL = "set-wifi-security-level";
     public static final String COMMAND_SET_SSID_ALLOWLIST = "set-ssid-allowlist";
     public static final String COMMAND_SET_SSID_DENYLIST = "set-ssid-denylist";
+    public static final String COMMAND_SET_POLICY = "set-policy";
+    public static final String COMMAND_RESET_DEVELOPER_OPTIONS_AND_ADB =
+            "reset-developer-options-and-adb";
 
     public static final String EXTRA_USER_RESTRICTION =
             "com.android.cts.verifier.managedprovisioning.extra.USER_RESTRICTION";
@@ -145,6 +150,10 @@ public class CommandReceiverActivity extends Activity {
             "com.android.cts.verifier.managedprovisioning.extra.PERMISSION";
     public static final String EXTRA_GRANT_STATE =
             "com.android.cts.verifier.managedprovisioning.extra.GRANT_STATE";
+    public static final String EXTRA_POLICY_KEY = "policy-key";
+    public static final String EXTRA_POLICY_SCOPE = "policy-scope";
+    public static final String EXTRA_POLICY_TYPE = "policy-type";
+    public static final String EXTRA_POLICY_VALUE = "policy-value";
 
     // We care about installing and uninstalling only. It does not matter what apk is used.
     // NotificationBot.apk is a good choice because it comes bundled with the CTS verifier.
@@ -566,6 +575,17 @@ public class CommandReceiverActivity extends Activity {
                     }
                     mDpm.setWifiSsidPolicy(policy);
                 } break;
+                case COMMAND_SET_POLICY:
+                    handleSetPolicy(intent);
+                    break;
+                case COMMAND_RESET_DEVELOPER_OPTIONS_AND_ADB:
+                    Log.i(TAG, "Clearing DEVELOPER_OPTIONS policy and resetting ADB");
+                    mDpm.setPolicy(
+                            AdvancedSecurityOverrides.DEVELOPER_OPTIONS,
+                            DevicePolicyManager.POLICY_SCOPE_DEVICE,
+                            null);
+                    mDpm.setGlobalSetting(mAdmin, Settings.Global.ADB_ENABLED, "1");
+                    break;
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to execute command: " + intent, e);
@@ -574,15 +594,16 @@ public class CommandReceiverActivity extends Activity {
         }
     }
 
-    /**
-     * Checks if {@code CtsVerifier} is the device owner.
-     */
+    /** Checks if {@code CtsVerifier} is the device owner. */
     private boolean isDeviceOwner() {
         // Cannot use mDpm as it would be the DPM of the current user on headless system user mode,
         // which would return false
-        DevicePolicyManager dpm = TestAppSystemServiceFactory.getDevicePolicyManager(this,
-                DeviceAdminTestReceiver.class, /* forDeviceOwner= */ true,
-                /* isSingleUser = */ false);
+        DevicePolicyManager dpm =
+                TestAppSystemServiceFactory.getDevicePolicyManager(
+                        this,
+                        DeviceAdminTestReceiver.class,
+                        /* forDeviceOwner= */ true,
+                        /* isSingleUser= */ false);
         boolean isIt = dpm.isDeviceOwnerApp(getPackageName());
         Log.v(TAG, "is " + getPackageName() + " DO, using " + dpm + "? " + isIt);
         return isIt;
@@ -591,7 +612,7 @@ public class CommandReceiverActivity extends Activity {
     /**
      * Checks if the {@code packageName} is a device owner app, or a profile owner app in the
      * headless system user mode.
-      */
+     */
     private boolean isDeviceOwnerAppOrEquivalent(String packageName) {
         return mDpm.isDeviceOwnerApp(packageName)
                 || (UserManager.isHeadlessSystemUserMode() && mDpm.isProfileOwnerApp(packageName));
@@ -740,6 +761,29 @@ public class CommandReceiverActivity extends Activity {
         return createSetUserRestrictionIntent(restriction, enforced, /* currentUserDpm= */ true);
     }
 
+    /** Creates an intent to set a policy with the given identifier, scope, and integer value. */
+    public static Intent createSetPolicyIntent(
+            PolicyIdentifier<?> policyIdentifier, int scope, Integer value) {
+        Intent intent =
+                new Intent(ACTION_EXECUTE_COMMAND)
+                        .putExtra(EXTRA_COMMAND, COMMAND_SET_POLICY)
+                        .putExtra(EXTRA_POLICY_KEY, policyIdentifier.toString())
+                        .putExtra(EXTRA_POLICY_SCOPE, scope);
+        if (value == null) {
+            intent.putExtra(EXTRA_POLICY_TYPE, "null");
+        } else {
+            intent.putExtra(EXTRA_POLICY_TYPE, "int");
+            intent.putExtra(EXTRA_POLICY_VALUE, String.valueOf(value));
+        }
+        return intent;
+    }
+
+    /** Creates an intent to clear the developer options policy and reset ADB. */
+    public static Intent createResetDeveloperOptionsAndAdbIntent() {
+        return new Intent(ACTION_EXECUTE_COMMAND)
+                .putExtra(EXTRA_COMMAND, COMMAND_RESET_DEVELOPER_OPTIONS_AND_ADB);
+    }
+
     private static Intent createSetUserRestrictionIntent(String restriction, boolean enforced,
             boolean forceCurrentUserDpm) {
         Log.d(TAG, "createSetUserRestrictionIntent(): restriction=" + restriction
@@ -748,8 +792,7 @@ public class CommandReceiverActivity extends Activity {
         if (forceCurrentUserDpm) {
             intent.putExtra(EXTRA_USE_CURRENT_USER_DPM, true);
         }
-        return intent
-                .putExtra(EXTRA_COMMAND, COMMAND_SET_USER_RESTRICTION)
+        return intent.putExtra(EXTRA_COMMAND, COMMAND_SET_USER_RESTRICTION)
                 .putExtra(EXTRA_USER_RESTRICTION, restriction)
                 .putExtra(EXTRA_ENFORCED, enforced);
     }
@@ -770,16 +813,46 @@ public class CommandReceiverActivity extends Activity {
         return (applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
     }
 
-
     private String getCurrentLauncherPackage() {
-        ResolveInfo resolveInfo = getPackageManager()
-            .resolveActivity(new Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        ResolveInfo resolveInfo =
+                getPackageManager()
+                        .resolveActivity(
+                                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                                PackageManager.MATCH_DEFAULT_ONLY);
         if (resolveInfo == null || resolveInfo.activityInfo == null) {
             return null;
         }
 
         return resolveInfo.activityInfo.packageName;
+    }
+
+    private void handleSetPolicy(Intent intent) {
+        String policyKey = intent.getStringExtra(EXTRA_POLICY_KEY);
+        int scope = intent.getIntExtra(EXTRA_POLICY_SCOPE, DevicePolicyManager.POLICY_SCOPE_DEVICE);
+        String type = intent.getStringExtra(EXTRA_POLICY_TYPE);
+        String valueStr = intent.getStringExtra(EXTRA_POLICY_VALUE);
+
+        Log.i(
+                TAG,
+                "Setting policy "
+                        + policyKey
+                        + " scope="
+                        + scope
+                        + " type="
+                        + type
+                        + " value="
+                        + valueStr);
+
+        if ("null".equals(type)) {
+            PolicyIdentifier<?> policyId = new PolicyIdentifier<>(policyKey);
+            mDpm.setPolicy(policyId, scope, null);
+        } else if ("int".equals(type)) {
+            int value = Integer.parseInt(valueStr);
+            PolicyIdentifier<Integer> policyId = new PolicyIdentifier<>(policyKey);
+            mDpm.setPolicy(policyId, scope, value);
+        } else {
+            Log.e(TAG, "Unsupported policy value type: " + type);
+        }
     }
 
     static Intent createIntentForDisablingKeyguardOrStatusBar(Context context, String command,

@@ -4117,6 +4117,18 @@ You should be prompted to select credentials; choose the ones you just installed
         Use the Back button to return to this page.\n
         NOTE: If the device does not support Wi-Fi sharing please skip this test and mark it as passing.
     </string>
+    <string name="device_owner_disallow_developer_options">Disallow developer options</string>
+    <string name="device_owner_disallow_developer_options_info">
+        Please press the Disallow Developer Options button to set the policy.\n
+        Then press Go to open the About Device page in Settings.\n
+        Confirm that:\n\n
+        - Tapping on \"Build number\" multiple times does not enable Developer Options.\n
+        - Run \"adb devices\", the device is disappeared or offline.\n
+        \n
+        Use the Back button to return to this page, then press Clear Policy &amp; Reset ADB to restore the state and re-enable ADB.
+    </string>
+    <string name="device_owner_developer_options_disable">Disallow Developer Options</string>
+    <string name="device_owner_developer_options_reset">Clear Policy &amp; Reset ADB</string>
     <string name="device_owner_wifi_security_level_restriction">Set WiFi security level restriction</string>
     <string name="device_owner_wifi_security_level_restriction_info">
         This test verifies that minimum WiFi security level restriction can be set by the device owner.
