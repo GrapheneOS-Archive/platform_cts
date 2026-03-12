@@ -35,7 +35,7 @@ public class MockVsyncHelper {
         // We can't wait on the future here because the lambda cannot be executed until
         // the class has finished loading
         sExecutorThread = sExecutor.submit(() -> {
-            AnimationUtils.lockAnimationClock(16);
+            AnimationUtils.lockAnimationClock(/*16ms*/16 * 1000000, /*120Hz*/8333333);
             return Thread.currentThread();
         });
     }
@@ -51,7 +51,9 @@ public class MockVsyncHelper {
     public static void nextFrame() {
         assertTrue("nextFrame() must be called inside #unOnVsyncThread block",
                 isOnExecutorThread());
-        AnimationUtils.lockAnimationClock(AnimationUtils.currentAnimationTimeMillis() + 16);
+        AnimationUtils.lockAnimationClock(
+                (AnimationUtils.currentAnimationTimeMillis() + 16) * 1000000,
+                /*120Hz*/8333333);
     }
 
     public static void runOnVsyncThread(CallableVoid callable) {
