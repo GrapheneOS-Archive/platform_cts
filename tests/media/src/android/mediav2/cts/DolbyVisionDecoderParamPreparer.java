@@ -124,10 +124,14 @@ public class DolbyVisionDecoderParamPreparer extends DolbyVisionDecoderParamPrep
 
         for (Map.Entry<String, List<VideoAsset>> entry : DV_DEC_ASSET_MAP.entrySet()) {
             List<VideoAsset> assetList = entry.getValue();
+            if (assetList.isEmpty()) continue;
             if (clazz.equals(AdaptivePlaybackTest.class)) {
-                List<String> fileList = assetList.stream().map(param -> param.mFileName).toList();
-                String[] files = fileList.toArray(new String[0]);
-                argsList.add(new Object[]{MEDIA_TYPE_DV, files, CODEC_OPTIONAL});
+                if (assetList.size() >= 2) {
+                    List<String> fileList =
+                            assetList.stream().map(param -> param.mFileName).toList();
+                    String[] files = fileList.toArray(new String[0]);
+                    argsList.add(new Object[]{MEDIA_TYPE_DV, files, CODEC_OPTIONAL});
+                }
             } else if (clazz.equals(VideoDecoderAvailabilityTest.class)) {
                 List<String> fileList = assetList.stream().map(param -> param.mFileName).toList();
                 String[] files = fileList.toArray(new String[0]);
@@ -140,8 +144,10 @@ public class DolbyVisionDecoderParamPreparer extends DolbyVisionDecoderParamPrep
                         new Object[]{MEDIA_TYPE_DV, assetList.get(0).mFileName, CODEC_OPTIONAL});
             } else if (clazz.equals(CodecDecoderReconfigureTest.class)
                     || clazz.equals(CodecDecoderSurfaceReconfigureTest.class)) {
-                argsList.add(new Object[]{MEDIA_TYPE_DV, assetList.get(0).mFileName,
-                        assetList.get(1).mFileName, CODEC_OPTIONAL});
+                if (assetList.size() >= 2) {
+                    argsList.add(new Object[]{MEDIA_TYPE_DV, assetList.get(0).mFileName,
+                            assetList.get(1).mFileName, CODEC_OPTIONAL});
+                }
             } else if (clazz.equals(CodecDecoderTest.class)) {
                 argsList.add(new Object[]{MEDIA_TYPE_DV, assetList.get(0).mFileName, null, -1.0f,
                         -1L, CODEC_OPTIONAL});

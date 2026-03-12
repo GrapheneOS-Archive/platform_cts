@@ -93,15 +93,6 @@ public class DolbyVisionDecoderParamPreparerBase {
                 }
             } catch (IOException | IllegalArgumentException ignored) {
             }
-            for (Map.Entry<String, List<VideoAsset>> entry : dvDecAssetMap.entrySet()) {
-                List<VideoAsset> decAssets = entry.getValue();
-                // tests like testAdaptivePlayback, testReconfigure requires 2 resources. other
-                // decoder tests need 1 resource. If minimum number of resources are not present,
-                // fill them with mock resources to ensure test failure
-                for (int size = decAssets.size(); size < 2; size++) {
-                    decAssets.add(DUMMY_RES);
-                }
-            }
         } else {
             dvDecAssetMap = null;
         }

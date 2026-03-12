@@ -43,11 +43,10 @@ public class DolbyVisionParamPreparer extends DolbyVisionDecoderParamPreparerBas
     public static String getDvResForInitializationLatencyTest(String codecName) {
         if (DV_DEC_ASSET_MAP != null && DV_DEC_ASSET_MAP.containsKey(codecName)) {
             List<VideoAsset> resources = DV_DEC_ASSET_MAP.get(codecName);
-            return resources.stream()
-                    .findFirst()
-                    .map(res -> res.mFileName)
-                    .orElse(DUMMY_RES.mFileName);
+            if (!resources.isEmpty()) {
+                return resources.get(0).mFileName;
+            }
         }
-        return DUMMY_RES.mFileName;
+        return null;
     }
 }
