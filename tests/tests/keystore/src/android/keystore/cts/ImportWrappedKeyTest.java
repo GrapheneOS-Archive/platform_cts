@@ -79,10 +79,8 @@ import androidx.test.runner.AndroidJUnit4;
 import com.android.compatibility.common.util.CddTest;
 
 import org.bouncycastle.asn1.ASN1EncodableVector;
-import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.DERNull;
-import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERSequence;
 import org.bouncycastle.asn1.DERSet;
 import org.bouncycastle.asn1.DERTaggedObject;
@@ -101,17 +99,11 @@ import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.Signature;
 import java.security.spec.AlgorithmParameterSpec;
-import java.security.spec.MGF1ParameterSpec;
-import java.util.Arrays;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
 import javax.crypto.KeyGenerator;
-import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.OAEPParameterSpec;
-import javax.crypto.spec.PSource;
-import javax.crypto.spec.SecretKeySpec;
 
 @RunWith(AndroidJUnit4.class)
 public class ImportWrappedKeyTest {
@@ -123,7 +115,7 @@ public class ImportWrappedKeyTest {
     private static final int WRAPPED_FORMAT_VERSION = 0;
     private static final int GCM_TAG_SIZE = 128;
 
-    SecureRandom random = new SecureRandom();
+    SecureRandom mRandom = new SecureRandom();
 
     private Context getContext() {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -158,13 +150,11 @@ public class ImportWrappedKeyTest {
         Key swKey = kg.generateKey();
 
         byte[] keyMaterial = swKey.getEncoded();
-        byte[] mask = new byte[32]; // Zero mask
 
         try {
             importWrappedKey(wrapKey(
                     genKeyPair(WRAPPING_KEY_ALIAS, isStrongBox).getPublic(),
                     keyMaterial,
-                    mask,
                     KM_KEY_FORMAT_RAW,
                     makeAesAuthList(keyMaterial.length * 8)));
         } catch (SecureKeyImportUnavailableException e) {
@@ -209,22 +199,23 @@ public class ImportWrappedKeyTest {
         if (isStrongBox) {
             TestUtils.assumeStrongBox();
         }
-        random.setSeed(0);
+        mRandom.setSeed(0);
 
         byte[] keyMaterial = new byte[32];
-        random.nextBytes(keyMaterial);
-        byte[] mask = new byte[32]; // Zero mask
+        mRandom.nextBytes(keyMaterial);
 
         KeyStoreException exception = null;
         try {
             importWrappedKey(
-                    wrapKey(
+                    TestUtils.wrapKey(
                             genKeyPair(WRAPPING_KEY_ALIAS, isStrongBox).getPublic(),
                             keyMaterial,
-                            mask,
                             KM_KEY_FORMAT_RAW,
+                            WRAPPED_FORMAT_VERSION,
+                            GCM_TAG_SIZE,
                             makeAesAuthList(keyMaterial.length * 8),
-                            /* correctWrappingRequired= */ false));
+                            /* correctWrappingRequired= */ false,
+                            mRandom));
         } catch (SecureKeyImportUnavailableException e) {
             assumeNoException("Can only test if secure key import is available", e);
         } catch (KeyStoreException e) {
@@ -245,7 +236,7 @@ public class ImportWrappedKeyTest {
         KeyStoreException exception = null;
 
         try {
-            byte [] fakeWrappedKey = new byte[1];
+            byte[] fakeWrappedKey = new byte[1];
             importWrappedKey(fakeWrappedKey, WRAPPING_KEY_ALIAS + "_Missing");
         } catch (KeyStoreException e) {
             exception = e;
@@ -283,13 +274,11 @@ public class ImportWrappedKeyTest {
         Key swKey = kg.generateKey();
 
         byte[] keyMaterial = swKey.getEncoded();
-        byte[] mask = new byte[24]; // Zero mask
 
         try {
             importWrappedKey(wrapKey(
                     genKeyPair(WRAPPING_KEY_ALIAS, isStrongBox).getPublic(),
                     keyMaterial,
-                    mask,
                     KM_KEY_FORMAT_RAW,
                     make3desAuthList(168)));
         } catch (SecureKeyImportUnavailableException e) {
@@ -350,13 +339,11 @@ public class ImportWrappedKeyTest {
         assertEquals(privateKey.getFormat(), "PKCS#8");
 
         byte[] keyMaterial = privateKey.getEncoded();
-        byte[] mask = new byte[32]; // Zero mask
 
         try {
             importWrappedKey(wrapKey(
                     genKeyPair(WRAPPING_KEY_ALIAS, isStrongBox).getPublic(),
                     keyMaterial,
-                    mask,
                     KM_KEY_FORMAT_PKCS8,
                     makeRsaAuthList(keySize)));
         } catch (SecureKeyImportUnavailableException e) {
@@ -429,13 +416,11 @@ public class ImportWrappedKeyTest {
         assertEquals(privateKey.getFormat(), "PKCS#8");
 
         byte[] keyMaterial = privateKey.getEncoded();
-        byte[] mask = new byte[32]; // Zero mask
 
         try {
             importWrappedKey(wrapKey(
                     genKeyPair(WRAPPING_KEY_ALIAS, isStrongBox).getPublic(),
                     keyMaterial,
-                    mask,
                     KM_KEY_FORMAT_PKCS8,
                     makeEcAuthList(keySize)));
         } catch (SecureKeyImportUnavailableException e) {
@@ -611,14 +596,12 @@ public class ImportWrappedKeyTest {
         assertEquals(privateKey.getFormat(), "PKCS#8");
 
         byte[] keyMaterial = privateKey.getEncoded();
-        byte[] mask = new byte[32]; // Zero mask
 
         // Try to import the wrapped key, but don't catch the exception if it fails.
         importWrappedKey(
                 wrapKey(
                         genKeyPair(WRAPPING_KEY_ALIAS, isStrongBox).getPublic(),
                         keyMaterial,
-                        mask,
                         KM_KEY_FORMAT_PKCS8,
                         makeCurve25519AuthList(keyAlgorithm)));
 
@@ -638,14 +621,12 @@ public class ImportWrappedKeyTest {
         assertEquals(privateKey.getFormat(), "PKCS#8");
 
         byte[] keyMaterial = privateKey.getEncoded();
-        byte[] mask = new byte[32]; // Zero mask
 
         // Try to import the wrapped key, but don't catch the exception if it fails.
         importWrappedKey(
                 wrapKey(
                         genKeyPair(WRAPPING_KEY_ALIAS, isStrongBox).getPublic(),
                         keyMaterial,
-                        mask,
                         KM_KEY_FORMAT_PKCS8,
                         makeMlDsaAuthList()));
 
@@ -670,68 +651,18 @@ public class ImportWrappedKeyTest {
         importWrappedKey(wrappedKey, WRAPPING_KEY_ALIAS);
     }
 
-    public byte[] wrapKey(PublicKey publicKey, byte[] keyMaterial, byte[] mask,
-                          int keyFormat, DERSequence authorizationList) throws Exception {
-        return wrapKey(publicKey, keyMaterial, mask, keyFormat, authorizationList, true);
-    }
-
-    public byte[] wrapKey(PublicKey publicKey, byte[] keyMaterial, byte[] mask,
-            int keyFormat, DERSequence authorizationList, boolean correctWrappingRequired)
+    private byte[] wrapKey(
+            PublicKey publicKey, byte[] keyMaterial, int keyFormat, DERSequence authorizationList)
             throws Exception {
-        // Build description
-        ASN1EncodableVector descriptionItems = new ASN1EncodableVector();
-        descriptionItems.add(new ASN1Integer(keyFormat));
-        descriptionItems.add(authorizationList);
-        DERSequence wrappedKeyDescription = new DERSequence(descriptionItems);
-
-        // Generate 12 byte initialization vector
-        byte[] iv = new byte[12];
-        random.nextBytes(iv);
-
-        // Generate 256 bit AES key. This is the ephemeral key used to encrypt the secure key.
-        byte[] aesKeyBytes = new byte[32];
-        random.nextBytes(aesKeyBytes);
-
-        // Encrypt ephemeral keys
-        OAEPParameterSpec spec =
-                new OAEPParameterSpec(
-                        "SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT);
-        Cipher pkCipher = Cipher.getInstance("RSA/ECB/OAEPPadding");
-        if (correctWrappingRequired) {
-            pkCipher.init(Cipher.ENCRYPT_MODE, publicKey, spec);
-        } else {
-            // Use incorrect OAEPParameters while initializing cipher. By default, main digest and
-            // MGF1 digest are SHA-1 here.
-            pkCipher.init(Cipher.ENCRYPT_MODE, publicKey);
-        }
-        byte[] encryptedEphemeralKeys = pkCipher.doFinal(aesKeyBytes);
-
-        // Encrypt secure key
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        SecretKeySpec secretKeySpec = new SecretKeySpec(aesKeyBytes, "AES");
-        GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(GCM_TAG_SIZE, iv);
-        cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, gcmParameterSpec);
-        byte[] aad = wrappedKeyDescription.getEncoded();
-
-        cipher.updateAAD(aad);
-        byte[] encryptedSecureKey = cipher.doFinal(keyMaterial);
-        // Get GCM tag. Java puts the tag at the end of the ciphertext data :(
-        int len = encryptedSecureKey.length;
-        int tagSize = (GCM_TAG_SIZE / 8);
-        byte[] tag = Arrays.copyOfRange(encryptedSecureKey, len - tagSize, len);
-
-        // Remove GCM tag from end of output
-        encryptedSecureKey = Arrays.copyOfRange(encryptedSecureKey, 0, len - tagSize);
-
-        // Build ASN.1 encoded sequence WrappedKeyWrapper
-        ASN1EncodableVector items = new ASN1EncodableVector();
-        items.add(new ASN1Integer(WRAPPED_FORMAT_VERSION));
-        items.add(new DEROctetString(encryptedEphemeralKeys));
-        items.add(new DEROctetString(iv));
-        items.add(wrappedKeyDescription);
-        items.add(new DEROctetString(encryptedSecureKey));
-        items.add(new DEROctetString(tag));
-        return new DERSequence(items).getEncoded(ASN1Encoding.DER);
+        return TestUtils.wrapKey(
+                publicKey,
+                keyMaterial,
+                keyFormat,
+                WRAPPED_FORMAT_VERSION,
+                GCM_TAG_SIZE,
+                authorizationList,
+                true,
+                mRandom);
     }
 
     private DERSequence makeSymKeyAuthList(int size, int algo) {
