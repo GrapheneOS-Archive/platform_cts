@@ -311,7 +311,7 @@
     <option name="compatibility:exclude-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ExtendedCameraCharacteristicsTest#testCameraOrientationAlignedWithDevice[1]" />
 
     <!-- b/476297893 -->
-    <option name="compatibility:exclude-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.CaptureRequestTest#testNoiseReductionModeControlFastFps[1]" />
+    <option name="compatibility:exclude-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.CaptureRequestTest#testNoiseReductionModeControlFastFps.*" />
 
     <!-- b/363168669 -->
     <option name="compatibility:exclude-filter" value="CtsWidgetTestCases[foldable:1:HALF_OPENED] android.widget.cts.RemoteViewsTest#testSetTextViewTextSize" />
@@ -463,4 +463,11 @@
     <option name="compatibility:exclude-filter" value="AdExtServicesServiceCoreProtectedAudienceUnitTests com.android.adservices.service.adselection.OnDeviceAdSelectionFailureIntegrationTest"/>
     <option name="compatibility:exclude-filter" value="AdExtServicesEndToEndTests com.android.adservices.customaudience.CustomAudienceManagerTest"/>
     <option name="compatibility:exclude-filter" value="CtsAdExtServicesDeviceTestCases android.adservices.cts.CustomAudienceApiCtsTest"/>
+
+    <!-- b/361909833 -->
+    <option name="compatibility:exclude-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionTest#testGetAdSelectionService_lowRamDevice_throwsIllegalStateException"/>
+    <option name="compatibility:exclude-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.CustomAudienceTest#testGetCustomAudienceService_lowRamDevice_throwsIllegalStateException"/>
+    <option name="compatibility:exclude-filter" value="CtsAdServicesEndToEndTestMeasurement com.android.adservices.tests.cts.measurement.MeasurementManagerCtsTest#testMeasurementApiDisabled_lowRamDevice"/>
+    <option name="compatibility:exclude-filter" value="CtsAdServicesEndToEndTests com.android.adservices.tests.cts.topics.TopicsManagerTest#testGetTopics_lowRamDevice"/>
+
 </configuration>

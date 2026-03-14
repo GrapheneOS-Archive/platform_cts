@@ -18,27 +18,22 @@ package com.android.bedstead.harrier;
 
 import android.util.Log;
 
-import androidx.annotation.Nullable;
-
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
-import com.android.bedstead.harrier.annotations.UsesParameterizedTestGenerator;
 import com.android.bedstead.harrier.annotations.UsesParameterizedTestWithArgumentGenerator;
 import com.android.bedstead.harrier.annotations.meta.BedsteadTest;
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation;
-import com.android.bedstead.harrier.annotations.parameterized.IncludeNone;
 import com.android.bedstead.harrier.exceptions.RestartTestException;
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser;
 import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser;
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser;
 import com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser;
+import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.NeneException;
 import com.android.bedstead.nene.types.OptionalBoolean;
 
 import com.google.auto.value.AutoAnnotation;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.ImmutableSet;
-import com.google.errorprone.annotations.CanIgnoreReturnValue;
 
 import org.junit.Test;
 import org.junit.rules.TestRule;
@@ -61,7 +56,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -87,33 +82,8 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
     }
 
     @AutoAnnotation
-    static RequireRunOnInitialUser requireRunOnInitialUser(OptionalBoolean switchedToUser) {
-        return new AutoAnnotation_BedsteadJUnit4_requireRunOnInitialUser(switchedToUser);
-    }
-
-    @AutoAnnotation
     private static EnsureHasSecondaryUser ensureHasSecondaryUser() {
         return new AutoAnnotation_BedsteadJUnit4_ensureHasSecondaryUser();
-    }
-
-    // These are annotations which are not included indirectly
-    private static final ImmutableSet<String> sIgnoredAnnotationPackages =
-            ImmutableSet.of(
-                    "java.lang.annotation",
-                    "com.android.bedstead.harrier.annotations.meta",
-                    "org.junit");
-
-    private static final ImmutableList<String> sIgnoredAnnotationPrefixes =
-            ImmutableList.of("kotlin", "com.android.networkstack.kotlin");
-
-    /**
-     * Resolves annotations recursively.
-     *
-     * @param parameterizedAnnotations The class of the parameterized annotations to expand, if any
-     */
-    public void resolveRecursiveAnnotations(
-            List<Annotation> annotations, ImmutableList<Annotation> parameterizedAnnotations) {
-        resolveRecursiveAnnotations(getHarrierRule(), annotations, parameterizedAnnotations);
     }
 
     /**
@@ -122,17 +92,14 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
      * @param parameterizedAnnotations The class of the parameterized annotation to expand, if any
      */
     public static void resolveRecursiveAnnotations(
-            HarrierRule harrierRule,
-            List<Annotation> annotations,
-            ImmutableList<Annotation> parameterizedAnnotations) {
+            List<Annotation> annotations, ImmutableList<Annotation> parameterizedAnnotations) {
         int index = 0;
         while (index < annotations.size()) {
             Annotation annotation = annotations.get(index);
             annotations.remove(index);
             List<Annotation> replacementAnnotations =
                     AnnotationSorterKt.sortedByPriority(
-                            getReplacementAnnotations(
-                                    harrierRule, annotation, parameterizedAnnotations));
+                            getReplacementAnnotations(annotation, parameterizedAnnotations));
             annotations.addAll(index, replacementAnnotations);
             index += replacementAnnotations.size();
         }
@@ -141,16 +108,15 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
     private HarrierRule mHarrierRule;
 
     private static final ImmutableMap<
-                    Class<? extends Annotation>,
-                    BiFunction<HarrierRule, Annotation, Stream<Annotation>>>
+                    Class<? extends Annotation>, Function<Annotation, Stream<Annotation>>>
             ANNOTATION_REPLACEMENTS =
                     ImmutableMap.of(
                             RequireRunOnInitialUser.class,
-                            (harrierRule, a) -> {
+                            (a) -> {
                                 RequireRunOnInitialUser requireRunOnInitialUserAnnotation =
                                         (RequireRunOnInitialUser) a;
 
-                                if (harrierRule.isHeadlessSystemUserMode()) {
+                                if (TestApis.users().isHeadlessSystemUserMode()) {
                                     return Stream.of(
                                             a,
                                             ensureHasSecondaryUser(),
@@ -166,10 +132,10 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
                                 }
                             },
                             RequireRunOnAdditionalUser.class,
-                            (harrierRule, a) -> {
+                            (a) -> {
                                 RequireRunOnAdditionalUser requireRunOnAdditionalUserAnnotation =
                                         (RequireRunOnAdditionalUser) a;
-                                if (harrierRule.isHeadlessSystemUserMode()) {
+                                if (TestApis.users().isHeadlessSystemUserMode()) {
                                     return Stream.of(ensureHasSecondaryUser(), a);
                                 } else {
                                     return Stream.of(
@@ -181,17 +147,13 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
                             });
 
     static List<Annotation> getReplacementAnnotations(
-            HarrierRule harrierRule,
-            Annotation annotation,
-            ImmutableList<Annotation> parameterizedAnnotations) {
-        BiFunction<HarrierRule, Annotation, Stream<Annotation>> specialReplaceFunction =
+            Annotation annotation, ImmutableList<Annotation> parameterizedAnnotations) {
+        Function<Annotation, Stream<Annotation>> specialReplaceFunction =
                 ANNOTATION_REPLACEMENTS.get(annotation.annotationType());
 
         if (specialReplaceFunction != null) {
             List<Annotation> replacement =
-                    specialReplaceFunction
-                            .apply(harrierRule, annotation)
-                            .collect(Collectors.toList());
+                    specialReplaceFunction.apply(annotation).collect(Collectors.toList());
             return replacement;
         }
 
@@ -216,13 +178,12 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
 
         for (Annotation indirectAnnotation :
                 BedsteadAnnotationGenerator.INSTANCE.getIndirectAnnotations(annotation)) {
-            if (shouldSkipAnnotation(indirectAnnotation)) {
+            if (BedsteadAnnotationGenerator.INSTANCE.shouldSkipAnnotation(indirectAnnotation)) {
                 continue;
             }
 
             replacementAnnotations.addAll(
-                    getReplacementAnnotations(
-                            harrierRule, indirectAnnotation, parameterizedAnnotations));
+                    getReplacementAnnotations(indirectAnnotation, parameterizedAnnotations));
         }
 
         if (!(annotation instanceof DynamicParameterizedAnnotation)) {
@@ -231,30 +192,6 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
         }
 
         return replacementAnnotations;
-    }
-
-    private static boolean shouldSkipAnnotation(Annotation annotation) {
-        if (annotation instanceof DynamicParameterizedAnnotation) {
-            return false;
-        }
-
-        if (annotation.annotationType().equals(IncludeNone.class)) {
-            return true;
-        }
-
-        String annotationPackage = annotation.annotationType().getPackage().getName();
-
-        if (sIgnoredAnnotationPackages.contains(annotationPackage)) {
-            return true;
-        }
-
-        for (String ignoredPrefix : sIgnoredAnnotationPrefixes) {
-            if (annotationPackage.startsWith(ignoredPrefix)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     public BedsteadJUnit4(Class<?> testClass) throws InitializationError {
@@ -309,7 +246,7 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
         for (Annotation annotation : parameterizedAnnotations) {
             if (BedsteadAnnotationGenerator.INSTANCE.isAnnotationClassParameterizedAnnotation(
                             annotation)
-                    && !shouldSkipAnnotation(annotation)) {
+                    && !BedsteadAnnotationGenerator.INSTANCE.shouldSkipAnnotation(annotation)) {
                 ParameterizedAnnotation parameterizedAnnotation =
                         annotation.annotationType().getAnnotation(ParameterizedAnnotation.class);
                 annotationsPerScope.putIfAbsent(
@@ -371,28 +308,35 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
         List<FrameworkMethod> basicTests = getBasicTests(getTestClass());
         List<FrameworkMethod> modifiedTests = new ArrayList<>();
         long startTime = System.currentTimeMillis();
+        BedsteadAnnotationGenerator annotationGenerator = BedsteadAnnotationGenerator.INSTANCE;
 
         for (FrameworkMethod m : basicTests) {
             Set<Annotation> parameterizedAnnotations =
-                    getParameterizedAnnotations(m.getAnnotations(), getRuntimeClassAnnotations());
+                    annotationGenerator.getParameterizedAnnotations(
+                            m.getAnnotations(), getRuntimeClassAnnotations());
 
             if (parameterizedAnnotations.isEmpty()) {
                 // Unparameterized, just add the original
-                modifiedTests.add(new BedsteadFrameworkMethod(this, m.getMethod()));
+                modifiedTests.add(
+                        annotationGenerator.constructFrameworkMethod(
+                                m.getMethod(), getRuntimeClassAnnotations()));
                 continue;
             }
 
             // Create [BedsteadFrameworkMethod] for parameterized annotation of instance {@Code
             // DynamicParameterizedAnnotation}.
             for (Annotation annotation : parameterizedAnnotations) {
-                if (shouldSkipAnnotation(annotation)
-                        || BedsteadAnnotationGenerator.INSTANCE
-                                .isAnnotationClassParameterizedAnnotation(annotation)) {
+                if (annotationGenerator.shouldSkipAnnotation(annotation)
+                        || annotationGenerator.isAnnotationClassParameterizedAnnotation(
+                                annotation)) {
                     // Special case - does not generate a run
                     continue;
                 }
                 modifiedTests.add(
-                        new BedsteadFrameworkMethod(this, m.getMethod(), List.of(annotation)));
+                        annotationGenerator.constructFrameworkMethod(
+                                m.getMethod(),
+                                getRuntimeClassAnnotations(),
+                                ImmutableList.of(annotation)));
             }
 
             List<List<Annotation>> parametrizedAnnotationsGroupedByScope =
@@ -406,8 +350,10 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
             // [ParameterizedAnnotation].
             for (List<Annotation> annotationsToApplyTogether : cartesianProductOfAnnotationSets) {
                 modifiedTests.add(
-                        new BedsteadFrameworkMethod(
-                                this, m.getMethod(), annotationsToApplyTogether));
+                        annotationGenerator.constructFrameworkMethod(
+                                m.getMethod(),
+                                getRuntimeClassAnnotations(),
+                                ImmutableList.copyOf(annotationsToApplyTogether)));
             }
         }
 
@@ -481,55 +427,6 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
         }
 
         return expandedMethods;
-    }
-
-    /**
-     * Filters array of annotations and returns only annotations of type {@link
-     * ParameterizedAnnotation} and {@link DynamicParameterizedAnnotation}.
-     *
-     * @param methodAnnotations the array of annotations of test method
-     * @param classAnnotations the array of annotations of test class. These should not be filtered
-     *     or expanded, but they can be used to resolve references in the test method annotations.
-     */
-    @CanIgnoreReturnValue
-    public static Set<Annotation> getParameterizedAnnotations(
-            Annotation[] methodAnnotations, List<Annotation> classAnnotations) {
-        Set<Annotation> parameterizedAnnotations = new HashSet<>();
-        List<Annotation> annotations = new ArrayList<>(Arrays.asList(methodAnnotations));
-
-        for (Annotation annotation : annotations) {
-            var replacements = generateReplacementAnnotations(annotation, classAnnotations);
-            if (replacements != null) {
-                parameterizedAnnotations.addAll(replacements);
-            }
-
-            if (BedsteadAnnotationGenerator.INSTANCE.isParameterizedAnnotation(annotation)) {
-                parameterizedAnnotations.add(annotation);
-            }
-        }
-
-        return parameterizedAnnotations;
-    }
-
-    /**
-     * Parse annotation using @ParametrizedTestGenerator
-     *
-     * <p>To be used before general annotation processing.
-     */
-    @Nullable
-    static List<Annotation> generateReplacementAnnotations(
-            Annotation annotation, List<Annotation> classAnnotations) {
-        Class<? extends Annotation> annotationType = annotation.annotationType();
-        UsesParameterizedTestGenerator usesParameterizedTestGenerator =
-                annotationType.getAnnotation(UsesParameterizedTestGenerator.class);
-        if (usesParameterizedTestGenerator != null) {
-            ParameterizedTestGenerator generator =
-                    mLocator.get(usesParameterizedTestGenerator.value());
-            var replacementAnnotations =
-                    generator.generateReplacementAnnotations(annotation, classAnnotations);
-            return AnnotationSorterKt.sortedByPriority(replacementAnnotations);
-        }
-        return null;
     }
 
     /**

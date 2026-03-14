@@ -26,6 +26,7 @@ import static junit.framework.Assert.assertEquals;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -35,6 +36,7 @@ import android.app.PendingIntent;
 import android.hardware.radio.AccessNetwork;
 import android.hardware.radio.network.NetworkInfo;
 import android.hardware.radio.network.SatelliteTechnology;
+import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -51,11 +53,14 @@ import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
+import android.telephony.satellite.EnableRequestAttributes;
+import android.telephony.satellite.EnableResponse;
 import android.telephony.satellite.PlmnSatelliteConfig;
 import android.telephony.satellite.SatelliteManager;
 
 import androidx.annotation.RequiresPermission;
 
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.internal.telephony.flags.Flags;
 import com.android.internal.telephony.nano.PersistAtomsProto;
 import com.android.internal.telephony.nano.PersistAtomsProto.IncomingSms;
@@ -79,7 +84,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatelliteTestBase {
@@ -134,6 +141,80 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         if (!shouldTestSatelliteWithMockService()) return;
         sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
         cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testEnableSatelliteForAutoAndByUser() throws Exception {
+        logd(TAG, "testEnableSatelliteForAutoAndByUser");
+        if (!shouldTestSatelliteWithMockService()) return;
+
+        int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+
+        // 1. Enable Satellite
+        logd(TAG, "testEnableSatelliteForAutoAndByUser: Enable Satellite");
+        requestSatelliteEnabled(subId, true);
+
+        // 2. Verify Enabled
+        logd(TAG, "testEnableSatelliteForAutoAndByUser: Verify if Auto Satellite is enabled");
+        verifySatelliteEnabledStatus(subId, true);
+
+        // 3. Disable Satellite
+        logd(TAG, "testEnableSatelliteForAutoAndByUser: Disable Satellite");
+        requestSatelliteEnabled(subId, false);
+
+        // 4. Verify Disabled
+        logd(TAG, "testEnableSatelliteForAutoAndByUser: Verify if Auto Satellite is disabled");
+        verifySatelliteEnabledStatus(subId, false);
+
+        // 5. Enable Satellite
+        logd(TAG, "testEnableSatelliteForAutoAndByUser: Enable Satellite by user");
+        requestSatelliteEnabled(subId, true);
+
+        // 6. Verify Enabled
+        logd(TAG, "testEnableSatelliteForAutoAndByUser: Verify if Auto Satellite is enabled");
+        verifySatelliteEnabledStatus(subId, true);
+    }
+
+    private void requestSatelliteEnabled(int subId, boolean enable) throws Exception {
+        EnableRequestAttributes attributes = new EnableRequestAttributes.Builder(enable)
+                .setConnectType(CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC)
+                .setSatelliteEnablementRequestReason(SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER)
+                .build();
+
+        LinkedBlockingQueue<Integer> resultQueue = new LinkedBlockingQueue<>(1);
+        sSatelliteManager.requestEnabled(subId, attributes, getContext().getMainExecutor(),
+                resultQueue::offer);
+        Integer errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+        assertNotNull("Timeout waiting for requestEnabled result", errorCode);
+        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, (long) errorCode);
+    }
+
+    private void verifySatelliteEnabledStatus(int subId, boolean expectedEnabled) throws Exception {
+        final AtomicReference<EnableResponse> enableResponse = new AtomicReference<>();
+        final AtomicReference<SatelliteManager.SatelliteException> exception = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        OutcomeReceiver<EnableResponse, SatelliteManager.SatelliteException> receiver =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(EnableResponse result) {
+                        enableResponse.set(result);
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(SatelliteManager.SatelliteException ex) {
+                        exception.set(ex);
+                        latch.countDown();
+                    }
+                };
+
+        sSatelliteManager.requestIsEnabled(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC,
+                getContext().getMainExecutor(), receiver);
+        assertTrue("Timeout waiting for requestIsEnabled result", latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+        assertNull("requestIsEnabled failed with error: " + (exception.get() == null ? "" : exception.get().getErrorCode()), exception.get());
+        assertNotNull(enableResponse.get());
+        assertEquals(expectedEnabled, enableResponse.get().isEnabled());
     }
 
     @Test
@@ -522,13 +603,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY,
+                                    validThresholds),
                             false));
-            overrideCarrierConfig(subId, null);
 
             int[] boundaryThresholds = new int[] {-140, -100, -60, -44};
             logd(TAG, "Testing boundary values: " + Arrays.toString(boundaryThresholds));
@@ -540,13 +619,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY,
+                                    validThresholds),
                             false));
-            overrideCarrierConfig(subId, null);
 
             int[] outOfBoundsLower = new int[] {-141, -110, -100, -90};
             logd(TAG, "Testing out of bounds lower: " + Arrays.toString(outOfBoundsLower));
@@ -558,13 +635,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY,
+                                    validThresholds),
                             true));
-            overrideCarrierConfig(subId, null);
 
             int[] outOfBoundsUpper = new int[] {-120, -110, -100, -43};
             logd(TAG, "Testing out of bounds upper: " + Arrays.toString(outOfBoundsUpper));
@@ -576,13 +651,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY,
+                                    validThresholds),
                             true));
-            overrideCarrierConfig(subId, null);
         } finally {
             // Final restoration to ensure defaults are set
             overrideCarrierConfig(subId, null);
@@ -625,13 +698,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSSINR,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY,
+                                    validThresholds),
                             false));
-            overrideCarrierConfig(subId, null);
 
             int[] boundaryThresholds = new int[] {-23, 0, 20, 40};
             logd(TAG, "Testing boundary values: " + Arrays.toString(boundaryThresholds));
@@ -643,13 +714,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSSINR,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY,
+                                    boundaryThresholds),
                             false));
-            overrideCarrierConfig(subId, null);
 
             int[] outOfBoundsLower = new int[] {-24, 0, 15, 35};
             logd(TAG, "Testing out of bounds lower: " + Arrays.toString(outOfBoundsLower));
@@ -661,13 +730,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSSINR,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY,
+                                    outOfBoundsLower),
                             true));
-            overrideCarrierConfig(subId, null);
 
             int[] outOfBoundsUpper = new int[] {-20, 0, 15, 41};
             logd(TAG, "Testing out of bounds upper: " + Arrays.toString(outOfBoundsUpper));
@@ -679,13 +746,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSSINR,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY,
+                                    outOfBoundsUpper),
                             true));
-            overrideCarrierConfig(subId, null);
         } finally {
             // Final restoration to ensure defaults are set
             overrideCarrierConfig(subId, null);
@@ -728,13 +793,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRQ,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY,
+                                    validThresholds),
                             false));
-            overrideCarrierConfig(subId, null);
 
             int[] boundaryThresholds = new int[] {-43, -20, 0, 20};
             logd(TAG, "Testing boundary values: " + Arrays.toString(boundaryThresholds));
@@ -746,13 +809,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRQ,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY,
+                                    boundaryThresholds),
                             false));
-            overrideCarrierConfig(subId, null);
 
             int[] outOfBoundsLower = new int[] {-44, -30, -20, -10};
             logd(TAG, "Testing out of bounds lower: " + Arrays.toString(outOfBoundsLower));
@@ -764,13 +825,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRQ,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY,
+                                    outOfBoundsLower),
                             true));
-            overrideCarrierConfig(subId, null);
 
             int[] outOfBoundsUpper = new int[] {-40, -30, -10, 21};
             logd(TAG, "Testing out of bounds upper: " + Arrays.toString(outOfBoundsUpper));
@@ -782,13 +841,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRQ,
-                            carrierConfigManager
-                                    .getConfigForSubId(subId)
-                                    .getIntArray(
-                                            CarrierConfigManager
-                                                    .KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY),
+                            pollIntArrayFromCarrierConfig(
+                                    subId,
+                                    CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY,
+                                    outOfBoundsUpper),
                             true));
-            overrideCarrierConfig(subId, null);
         } finally {
             // Final restoration to ensure defaults are set
             overrideCarrierConfig(subId, null);
@@ -1224,5 +1281,42 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             overrideCarrierConfig(subId, null);
             sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
         }
+    }
+
+    /**
+     * Retrieves an integer array from Carrier Config, polling until it matches the expected values.
+     */
+    private int[] pollIntArrayFromCarrierConfig(int subId, String key, int[] expected) {
+        CarrierConfigManager carrierConfigManager =
+                getContext().getSystemService(CarrierConfigManager.class);
+        final AtomicReference<int[]> finalVal = new AtomicReference<>();
+        try {
+            // PollingCheck internally loops to check the condition.
+            // It does not register a new listener but simply checks the current state repeatedly.
+            PollingCheck.check(
+                    "CarrierConfig value did not match expected",
+                    TIMEOUT,
+                    () -> {
+                        PersistableBundle config = carrierConfigManager.getConfigForSubId(subId);
+                        if (config != null) {
+                            int[] val = config.getIntArray(key);
+                            if (val != null && Arrays.equals(val, expected)) {
+                                finalVal.set(val);
+                                return true;
+                            }
+                        }
+                        return false;
+                    });
+        } catch (AssertionError e) {
+            // Handle timeout to return the last read value.
+            PersistableBundle config = carrierConfigManager.getConfigForSubId(subId);
+            if (config != null) {
+                finalVal.set(config.getIntArray(key));
+            }
+        } catch (Exception e) {
+            // Should not happen, but if it does, log it.
+            logd(TAG, "pollIntArrayFromCarrierConfig: unexpected exception: " + e);
+        }
+        return finalVal.get();
     }
 }

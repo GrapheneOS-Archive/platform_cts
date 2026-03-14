@@ -19,6 +19,7 @@ package android.telephony2.cts;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.content.ContentResolver;
@@ -27,10 +28,12 @@ import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.net.Uri;
+import android.platform.test.annotations.AppModeFull;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -40,7 +43,17 @@ public class TelephonyProviderPermissionTest {
     private static final String HBPCD_LOOKUP_PROVIDER_AUTHORITY = "hbpcd_lookup";
     private static final String EXPECTED_READ_PERMISSION = Manifest.permission.READ_PHONE_STATE;
 
+    @Before
+    public void setUp() throws Exception {
+        PackageManager pm =
+                InstrumentationRegistry.getInstrumentation().getContext().getPackageManager();
+        assumeTrue(
+                "Skipping test: Telephony feature is not supported on this device",
+                pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
+    }
+
     @Test
+    @AppModeFull(reason = "Instant apps cannot access TelephonyProvider")
     public void testCarrierProviderReadPermission() {
         verifyReadPermission(CARRIER_PROVIDER_AUTHORITY);
         // Verify that access is denied without permission
@@ -48,6 +61,7 @@ public class TelephonyProviderPermissionTest {
     }
 
     @Test
+    @AppModeFull(reason = "Instant apps cannot access TelephonyProvider")
     public void testHbpcdLookupProviderReadPermission() {
         verifyReadPermission(HBPCD_LOOKUP_PROVIDER_AUTHORITY);
         // Verify that access is denied without permission

@@ -6002,6 +6002,25 @@ You should be prompted to select credentials; choose the ones you just installed
     </string>
     <string name="audio_datapaths_usb_multichannel_nodevices">There is no peripheral currently available for this test.
         Please connect a USB audio device supporting at least 8 channels.</string>
+    <string name="audio_datapaths_usb_4channel_input_nodevices">There is no peripheral currently available for this test.
+        Please connect a USB audio device supporting at least 4 channels.</string>
+
+    <string name="audio_datapaths_usb_multichannel_input_test">Audio Data Paths USB 4-Channel Input Test</string>
+    <string name="audio_datapaths_usb_multichannel_input_info">This test verifies support for at least 4 input channels for USB audio devices.
+        \nThis verifies CDD 5.6/H-1-11.
+        \nFor more information see:
+        \n • https://source.android.com/docs/compatibility/cts/usb-audio
+        \n • https://source.android.com/docs/core/audio/usb#input-and-output-channels
+        \nTest Setup:
+        \n • Connect a USB audio interface with at least 4 channels.
+        \n • Ensure the physical LOOPBACK switch is set to ON so that playback loops back to the capture inputs.
+        \n • If the device doesn\'t have a loopback switch, manually connect output to input channels to loopback.
+        \nTest Execution:
+        \n • Press the "Start" button. The test will step through each of the 4 input channels.
+        \n • Note: Only the first 4 channels will be tested even if the device supports more channels.
+        \n\nTest Completion:
+        \n • The test will pass automatically if a signal is detected on all 4 required input channels.
+    </string>
 
     <string name="audio_datapaths_noio">"No valid datapaths. PASS."</string>
     <string name="audio_datapaths_results">%1$s\n%2$s -> %3$s</string>
@@ -7430,132 +7449,6 @@ You should be prompted to select credentials; choose the ones you just installed
         Please connect an HDMI peripheral to validate AudioDescriptor.
     </string>
 
-    <string name="presence_test">Presence Test</string>
-    <string name="presence_test_info">
-        The Presence tests check whether or not a device is properly calibrated for BLE, NAN and UWB based on Presence requirements.
-        \nAll tests are required to pass on every device, if the radio technology is supported
-    </string>
-    <string name="presence_test_legacy_info">
-        The Presence tests check whether or not a device is properly calibrated for BLE, NAN and UWB based on Presence requirements.
-        \nAll tests are required to pass on all Android Q+ launched devices, if the radio technology is supported.
-        \nIf the device is launched on Android P or older, BLE Rssi and RxTxOffset tests will be disabled. Press Pass to pass this case.
-    </string>
-    <string name="presence_test_tv_info">
-        The Presence tests check whether or not a device is properly calibrated for BLE, NAN and UWB based on Presence requirements.
-        \nAll tests are required to pass on all Android T+ launched TV devices, if the radio technology is supported.
-        \nIf the TV device is launched on older Android letters, all tests will be disabled. Press Pass to pass this case.
-    </string>
-    <string name="is_reference_device_checkbox_text">Is Reference Device</string>
-    <string name="is_manual_pass_text">Manual exit after test completion</string>
-    <string name="use_extended_advertisement_text">Use extended advertisement</string>
-    <string name="uwb_precision">Uwb Precision Test</string>
-    <string name="uwb_short_range">Uwb Short Range Test</string>
-    <string name="uwb_precision_instruction">
-        1. Take 1000 measurements with DUT at 1m distance from the reference device in a non-reflective chamber.
-        \n2. Sort the 1000 measurements and compute the range as 975th measurement - 25th measurement
-        \n3. Report the range below - Must be within 30cm (distance) for tests to pass.
-    </string>
-    <string name="report_distance_range_cm">Report Range (cm)</string>
-    <string name="uwb_short_range_instruction">
-        1. Take 1000 measurements with DUT being 1m apart from the reference device, where ground truth distance is measured from the top edge of the DUT, held face up and tilted 45 degrees
-        \n2. Sort the values.
-        \n3. Report the median (500th value) (must be within 0.75m and 1.25m to pass).
-        \n4. Report the reference device used.
-    </string>
-    <string name="report_distance_median_meters">Report Median (meters)</string>
-    <string name="report_reference_device">Report Reference Device</string>
-    <string name="uwb_not_supported">Uwb is not supported on device. Finishing activity. </string>
-    <string name="ble">BLE</string>
-    <string name="start_test_presence">Start Test</string>
-    <string name="stop_test_presence">Stop Test</string>
-    <string name="start_advertising_presence">Start Advertising</string>
-    <string name="stop_advertising_presence">Stop Advertising</string>
-    <string name="device_id_info_presence">You are advertising with deviceId: %1$d</string>
-    <string name="device_found_presence">Reference device found. %1$d of %2$d samples collected</string>
-    <string name="result_pending_presence">Awaiting Rx RSSI median from reference device... </string>
-    <string name="dut_test_result_info_presence">Tx RSSI median: %1$d. Rx RSSI median received from reference device: %2$d</string>
-    <string name="ref_test_result_info_presence">Rx RSSI median computed: %1$d.</string>
-    <string name="reference_device_id_input_presence">Enter the device ID displayed on the advertising device</string>
-    <string name="tx_power_input_presence">Optional. Configure advertising TX power. Default is 1(TX_POWER_HIGH)</string>
-
-    <!-- Strings for BLE RSSI Precision Test -->
-    <string name="ble_rssi_precision_name">BLE RSSI Precision Test</string>
-    <string name="ble_rssi_precision_test_instructions">
-        Place the device under test (DUT) at 1m from the reference device (advertising device) in line of sight environment
-        \nDUT instructions
-        \n1. Ensure that the reference device is already advertising.
-        \n2. Input the device ID of the reference device (displayed on the reference device) into the provided field and click "Start Test"
-        \n3. The test is automatically stopped and passed (or failed )when all the required data is collected
-        \nReference device instructions
-        \n1. Ensure that the "Is reference device" checkbox is checked, then click, "Start Advertising"
-    </string>
-
-    <!-- Strings for BLE Rx/Tx Offset Precision Test -->
-    <string name="ble_rx_tx_offset_precision_name">BLE Rx/Tx Offset Precision Test</string>
-    <string name="ble_rx_tx_offset_precision_test_instructions">
-        Place the device under test (DUT) at 1m from the reference device (advertising device) in line of sight environment
-        \nDUT instructions
-        \n1. Ensure that the test is already started on the reference device.
-        \n2. Input the device ID of the reference device (displayed on the reference device) into the provided field and click "Start Test"
-        \n3. The test is automatically stopped and passed (or failed) when all the required data is collected
-        \n4. The test is passed if the median RSSI from both DUT and reference device is between -65dBm and -35dBm.
-        \nReference device instructions
-        \n1. Ensure that the "Is reference device" checkbox is checked, then click, "Start Advertising"
-    </string>
-    <!-- Strings for NAN Accuracy Test -->
-    <string name="nan_accuracy_test_instructions">
-        Place the device under test (DUT) at the test distance (either 10cm, 1m, 3m, or 5m) away from the reference device, in a line of sight environment. On the reference device, ensure that the "Is reference device" checkbox is checked, then click "Start Publishing"
-        \n\nDUT instructions
-        \n1. Ensure that the reference device is already publishing the NAN service. Enter the service ID displayed.
-        \n2. Make sure that the toggle for the right test distance is checked.
-        \n3. Click "Start Test". The display would be updated to show status "IN_PROGRESS" for the corresponding test distance.
-        \n4. When all the required data is collected at the test distance, the display would be updated to show the status of the test, either PASSED or FAILED.
-        \n5. The test is passed if more than 68% of the results are in the required range for the test distance (x). Where range is in [x-2,x+2]. E.g. for 5m, range is 3m to 7m.
-        \n6. Repeat for the other distances by selecting the corresponding radio button.
-    </string>
-    <string name="nan_accuracy_test_name">Nan Accuracy Test</string>
-    <string name="wifi_nan">WiFi NAN</string>
-    <string name="start_publishing_presence">Start Publishing</string>
-    <string name="stop_publishing_presence">Stop Publishing</string>
-    <string name="select_test_distance_presence">Select Test Distance</string>
-    <string name="distance_10cm_presence">10cm</string>
-    <string name="distance_1m_presence">1m</string>
-    <string name="distance_3m_presence">3m</string>
-    <string name="distance_5m_presence">5m</string>
-    <string name="service_id_info_presence">Your unique service ID is: %1$d</string>
-    <string name="service_id_input_presence">Enter the service ID displayed on the publishing device</string>
-
-    <!-- String for BLE channel sounding Accuracy test -->
-    <string name="ble_cs_accuracy_test_instructions">
-        Pair and bond the device under test(DUT) and the reference device from the bluetooth settings. Place the DUT at 1 meter away from the reference device, in a line of sight environment. On the reference device, ensure that the "Is reference device" checkbox is checked, then click "Start Advertising"
-        \n\nDUT instructions
-        \n1. Ensure that the reference device is already advertising.
-        \n2. Click "Start Test". The display would be updated to show status "IN_PROGRESS" for the corresponding test distance.
-        \n3. When all the required data is collected at the test distance, the display would be updated to show the status of the test, either PASSED or FAILED.
-        \n4. The test is passed if more than 90% of the results are in the required range in [0.5, 1.5].
-    </string>
-    <string name="cs_accuracy_test_name">BLE Channel Sounding Accuracy Test</string>
-    <string name="ble_cs">BLE Channel Sounding</string>
-
-    <!-- String for UWB sounding Accuracy test -->
-    <string name="uwb_accuracy_test_instructions">
-        Two devices with UWB hardware are required, one as the DUT and one as the reference device.
-        Two tripods to hold the devices are required.
-        The DUT and the reference device must be placed 1 meter apart in a line of sight environment in a nonreflective chamber. Both devices must be positioned in a portrait orientation with the screen facing away from each other.
-        \nDUT instructions
-        \n1. Ensure that the test is already started on the reference device, then click "Start Test".
-        \n2. The test is automatically stopped and passed (or failed) when all the required data is collected.
-        \n3. The test is passed if:
-        \n  3.a Sort the 1000 measurements in ascending order.
-        \n  3.b Compute the range as [range = 975th measurement - 25th measurement].
-        \n  3.c Report the range in the multi-device CTS test. To pass, the range must be less than 30 cm.
-        \n  3.d Report the median value (500th) in the CTS test. To pass, the value must be within [0.75 m, 1.25 m].
-        \nReference device instructions
-        \n1. Ensure that the "Is reference device" checkbox is checked, then click, "Start Test"
-    </string>
-    <string name="uwb_accuracy_test_name">UWB Accuracy Test</string>
-    <string name="uwb">UWB</string>
-
     <!-- Strings for AudioMicrophoneMuteToggleActivity -->
     <string name="audio_mic_toggle_test">Audio Microphone Hardware Toggle Mute Test</string>
     <string name="audio_mic_toggle_test_info">
@@ -8032,6 +7925,7 @@ You should be prompted to select credentials; choose the ones you just installed
         <item>CtsNfcHceMultiDeviceTestCases</item>
         <item>CtsUwbMultiDeviceFiraRangingTests</item>
         <item>CtsMultiDeviceGenericRangingTests</item>
+        <item>CtsMultiDeviceGenericRangingAccuracyTests</item>
         <item>CtsUwbMultiDeviceUwbManagerTests</item>
         <item>CtsWifiConnectionTests</item>
         <item>CtsWifiAwareTests</item>
@@ -8043,6 +7937,7 @@ You should be prompted to select credentials; choose the ones you just installed
         <item>CtsNotificationSizeVerifierHostTest</item>
         <item>CtsSysuiInteractiveTestCases</item>
         <item>CtsUsbTypecTestCases</item>
+        <item>CtsCarInteractiveTestCases</item>
     </string-array>
 
     <!-- Strings for Audio Workload Test. -->
@@ -8050,26 +7945,27 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_workload_mpc">Current Media Performance Class: </string>
     <string name="audio_workload_info">
         Tests the device\'s ability to handle switching from playing one sine wave to fifty sine
-        waves (simulating low to high audio workloads) without glitching.
+        waves (simulating low to high audio workloads) without glitching (xRun count = 0).
         \n\nTest Setup:
         \nEnsure the device\'s volume is turned on and set to an audible level.
         \n\nTest Process:
         \n1. Tap the "Start" button to begin the test.
-        \n2. Wait for 3 seconds for the test to complete.
+        \n2. Wait for the test to find the max number of voices without glitching.
         \n\nTest Criteria:
-        \nThe test passes if no glitches are detected (xRun count = 0).
-        For devices with Media Performance Class &gt;= 37, the test fails and the "Pass" button
-        is disabled if the xRun count is &gt; 0.
+        \nThe test fails and the "Pass" button
+        is disabled if Max Voices Reached is less than Min Voices Required.
         \n\n(see <a href="https://source.android.com/compatibility/android-cdd#2271_media">Android CDD § 2.2.7.1 Media [5.6/H-3-1]</a>)
     </string>
     <string name="audio_workload_instructions">
         \n1. Tap the \"Start\" button.
-        \n2. Wait for 3 seconds for the test to complete.
-        \n3. For MPC &gt;= 37, test fails on glitch.
+        \n2. Wait for the test to find the max number of voices without glitching.
+        \n3. Test fails if the required value is not reached.
     </string>
     <string name="audio_workload_cpu_affinity">CPUs:</string>
     <string name="audio_workload_start_audio">Start</string>
     <string name="audio_workload_stop_audio">Stop</string>
+    <string name="audio_workload_max_voices_reached">Max Voices Reached: </string>
+    <string name="audio_workload_min_voices_required">Min Voices Required: </string>
 
     <!-- Strings for the Drag and Drop Test test activity -->
     <string name="test_category_window_manager_tests">Android XR</string>

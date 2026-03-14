@@ -189,6 +189,7 @@ public abstract class CodecTestBase {
             "00 d0 84 80 3e c2 33 c4 86 10 27 d0 07 13 3d 42 40 a0 0f 32 00 10 27 df 0d";
     public static final String CODEC_PREFIX_KEY = "codec-prefix";
     public static final String CODEC_FILTER_KEY = "codec-filter";
+    public static final String EXTRACTOR_TYPE_SEL_KEY = "extractor-type-sel";
     public static final String MEDIA_TYPE_PREFIX_KEY = "media-type-prefix";
     public static final String MEDIA_TYPE_SEL_KEY = "media-type-sel";
     public static final Map<String, String> CODEC_SEL_KEY_MEDIA_TYPE_MAP = new HashMap<>();
@@ -370,6 +371,7 @@ public abstract class CodecTestBase {
 
     public static String mediaTypeSelKeys;
     public static String codecPrefix;
+    public static String extractorTypeSel;
     public static String mediaTypePrefix;
     public static Pattern codecFilter;
 
@@ -505,6 +507,7 @@ public abstract class CodecTestBase {
 
         android.os.Bundle args = InstrumentationRegistry.getArguments();
         mediaTypeSelKeys = args.getString(MEDIA_TYPE_SEL_KEY);
+        extractorTypeSel = args.getString(EXTRACTOR_TYPE_SEL_KEY);
         codecPrefix = args.getString(CODEC_PREFIX_KEY);
         mediaTypePrefix = args.getString(MEDIA_TYPE_PREFIX_KEY);
         String codecFilterStr = args.getString(CODEC_FILTER_KEY);
@@ -1335,6 +1338,20 @@ public abstract class CodecTestBase {
 
             boolean miss = true;
             for (Object[] arg : exhaustiveArgsList) {
+                // The test param list SupportClass is generated based on cdd requirements indicated
+                // in section 5.2, section 5.3 and section 2.3.2. There are a few exceptions for
+                // watch and automotive devices. For instance, watch devices do not have any
+                // multimedia requirements, automotive devices do not require to support av1 media
+                // type. Amend the param list for these form factors.
+                if (!cddRequiredMediaTypesList.contains(arg[0])) {
+                    for (int i = 0; i < arg.length; i++) {
+                        if (arg[i] instanceof SupportClass) {
+                            if (arg[i] != SupportClass.CODEC_OPTIONAL) {
+                                arg[i] = SupportClass.CODEC_OPTIONAL;
+                            }
+                        }
+                    }
+                }
                 if (mediaType.equals(arg[0])) {
                     for (String codec : listOfCodecs) {
                         Object[] argUpdate = new Object[argLength + 2];

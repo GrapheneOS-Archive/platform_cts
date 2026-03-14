@@ -36,6 +36,7 @@ import static android.view.cts.util.ASurfaceControlTestUtils.nSurfaceTransaction
 import static android.view.cts.util.ASurfaceControlTestUtils.nSurfaceTransaction_setVisibility;
 
 import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withCoords;
+import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withDownTime;
 import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withMotionAction;
 
 import static org.hamcrest.CoreMatchers.allOf;
@@ -194,12 +195,12 @@ public class ASurfaceControlInputReceiverTest {
 
     @Test
     public void testRemoteASurfaceControlReceivesInput() throws InterruptedException {
-        RemoteSurfaceController helper =
+        RemoteSurfaceController surfaceController =
                 new RemoteSurfaceController(mActivity, true /* zOrderOnTop */, true /* batched */);
 
         final LinkedBlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
         final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
-        helper.setup(
+        surfaceController.setup(
                 null,
                 new IMotionEventReceiver.Stub() {
                     @Override
@@ -272,9 +273,9 @@ public class ASurfaceControlInputReceiverTest {
             LinkedBlockingQueue<InputEvent> embeddedEvents,
             LinkedBlockingQueue<InputEvent> hostEvents)
             throws InterruptedException, RemoteException {
-        RemoteSurfaceController helper =
+        RemoteSurfaceController surfaceController =
                 new RemoteSurfaceController(mActivity, false /* zOrderOnTop */, batched);
-        helper.setup(
+        surfaceController.setup(
                 (v, event) -> {
                     hostEvents.add(MotionEvent.obtain(event));
                     return true;
@@ -285,7 +286,7 @@ public class ASurfaceControlInputReceiverTest {
                         embeddedEvents.add(MotionEvent.obtain(motionEvent));
                     }
                 });
-        return helper;
+        return surfaceController;
     }
 
     @Test
@@ -300,7 +301,7 @@ public class ASurfaceControlInputReceiverTest {
         final LinkedBlockingQueue<InputEvent> hostEvents = new LinkedBlockingQueue<>();
         final BlockingQueueEventVerifier hostVerifier = new BlockingQueueEventVerifier(hostEvents);
 
-        RemoteSurfaceController helper =
+        RemoteSurfaceController surfaceController =
                 testTransferGestureFromHostToEmbeddedRemoteSetup(
                         batched, embeddedEvents, hostEvents);
         Rect bounds = new Rect();
@@ -309,18 +310,100 @@ public class ASurfaceControlInputReceiverTest {
                 bounds.top + bounds.height() / 2);
         UinputTouchDevice.Pointer pointer = mTouchScreen.touchDown(coord);
 
-        hostVerifier.assertReceivedMotion(
-                withMotionAction(MotionEvent.ACTION_DOWN), "Failed to receive DOWN event on host");
+        MotionEvent hostDown =
+                hostVerifier.assertReceivedMotion(
+                        withMotionAction(MotionEvent.ACTION_DOWN),
+                        "Failed to receive DOWN event on host");
 
         mWm.transferTouchGesture(
                 mActivity.getWindow().getRootSurfaceControl().getInputTransferToken(),
-                helper.mEmbeddedTransferToken);
+                surfaceController.mEmbeddedTransferToken);
         hostVerifier.assertReceivedMotion(
                 withMotionAction(MotionEvent.ACTION_CANCEL),
                 "Failed to receive CANCEL event on host");
 
         pointer.lift();
-        assertMotionEventOnWindowCenter(embeddedVerifier, bounds);
+        final Point centerCoordRelativeToWindow =
+                new Point(bounds.width() / 2, bounds.height() / 2);
+        embeddedVerifier.assertReceivedMotion(
+                allOf(
+                        withMotionAction(MotionEvent.ACTION_DOWN),
+                        withCoords(centerCoordRelativeToWindow, InputEventMatchersKt.EPSILON),
+                        withDownTime(hostDown.getDownTime())),
+                "Failed to receive touch");
+        embeddedVerifier.assertReceivedMotion(
+                withMotionAction(MotionEvent.ACTION_UP), "Failed to receive Up event on embedded");
+    }
+
+    // The test verifies that the down event time remains the same even when the first pointer which
+    // started the touch sequence is lifted.
+    @Test
+    @TestParameters({"{batched: true}", "{batched: false}"})
+    public void testTransferGestureFromHostToEmbeddedRemote_downTimeSameAfterFirstPointerLifted(
+            boolean batched) throws InterruptedException, RemoteException {
+
+        final LinkedBlockingQueue<InputEvent> embeddedEvents = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier embeddedVerifier =
+                new BlockingQueueEventVerifier(embeddedEvents);
+
+        final LinkedBlockingQueue<InputEvent> hostEvents = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier hostVerifier = new BlockingQueueEventVerifier(hostEvents);
+
+        RemoteSurfaceController surfaceController =
+                testTransferGestureFromHostToEmbeddedRemoteSetup(
+                        batched, embeddedEvents, hostEvents);
+        Rect bounds = new Rect();
+        assertWindowAndGetBounds(mActivity.getDisplayId(), bounds);
+
+        Point[] startPoints =
+                new Point[] {
+                    new Point(bounds.left + 10, bounds.top + 10),
+                    new Point(bounds.left + 20, bounds.top + 10),
+                    new Point(bounds.left + 30, bounds.top + 10),
+                };
+
+        UinputTouchDevice.Pointer pointer0 = mTouchScreen.touchDown(startPoints[0]);
+        MotionEvent hostDown =
+                hostVerifier.assertReceivedMotion(
+                        withMotionAction(MotionEvent.ACTION_DOWN),
+                        "Failed to receive DOWN event on host");
+
+        UinputTouchDevice.Pointer pointer1 = mTouchScreen.touchDown(startPoints[1]);
+        hostVerifier.assertReceivedMotion(
+                withMotionAction(MotionEvent.ACTION_POINTER_DOWN, 1),
+                "Failed to receive POINTER_DOWN(1) event on host");
+
+        UinputTouchDevice.Pointer pointer2 = mTouchScreen.touchDown(startPoints[2]);
+        hostVerifier.assertReceivedMotion(
+                withMotionAction(MotionEvent.ACTION_POINTER_DOWN, 2),
+                "Failed to receive POINTER_DOWN(2) event on host");
+
+        // The pointer that started the sequence is lifted before transfer.
+        pointer0.lift();
+        hostVerifier.assertReceivedMotion(
+                withMotionAction(MotionEvent.ACTION_POINTER_UP, 0),
+                "Failed to receive POINTER_UP(0) event on host");
+
+        mWm.transferTouchGesture(
+                mActivity.getWindow().getRootSurfaceControl().getInputTransferToken(),
+                surfaceController.mEmbeddedTransferToken);
+        hostVerifier.assertReceivedMotion(
+                withMotionAction(MotionEvent.ACTION_CANCEL),
+                "Failed to receive CANCEL event on host");
+        embeddedVerifier.assertReceivedMotion(
+                allOf(
+                        withMotionAction(MotionEvent.ACTION_DOWN),
+                        withDownTime(hostDown.getDownTime())),
+                "Failed to receive DOWN event on embedded with correct down time");
+        embeddedVerifier.assertReceivedMotion(
+                withMotionAction(MotionEvent.ACTION_POINTER_DOWN, 1),
+                "Failed to receive POINTER_DOWN(1) event on embedded");
+
+        pointer2.lift();
+        pointer1.lift();
+        embeddedVerifier.assertReceivedMotion(
+                withMotionAction(MotionEvent.ACTION_POINTER_UP, 1),
+                "Failed to receive POINTER_UP(1) event on embedded");
         embeddedVerifier.assertReceivedMotion(
                 withMotionAction(MotionEvent.ACTION_UP), "Failed to receive Up event on embedded");
     }
@@ -337,7 +420,7 @@ public class ASurfaceControlInputReceiverTest {
         final LinkedBlockingQueue<InputEvent> hostEvents = new LinkedBlockingQueue<>();
         final BlockingQueueEventVerifier hostVerifier = new BlockingQueueEventVerifier(hostEvents);
 
-        RemoteSurfaceController helper =
+        RemoteSurfaceController surfaceController =
                 testTransferGestureFromHostToEmbeddedRemoteSetup(
                         batched, embeddedEvents, hostEvents);
         Rect bounds = new Rect();
@@ -362,7 +445,7 @@ public class ASurfaceControlInputReceiverTest {
                 withMotionAction(MotionEvent.ACTION_DOWN), "Failed to receive DOWN event on host");
         mWm.transferTouchGesture(
                 mActivity.getWindow().getRootSurfaceControl().getInputTransferToken(),
-                helper.mEmbeddedTransferToken);
+                surfaceController.mEmbeddedTransferToken);
 
         // Embedded receives the DOWN event after transfer and host receives a cancel.
         embeddedVerifier.assertReceivedMotion(
@@ -427,7 +510,7 @@ public class ASurfaceControlInputReceiverTest {
         final LinkedBlockingQueue<InputEvent> hostEvents = new LinkedBlockingQueue<>();
         final BlockingQueueEventVerifier hostVerifier = new BlockingQueueEventVerifier(hostEvents);
 
-        RemoteSurfaceController helper =
+        RemoteSurfaceController surfaceController =
                 testTransferGestureFromHostToEmbeddedRemoteSetup(
                         batched, embeddedEvents, hostEvents);
         Rect bounds = new Rect();
@@ -442,8 +525,10 @@ public class ASurfaceControlInputReceiverTest {
                 };
         UinputTouchDevice.Pointer pointer0 =
                 mTouchScreen.touchDown(startPoints[0].x, startPoints[0].y);
-        hostVerifier.assertReceivedMotion(
-                withMotionAction(MotionEvent.ACTION_DOWN), "Failed to receive DOWN event on host");
+        MotionEvent hostDown =
+                hostVerifier.assertReceivedMotion(
+                        withMotionAction(MotionEvent.ACTION_DOWN),
+                        "Failed to receive DOWN event on host");
 
         UinputTouchDevice.Pointer pointer1 =
                 mTouchScreen.touchDown(startPoints[1].x, startPoints[1].y);
@@ -453,11 +538,13 @@ public class ASurfaceControlInputReceiverTest {
 
         mWm.transferTouchGesture(
                 mActivity.getWindow().getRootSurfaceControl().getInputTransferToken(),
-                helper.mEmbeddedTransferToken);
+                surfaceController.mEmbeddedTransferToken);
         // Embedded receives two pointers and host receives a cancel.
         embeddedVerifier.assertReceivedMotion(
-                withMotionAction(MotionEvent.ACTION_DOWN),
-                "Failed to receive DOWN event on embedded");
+                allOf(
+                        withMotionAction(MotionEvent.ACTION_DOWN),
+                        withDownTime(hostDown.getDownTime())),
+                "Failed to receive DOWN event on embedded with correct down time");
         embeddedVerifier.assertReceivedMotion(
                 withMotionAction(MotionEvent.ACTION_POINTER_DOWN, 1),
                 "Failed to receive POINTER_DOWN event on embedded");
@@ -504,9 +591,9 @@ public class ASurfaceControlInputReceiverTest {
         final LinkedBlockingQueue<InputEvent> hostEvents = new LinkedBlockingQueue<>();
         final BlockingQueueEventVerifier hostVerifier = new BlockingQueueEventVerifier(hostEvents);
 
-        RemoteSurfaceController helper =
+        RemoteSurfaceController surfaceController =
                 new RemoteSurfaceController(mActivity, false /* zOrderOnTop */, batched);
-        helper.setup(
+        surfaceController.setup(
                 (v, event) -> {
                     hostEvents.add(MotionEvent.obtain(event));
                     return true;
@@ -541,7 +628,7 @@ public class ASurfaceControlInputReceiverTest {
         // should get the 2 pointers.
         mWm.transferTouchGesture(
                 mActivity.getWindow().getRootSurfaceControl().getInputTransferToken(),
-                helper.mEmbeddedTransferToken);
+                surfaceController.mEmbeddedTransferToken);
 
         embeddedVerifier.assertReceivedMotion(
                 withMotionAction(MotionEvent.ACTION_DOWN),
@@ -561,7 +648,7 @@ public class ASurfaceControlInputReceiverTest {
 
         // Request input back from embedded. Host should receive three pointers and embedded should
         // receive CANCEL.
-        helper.transferInputFromEmbeddedToHost();
+        surfaceController.transferInputFromEmbeddedToHost();
 
         // Has transferred back the sequence immediately.
         embeddedVerifier.assertReceivedMotion(
@@ -651,7 +738,7 @@ public class ASurfaceControlInputReceiverTest {
     @Test
     public void testTransferGestureFromEmbeddedToHostRemote()
             throws InterruptedException, RemoteException {
-        RemoteSurfaceController helper =
+        RemoteSurfaceController surfaceController =
                 new RemoteSurfaceController(mActivity, true /* zOrderOnTop */, true /* batched */);
 
         final LinkedBlockingQueue<InputEvent> embeddedEvents = new LinkedBlockingQueue<>();
@@ -659,7 +746,7 @@ public class ASurfaceControlInputReceiverTest {
                 new BlockingQueueEventVerifier(embeddedEvents);
         final LinkedBlockingQueue<InputEvent> hostEvents = new LinkedBlockingQueue<>();
         final BlockingQueueEventVerifier hostVerifier = new BlockingQueueEventVerifier(hostEvents);
-        helper.setup(
+        surfaceController.setup(
                 (v, event) -> {
                     hostEvents.add(MotionEvent.obtain(event));
                     return true;
@@ -680,7 +767,7 @@ public class ASurfaceControlInputReceiverTest {
                 withMotionAction(MotionEvent.ACTION_DOWN),
                 "Failed to receive DOWN event on embedded");
 
-        helper.transferInputFromEmbeddedToHost();
+        surfaceController.transferInputFromEmbeddedToHost();
 
         embeddedVerifier.assertReceivedMotion(
                 withMotionAction(MotionEvent.ACTION_CANCEL),

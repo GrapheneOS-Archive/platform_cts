@@ -41,14 +41,12 @@ public class ItsDefaultTestActivity extends ItsTestActivity {
                 "scene4",
                 "scene5",
                 "scene6",
-                "scene7",
                 "scene8",
                 "scene9",
                 "scene_extensions/scene_hdr",
                 "scene_extensions/scene_low_light",
                 "scene_tele/scene6_tele",
                 "scene_tele/scene7_tele",
-                "scene_video",
                 "sensor_fusion",
                 "scene_flash",
                 "scene_ip",
@@ -68,7 +66,6 @@ public class ItsDefaultTestActivity extends ItsTestActivity {
                 "scene4",
                 "scene_tele/scene6_tele",
                 "scene_tele/scene7_tele",
-                "scene_video",
                 "sensor_fusion");
     }
 
