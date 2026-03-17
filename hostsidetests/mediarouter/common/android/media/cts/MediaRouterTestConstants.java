@@ -91,6 +91,21 @@ public final class MediaRouterTestConstants {
             DEVICE_SIDE_TEST_REQUIRED_PERMISSIONS_PACKAGE
                     + ".MediaRouter2DeviceTestRequiredPermissions";
 
+    public static final String PRIVILEGED_ROUTING_PROVIDER_PACKAGE =
+            "android.media.router.cts.privileged_routing_provider";
+    public static final String PRIVILEGED_ROUTING_PROVIDER_APK =
+            "CtsMediaRouterHostSideTestPrivilegedRoutingApp.apk";
+
+    public static final String NON_PRIVILEGED_ROUTING_PROVIDER_PACKAGE =
+            "android.media.router.cts.non_privileged_routing_provider";
+    public static final String NON_PRIVILEGED_ROUTING_PROVIDER_APK =
+            "CtsMediaRouterHostSideTestNonPrivilegedRoutingApp.apk";
+
+    public static final String PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS =
+            "android.media.router.cts.PrivilegedMediaRoutingDeviceTest";
+    public static final String PRIVILEGED_ROUTING_PERMISSION_DEVICE_SIDE_TEST_CLASS =
+            "android.media.router.cts.PrivilegedMediaRoutingPermissionDeviceTest";
+
     public static final String PROXY_MEDIA_ROUTER_WITH_MEDIA_ROUTING_CONTROL_APP_PACKAGE =
             "android.media.router.cts.proxyroutingapp";
 

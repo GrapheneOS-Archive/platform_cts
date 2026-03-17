@@ -65,12 +65,10 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
-import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 import com.android.media.flags.Flags;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.invoker.TestInformation;
-import com.android.tradefed.log.LogUtil;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.AfterClassWithInfo;
 import com.android.tradefed.testtype.junit4.BeforeClassWithInfo;
@@ -807,23 +805,5 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
         for (String providerPackage : ROUTE_PROVIDER_PACKAGES) {
             assertThat(forceStopAndWaitForRunningStatus(providerPackage)).isTrue();
         }
-    }
-
-    private static void installTestApp(TestInformation testInfo, String apkName)
-            throws FileNotFoundException, DeviceNotAvailableException {
-        LogUtil.CLog.d("Installing app " + apkName);
-        CompatibilityBuildHelper buildHelper = new CompatibilityBuildHelper(
-                testInfo.getBuildInfo());
-        final String result = testInfo.getDevice().installPackage(
-                buildHelper.getTestFile(apkName),
-                /*reinstall=*/true,
-                /*grantPermissions=*/true,
-                /*allow test apps*/"-t",
-                "--abi",
-                testInfo.getContext()
-                        .getConfigurationDescriptor()
-                        .getAbi()
-                        .getName());
-        assertWithMessage("Failed to install " + apkName + ": " + result).that(result).isNull();
     }
 }
