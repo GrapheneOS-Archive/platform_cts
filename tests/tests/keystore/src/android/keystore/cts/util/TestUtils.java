@@ -41,6 +41,7 @@ import android.security.keystore.KeyProperties;
 import android.security.keystore.KeyProtection;
 import android.test.MoreAsserts;
 import android.text.TextUtils;
+import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -76,6 +77,8 @@ import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.security.interfaces.XECPublicKey;
+import java.security.interfaces.XECPrivateKey;
 import java.security.spec.ECParameterSpec;
 import java.security.spec.EllipticCurve;
 import java.security.spec.InvalidKeySpecException;
@@ -95,12 +98,16 @@ import javax.crypto.spec.SecretKeySpec;
 
 public class TestUtils {
 
+    private static final String TAG = "TestUtils";
     public static final String EXPECTED_CRYPTO_OP_PROVIDER_NAME = "AndroidKeyStoreBCWorkaround";
     public static final String EXPECTED_PROVIDER_NAME = "AndroidKeyStore";
 
     public static final long DAY_IN_MILLIS = 1000 * 60 * 60 * 24;
 
     private static final int GSI_RKP_PROP_REQUIRED_VENDOR_API_LEVEL = 202604;
+
+    // Defined in RFC 8410.
+    private static final String ED25519_OID = "1.3.101.112";
 
     private TestUtils() {}
 
@@ -147,6 +154,14 @@ public class TestUtils {
     static public void assumeKmSupport(KmType kmType) {
         if (isStrongboxKeyMint(kmType)) {
             TestUtils.assumeStrongBox();
+        }
+    }
+
+    public static void assumeKmAlgorithmSupport(KmType kmType, String algorithm) {
+        assumeKmSupport(kmType);
+        // ML-DSA is only supported by TEE KeyMint >= v5.
+        if (algorithm.startsWith("ML-DSA")) {
+            assumeMlDsaSupported(isStrongboxKeyMint(kmType));
         }
     }
 
@@ -270,6 +285,34 @@ public class TestUtils {
     }
 
     /**
+     * Returns whether ML-DSA is exposed in the AndroidKeyStore provider.
+     *
+     * Note that just because the provider exposes ML-DSA, doesn't mean that the underlying KeyMint
+     * implementation supports it. This function therefore is only useful for tests that check which
+     * algorithms are registered in the provider.
+     */
+    public static boolean mlDsaExposedInProvider() {
+        return android.security.keystore2.Flags.mldsaSupport();
+    }
+
+    /** Returns whether ML-DSA is supported by TEE KeyMint on the DUT. */
+    public static boolean mlDsaSupportedByTeeKeyMint() {
+        return getFeatureVersionKeystore(getContext(), /* strongBox= */ false) >= 500;
+    }
+
+    /**
+     * Skips the test if there is no hardware-backed support for Curve25519. Support is expected for
+     * TEE KeyMint v2+. Support is not expected for any StrongBox KeyMint version. Note that
+     * Keystore provides software emulation support for Curve 25519 if the hardware-backed KeyMint
+     * implementation doesn't support it.
+     */
+    public static void assumeCurve25519HardwareSupport(boolean useStrongBox) {
+        assumeFalse("Only TEE KeyMint supports Curve25519", useStrongBox);
+        assumeTrue("Only test when TEE KeyMint on DUT supports Curve25519",
+                getFeatureVersionKeystore(getContext(), /* strongBox= */ false) >= 200);
+    }
+
+    /**
      * Returns VSR API level.
      */
     public static int getVendorApiLevel() {
@@ -321,27 +364,26 @@ public class TestUtils {
             assertEquals("Private and public key must have the same RSA modulus",
                     ((RSAKey) publicKey).getModulus(), ((RSAKey) privateKey).getModulus());
         } else if ("XDH".equalsIgnoreCase(keyAlgorithm)) {
-            // TODO This block should verify that public and private keys are instance of
-            //  java.security.interfaces.XECKey, And below code should be uncommented once
-            //  com.android.org.conscrypt.OpenSSLX25519PublicKey implements XECKey (b/214203951)
-            /*assertTrue("XDH public key must be instance of XECKey: "
-                            + publicKey.getClass().getName(),
-                    publicKey instanceof XECKey);
-            assertTrue("XDH private key must be instance of XECKey: "
-                            + privateKey.getClass().getName(),
-                    privateKey instanceof XECKey);*/
-            assertFalse("XDH public key must not be instance of RSAKey: "
-                            + publicKey.getClass().getName(),
-                    publicKey instanceof RSAKey);
-            assertFalse("XDH private key must not be instance of RSAKey: "
-                            + privateKey.getClass().getName(),
-                    privateKey instanceof RSAKey);
-            assertFalse("XDH public key must not be instanceof ECKey: "
-                            + publicKey.getClass().getName(),
-                    publicKey instanceof ECKey);
-            assertFalse("XDH private key must not be instanceof ECKey: "
-                            + privateKey.getClass().getName(),
-                    privateKey instanceof ECKey);
+            // JEP 324 introduced a number of interfaces for XDH keys, including XECPublicKey and
+            // XECPrivateKey, both extending XECKey (which provides a `getParams()` method).
+            // However, only the AndroidKeyStore provider's XDH key classes implement these
+            // interfaces. Conscrypt's XDH key classes do not. Since `publicKey` is a Conscrypt key
+            // and `privateKey` is an Android Keystore key, there is no way to access the
+            // algorithm-specific parameters of `privateKey`, so there are no meaningful checks to
+            // perform.
+        } else if (ED25519_OID.equalsIgnoreCase(keyAlgorithm)) {
+            // Why compare with the Ed25519 OID? Conscrypt's EdDSA public keys return the OID from
+            // their `getAlgorithm()` method in order to be backwards-compatible with
+            // AndroidKeyStore provider implementations in the wild that use the OID and shipped
+            // prior to full Ed25519 support existing in Conscrypt (which was pushed to devices via
+            // mainline).
+            // JEP 339 introduced a number of interfaces for EdDSA keys: EdECPublicKey and
+            // EdECPrivateKey, both extending EdECKey (which provides a `getParams()` method).
+            // However, only the AndroidKeyStore provider's Ed25519 key classes implement these
+            // interfaces. Conscrypt's Ed25519 key classes do not. Since `publicKey` is a Conscrypt
+            // key and `privateKey` is an Android Keystore key, there is no way to access the
+            // algorithm-specific parameters of `privateKey`, so there are no meaningful checks to
+            // perform.
         } else if ("ML-DSA".equalsIgnoreCase(keyAlgorithm)) {
             // JEP 497 doesn't introduce any new ML-DSA classes or interfaces, so there are neither
             // inheritance checks nor algorithm-specific parameter comparisons to do.
@@ -455,10 +497,14 @@ public class TestUtils {
     }
 
     private static boolean isTransparentKey(Key key) {
-        if (key instanceof PrivateKey) {
+        if (key instanceof XECPrivateKey) {
+            return ((XECPrivateKey) key).getScalar().isPresent();
+        } else if (key instanceof PrivateKey) {
             return (key instanceof ECPrivateKey) || (key instanceof RSAPrivateKey);
         } else if (key instanceof PublicKey) {
-            return (key instanceof ECPublicKey) || (key instanceof RSAPublicKey);
+            return (key instanceof ECPublicKey)
+                    || (key instanceof RSAPublicKey)
+                    || (key instanceof XECPublicKey);
         } else if (key instanceof SecretKey) {
             return (key instanceof SecretKeySpec);
         } else {
@@ -633,7 +679,7 @@ public class TestUtils {
 
         // TODO(b/395069350): Figure out why key generation fails with the ML-DSA test resources,
         // then add ML-DSA to this list.
-        String[] algorithms = new String[] {"EC", "RSA", "XDH"};
+        String[] algorithms = new String[] {"EC", "RSA", "XDH", "Ed25519"};
         for (String algo : algorithms) {
             try {
                 return KeyFactory.getInstance(algo).generatePrivate(privateKeySpec);
@@ -1050,7 +1096,7 @@ public class TestUtils {
 
     public static String getSignatureAlgorithmDigest(String algorithm) {
         String algorithmUpperCase = algorithm.toUpperCase(Locale.US);
-        if (algorithmUpperCase.startsWith("ML-DSA")) {
+        if (algorithmUpperCase.startsWith("ML-DSA") || algorithmUpperCase.equals("ED25519")) {
             return KeyProperties.DIGEST_NONE;
         }
 
@@ -1067,7 +1113,8 @@ public class TestUtils {
 
     public static String getSignatureAlgorithmPadding(String algorithm) {
         String algorithmUpperCase = algorithm.toUpperCase(Locale.US);
-        if (algorithmUpperCase.endsWith("WITHECDSA") || algorithmUpperCase.startsWith("ML-DSA")) {
+        if (algorithmUpperCase.endsWith("WITHECDSA") || algorithmUpperCase.startsWith("ML-DSA")
+                || algorithmUpperCase.equals("ED25519")) {
             return null;
         } else if (algorithmUpperCase.endsWith("WITHRSA")) {
             return KeyProperties.SIGNATURE_PADDING_RSA_PKCS1;
@@ -1080,7 +1127,7 @@ public class TestUtils {
 
     public static String getSignatureAlgorithmKeyAlgorithm(String algorithm) {
         String algorithmUpperCase = algorithm.toUpperCase(Locale.US);
-        if (algorithmUpperCase.endsWith("WITHECDSA")) {
+        if (algorithmUpperCase.endsWith("WITHECDSA") || algorithmUpperCase.equals("ED25519")) {
             return KeyProperties.KEY_ALGORITHM_EC;
         } else if ((algorithmUpperCase.endsWith("WITHRSA"))
                 || (algorithmUpperCase.endsWith("WITHRSA/PSS"))) {
@@ -1237,7 +1284,7 @@ public class TestUtils {
         }
     }
 
-    public static KeyProtection getMinimalWorkingImportParametersWithLimitedUsageForSigningingWith(
+    public static KeyProtection getMinimalWorkingImportParametersWithLimitedUsageForSigningWith(
             String signatureAlgorithm, int maxUsageCount) {
         String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
         if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {

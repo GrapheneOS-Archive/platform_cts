@@ -22,8 +22,7 @@ from snippet_uiautomator import uiautomator
 
 
 ITS_TEST_ACTIVITY = 'com.android.cts.verifier/.camera.its.ItsDefaultTestActivity'
-ITS_FEATURE_COMBINATION_ACTIVITY = \
-    'com.android.cts.verifier/.camera.its.FeatureCombinationTestActivity'
+ITS_FEATURE_COMBINATION_ACTIVITY = 'com.android.cts.verifier/.camera.its.FeatureCombinationTestActivity'
 CTS_VERIFIER_PKG = 'com.android.cts.verifier'
 SYSTEM_USER = '0'
 WAIT_TIME_SEC = 2
@@ -100,6 +99,7 @@ def start_its_test_activity_with_name(device_id, activity_name):
   """
   run(f'adb -s {device_id} shell input keyevent KEYCODE_WAKEUP')
   run(f'adb -s {device_id} shell input keyevent KEYCODE_MENU')
+  run(f'adb -s {device_id} shell input keyevent KEYCODE_ESCAPE')
   run(f'adb -s {device_id} shell am start -n '
       f'{activity_name} --activity-brought-to-front '
       '--activity-reorder-to-front')

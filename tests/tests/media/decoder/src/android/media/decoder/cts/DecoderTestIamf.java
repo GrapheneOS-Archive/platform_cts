@@ -41,6 +41,7 @@ import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.Preconditions;
 
@@ -100,6 +101,15 @@ public class DecoderTestIamf {
     public void setUp() throws Exception {
         final Instrumentation inst = InstrumentationRegistry.getInstrumentation();
         assertNotNull(inst);
+        Assume.assumeTrue("No IAMF decoder found on device", MediaUtils.hasDecoder(MIMETYPE_IAMF));
+    }
+
+    private int getApiLevel() {
+        int apiLevel = Build.VERSION.SDK_INT;
+        if (Build.VERSION.PREVIEW_SDK_INT > 0) {
+            apiLevel++;
+        }
+        return apiLevel;
     }
 
     /**
@@ -109,18 +119,24 @@ public class DecoderTestIamf {
     @Test
     @ApiTest(apis = {"android.media.MediaFormat#KEY_CHANNEL_MASK"})
     @RequiresFlagsEnabled(Flags.FLAG_IAMF_SOFTWARE_DECODER)
+    @CddTest(requirements = {"5.1.2/C-8-2", "5.1.2/C-8-3"})
     public void testIamfChannelMask() throws Exception {
-        int apiLevel = Build.VERSION.SDK_INT;
-        if (Build.VERSION.PREVIEW_SDK_INT > 0) {
-            apiLevel++;
-        }
-        Assume.assumeTrue("Test only runs on Android C or later",
-                apiLevel >= Build.VERSION_CODES.BAKLAVA + 1);
+        int apiLevel = getApiLevel();
+        Assume.assumeTrue("Test only runs on Android Baklava or later",
+                apiLevel >= Build.VERSION_CODES.BAKLAVA);
         AudioParameter audioParams = new AudioParameter();
-        decodeUpdateFormat(null /* decoderName */, mFilename, audioParams,
-                mChannelMask /* value */,
-                MediaFormat.KEY_CHANNEL_MASK,
-                mBreakOnFormatChange);
+        if (apiLevel >= Build.VERSION_CODES.BAKLAVA + 1) {
+            decodeUpdateFormat(null /* decoderName */, mFilename, audioParams,
+                    mChannelMask /* value */,
+                    MediaFormat.KEY_CHANNEL_MASK,
+                    mBreakOnFormatChange);
+        } else {
+            // On Baklava, the decoder does not support setting the channel mask.
+            decodeUpdateFormat(null /* decoderName */, mFilename, audioParams,
+                    mExpectedChannelCount /* value */,
+                    MediaFormat.KEY_MAX_OUTPUT_CHANNEL_COUNT,
+                    mBreakOnFormatChange);
+        }
 
         assertEquals("Number of channels differs",
                 mExpectedChannelCount, audioParams.getNumChannels());

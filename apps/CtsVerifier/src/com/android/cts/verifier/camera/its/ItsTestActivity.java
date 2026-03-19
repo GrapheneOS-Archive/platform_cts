@@ -56,6 +56,8 @@ import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.DialogTestListActivity;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.TestResult;
+import com.android.cts.verifier.TestResultHistoryCollection;
+import com.android.compatibility.common.util.TestResultHistory;
 
 import com.google.common.collect.ImmutableMap;
 
@@ -130,7 +132,8 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
     private static final String PERF_METRICS = "perf_metrics";
     private static final String CAM_ID_KEY = "camera_id";
     private static final String TABLET_NAME_KEY = "tablet_name";
-    private static final int PERF_METRICS_PERMANENT_KEY_COUNT = 2; // CAM_ID_KEY, TABLET_NAME_KEY
+    private static final String FOLDED_STATE_KEY = "folded_state";
+    private static final int PERF_METRICS_PERMANENT_KEY_COUNT = 3; // CAM_ID_KEY, TABLET_NAME_KEY, FOLDED_STATE_KEY
 
     private static final String PERF_METRICS_VERSION = "version";
     private static final String CURRENT_PERF_METRICS_VERSION = "16.0";
@@ -229,6 +232,8 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
     private static final Pattern SCENE_IP_METRICS_PATTERN =
             Pattern.compile("test_default_jca_ip_.*");
 
+    private static final Pattern JPEG_R_METRICS_PATTERN =
+            Pattern.compile("test_jca_jpegr_ip_.*");
     private static final Pattern PERF_METRICS_PREVIEW_STABILIZATION_FOV_PATTERN =
             Pattern.compile("test_preview_stabilization_fov_.*");
     private static final String PERF_METRICS_KEY_PREFIX_PREVIEW_STABILIZATION_FOV =
@@ -300,6 +305,7 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
     private static final ImmutableMap<String, Integer> mPerfMetricsTypeMap =
             ImmutableMap.<String, Integer>builder()
                     .put("camera_id", TYPE_STRING)
+                    .put("folded_state", TYPE_STRING)
                     .put("yuv_plus_jpeg_rms_diff", TYPE_DOUBLE)
                     .put("yuv_plus_raw_rms_diff", TYPE_DOUBLE)
                     .put("imu_drift_duration_seconds", TYPE_DOUBLE)
@@ -509,9 +515,15 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                     // permanent keys.
                     camJsonObj.put(CAM_ID_KEY, cameraId);
                     camJsonObj.put(TABLET_NAME_KEY, tabletName);
+                    if (mIsFoldableDevice) {
+                        camJsonObj.put(FOLDED_STATE_KEY, mIsDeviceFolded ? "folded" : "unfolded");
+                    }
                     // Update test execution results
                     for (String scene : scenes) {
                         JSONObject sceneResult = jsonResults.getJSONObject(scene);
+                        if (sceneResult.has(FOLDED_STATE_KEY)) {
+                            camJsonObj.put(FOLDED_STATE_KEY, sceneResult.getString(FOLDED_STATE_KEY));
+                        }
                         Log.v(TAG, sceneResult.toString());
                         String result = sceneResult.getString("result");
                         if (result == null) {
@@ -530,15 +542,27 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                             // Get start/end time per camera/scene for result history collection.
                             mStartTime = sceneResult.getLong("start");
                             mEndTime = sceneResult.getLong("end");
-                            setTestResult(testId(cameraId, scene), pass
-                                    ? TestResult.TEST_RESULT_PASSED : TestResult.TEST_RESULT_FAILED);
-                            Log.e(
-                                    TAG,
-                                    "setTestResult for " + testId(cameraId, scene) + ": " + result);
                             String summary = sceneResult.optString("summary");
                             if (!summary.equals("")) {
                                 mSummaryMap.put(key, summary);
                             }
+                            // Create history collection
+                            TestResultHistoryCollection historyCollection = new TestResultHistoryCollection();
+                            List<TestResultHistory.TestDetails> testDetails = new ArrayList<>();
+                            if (!summary.equals("")) {
+                                addSubTestsToDetails(testDetails, summary);
+                            }
+                            mIsAutomated = true;
+                            // Add the scene level history with details
+                            historyCollection.addAll(testId(cameraId, scene),
+                                    new HashSet<TestResultHistory.ExecutionRecord>(), testDetails);
+
+                            setTestResult(testId(cameraId, scene), pass
+                                    ? TestResult.TEST_RESULT_PASSED : TestResult.TEST_RESULT_FAILED,
+                                    null /*testDetails*/, historyCollection);
+                            Log.e(
+                                    TAG,
+                                    "setTestResult for " + testId(cameraId, scene) + ": " + result);
                         } // do nothing for NOT_EXECUTED scenes
 
                         if (sceneResult.isNull("mpc_metrics")) {
@@ -658,17 +682,19 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
         private void appendJsonObjToMetrics(JSONObject newObj) throws JSONException {
             String cameraId = newObj.getString(CAM_ID_KEY);
             String tabletName = newObj.getString(TABLET_NAME_KEY);
+            String foldedState = newObj.optString(FOLDED_STATE_KEY, "");
 
             boolean foundCameraIdAndTablet = false;
             for (int i = mFinalPerfMetricsArr.length() - 1; i >= 0; i--) {
                 JSONObject obj = mFinalPerfMetricsArr.getJSONObject(i);
                 if (!obj.getString(CAM_ID_KEY).equals(cameraId)
-                        || !obj.getString(TABLET_NAME_KEY).equals(tabletName)) {
+                        || !obj.getString(TABLET_NAME_KEY).equals(tabletName)
+                        || !obj.optString(FOLDED_STATE_KEY, "").equals(foldedState)) {
                     continue;
                 }
 
                 // Merge the new JSON object with existing object of the same camera
-                // ID and tablet.
+                // ID, tablet and folded state.
                 Iterator<String> keys = newObj.keys();
                 while (keys.hasNext()) {
                     String key = keys.next();
@@ -708,6 +734,7 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                     line = reader.readLine();
                     if (line != null) {
                         summary.append(line);
+                        summary.append("\n");
                     }
                 } while (line != null);
             } catch (FileNotFoundException e) {
@@ -908,6 +935,10 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                     perfMetricsResult);
             boolean sceneIpMetricsMatches = sceneIpMetricsMatcher.matches();
 
+            Matcher jpegRMetricsMatcher = JPEG_R_METRICS_PATTERN.matcher(
+                    perfMetricsResult);
+            boolean jpegRMetricsMatches = jpegRMetricsMatcher.matches();
+
             Matcher previewFrameDropMetricsMatcher =
                     PERF_METRICS_PREVIEW_FRAME_DROP_PATTERN.matcher(perfMetricsResult);
             boolean previewFrameDropMetricsMatches = previewFrameDropMetricsMatcher.matches();
@@ -924,7 +955,8 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                         && !lowLightBoostMetricsMatches && !nightModeExtensionMetricsMatches
                         && !aeAwbMetricsMatches && !multiCamMetricsMatches
                         && !previewFrameDropMetricsMatches && !previewZoomMetricsMatches
-                        && !previewStabilizationFovMetricsMatches && !sceneIpMetricsMatches) {
+                        && !previewStabilizationFovMetricsMatches && !sceneIpMetricsMatches
+                        && !jpegRMetricsMatches) {
                 return false;
             }
 
@@ -1017,6 +1049,11 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                     addSceneIpPerfMetricsResult(perfMetricsResult, obj);
                 }
 
+                if (jpegRMetricsMatches) {
+                    Log.i(TAG, "JPEG_R metrics matches");
+                    addJpegRPerfMetricsResult(perfMetricsResult, obj);
+                }
+
                 if (previewFrameDropMetricsMatches) {
                     Log.i(TAG, "preview frame drop matches");
                     addPerfMetricsResult(PERF_METRICS_KEY_PREFIX_PREVIEW_FRAME_DROP,
@@ -1054,6 +1091,23 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
     private void addSceneIpPerfMetricsResult(String perfMetricsResult,
             JSONObject obj) throws org.json.JSONException {
         Log.i(TAG, "Adding Scene IP perf metrics results");
+        String[] parts = perfMetricsResult.split(":", 2); // Limit to 2 to avoid splitting values
+        if (parts.length == 2) {
+            String key = parts[0].trim().replaceFirst(TEST_PATTERN, "");
+            String value = parts[1].trim();
+            // TODO: b/442698260: value must be float/double
+            Log.i(TAG, "Key: " + key);
+            Log.i(TAG, "Value: " + value);
+            float valueF = Float.parseFloat(value);
+            obj.put(key, valueF);
+        } else {
+            Log.i(TAG, "Invalid output string");
+        }
+    }
+
+    private void addJpegRPerfMetricsResult(String perfMetricsResult,
+            JSONObject obj) throws org.json.JSONException {
+        Log.i(TAG, "Adding JPEG_R perf metrics results");
         String[] parts = perfMetricsResult.split(":", 2); // Limit to 2 to avoid splitting values
         if (parts.length == 2) {
             String key = parts[0].trim().replaceFirst(TEST_PATTERN, "");
@@ -1584,6 +1638,54 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
             startActivityForResult(takeVideoIntent, REQUEST_VIDEO_CAPTURE);
         } catch (ActivityNotFoundException e) {
             Logt.e(TAG, "Error starting video capture intent activity: " + e);
+        }
+    }
+
+    private void addSubTestsToDetails(
+            List<TestResultHistory.TestDetails> testDetails, String summaryPath) {
+        BufferedReader reader = null;
+        try {
+            reader = new BufferedReader(new FileReader(summaryPath));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                // Parse lines like "PASS  test_jitter.py" or "FAIL  test_metadata.py"
+                Log.i(TAG, "line: " + line);
+                String[] parts = line.trim().split("\\s+");
+                if (parts.length >= 2) {
+                    String status = parts[0];
+                    String testName = parts[1];
+                    if (status.equals("PASS") || status.equals("FAIL") || status.equals("SKIP")) {
+                        testDetails.add(new TestResultHistory.TestDetails(testName, status));
+                        Log.i(TAG, "Added test detail: " + testName + " result: " + status);
+                    } else {
+                        Log.i(TAG, "Skipping line, status not PASS/FAIL/SKIP: " + line);
+                    }
+                } else {
+                    Log.i(TAG, "Skipping line, malformed: " + line);
+                }
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Error reading summary file for details: " + summaryPath, e);
+        } finally {
+            if (reader != null) {
+                try {
+                    reader.close();
+                } catch (IOException e) {
+                    // ignore
+                }
+            }
+        }
+    }
+
+    protected void setTestResult(String testName, int result, String testDetails,
+            TestResultHistoryCollection historyCollection) {
+        // Bundle result in an intent to feed into handleLaunchTestResult
+        Intent resultIntent = new Intent();
+        TestResult.addResultData(resultIntent, result, testName, testDetails,
+                /* reportLog */ null, historyCollection);
+        handleLaunchTestResult(RESULT_OK, resultIntent);
+        if (mCurrentTestPosition + 1 < mAdapter.getCount()) {
+            getListView().smoothScrollToPosition(mCurrentTestPosition + 1);
         }
     }
 

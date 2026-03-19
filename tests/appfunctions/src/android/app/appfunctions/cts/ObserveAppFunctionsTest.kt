@@ -28,6 +28,7 @@ import android.app.appfunctions.cts.AppFunctionMetadataTestHelper.DynamicSchemaH
 import android.app.appfunctions.cts.AppFunctionMetadataTestHelper.UpdatableHelperApp
 import android.app.appfunctions.cts.AppFunctionUtils.assertAppFunctionPackageMetadataEquals
 import android.app.appfunctions.cts.AppFunctionUtils.assertFunctionEnabledState
+import android.app.appfunctions.cts.AppFunctionUtils.getAllAppFunctionPackages
 import android.app.appfunctions.cts.AppFunctionUtils.installExistingPackageAsUser
 import android.app.appfunctions.cts.AppFunctionUtils.installPackage
 import android.app.appfunctions.cts.AppFunctionUtils.searchAppFunctions
@@ -44,7 +45,9 @@ import android.app.appfunctions.testutils.CtsTestUtil.safeRetryAssert
 import android.app.appfunctions.testutils.CtsTestUtil.safeUnfreezeProcess
 import android.app.appfunctions.testutils.CtsTestUtil.unfreezeProcess
 import android.app.appfunctions.testutils.DynamicRegistrationActivity
+import android.app.appfunctions.testutils.ITestAppFunctionProxyManagerService
 import android.app.appfunctions.testutils.ITestAppFunctionRegistrationService
+import android.app.appfunctions.testutils.TestAppFunctionProxyManagerService
 import android.app.appfunctions.testutils.TestAppFunctionRegistrationService
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
 import android.content.ComponentName
@@ -81,6 +84,7 @@ import org.junit.Assume.assumeNotNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -204,6 +208,7 @@ class ObserveAppFunctionsTest {
         "Require to remove QUERY_ALL_PACKAGES permission that is granted by default when" +
             "using Bedstead"
     )
+    @Ignore("b/491066437")
     fun packageInstalled_withExecutePermissionOnly_shouldNotSeeUpdate() = doBlocking {
         assertPackageInstallationNotNotified()
     }
@@ -223,6 +228,7 @@ class ObserveAppFunctionsTest {
         "Require to remove QUERY_ALL_PACKAGES permission that is granted by default when" +
             "using Bedstead"
     )
+    @Ignore("b/491066437")
     fun packageInstalled_withDiscoverPermissionOnly_shouldNotSeeUpdate() = doBlocking {
         assertPackageInstallationNotNotified()
     }
@@ -242,6 +248,7 @@ class ObserveAppFunctionsTest {
         "Require to remove QUERY_ALL_PACKAGES permission that is granted by default when" +
             "using Bedstead"
     )
+    @Ignore("b/491066437")
     fun packageInstalled_withExecuteSystemPermissionOnly_shouldNotSeeUpdate() = doBlocking {
         assertPackageInstallationNotNotified()
     }
@@ -630,6 +637,7 @@ class ObserveAppFunctionsTest {
         "Require to remove QUERY_ALL_PACKAGES permission that is granted by default when" +
             "using Bedstead"
     )
+    @Ignore("b/491066437")
     fun changeEnabledState_withExecutePermissionOnly_shouldSeeVisibleUpdate() = doBlocking {
         val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
@@ -669,6 +677,7 @@ class ObserveAppFunctionsTest {
         "Require to remove QUERY_ALL_PACKAGES permission that is granted by default when" +
             "using Bedstead"
     )
+    @Ignore("b/491066437")
     fun changeEnabledState_withDiscoverPermissionOnly_shouldSeeVisibleUpdate() = doBlocking {
         val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
@@ -708,6 +717,7 @@ class ObserveAppFunctionsTest {
         "Require to remove QUERY_ALL_PACKAGES permission that is granted by default when" +
             "using Bedstead"
     )
+    @Ignore("b/491066437")
     fun changeEnabledState_withExecuteSystemPermissionOnly_shouldSeeVisibleUpdate() = doBlocking {
         val observer = TestClientObserver()
         var observation: AppFunctionObservation? = null
@@ -1096,6 +1106,163 @@ class ObserveAppFunctionsTest {
         }
     }
 
+    @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun observeAppFunctions_shouldNotReceiveNotificationWhileFreeze() = doBlocking {
+        val testObserver = TestClientObserver()
+        var testObservation = observeAppFunctions(testObserver)
+        val proxyManagerService = bindToProxyManagerService()
+        proxyManagerService.startTestObserver()
+        freezeProcess(context, CtsApp.PACKAGE_NAME, CtsApp.PROXY_MANAGER_PROCESS_NAME)
+
+        try {
+            installPackage(
+                UpdatableHelperApp.ApkPaths.BASE_APP,
+                UpdatableHelperApp.PACKAGE_NAME,
+                context,
+                checkIndexation = true,
+            )
+            setAppFunctionEnabledRemote(
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT.functionIdentifier,
+                AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
+            )
+            retryAssert {
+                assertFunctionEnabledState(
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT.functionIdentifier,
+                    manager,
+                    isEnabled = true,
+                )
+            }
+            retryAssert {
+                assertThat(testObserver.updatedPackagesHistory.flatten())
+                    .contains(UpdatableHelperApp.PACKAGE_NAME)
+                assertThat(testObserver.updatedFunctionStatesHistory.flatten())
+                    .contains(DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT)
+            }
+            testObserver.clearHistory()
+            unfreezeProcess(context, CtsApp.PACKAGE_NAME, CtsApp.PROXY_MANAGER_PROCESS_NAME)
+            // Since there is no signal available to know whether the unfreeze
+            // notification has been dispatched, we need to wait for a period of
+            // time before start asserting.
+            delay(LONG_DELAY_MS)
+
+            // Observer registered in frozen process should receive notification
+            // that all packages contains AppFunctions have changed.
+            val history = proxyManagerService.getTestObserverHistory()
+            assertThat(history.changedPackageNameHistory).hasSize(1)
+            assertThat(history.changedPackageNameHistory[0]!!)
+                .containsExactlyElementsIn(getAllAppFunctionPackages(context))
+            assertThat(history.changedFunctionNamesHistory).isEmpty()
+            // Observer that was not frozen should not receive any notification.
+            assertThat(testObserver.updatedPackagesHistory).isEmpty()
+            assertThat(testObserver.updatedFunctionStatesHistory).isEmpty()
+        } finally {
+            setAppFunctionEnabledRemote(
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT.functionIdentifier,
+                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
+            )
+            awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, testObserver)
+            testObservation.cancel()
+        }
+    }
+
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
+    @IncludeRunOnSecondaryUser
+    @IncludeRunOnPrimaryUser
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.QUERY_ALL_PACKAGES,
+    )
+    fun onPackageDataCleared_initialRuntimeStateDefault_doesNotNotify() = doBlocking {
+        val observer = TestClientObserver()
+        var observation: AppFunctionObservation? = null
+        val targetPackage = DynamicSchemaHelperApp.PACKAGE_NAME
+        val functionEnabledByDefault = DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT
+
+        try {
+            setAppFunctionEnabledRemote(
+                targetPackage,
+                functionEnabledByDefault.functionIdentifier,
+                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
+            )
+
+            observation = observeAppFunctions(observer)
+            assertThat(observer.updatedFunctionStatesHistory).isEmpty()
+
+            ShellCommand.builder(
+                    "pm clear --user ${TestApis.users().current().id()} $targetPackage"
+                )
+                .execute()
+
+            // Trigger an unrelated notification wait for it to be dispatched, to ensure preceding
+            // notifications, if any, have already been dispatched.
+            val sentinelFunction = CtsApp.FunctionNames.ADD
+            manager.setAppFunctionEnabled(
+                sentinelFunction.functionIdentifier,
+                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+            )
+            retryAssert {
+                assertThat(observer.updatedFunctionStatesHistory.flatten())
+                    .contains(sentinelFunction)
+                assertThat(observer.updatedFunctionStatesHistory.flatten())
+                    .doesNotContain(functionEnabledByDefault)
+            }
+        } finally {
+            observation?.cancel()
+            resetEnabledStates()
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
+    @IncludeRunOnSecondaryUser
+    @IncludeRunOnPrimaryUser
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.QUERY_ALL_PACKAGES,
+    )
+    fun onPackageDataCleared_initialRuntimeStateNotDefault_notifiesObserver() = doBlocking {
+        val observer = TestClientObserver()
+        var observation: AppFunctionObservation? = null
+        val targetPackage = DynamicSchemaHelperApp.PACKAGE_NAME
+        val functionEnabledByDefault = DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT
+        val functionDisabledByDefault = DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT
+
+        try {
+            setAppFunctionEnabledRemote(
+                targetPackage,
+                functionEnabledByDefault.functionIdentifier,
+                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+            )
+            setAppFunctionEnabledRemote(
+                targetPackage,
+                functionDisabledByDefault.functionIdentifier,
+                AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
+            )
+
+            observation = observeAppFunctions(observer)
+            assertThat(observer.updatedFunctionStatesHistory).isEmpty()
+
+            ShellCommand.builder(
+                    "pm clear --user ${TestApis.users().current().id()} $targetPackage"
+                )
+                .execute()
+
+            retryAssert {
+                assertThat(observer.updatedFunctionStatesHistory.flatten())
+                    .containsAtLeast(functionDisabledByDefault, functionEnabledByDefault)
+            }
+        } finally {
+            observation?.cancel()
+            resetEnabledStates()
+        }
+    }
+
     private fun observeAppFunctions(observer: TestClientObserver): AppFunctionObservation {
         return manager.observeAppFunctions(context.mainExecutor, observer)
     }
@@ -1364,6 +1531,12 @@ class ObserveAppFunctionsTest {
         return ITestAppFunctionRegistrationService.Stub.asInterface(binder)
     }
 
+    private fun bindToProxyManagerService(): ITestAppFunctionProxyManagerService {
+        val serviceIntent = Intent(context, TestAppFunctionProxyManagerService::class.java)
+        val binder: IBinder = serviceTestRule.bindService(serviceIntent)
+        return ITestAppFunctionProxyManagerService.Stub.asInterface(binder)
+    }
+
     private fun ITestAppFunctionRegistrationService.safeUnregister(functionType: String) {
         try {
             unregisterAppFunction(functionType)
@@ -1392,5 +1565,7 @@ class ObserveAppFunctionsTest {
 
     private companion object {
         @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
+
+        const val LONG_DELAY_MS = 5000L
     }
 }

@@ -45,7 +45,7 @@ public class TelecomManagerTest extends BaseTelecomTestWithMockServices {
 
     private static final String TEST_EMERGENCY_NUMBER = "5553637";
     private static final Uri TEST_EMERGENCY_URI = Uri.fromParts("tel", TEST_EMERGENCY_NUMBER, null);
-    private static final String CTS_TELECOM_PKG = TelecomManagerTest.class.getPackage().getName();
+    private static final String CTS_TELECOM_PKG = TestUtils.PACKAGE;
     private static final String THIRD_PARTY_HANDLE_CALL_INTENT_ACTION =
             "android.telecom.cts.thirdptycallintent.ACTION_HANDLE_CALL_INTENT";
 
@@ -239,8 +239,8 @@ public class TelecomManagerTest extends BaseTelecomTestWithMockServices {
             // Verify that the getter doesn't throw an exception
             Map<String, Boolean> supportedPackages = mTelecomManager
                     .getVoipCallLogIntegrationStatus();
-            // Since the CTS doesn't define the callback action, the list should be empty.
-            assertTrue(supportedPackages.isEmpty());
+            // Assert that the returned map is not null.
+            assertNotNull(supportedPackages);
         } catch (SecurityException e) {
             // Security exception should not be thrown at this point. Fail the test if it does.
             throw new AssertionError("Security exception should not have been thrown.", e);

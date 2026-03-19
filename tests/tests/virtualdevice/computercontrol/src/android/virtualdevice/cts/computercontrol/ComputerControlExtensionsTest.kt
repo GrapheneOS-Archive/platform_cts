@@ -16,12 +16,22 @@
 
 package android.virtualdevice.cts.computercontrol
 
+import android.app.Activity
+import android.app.Service
+import android.companion.virtual.VirtualDevice
+import android.companion.virtual.VirtualDeviceManager
+import android.companion.virtualdevice.flags.Flags
+import android.content.ComponentName
+import android.content.Intent
 import android.content.IntentSender
+import android.os.Binder
+import android.os.IBinder
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.server.wm.LockScreenSession
 import android.server.wm.WindowManagerStateHelper
+import android.virtualdevice.cts.common.VirtualDeviceSession
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
@@ -30,9 +40,9 @@ import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlin.use
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeNotNull
 import org.junit.Before
@@ -42,7 +52,7 @@ import org.junit.rules.TestName
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(android.companion.virtualdevice.flags.Flags.FLAG_COMPUTER_CONTROL_ACCESS)
+@RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_ACCESS)
 class ComputerControlExtensionsTest {
     private class ComputerControlSessionCallbackImpl : ComputerControlSession.Callback {
         private val future = CompletableFuture<ComputerControlSession?>()
@@ -95,6 +105,8 @@ class ComputerControlExtensionsTest {
         @Deprecated("Use LifecycleCallback instead") override fun onSessionClosed() {}
     }
 
+    private val TARGET_COMPUTER_CONTROL_VERSION = 1
+
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Rule
@@ -120,7 +132,11 @@ class ComputerControlExtensionsTest {
     @Test
     fun testGetInstance_nullContext() {
         assertThrows(NullPointerException::class.java) {
-            ComputerControlExtensions.getInstance(null)
+            ComputerControlExtensions.getInstance(null!!)
+        }
+
+        assertThrows(NullPointerException::class.java) {
+            ComputerControlExtensions.getInstance(null!!, TARGET_COMPUTER_CONTROL_VERSION)
         }
     }
 
@@ -128,17 +144,35 @@ class ComputerControlExtensionsTest {
     fun testGetInstance_withoutPermission_returnsNonNull() {
         getInstrumentation().uiAutomation.dropShellPermissionIdentity()
         assertThat(ComputerControlExtensions.getInstance(context)).isNotNull()
+        assertThat(
+            ComputerControlExtensions.getInstance(
+                context,
+                TARGET_COMPUTER_CONTROL_VERSION
+            )
+        ).isNotNull()
     }
 
     @Test
     fun isSessionCreationAvailable_returnsTrue() {
         assertThat(ComputerControlExtensions.isSessionCreationAvailable(context)).isTrue()
+        assertThat(
+            ComputerControlExtensions.isSessionCreationAvailable(
+                context,
+                TARGET_COMPUTER_CONTROL_VERSION
+            )
+        ).isTrue()
     }
 
     @Test
     fun isSessionCreationAvailable_withoutPermission_returnsFalse() {
         getInstrumentation().uiAutomation.dropShellPermissionIdentity()
         assertThat(ComputerControlExtensions.isSessionCreationAvailable(context)).isFalse()
+        assertThat(
+            ComputerControlExtensions.isSessionCreationAvailable(
+                context,
+                TARGET_COMPUTER_CONTROL_VERSION
+            )
+        ).isFalse()
     }
 
     @Test
@@ -282,6 +316,72 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
+    fun testRequestSession_pretendingToRunOnVirtualDevice_failWithDeviceLocked() {
+        VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
+            // The agent is claiming to be running on the virtual device but is not.
+            val deviceContext = context.createDeviceContext(deviceSession.deviceId)
+            extension = ComputerControlExtensions.getInstance(deviceContext)
+
+            LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
+                lockSession.setLockCredential().gotoKeyguard()
+                val params =
+                    ComputerControlSession.Params.Builder(deviceContext)
+                        .setName("${testName.methodName}")
+                        .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                        .build()
+                val callback = ComputerControlSessionCallbackImpl()
+                extension!!.requestSession(params, Executors.newSingleThreadExecutor(), callback)
+                val errorCode = callback.awaitSessionCreationError()
+                assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_DEVICE_LOCKED)
+            }
+        }
+    }
+
+    @Test
+    fun testRequestSession_activityOnVirtualDevice_succeedWithDeviceLocked() {
+        VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
+            // The agent has an activity running on the virtual device.
+            deviceSession.launchActivity(ComponentName(context, AgentActivity::class.java))
+            val deviceContext = context.createDeviceContext(deviceSession.deviceId)
+            extension = ComputerControlExtensions.getInstance(deviceContext)
+
+            LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
+                lockSession.setLockCredential().gotoKeyguard()
+                val params =
+                    ComputerControlSession.Params.Builder(deviceContext)
+                        .setName("${testName.methodName}")
+                        .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                        .build()
+                val callback = ComputerControlSessionCallbackImpl()
+                extension!!.requestSession(params, Executors.newSingleThreadExecutor(), callback)
+                callback.awaitSessionAndClose()
+            }
+        }
+    }
+
+    @Test
+    fun testRequestSession_bindingFromVirtualDeviceOwner_succeedWithDeviceLocked() {
+        VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
+            // There is a service binding from the virtual device owner to the agent.
+            deviceSession.bindService(ComponentName(context, AgentService::class.java))
+            val deviceContext = context.createDeviceContext(deviceSession.deviceId)
+            extension = ComputerControlExtensions.getInstance(deviceContext)
+
+            LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
+                lockSession.setLockCredential().gotoKeyguard()
+                val params =
+                    ComputerControlSession.Params.Builder(deviceContext)
+                        .setName("${testName.methodName}")
+                        .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                        .build()
+                val callback = ComputerControlSessionCallbackImpl()
+                extension!!.requestSession(params, Executors.newSingleThreadExecutor(), callback)
+                callback.awaitSessionAndClose()
+            }
+        }
+    }
+
+    @Test
     fun testRequestSession_failWithPermissionDenied() {
         try {
             SystemUtil.runShellCommand("appops set com.android.shell COMPUTER_CONTROL ignore")
@@ -297,6 +397,45 @@ class ComputerControlExtensionsTest {
         } finally {
             SystemUtil.runShellCommand("appops set com.android.shell COMPUTER_CONTROL allow")
         }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_ACCESS, Flags.FLAG_PUBLIC_DEVICE_PROFILE)
+    @Test
+    fun testSession_createsVirtualDeviceWithComputerControlProfile() {
+        val latch = CountDownLatch(1)
+        val vdm = context.getSystemService(VirtualDeviceManager::class.java)
+        vdm.registerVirtualDeviceListener(
+            Executors.newSingleThreadExecutor(),
+        object : VirtualDeviceManager.VirtualDeviceListener {
+            override fun onVirtualDeviceCreated(deviceId: Int) {
+                vdm.unregisterVirtualDeviceListener(this)
+                val device = vdm.getVirtualDevice(deviceId)!!
+                latch.countDown()
+                assertThat(
+                    device.deviceProfile
+                ).isEqualTo(VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL)
+            }
+        }
+        )
+
+        val params =
+            ComputerControlSession.Params.Builder(context)
+                .setName("${testName.methodName}")
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                .build()
+        val callback = ComputerControlSessionCallbackImpl()
+        extension!!.requestSession(params, Executors.newSingleThreadExecutor(), callback)
+        callback.awaitSessionAndClose { session ->
+            assertThat(
+                latch.await(TestAppAgent.SESSION_CREATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            ).isTrue()
+        }
+    }
+
+    class AgentActivity : Activity()
+
+    class AgentService : Service() {
+        override fun onBind(intent: Intent?): IBinder? = Binder("AgentService")
     }
 
     companion object {

@@ -32,10 +32,14 @@ java_library_host {
     ],
 
     srcs: [
+        "src/**/DataSourceParser.kt",
+        "src/**/DataSourceValidator.kt",
         "src/**/RenderStagesChecks.kt",
         "src/**/ClockUtils.kt",
         "src/**/ProfilingDataUtils.kt",
         "src/**/RenderStagesData.kt",
+        "src/**/TraceParser.kt",
+        "src/**/TraceValidator.kt",
     ],
 }
 
@@ -43,7 +47,7 @@ java_test_host {
     name: "CtsGpuProfilingDataTestCases",
     srcs: [
         "src/**/CtsFrameTracerDataSourceTest.java",
-        "src/**/CtsGpuProfilingDataTest.java",
+        "src/**/CtsGpuProfilingDataTest.kt",
     ],
     // tag this module as a cts test artifact
     test_suites: [
@@ -92,13 +96,22 @@ java_test_host {
     name: "GpuProfilingUtilsTestCases",
     srcs: [
         "src/**/ClockUtilsTest.kt",
+        "src/**/DataSourceParserTest.kt",
+        "src/**/DataSourceValidatorTest.kt",
         "src/**/ProfilingDataUtilsTest.kt",
         "src/**/RenderStagesChecksTest.kt",
         "src/**/RenderStagesDataTest.kt",
+        "src/**/TraceParserTest.kt",
+        "src/**/TraceValidatorTest.kt",
+    ],
+    java_resources: [
+        "test_res/data_source/*.textproto",
+        "test_res/traces/*.textproto",
     ],
     static_libs: [
         "GpuProfilingDataTestingUtils",
         "GpuProfilingDataUtils",
+        "host-libprotobuf-java-full",
         "mockito-hostside-prebuilt",
         "perfetto_config-full",
         "perfetto_trace-full",

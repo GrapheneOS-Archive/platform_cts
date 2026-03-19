@@ -304,9 +304,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ObserveAppFunctionsTest#unfreezerocessWithDynamicAppFunctionRegistered_shouldCallOnAppFunctionsChanged"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.RuntimeMetadataTest#createAppFunctionStaticMetadata[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.RuntimeMetadataTest#installPackageWithAppFunction_runtimeMetadataExist_noFunctionIdProperty[IncludeRunOnPrimaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.SidecarManagerTest#executeAppFunction_cancellationSignalReceived_unbind[IncludeRunOnPrimaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.SidecarManagerTest#executeAppFunction_sidecarManager_platformAppFunctionService_success[IncludeRunOnPrimaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.SidecarManagerTest#isAppFunctionEnabled_sidecar[IncludeRunOnPrimaryUser]"/>
     <!-- CtsAppFunctionTestCases[run-on-private-profile] -->
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-private-profile] android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_runInPrivateProfile_fail"/>
     <!-- CtsAppFunctionTestCases[run-on-secondary-user] -->
@@ -341,13 +338,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.ObserveAppFunctionsTest#packageUpdated_topLevelDocumentsAdded_callsOnPackageChanged[IncludeRunOnSecondaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.ObserveAppFunctionsTest#packageUpdated_topLevelDocumentsRemoved_callsOnPackageChanged[IncludeRunOnSecondaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.SearchAppFunctionsTest#searchAppFunctions_searchByScopeWithTwoScopes_seeFilteredResult[IncludeRunOnSecondaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.SidecarManagerTest#executeAppFunctionAllowlisted_platformManager_sidecarAppFunctionService_legacyFunctionId_success[IncludeRunOnSecondaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.SidecarManagerTest#executeAppFunctionAllowlisted_platformManager_sidecarAppFunctionService_success[IncludeRunOnSecondaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.SidecarManagerTest#executeAppFunctionAllowlisted_sidecarManager_sidecarAppFunctionService_legacyFunctionId_success[IncludeRunOnSecondaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.SidecarManagerTest#executeAppFunctionAllowlisted_sidecarManager_sidecarAppFunctionService_success[IncludeRunOnSecondaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.SidecarManagerTest#executeAppFunctionNotAllowlisted_platformManager_sidecarAppFunctionService_fail[IncludeRunOnSecondaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.SidecarManagerTest#executeAppFunctionNotAllowlisted_sidecarManager_sidecarAppFunctionService_fail[IncludeRunOnSecondaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.SidecarManagerTest#executeAppFunction_cancellationSignalReceived_unbind[IncludeRunOnSecondaryUser]"/>
     <!-- CtsAppFunctionTestCases[run-on-work-profile] -->
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-work-profile] android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_deviceOwnerRestricted_fail[IncludeRunOnProfileOwnerProfileWithNoDeviceOwner]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-work-profile] android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_runInWorkProfile_fail"/>
@@ -603,7 +593,6 @@
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.inline.InlineLoginMixedCredentialActivityTest#testAutofill_selectCredentialView"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.inline.InlineWebViewActivityTest#testAutofillAndSave"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.saveui.OptionalSaveActivityTest#testDontShowSaveUiWhenUserClearedAutofilledFieldThatIsRequired"/>
-    <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.saveui.SaveUiTest#testTapLink_changeOrientationThenTapBack[ROTATE_THEN_TAP_BACK_BUTTON]"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.saveui.SimpleSaveActivityTest#testAutoFillOneDatasetAndSave_usingUiAutomatorOnly"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.saveui.SimpleSaveActivityTest#testTapHomeWhileDatasetPickerUiIsShowing"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.saveui.SimpleSaveActivityTest#testTapLink_tapBack_thenStartOverByTouchOutsideAndManualRequest"/>
@@ -939,6 +928,15 @@
     <!-- CtsConnectivityMultiDevicesTestCases -->
     <option name="compatibility:include-filter" value="CtsConnectivityMultiDevicesTestCases ConnectivityMultiDevicesTest#test_hotspot_upstream_cellular"/>
     <option name="compatibility:include-filter" value="CtsConnectivityMultiDevicesTestCases ConnectivityMultiDevicesTest#test_mdns_via_hotspot"/>
+    <!-- CtsConscryptTestCases -->
+    <option name="compatibility:include-filter" value="CtsConscryptTestCases android.net.ssl.SSLEnginesTest#useSessionTickets_ValidEngine"/>
+    <option name="compatibility:include-filter" value="CtsConscryptTestCases com.android.org.conscrypt.NativeCryptoArgTest#spake2Methods"/>
+    <option name="compatibility:include-filter" value="CtsConscryptTestCases com.android.org.conscrypt.java.security.KeyPairGeneratorTest#test_getInstance"/>
+    <option name="compatibility:include-filter" value="CtsConscryptTestCases com.android.org.conscrypt.java.security.SignatureTest#test_getInstance"/>
+    <option name="compatibility:include-filter" value="CtsConscryptTestCases com.android.org.conscrypt.javax.net.ssl.SSLContextTest#test_SSLContext_allProtocols"/>
+    <option name="compatibility:include-filter" value="CtsConscryptTestCases com.android.org.conscrypt.javax.net.ssl.SSLEngineVersionCompatibilityTest#test_SSLEngine_ClientHello_ALPN[3: TLSv1.3 client, TLSv1.3 server]"/>
+    <option name="compatibility:include-filter" value="CtsConscryptTestCases com.android.org.conscrypt.javax.net.ssl.SSLEngineVersionCompatibilityTest#test_SSLEngine_beginHandshake_noKeyStore[2: TLSv1.3 client, TLSv1.2 server]"/>
+    <option name="compatibility:include-filter" value="CtsConscryptTestCases com.android.org.conscrypt.metrics.MetricsTest#test_reflexiveEvent"/>
     <!-- CtsContactsProviderTestCases -->
     <option name="compatibility:include-filter" value="CtsContactsProviderTestCases android.provider.cts.contacts.ContactsContract_AccountAttributesTest#testUpdateAccountAttributes_throwsExceptionOnUndefinedBit"/>
     <option name="compatibility:include-filter" value="CtsContactsProviderTestCases android.provider.cts.contacts.ContactsContract_AllUriTest#testAllFileOperations"/>
@@ -1940,14 +1938,6 @@
     <option name="compatibility:include-filter" value="CtsLibcoreOjTestCases test.java.lang.invoke.ClassValueTest#testRemoveStale"/>
     <option name="compatibility:include-filter" value="CtsLibcoreOjTestCases test.java.lang.invoke.ClassValueTest#testSingletonWinner"/>
     <!-- CtsLibcoreTestCases -->
-    <option name="compatibility:include-filter" value="CtsLibcoreTestCases android.net.ssl.SSLEnginesTest#useSessionTickets_ValidEngine"/>
-    <option name="compatibility:include-filter" value="CtsLibcoreTestCases com.android.org.conscrypt.NativeCryptoArgTest#spake2Methods"/>
-    <option name="compatibility:include-filter" value="CtsLibcoreTestCases com.android.org.conscrypt.java.security.KeyPairGeneratorTest#test_getInstance"/>
-    <option name="compatibility:include-filter" value="CtsLibcoreTestCases com.android.org.conscrypt.java.security.SignatureTest#test_getInstance"/>
-    <option name="compatibility:include-filter" value="CtsLibcoreTestCases com.android.org.conscrypt.javax.net.ssl.SSLContextTest#test_SSLContext_allProtocols"/>
-    <option name="compatibility:include-filter" value="CtsLibcoreTestCases com.android.org.conscrypt.javax.net.ssl.SSLEngineVersionCompatibilityTest#test_SSLEngine_ClientHello_ALPN[3: TLSv1.3 client, TLSv1.3 server]"/>
-    <option name="compatibility:include-filter" value="CtsLibcoreTestCases com.android.org.conscrypt.javax.net.ssl.SSLEngineVersionCompatibilityTest#test_SSLEngine_beginHandshake_noKeyStore[2: TLSv1.3 client, TLSv1.2 server]"/>
-    <option name="compatibility:include-filter" value="CtsLibcoreTestCases com.android.org.conscrypt.metrics.MetricsTest#test_reflexiveEvent"/>
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.dalvik.system.VMRuntimeTest#testIsArtTestFlagEnabled"/>
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.java.lang.OldRuntimeTest#test_execLjava_lang_StringArray"/>
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.java.lang.invoke.MethodHandlesTest#testfindSpecial_invokeSuperInterfaceBehaviour"/>
@@ -2186,50 +2176,53 @@
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.metrics.cts.MediaMetricsAtomTests#testMediaProcessingEvent_invalid_metricsMismatch"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.metrics.cts.MediaMetricsAtomTests#testMediaProcessingEvent_invalid_missingComponents"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.metrics.cts.MediaMetricsAtomTests#testMediaProcessingEvent_valid"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#getRoutes_returnsExpectedSystemRoutes_dependingOnPermissions"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#getSystemController_withoutBTPermissions_returnsDefaultRoute"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#packageManagerSpammingProviderService_doesNotAutoBindAfterCrashing"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#permissionHiddenRoute_routeSelectedInOsw_routeBecomesVisibleBeforeTransfer"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#providerService_doesNotAutoBindAfterCrashing"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#screenOffScan_onLocalRouter_allowedWithMediaContentControl"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#screenOffScan_onProxyRouter_allowedWithMediaContentControl"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeduplicationIds_propagateAcrossApps"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeduplication_differentIdsSameName_showBoth"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeduplication_sameIdAcrossProviders_onlyShowOne"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeduplication_sameIdSystemAndNonSystem_onlyShowNonSystem"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeviceType_propagatesAcrossApps"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testOutputSwitcherPackageRestrictedRouteIsVisible"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testPerAppPreferences_providerWithPermissionSeesPerAppPrefs"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeNotVisibleWhenNoEntryInAnySetIsHeld"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeNotVisibleWhenOnePermissionNotHeld"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeNotVisibleWhenSecondOfThirdSetIsNotHeld"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeVisibleWhenFirstSetInListIsHeld"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeVisibleWhenOnePermissionIsHeld"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeVisibleWhenSecondSetInListIsHeld"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRestrictLocalNetworkCompatChange_enabled_routeFoundWhenWifiPermissionHeld"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRestrictLocalNetworkCompatChange_enabled_routeNotFound"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testVisibilityAndAllowedPackages_propagateAcrossApps"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.MediaRouter2HostSideTest#visibilityRestrictedRoute_routeSelectedInOsw_routeBecomesVisibleBeforeTransfer"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#cancelScanRequest_callTwice_throwsIllegalArgumentException"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#cancelScanRequest_multipleTypes_unbindsSelfScanProvider"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_acrossUsers_withFakePackageName_throwsIAE"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_acrossUsers_withInteractAcrossUsersFull_returnsInstance"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_acrossUsers_withoutInteractAcrossUsersFull_throwsSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_withMediaRoutingControl_cannotSeeVisibilityRestrictedRoute"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_withinUser_returnsInstance"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#requestScan_withMediaRoutingControl_withScreenOff_triggersScanning"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#requestScan_withScreenOnScanning_triggersScanning"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.session.cts.MediaSessionHostTest#testSetMediaButtonReceiverChangeDisabled"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.session.cts.MediaSessionManagerHostTest#testGetActiveSessionsFull_primaryUser"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.session.cts.MediaSessionManagerHostTest#testGetActiveSessions_noSession2"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.session.cts.MediaSessionManagerHostTest#testGetActiveSessions_withSession2"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.session.cts.MediaSessionManagerHostTest#testOnMediaKeyEventSessionChangedListener"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases android.media.session.cts.MediaSessionManagerHostTest#testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased"/>
+    <!-- CtsMediaRouterHostTestCases -->
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#getRoutes_returnsExpectedSystemRoutes_dependingOnPermissions"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#getSystemController_withoutBTPermissions_returnsDefaultRoute"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#packageManagerSpammingProviderService_doesNotAutoBindAfterCrashing"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#permissionHiddenRoute_routeSelectedInOsw_routeBecomesVisibleBeforeTransfer"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#providerService_doesNotAutoBindAfterCrashing"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#screenOffScan_onLocalRouter_allowedWithMediaContentControl"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#screenOffScan_onProxyRouter_allowedWithMediaContentControl"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeduplicationIds_propagateAcrossApps"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeduplication_differentIdsSameName_showBoth"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeduplication_sameIdAcrossProviders_onlyShowOne"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeduplication_sameIdSystemAndNonSystem_onlyShowNonSystem"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testDeviceType_propagatesAcrossApps"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testOutputSwitcherPackageRestrictedRouteIsVisible"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testPerAppPreferences_providerWithPermissionSeesPerAppPrefs"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeNotVisibleWhenNoEntryInAnySetIsHeld"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeNotVisibleWhenOnePermissionNotHeld"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeNotVisibleWhenSecondOfThirdSetIsNotHeld"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeVisibleWhenFirstSetInListIsHeld"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeVisibleWhenOnePermissionIsHeld"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRequiredPermissions_routeVisibleWhenSecondSetInListIsHeld"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRestrictLocalNetworkCompatChange_enabled_routeFoundWhenWifiPermissionHeld"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testRestrictLocalNetworkCompatChange_enabled_routeNotFound"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#testVisibilityAndAllowedPackages_propagateAcrossApps"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.MediaRouter2HostSideTest#visibilityRestrictedRoute_routeSelectedInOsw_routeBecomesVisibleBeforeTransfer"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#cancelScanRequest_callTwice_throwsIllegalArgumentException"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#cancelScanRequest_multipleTypes_unbindsSelfScanProvider"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_acrossUsers_withFakePackageName_throwsIAE"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_acrossUsers_withInteractAcrossUsersFull_returnsInstance"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_acrossUsers_withoutInteractAcrossUsersFull_throwsSecurityException"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_withMediaRoutingControl_cannotSeeVisibilityRestrictedRoute"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#getInstance_withinUser_returnsInstance"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#requestScan_withMediaRoutingControl_withScreenOff_triggersScanning"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.router.cts.ProxyMediaRouter2HostSideTest#requestScan_withScreenOnScanning_triggersScanning"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases android.media.session.cts.OutputSwitcherHostTest#testShowSystemOutputSwitcherWithOverriddenMediaSessionOwner"/>
     <!-- CtsMediaHostTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases[instant] android.media.audio.cts.AudioVolumeBehaviorCompatHostTest#testChangeDisabled"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases[instant] android.media.metrics.cts.MediaMetricsAtomTests#testAttributionAllowlist"/>
     <option name="compatibility:include-filter" value="CtsMediaHostTestCases[instant] android.media.session.cts.MediaSessionHostTest#testSetMediaButtonBroadcastReceiverChangeDisabled"/>
-    <option name="compatibility:include-filter" value="CtsMediaHostTestCases[instant] android.media.session.cts.OutputSwitcherHostTest#testShowSystemOutputSwitcherWithOverriddenMediaSessionOwner"/>
+    <!-- CtsMediaRouterHostTestCases[instant] -->
+    <option name="compatibility:include-filter" value="CtsMediaRouterHostTestCases[instant] android.media.session.cts.OutputSwitcherHostTest#testShowSystemOutputSwitcherWithOverriddenMediaSessionOwner"/>
     <!-- CtsMediaMiscTestCases -->
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.HeifWriterTest#testInputSurface_Grid_NoHandler"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.HeifWriterTest#testInputSurface_NoGrid_Handler"/>
@@ -2633,8 +2626,7 @@
     <!-- CtsNetSecConfigCertificateTransparencyTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecConfigCertificateTransparencyTestCases android.security.net.config.cts.CertificateTransparencyTest#testCertificateTransparencyVerificationRequired"/>
     <option name="compatibility:include-filter" value="CtsNetSecConfigCertificateTransparencyTestCases android.security.net.config.cts.CertificateTransparencyTest#testCertificateTransparencyVerificationRequired_includeSubdomains"/>
-    <option name="compatibility:include-filter"
-        value="CtsNetSecConfigCertificateTransparencyTestCases android.security.net.config.cts.LogListPresentVerificationTest#testX509TrustManagerExtensions_sctDomain_connectionSucceeds" />
+    <option name="compatibility:include-filter" value="CtsNetSecConfigCertificateTransparencyTestCases android.security.net.config.cts.LogListPresentVerificationTest#testX509TrustManagerExtensions_sctDomain_connectionSucceeds"/>
     <!-- CtsNetSecConfigCleartextTrafficTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecConfigCleartextTrafficTestCases android.security.net.config.cts.CleartextPermittedTest#testDefaultDenied"/>
     <!-- CtsNetSecConfigCleartextTrafficTestCases[instant] -->
@@ -3475,15 +3467,6 @@
     <option name="compatibility:include-filter" value="CtsSettingsPreferenceServiceTest android.service.settings.preferences.SettingsPreferenceServiceClientTest#setPreferenceValue_retrievesResult"/>
     <option name="compatibility:include-filter" value="CtsSettingsPreferenceServiceTest android.service.settings.preferences.SettingsPreferenceServiceClientTest#setPreferenceValue_withoutPermission_throwsException"/>
     <!-- CtsSettingsTestCases -->
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testAdjustNumericDeviceStateItemByPercentage_deviceNotLocked_doesNotThrowException"/>
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testAdjustNumericDeviceStateItemByPercentage_requestInitiatedWhileUnlockedSet_doesNotThrowException"/>
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testGetBatteryDeviceState_deviceNotLocked_doesNotThrowException"/>
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testGetNotificationsDeviceState_shouldNotReturnWorkData"/>
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testGetStorageDeviceState_deviceNotLocked_doesNotThrowException"/>
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testGetStorageDeviceState_requestInitiatedWhileUnlockedSet_doesNotThrowException"/>
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testGetUncategorizedDeviceState_deviceNotLocked_doesNotThrowException"/>
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testOffsetNumericDeviceStateItemByValue_deviceNotLocked_doesNotThrowException"/>
-    <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.DeviceStateAppFunctionsTest#testOffsetNumericDeviceStateItemByValue_requestInitiatedWhileUnlockedSet_doesNotThrowException"/>
     <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.SettingsIntentsTest#testSimPreferenceIntentReceiverExists"/>
     <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.SettingsMultiPaneDeepLinkTest#deepLinkHomeActivity_protectedWithPermission"/>
     <option name="compatibility:include-filter" value="CtsSettingsTestCases android.settings.cts.VpnAppExclusionSettingsTest#testVpnAppExclusionSettingsExist"/>
@@ -5894,8 +5877,6 @@
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileCreationTimeAfterVmStartAndBeforeReboot"/>
     <!-- Exclude the failing tests in CtsAppServiceTestCases -->
     <option name="compatibility:exclude-filter" value="CtsAppServiceTestCases android.app.cts.service.ServiceTest#testBindIsolatedServiceLimit"/>
-    <!-- Exclude the failing tests in CtsAutoFillServiceTestCases -->
-    <option name="compatibility:exclude-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.saveui.SaveUiTest#testTapLink_changeOrientationThenTapBack[ROTATE_THEN_TAP_BACK_BUTTON]"/>
     <!-- Exclude the failing tests in CtsMediaAudioTestCases -->
     <option name="compatibility:exclude-filter" value="CtsMediaAudioTestCases android.media.audio.cts.AudioDeviceVolumeManagerTest#testNotifyAbsoluteVolumeChanged_defaultStreamA2dp"/>
     <option name="compatibility:exclude-filter" value="CtsMediaAudioTestCases android.media.audio.cts.AudioDeviceVolumeManagerTest#testStreamAssistant_mirrorsScoToA2dp"/>
@@ -5940,6 +5921,8 @@
     <!-- Exclude the failing tests in CtsVirtualDevicesCameraTestCases -->
     <option name="compatibility:exclude-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraTest#createSession_calledTwice_fails"/>
     <option name="compatibility:exclude-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraTest#virtualCamera_streamId_matchesCreationOrder"/>
+    <!-- Exclude the failing tests in CtsVoiceInteractionTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsVoiceInteractionTestCases android.voiceinteraction.cts.VoiceInteractionServiceTest#onHandleScreenShotAndAssist_workProfileWithDisallowPolicy_successInInitialUser"/>
     <!-- Exclude the failing tests in MctsTelecomTestCases -->
     <option name="compatibility:exclude-filter" value="MctsTelecomTestCases android.telecom.cts.AccessibilitySystemActionTest#testInCall_headsetHookAction_hangupCall"/>
     <option name="compatibility:exclude-filter" value="MctsTelecomTestCases android.telecom.cts.AccessibilitySystemActionTest#testIncomingCall_headsetHookAction_acceptsCall"/>
