@@ -21,41 +21,23 @@ import android.computercontrol.testapp.common.Constants
 import android.computercontrol.testapp.common.TestAppFocusRequester
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.util.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
-import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestName
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 @RequiresFlagsEnabled(android.companion.virtualdevice.flags.Flags.FLAG_COMPUTER_CONTROL_ACCESS)
 class ComputerControlInteractionTest {
 
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
-    @Rule
-    @JvmField
-    val adoptShellPermissionsRule: AdoptShellPermissionsRule =
-        AdoptShellPermissionsRule(
-            getInstrumentation().uiAutomation,
-            "android.permission.ACCESS_COMPUTER_CONTROL",
-            "android.permission.POST_NOTIFICATIONS",
-        )
-
-    @get:Rule val testName = TestName()
-
     @get:Rule val computerControlRule = ComputerControlRule()
 
-    private val testAppInteractions =
-        TestAppInteractionReceiver(getInstrumentation().context)
+    private val testAppInteractions = TestAppInteractionReceiver(getInstrumentation().context)
     private val focusRequester = TestAppFocusRequester(getInstrumentation().context)
 
     private fun getSessionSize(testAppAgent: TestAppAgent): Size = testAppAgent.getDisplaySize()
@@ -95,12 +77,8 @@ class ComputerControlInteractionTest {
         // TODO(b/463464798): Added failure test case to verify the behavior
         // when permission dialog is pending on the screen or permission is
         // refused from the settings.
-        val testAppAgent = TestAppAgentLauncher()
-            .launch(
-                "CtsComputerControlTest-${testName.methodName}",
-                TEST_APP_PACKAGE_NAME,
-                className,
-            )
+        val testAppAgent = computerControlRule.launchTestAppAgent(listOf(TEST_APP_PACKAGE_NAME))
+        testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME, className)
         testAppInteractions.nextAction<Action.ActivityReady>()
         return testAppAgent
     }
@@ -109,7 +87,7 @@ class ComputerControlInteractionTest {
     fun testTap() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
-        val x = size.width / 2
+            val x = size.width / 2
             val y = size.height / 2
             testAppAgent.tap(x, y)
 
@@ -122,7 +100,7 @@ class ComputerControlInteractionTest {
     fun testLongPress() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
-        val x = size.width / 2
+            val x = size.width / 2
             val y = size.height / 2
             testAppAgent.longPress(x, y)
 
@@ -136,7 +114,7 @@ class ComputerControlInteractionTest {
         launchTestApp().use { testAppAgent ->
             // Test long pressing at the corners and edges of the screen.
             val size = getSessionSize(testAppAgent)
-        for ((x, y) in getEdgeCoordinates(size)) {
+            for ((x, y) in getEdgeCoordinates(size)) {
                 testAppAgent.longPress(x, y)
 
                 val longPress = testAppInteractions.nextAction<Action.LongPress>()
@@ -150,7 +128,7 @@ class ComputerControlInteractionTest {
         launchTestApp().use { testAppAgent ->
             // Test long pressing outside the screen bounds.
             val size = getSessionSize(testAppAgent)
-        for ((x, y) in getOutOfBoundsCoordinates(size)) {
+            for ((x, y) in getOutOfBoundsCoordinates(size)) {
                 assertThrows(IllegalArgumentException::class.java) { testAppAgent.longPress(x, y) }
             }
         }
@@ -159,7 +137,7 @@ class ComputerControlInteractionTest {
     fun testSwipe() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
-        val x1 = size.width / 2
+            val x1 = size.width / 2
             val y1 = size.height / 2
             val x2 = size.width / 4
             val y2 = size.height / 4
@@ -176,7 +154,7 @@ class ComputerControlInteractionTest {
     fun testSwipe_edge() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
-        val centerX = size.width / 2
+            val centerX = size.width / 2
             val centerY = size.height / 2
 
             // Test swiping from/to the corners and edges of the screen.
@@ -212,7 +190,7 @@ class ComputerControlInteractionTest {
     fun testSwipe_outOfBounds() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
-        val centerX = size.width / 2
+            val centerX = size.width / 2
             val centerY = size.height / 2
 
             // Swipes that are not entirely within the display bounds should be rejected.
@@ -262,7 +240,7 @@ class ComputerControlInteractionTest {
         launchTestApp().use { testAppAgent ->
             // Test tapping at the corners and edges of the screen.
             val size = getSessionSize(testAppAgent)
-        for ((x, y) in getEdgeCoordinates(size)) {
+            for ((x, y) in getEdgeCoordinates(size)) {
                 testAppAgent.tap(x, y)
 
                 val tap = testAppInteractions.nextAction<Action.Tap>()
@@ -276,7 +254,7 @@ class ComputerControlInteractionTest {
         launchTestApp().use { testAppAgent ->
             // Test tapping outside the screen bounds.
             val size = getSessionSize(testAppAgent)
-        for ((x, y) in getOutOfBoundsCoordinates(size)) {
+            for ((x, y) in getOutOfBoundsCoordinates(size)) {
                 assertThrows(IllegalArgumentException::class.java) { testAppAgent.tap(x, y) }
             }
         }
@@ -285,7 +263,7 @@ class ComputerControlInteractionTest {
     fun testGetScreenshot() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
-        val screenshot = testAppAgent.getScreenshot()
+            val screenshot = testAppAgent.getScreenshot()
             assertThat(screenshot).isNotNull()
             screenshot!!.use {
                 assertThat(it.width).isEqualTo(size.width)
