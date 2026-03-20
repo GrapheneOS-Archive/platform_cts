@@ -22,12 +22,11 @@ import com.android.bedstead.harrier.DynamicParameterizedAnnotation
 import com.android.bedstead.harrier.ParameterizedTestGenerator
 import com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
-import com.android.bedstead.harrier.annotations.UsesParameterizedTestGenerator
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation
+import com.android.bedstead.harrier.annotations.meta.UsesParameterizedTestGenerator
 import com.android.bedstead.harrier.annotations.parameterized.IncludeNone
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser
 import com.android.bedstead.nene.types.OptionalBoolean
-import com.google.auto.value.AutoAnnotation
 import com.google.common.collect.ImmutableList
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
