@@ -1989,254 +1989,6 @@
         None of the camera devices support bokeh modes. Please click the Test Passed button.
     </string>
 
-    <!-- Strings for TestListActivity -->
-    <string name="wifi_test">Wi-Fi Test</string>
-    <string name="wifi_test_info">
-        The Wi-Fi tests requires an open or PSK access point in the environment along with the DUT.
-        \nPlease perform a network settings reset between each test to reset platform\'s internal state which
-        might interfere with the test flow.\nNavigate to \"Settings -> System -> Reset Options -> Reset Bluetooth
-        &amp; Wi-Fi\" to perform a network settings reset.
-    </string>
-    <string name="wifi_location_not_enabled">Wi-Fi / Location Mode is not enabled</string>
-    <string name="wifi_location_not_enabled_message">These tests require Wi-Fi and Location Mode to be enabled.
-        Click the button below to go to system settings and enable Wi-Fi and Location Mode.</string>
-    <string name="wifi_settings">Wi-Fi Settings</string>
-    <string name="location_settings">Location Settings</string>
-    <string name="wifi_setup_error">Test failed with set up error.</string>
-    <string name="wifi_unexpected_error">Test failed with unexpected error. Check logcat.</string>
-
-    <string name="wifi_ssid_label">SSID for network</string>
-    <string name="wifi_psk_label">Passphrase for network (leave empty for open network)</string>
-    <string name="wifi_psk_label_required">Passphrase for network (required)</string>
-    <string name="wifi_start_test_label">Start test</string>
-
-    <string name="wifi_status_need_psk">Need a psk network for this test.</string>
-    <string name="wifi_status_initiating_scan">Initiating scan.</string>
-    <string name="wifi_status_scan_failure">Unable to initiate scan or find matching network in scan results.</string>
-    <string name="wifi_status_connected_to_other_network">Connected to some other network on the device. Please ensure that there is no saved networks on the device.</string>
-    <string name="wifi_status_initiating_network_request">Initiating network request.</string>
-    <string name="wifi_status_network_wait_for_available">Waiting for network connection. Please click the network in the dialog that pops up for approving the request.</string>
-    <string name="wifi_status_network_available">"Connected to network."</string>
-    <string name="wifi_status_network_available_error">Connected to network unexpectedly.</string>
-    <string name="wifi_status_network_wait_for_unavailable">"Ensuring device does not connect to any network. You should see an empty dialog that pops up for approving the request."</string>
-    <string name="wifi_status_network_wait_for_unavailable_invalid_credential">"Ensuring device does not connect to the network. Please click the network in the dialog that pops up for approving the request."</string>
-    <string name="wifi_status_network_unavailable">"Did not connect to any network."</string>
-    <string name="wifi_status_network_wait_for_lost">Ensuring device does not disconnect from the network until the request is released.</string>
-    <string name="wifi_status_network_lost">Disconnected from the network.</string>
-    <string name="wifi_status_network_cb_timeout">Network callback timed out.</string>
-
-    <string name="wifi_status_suggestion_add">Adding suggestions to the device.</string>
-    <string name="wifi_status_suggestion_add_failure">Failed to add suggestions.</string>
-    <string name="wifi_status_suggestion_get_failure">Failed to get suggestions.</string>
-    <string name="wifi_status_suggestion_remove">Removing suggestions from the device.</string>
-    <string name="wifi_status_suggestion_remove_failure">Failed to remove suggestions.</string>
-    <string name="wifi_status_suggestion_wait_for_connect">Waiting for network connection.</string>
-    <string name="wifi_status_suggestion_ensure_no_connect">Ensuring no network connection.</string>
-    <string name="wifi_status_suggestion_connect">Connected to the network.</string>
-    <string name="wifi_status_suggestion_not_connected">Did not connect to the network.</string>
-    <string name="wifi_status_suggestion_wait_for_post_connect_bcast">Waiting for post connection broadcast.</string>
-    <string name="wifi_status_suggestion_post_connect_bcast">Received post connection broadcast.</string>
-    <string name="wifi_status_suggestion_post_connect_bcast_failure">Failed to receive post connection broadcast.</string>
-    <string name="wifi_status_suggestion_wait_for_connection_status">Waiting for connection status.</string>
-    <string name="wifi_status_suggestion_connection_status">Received connection status.</string>
-    <string name="wifi_status_suggestion_connection_status_failure">Failed to receive connection status.</string>
-    <string name="wifi_status_suggestion_wait_for_disconnect">Ensuring device does disconnect from the network after removing suggestions.</string>
-    <string name="wifi_status_suggestion_metered_change">Marking the network metered.</string>
-    <string name="wifi_status_suggestion_metered_check_failed">Network meteredness check failed.</string>
-    <string name="wifi_status_suggestion_metered_changed">Network marked metered successfully.</string>
-    <string name="wifi_status_suggestion_capabilities_not_changed">Network capabilities did not change.</string>
-    <string name="wifi_status_suggestion_not_disconnected">Did not disconnect from the network.</string>
-    <string name="wifi_status_suggestion_disconnected">Disconnected from the network.</string>
-    <string name="wifi_status_suggestion_add_user_approval_status_listener_failure">Failed to add user approval status listener</string>
-    <string name="wifi_status_suggestion_wait_for_user_approval">Waiting for user approval. Please click \"Allow\" in the dialog that pops up for approving the app</string>
-    <string name="wifi_status_suggestion_user_approval_status_failure">Failed to receive user approval status change</string>
-    <string name="wifi_status_suggestion_user_approve_failure">Failed to get user approval</string>
-
-    <string name="wifi_status_test_success">Test completed successfully!</string>
-    <string name="wifi_status_test_failed">Test failed!</string>
-
-    <string name="wifi_test_network_request">Network Request tests</string>
-    <string name="wifi_test_network_request_specific">Network Request with a specific SSID and BSSID.</string>
-    <string name="wifi_test_network_request_specific_info">Tests whether the API can be used to a connect to network with a specific SSID and BSSID specified in the request.</string>
-    <string name="wifi_test_network_request_pattern">Network Request with a SSID and BSSID pattern.</string>
-    <string name="wifi_test_network_request_pattern_info">Tests whether the API can be used to a connect to network with a SSID and BSSID pattern specified in the request.</string>
-    <string name="wifi_test_network_request_unavailable">Network Request with a specific network that is unavailable.</string>
-    <string name="wifi_test_network_request_unavailable_info">Tests that the API fails to connect when an unavailable network is specified in the request.</string>
-    <string name="wifi_test_network_request_invalid_credential">Network Request with a specific network with wrong credential.</string>
-    <string name="wifi_test_network_request_invalid_credential_info">Tests that the API fails to connect when a network with wrong credential is specified in the request.</string>
-
-    <string name="wifi_test_network_suggestion">Network Suggestion tests</string>
-    <string name="wifi_test_network_suggestion_ssid">Network suggestion with SSID.</string>
-    <string name="wifi_test_network_suggestion_ssid_info">Tests whether the API can be used to suggest a network with SSID to the device and the device connects to it.</string>
-    <string name="wifi_test_network_suggestion_ssid_bssid">Network suggestion with SSID and BSSID.</string>
-    <string name="wifi_test_network_suggestion_ssid_bssid_info">Tests whether the API can be used to suggest a network with SSID and specific BSSID to the device and the device connects to it.</string>
-    <string name="wifi_test_network_suggestion_ssid_post_connect">Network suggestion with SSID and post connection broadcast.</string>
-    <string name="wifi_test_network_suggestion_ssid_post_connect_info">Tests whether the API can be used to suggest a network with SSID to the device and the device connects to it and sends the post connect broadcast back to the app.</string>
-    <string name="wifi_test_network_suggestion_connection_failure">Network suggestion connection failure.</string>
-    <string name="wifi_test_network_suggestion_connection_failure_info">Tests whether the SuggestionConnectionStatusListener API can be used to listen to connection failures for suggested networks.</string>
-    <string name="wifi_test_network_suggestion_modification_in_place">Network suggestion modification in place.</string>
-    <string name="wifi_test_network_suggestion_modification_in_place_info">Tests whether the suggested network params can be modified in place when connected to it.</string>
-
-    <!-- Strings for P2pTestActivity -->
-    <string name="p2p_test">Wi-Fi Direct Test</string>
-    <string name="p2p_test_info">
-        The Wi-Fi Direct tests require two devices with Wi-Fi Direct enabled to exchange
-        messages. One device must be the candidate device running the software build to
-        be tested, while the other device must be an implementation already known to be
-        compatible.\n\nOne device should start the requester test, and the other should
-        start the responder test. Your device must pass both requester and responder
-        tests.
-        </string>
-    <string name="p2p_group_formation">Group Formation</string>
-    <string name="p2p_join">Group Join</string>
-    <string name="p2p_service_discovery">Service Discovery</string>
-
-    <string name="p2p_go_neg_responder_test">GO Negotiation Responder Test</string>
-    <string name="p2p_go_neg_requester_test">GO Negotiation Requester Test</string>
-    <string name="p2p_group_owner_test">Group Owner Test</string>
-    <string name="p2p_join_with_config">Group Join with Config</string>
-    <string name="p2p_join_with_config_2g_band">Group Join with Config 2G Band</string>
-    <string name="p2p_join_with_config_fixed_frequency">
-        Group Join with Config Fixed Frequency</string>
-    <string name="p2p_group_owner_with_config_test">Group Owner With Config Test</string>
-    <string name="p2p_group_owner_with_config_2g_band_test">
-        Group Owner With Config 2G Band Test</string>
-    <string name="p2p_group_owner_with_config_fixed_frequency_test">
-        Group Owner With Config Fixed Frequency Test</string>
-    <string name="p2p_group_client_test">Group Client Test</string>
-    <string name="p2p_group_client_with_config_test">Group Client With Config Test</string>
-    <string name="p2p_group_client_with_config_2g_band_test">
-        Group Client With Config 2G Band Test</string>
-    <string name="p2p_group_client_with_config_fixed_frequency_test">
-        Group Client With Config Fixed Frequency Test</string>
-    <string name="p2p_service_discovery_responder_test">
-        Service Discovery Responder Test</string>
-    <string name="p2p_service_discovery_requester_test">
-        Service Discovery Requester Test</string>
-
-    <string name="p2p_go_neg_responder">GO Negotiation Responder</string>
-    <string name="p2p_go_neg_requester">GO Negotiation Requester</string>
-    <string name="p2p_accept_client">Group Owner</string>
-    <string name="p2p_join_go">Group Client</string>
-    <string name="p2p_service_discovery_responder">Service Discovery Responder</string>
-    <string name="p2p_service_discovery_requester">Service Discovery Requester</string>
-
-    <string name="p2p_go_neg_responder_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"GO Negotiation
-        Requester Test\" on the other device and follow
-        the instructions.</string>
-    <string name="p2p_accept_client_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Group Client Test\" on
-        the other device and follow
-        the instructions.</string>
-    <string name="p2p_service_discovery_responder_info">
-        Start the \"Service Discovery Requester Test\" on the other device and follow
-        the instructions.</string>
-
-    <string name="p2p_go_neg_requester_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"GO Negotiation
-        Responder Test\" on the other device.
-        Then run each test individually by clicking on its name.</string>
-    <string name="p2p_join_go_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Group Owner Test\" on
-        the other device.
-        Then run each test individually by clicking on its name.</string>
-    <string name="p2p_service_discovery_requester_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Service Discovery
-        Responder Test\" on the other device.
-        Then run each test individually by clicking on its name.</string>
-
-    <string name="p2p_not_enabled">Wi-Fi is not enabled</string>
-    <string name="p2p_not_enabled_message">These tests require Wi-Fi to be enabled.
-        Click the button below to go to system settings and enable Wi-Fi.</string>
-    <string name="p2p_settings">Wi-Fi Direct Settings</string>
-
-    <string name="p2p_result_success">Test passed successfully.</string>
-
-    <string name="p2p_go_neg_responder_ready">
-        The go negotiation responder is now ready to start.
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"GO Negotiation
-        Requester Test\" on the other device.
-        Keep the screen here until all tests on the other device are
-        finished.</string>
-    <string name="p2p_go_ready">
-        The group owner is now ready to start.
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Join Group Test\" on
-        the other device.
-        Keep the screen here until all tests on the other device are
-        finished.</string>
-    <string name="p2p_service_responder_ready">
-        The service responder is now ready to start.
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Service Discovery
-        Requester Test\" on the other device.
-        Keep the screen here until all tests on the other device are
-        finished.</string>
-
-    <string name="p2p_setup_error">
-        Test failed.\n\nSet up error. Check whether Wi-Fi can be enabled.</string>
-    <string name="p2p_unexpected_error">
-        Test failed.\n\nUnexpected error. Check logcat.</string>
-    <string name="p2p_add_local_service_error">
-        Test failed.\n\nFailed to add local service.</string>
-    <string name="p2p_add_service_request_error">
-        Test failed.\n\nFailed to add service request.</string>
-    <string name="p2p_remove_service_request_error">
-        Test failed.\n\nFailed to remove service request.</string>
-    <string name="p2p_clear_service_requests_error">
-        Test failed.\n\nFailed to clear service requests.</string>
-    <string name="p2p_connect_error">
-        Test failed.\n\nFailed to start a p2p connection to the target device.</string>
-    <string name="p2p_remove_group_error">
-        Test failed.\n\nFailed to remove a p2p group.</string>
-    <string name="p2p_discover_peers_error">
-        Test failed.\n\nFailed to discover peers.</string>
-    <string name="p2p_discover_services_error">
-        Test failed.\n\nFailed to discover services.</string>
-    <string name="p2p_ceate_group_error">
-        Test failed.\n\nFailed to start up group owner.</string>
-    <string name="p2p_no_service_requests_error">
-        Test failed.\n\n\"NO_SERVICE_REQUESTS\" error did not occur.</string>
-    <string name="p2p_receive_invalid_response_error">
-        Test failed.\n\nReceived an invalid message or could not receive
-         the expected message.\n\n</string>
-    <string name="p2p_target_not_found_error">Test failed.\n\n
-        The target responder device was NOT found. Start up the responder
-        test on the other device, then run the test again.</string>
-    <string name="p2p_target_invalid_role_error">Test failed.\n\n
-        The target responder must be p2p device. However, the target responder
-        device was group owner. Check the test case on the other device.</string>
-    <string name="p2p_target_invalid_role_error2">Test failed.\n\n
-        The target responder must be group owner. However, the target responder
-        device was p2p device. Check the test case on the other device.</string>
-    <string name="p2p_connection_error">
-        Test failed.\n\nFailed to establish a p2p connection.</string>
-    <string name="p2p_detect_disconnection_error">
-        Test failed.\n\nFailed to detect client disconnection.</string>
-    <string name="p2p_disconnect_error">
-        Test failed.\n\nFailed to disconnect a p2p connection.</string>
-
-    <string name="p2p_search_target">Search Target</string>
-    <string name="p2p_searching_target">Searching for target device ...</string>
-    <string name="p2p_checking_serv_capab">Checking the service discovery
-        capability ...</string>
-    <string name="p2p_connecting_with_pbc">Trying to connect the target device ...\n\n
-        Click the \"OK\" button on the other device to accept the connection
-        request from this device.</string>
-    <string name="p2p_connecting_with_pin">Trying to connect the target device ...\n\n
-        Enter the pin number on the other device.</string>
-    <string name="p2p_waiting_for_peer_to_connect">Waiting for peer to
-        connect ...</string>
-    <string name="p2p_waiting_for_peer_to_disconnect">Waiting for peer
-        to disconnect ...</string>
-
     <string name="camera_fov_calibration">Camera FOV Calibration</string>
     <string name="camera_fov_calibration_done">Done</string>
     <string name="camera_fov_general_settings">General settings</string>
@@ -5129,29 +4881,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="set_high_required_password_complexity">Set high required password complexity</string>
     <string name="remove_required_password_complexity">Remove required password complexity</string>
 
-    <string name="managed_user_test">Managed User</string>
-    <string name="managed_user_positive_tests">Managed User positive tests</string>
-    <string name="managed_user_positive_tests_instructions">
-        The positive managed user tests verify policies on a managed user created by a device owner.
-        \n
-        Press Go button to create a managed user, and you will be switched to the managed user
-        automatically. Dismiss the keyguard and a \'Managed User Tests\' should launch.\n
-        Follow the test instructions and press \'pass\' or \'fail\' to return to this screen.\n
-    </string>
-    <string name="managed_user_positive_tests_instructions" product="automotive">
-        The positive managed user tests verify policies on a managed user created by a device owner.
-        \n
-        Press Go button to create a managed user, and you will be switched to the managed user
-        automatically; a \'Managed User Tests\' should launch.\n
-        Follow the test instructions and press \'pass\' or \'fail\' to return to this screen.\n
-    </string>
-    <string name="managed_user_positive_tests_info">
-        The positive managed user tests verify policies on a managed user created by a device owner.
-        Proceed to the test cases, then press \'pass\' or \'fail\' to finish this test.
-    </string>
-    <string name="managed_user_positive_category">Managed User Tests</string>
-    <string name="managed_user_check_managed_user_test">Check affiliated profile owner</string>
-    <string name="managed_user_incorrect_managed_user">Missing or incorrect affiliated profile owner: CTSVerifier is not affilaited PO!</string>
+
 
     <string name="device_owner_disallow_user_switch">Disallow user switch</string>
     <string name="device_owner_disallow_user_switch_info">
@@ -5190,36 +4920,9 @@ You should be prompted to select credentials; choose the ones you just installed
     </string>
     <string name="device_owner_disallow_user_switch_create_user">Create uninitialized user</string>
 
-    <string name="device_owner_user_switcher_message">User switcher message</string>
-    <string name="device_owner_user_switcher_message_info">
-        1. Please press the \'With user switcher message\' button to set the user switcher message.
-        You will then be automatically switched to a secondary user. If a user switcher dialog shows
-        up, it should read \'Start user session\'. Wait until you are automatically switched back to
-        primary, if a user switcher dialog shows up, it should read \'End user session\'.
 
-        \n
-        2. Please press the \'Without user switcher message\' button to clear the user switcher
-        message. You will then be automatically switched to a secondary user. If a user switcher
-        dialog shows up, it should read \'Switching to managed user\'. Wait until you are
-        automatically switched back to primary, if a user switcher dialog shows up, it should read
-        \'Switching to (name of primary user)\'.
-    </string>
-    <string name="device_owner_with_user_switcher_message">With user switcher message</string>
-    <string name="device_owner_without_user_switcher_message">Without user switcher message</string>
 
-    <string name="device_owner_enable_logout">Logout</string>
-    <string name="device_owner_enable_logout_info">
-        Please press the Go button to enable logout. You will then be switched to a newly created
-        user.
-        Look for a way to logout the current user without unlocking the lock screen. The control is
-        usually named \'End session\'.\n
-        The location may vary depending on manufacturer, typical locations are:\n
-        - In power button menu by long pressing power button.\n
-        - On the lock screen.\n
-        \n
-        When successfully logout and switched back to primary user, confirm that the logout control
-        is not available in primary user.
-    </string>
+
 
     <!-- Strings for JobScheduler Tests -->
     <string name="js_test_description">This test is mostly automated, but requires some user interaction. You can pass this test once the list items below are checked.</string>
@@ -5754,6 +5457,12 @@ You should be prompted to select credentials; choose the ones you just installed
        \nTest the USB MIDI interface first. Then, press the PLAY to button test audio. Verify
        that a tone is correctly played.
     </string>
+
+    <string name="usb_midi_unsupported_peripheral_title">Unsupported USB Peripheral</string>
+    <string name="usb_midi_unsupported_peripheral_message">
+        Please connect a supported USB Audio Peripheral to run this test.
+    </string>
+
     <string name="midiUSBAudioTestLbl">USB Audio Playback Test:</string>
 
     <string name="midiHasMIDILbl">Has MIDI Support</string>
@@ -5860,9 +5569,10 @@ You should be prompted to select credentials; choose the ones you just installed
         This panel allows you to set levels for loopback signals
         The process is as follows:
         &#8226;Select the input and output devices on which the loopback is executing.
-        &#8226;Click "Left" to play a sine wave on the left channel of the selected output device.
+        &#8226;Select a channel from the Channel selection spinner.
+        &#8226;Click \"Start\" to play a sine wave on the selected channel of the selected output device.
         &#8226;Use the volume control on the DUT and/or external peripheral to set an appropriate signal level.
-        &#8226;Repeat the process for the right channel.
+        &#8226;Repeat the process for other channels. Note: You must stop the audio before selecting a different channel.
     </string>
 
     <!-- Audio Data Paths Test-->
@@ -5958,6 +5668,7 @@ You should be prompted to select credentials; choose the ones you just installed
         If an Analog Headset Jack is available, please insert an Analog Loopback Plug and run the test.</string>
     <string name="audio_datapaths_nonhandheld_autopass">Non-Handheld device. A PASS is automatically granted.</string>
     <string name="audio_datapaths_emulator_autopass">Emulator device. A PASS is automatically granted.</string>
+    <string name="audio_datapaths_media_class_autopass" formatted="false">Current media performance class is %d this test requires %d or greater. A PASS is automatically granted.</string>
 
     <string name="audio_datapaths_usb_nosupport">This device does not have a host-mode USB port. A PASS is automatically granted.</string>
     <string name="audio_datapaths_usb_undetermined">Support for host-mode USB could not be determined.
@@ -6026,6 +5737,10 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_datapaths_results">%1$s\n%2$s -> %3$s</string>
 
     <string name="audio_loopback_calibrate_default">Default</string>
+    <string name="audio_loopback_calibrate_channel">Channel:</string>
+    <string name="audio_loopback_starting">Starting&#8230;</string>
+    <string name="audio_loopback_playing">Playing&#8230;</string>
+    <string name="audio_loopback_stopping">Stopping&#8230;</string>
     <string name="audio_loopback_running">Running&#8230;</string>
 
     <!-- USB Device Warning Dialog -->
@@ -6500,11 +6215,12 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_playback_params_info">
         This test checks that audio playback parameters are working correctly.
         Please ensure that the device has speaker and microphone available as it runs in loopback mode.
+        Please ensure that the device is at its max volume.
 
-        Press "Test" to start. The test will:
-        1. Play a sound at 1.0x speed and record it via the loopback (control).
-        2. Play a sound at 2.0x speed and record it via the loopback.
-        3. Play the recording from step 2 back at 0.5x speed and record it again.
+        Press "Test Non-Offload" and "Test Offload" to start the respective tests. Both must pass. The test will:\n
+        1. Play a sound at 1.0x speed and record it via the loopback (control).\n
+        2. Play a sound at 2.0x speed and record it via the loopback.\n
+        3. Play the recording from step 2 back at 0.5x speed and record it again.\n
         4. Analyze the recordings to ensure the final recording matches the control sound.
     </string>
 
@@ -7938,6 +7654,7 @@ You should be prompted to select credentials; choose the ones you just installed
         <item>CtsSysuiInteractiveTestCases</item>
         <item>CtsUsbTypecTestCases</item>
         <item>CtsCarInteractiveTestCases</item>
+        <item>CtsPermissionInteractiveTestCases</item>
     </string-array>
 
     <!-- Strings for Audio Workload Test. -->
@@ -7993,14 +7710,18 @@ You should be prompted to select credentials; choose the ones you just installed
     </string>
     <string name="sysui_smt_launch_movable_task_info_dialog_title">Test step info</string>
     <string name="sysui_smt_launch_movable_task_info_dialog_content">
-        After this information is acknowledged, a new window will be launched.
-        \nPlease place it so that you can still see instructions provided in this window.
+        After this information is acknowledged either a new window will be launched or the testing
+        logic will determine that the test can be skipped on this device (e.g. if the device does
+        not support freeform windowing).
+        \nIf a new window is launched, please place it so that you can still see instructions
+        provided in this window.
     </string>
     <string name="sysui_smt_launch_movable_task_fail_info_dialog_title">Test step info</string>
     <string name="sysui_smt_launch_movable_task_fail_info_dialog_content">
-        This device does not fulfill assumptions required by the test.
+        This device does not support the feature being tested so this test can be skipped.
         \nAfter this information is acknowledged, the test will be marked as passed and will finish
-        automatically.
+        automatically. This is fully expected for some devices, especially those not supporting
+        freeform windowing.
     </string>
     <string name="sysui_smt_decoration_visibility_info_dialog_title">Verification needed</string>
     <string name="sysui_smt_decoration_visibility_info_dialog_content">
@@ -8031,12 +7752,12 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="pinned_layer_pip_missing_title">Picture-in-Picture Permission Required</string>
     <string name="pinned_layer_pip_missing_desc">Picture-in-Picture permission is required. Please go to the system app settings for CtsVerifier and find the Picture-in-Picture setting to enable it. Press \'Acknowledge\' when done to re-run the check.</string>
     <string name="pinned_layer_close_affordance_title">Close Action Verification</string>
-    <string name="pinned_layer_close_affordance_desc">1. Tap \'Launch Pinned Activity\' and then \'Enter Pinned Mode\'.\n2. If the request is rejected, try switching the activity to different windowing modes (e.g., Fullscreen, Desktop Mode, Freeform, etc.) and try again.\n3. If it fails to enter pinned mode in all available modes, mark the test as \'Pass\' at the bottom of the screen (feature unsupported).\n4. Otherwise, use the system-provided close button or action to dismiss the window.\n5. If successfully closed, return here and tap \'Acknowledge\'. If no close option exists, tap \'Fail\'.</string>
+    <string name="pinned_layer_close_affordance_desc">1. Tap <b>\'Launch Pinned Window\'</b>.\n2. Tap <b>\'Enter Pinned Mode\'</b>.\n3. If the request is rejected, try switching the window to a different windowing mode (e.g., Split screen, Desktop, Fullscreen, etc.) and repeat step 2.\n   <i>(Tip: On many devices, you can switch modes by opening the Recents screen and tapping the app icon above the window.)</i>\n4. If it fails to enter pinned mode in all available windowing modes, mark the test as \'Pass\' (feature unsupported).\n5. If it successfully enters pinned mode, use the system-provided close button or action to dismiss the window.\n6. If successfully closed, return here and tap \'Acknowledge\'. If no close option exists, tap \'Fail\'.</string>
     <string name="pinned_layer_disable_affordance_title">Disable Action Verification</string>
-    <string name="pinned_layer_disable_affordance_desc">1. Tap \'Launch Pinned Activity\' and then \'Enter Pinned Mode\'.\n2. If the request is rejected, try switching the activity to different windowing modes (e.g., Fullscreen, Desktop Mode, Freeform, etc.) and try again.\n3. If it fails to enter pinned mode in all available modes, mark the test as \'Pass\' at the bottom of the screen (feature unsupported).\n4. Otherwise, use a settings button or action in the system UI that leads to Picture-in-Picture settings.\n5. Disable the feature and verify the window is dismissed. If successful, tap \'Acknowledge\'. Otherwise, tap \'Fail\'.</string>
-    <string name="pinned_layer_launch_sample_button">Launch Pinned Activity</string>
+    <string name="pinned_layer_disable_affordance_desc">1. Tap <b>\'Launch Pinned Window\'</b> (or reuse the existing window if it is already open).\n2. Tap <b>\'Enter Pinned Mode\'</b>.\n3. If the request is rejected, try switching the window to a different windowing mode (e.g., Split screen, Desktop, Fullscreen, etc.) and repeat step 2.\n   <i>(Tip: On many devices, you can switch modes by opening the Recents screen and tapping the app icon above the window.)</i>\n4. If it fails to enter pinned mode in all available windowing modes, mark the test as \'Pass\' (feature unsupported).\n5. If it successfully enters pinned mode, use a settings button or action in the system UI that leads to Picture-in-Picture settings.\n6. Disable the feature and verify the window is dismissed. If successful, tap \'Pass\'. Otherwise, tap \'Fail\'.</string>
+    <string name="pinned_layer_launch_sample_button">Launch Pinned Test Window</string>
     <string name="pinned_layer_acknowledge_button">Acknowledge</string>
     <string name="pinned_layer_enter_pinned_button">Enter Pinned Mode</string>
-    <string name="pinned_layer_failed_enter_pinned">Request rejected. Try switching windowing modes (like Desktop Mode) and try again.</string>
+    <string name="pinned_layer_failed_enter_pinned">Request rejected. Try switching windowing modes (like Desktop Window or Split-Screen) and try again.</string>
 
 </resources>

@@ -57,11 +57,11 @@ public class CujInCallService extends InCallService {
     }
 
     private static final String TAG = CujInCallService.class.getSimpleName();
-    public static boolean sIsServiceBound = false;
-    public static final Map<String, Call> sCallIdToCall = new ConcurrentHashMap();
-    public static final Map<String, CujCallCallback> sCallIdToCallback = new ConcurrentHashMap();
-    public static Call sLastCall = null;
-    public static Bundle sLastCallExtrasAtStart = null;
+    public static volatile boolean sIsServiceBound = false;
+    public static final Map<String, Call> sCallIdToCall = new ConcurrentHashMap<>();
+    public static final Map<String, CujCallCallback> sCallIdToCallback = new ConcurrentHashMap<>();
+    public static volatile Call sLastCall = null;
+    public static volatile Bundle sLastCallExtrasAtStart = null;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -83,16 +83,16 @@ public class CujInCallService extends InCallService {
     @Override
     public void onCallAdded(Call call) {
         Log.i(TAG, String.format("onCallAdded: call=[%s]", call));
-        sCallIdToCall.put(call.getDetails().getId(), call);
-        CujCallCallback cujCallCallback = new CujCallCallback();
-        call.registerCallback(cujCallCallback);
-        sCallIdToCallback.put(call.getDetails().getId(), cujCallCallback);
         sLastCall = call;
         if (call.getDetails().getExtras() != null) {
             sLastCallExtrasAtStart = call.getDetails().getExtras().deepCopy();
         } else {
             sLastCallExtrasAtStart = null;
         }
+        sCallIdToCall.put(call.getDetails().getId(), call);
+        CujCallCallback cujCallCallback = new CujCallCallback();
+        call.registerCallback(cujCallCallback);
+        sCallIdToCallback.put(call.getDetails().getId(), cujCallCallback);
     }
 
     @Override

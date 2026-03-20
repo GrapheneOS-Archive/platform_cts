@@ -45,5 +45,14 @@
         }
       ]
     }
+  ],
+  "platinum-test-bvt":[
+    {
+      "name": "CtsBluetoothTestCases",
+      "options":[
+        { "include-annotation":"android.platform.test.annotations.PlatinumTest" },
+        { "exclude-annotation":"org.junit.Ignore" }
+      ]
+    }
   ]
 }

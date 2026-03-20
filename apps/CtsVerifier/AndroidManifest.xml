@@ -20,7 +20,7 @@
           android:versionCode="5"
           android:versionName="17_r1">
 
-    <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="36"/>
+    <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="37"/>
 
     <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
     <uses-permission android:name="android.car.permission.READ_CAR_POWER_POLICY" />
@@ -3186,19 +3186,6 @@
             <meta-data android:name="display_mode"
                        android:value="single_display_mode" />
         </activity>
-        <activity android:name=".wifi.TestListActivity"
-                  android:label="@string/wifi_test"
-                  android:exported="true"
-                  android:configChanges="keyboardHidden|orientation|screenSize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-            <meta-data android:name="test_category" android:value="@string/test_category_networking" />
-            <meta-data android:name="test_required_features" android:value="android.hardware.wifi" />
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-        </activity>
 
         <activity android:name=".notifications.NotificationDismissVerifierActivity"
             android:exported="true"
@@ -3737,165 +3724,6 @@
                     android.app.admin.DevicePolicyManager#setKeyPairCertificate" />
         </activity>
 
-        <activity android:name=".wifi.NetworkRequestSpecificNetworkSpecifierTestActivity"
-                  android:label="@string/wifi_test_network_request_specific"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSpecifier.Builder#build
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setSsidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setBssidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.NetworkRequest.Builder#setNetworkSpecifier
-                       |android.net.ConnectivityManager#requestNetwork" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkRequestPatternNetworkSpecifierTestActivity"
-                  android:label="@string/wifi_test_network_request_pattern"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSpecifier.Builder#build
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setSsidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setBssidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.NetworkRequest.Builder#setNetworkSpecifier
-                       |android.net.ConnectivityManager#requestNetwork" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkRequestUnavailableNetworkSpecifierTestActivity"
-                  android:label="@string/wifi_test_network_request_unavailable"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSpecifier.Builder#build
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setSsidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setBssidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.NetworkRequest.Builder#setNetworkSpecifier
-                       |android.net.ConnectivityManager#requestNetwork" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkRequestInvalidCredentialNetworkSpecifierTestActivity"
-                  android:label="@string/wifi_test_network_request_invalid_credential"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSpecifier.Builder#build
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.NetworkRequest.Builder#setNetworkSpecifier
-                       |android.net.ConnectivityManager#requestNetwork" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionSsidTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_ssid"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionSsidBssidTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_ssid_bssid"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionSsidPostConnectTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_ssid_post_connect"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionConnectionFailureTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_connection_failure"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionModificationInPlaceTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_modification_in_place"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
         <activity-alias android:name=".CtsVerifierActivity"
                         android:targetActivity=".TestListActivity"
                         android:exported="true"
@@ -4303,18 +4131,6 @@
                        android:value="single_display_mode" />
         </activity>
 
-        <!-- b/340154320 Disabled while the teardown of the user is resulting in a crash -->
-<!--        <activity android:name=".managedprovisioning.ManagedUserPositiveTestActivity"-->
-<!--                 android:exported="true"-->
-<!--                  android:label="@string/managed_user_test">-->
-<!--            <intent-filter>-->
-<!--                <action android:name="android.intent.action.MAIN" />-->
-<!--                <action android:name="com.android.cts.verifier.managedprovisioning.action.CHECK_AFFILIATED_PROFILE_OWNER" />-->
-<!--                <category android:name="android.intent.category.DEFAULT" />-->
-<!--            </intent-filter>-->
-<!--            <meta-data android:name="display_mode"-->
-<!--                       android:value="single_display_mode" />-->
-<!--        </activity>-->
 
         <activity android:name=".managedprovisioning.DeviceOwnerRequestingBugreportTestActivity"
                 android:exported="true"
@@ -6789,7 +6605,8 @@
 
         <activity
             android:name=".sysui.PinnedSampleActivity"
-            android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen">
+            android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen"
+            android:autoRemoveFromRecents="true">
 
             <meta-data android:name="NonApiTest" android:value="Helper class" />
         </activity>

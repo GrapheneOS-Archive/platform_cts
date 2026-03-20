@@ -15,6 +15,7 @@
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
 id: "5.6/H-1-1"
+group: GROUP_MEDIA
 name: "Tap to Tone Latency"
 description: "Tap to tone latency"
 specs {
@@ -190,18 +191,18 @@ specs {
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
     specification:
-      "MUST have a tap-to-tone latency of 50 milliseconds or less using the "
+      "MUST have a tap-to-tone latency of 65 milliseconds or less using the "
       "CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
-        double_value: 50.0
+        double_value: 65.0
       }
     }
     required_values {
       key: "native_latency_ms"
       value {
-        double_value: 50.0
+        double_value: 65.0
       }
     }
   }

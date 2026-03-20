@@ -83,7 +83,8 @@ public class CodecListTest {
             "2.3.2/5.3.7/T-0-5", "2.3.2/5.3.1/T-0-6", "2.3.2/5.3.2/T-0-7", "2.5.2/5.2/A-0-1",
             "2.5.2/5.2/A-0-2", "2.5.2/5.3/A-0-1", "2.5.2/5.3/A-0-2", "2.5.2/5.3/A-0-3",
             "2.5.2/5.3/A-0-4", "5/C-0-2", "5.1.1/C-1-2", "5.1.1/C-1-3", "5.1.2/C-1-5",
-            "5.1.2/C-1-6", "5.1.2/C-1-8", "5.1.2/C-1-9", "5.1.2/C-1-10", "5.2/C-1-1"})
+            "5.1.2/C-1-6", "5.1.2/C-1-8", "5.1.2/C-1-9", "5.1.2/C-1-10", "5.1.2/C-1-11",
+            "5.2/C-1-1"})
     @Test
     public void testCddRequiredCodecsAvailability() {
         final boolean needAudio = mediaTypePrefix == null || mediaTypePrefix.startsWith("audio");
@@ -119,7 +120,8 @@ public class CodecListTest {
         assumeTrue("Test needs Android 13", CodecTestBase.IS_AT_LEAST_T);
 
         DisplayManager dm = CodecTestBase.getContext().getSystemService(DisplayManager.class);
-        int[] hdrTypes = dm.getDisplay(Display.DEFAULT_DISPLAY).getMode().getSupportedHdrTypes();
+        int[] hdrTypes =
+                dm.getDisplay(Display.DEFAULT_DISPLAY).getHdrCapabilities().getSupportedHdrTypes();
         assumeTrue("Device display has no hdr capabilities", hdrTypes.length > 0);
 
         for (int hdrType : hdrTypes) {

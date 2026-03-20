@@ -60,3 +60,48 @@ data class LocalizedString(
     val english: String,
     val localized: String
 )
+
+/**
+ * A human-readable representation of AppFunction's PerScreenMetadata.
+ */
+data class PerScreenMetadata(
+    val key: String? = null,
+    val description: String,
+    val intentUri: String? = null,
+    val deviceStateItemsMetadata: List<DeviceStateItemMetadata> = listOf()
+)
+
+/**
+ * A human-readable representation of AppFunction's DeviceStateItemMetadata.
+ */
+data class DeviceStateItemMetadata(
+    val key: String,
+    val name: LocalizedString?,
+    val possibleValues: String?,
+    val purpose: String?,
+    val writable: Boolean
+) {
+
+    /**
+     * A list of all possible values for the item.
+     */
+    val possibleValuesList: List<String>? by lazy {
+        possibleValues?.split(',')?.map {
+            val index = it.indexOf(" (")
+            if (index != -1) {
+                it.substring(0, index).trim()
+            } else {
+                it
+            }
+        }
+    }
+}
+
+/**
+ * A human-readable representation of AppFunction's SetDeviceStateItemResponse.
+ */
+data class SetDeviceStateItemResponse(
+    val currentValue: String,
+    val failureReason: String?,
+    val isSuccessful: Boolean
+)
