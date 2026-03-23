@@ -175,6 +175,10 @@ public class VirtualCameraTest {
     @Captor
     private ArgumentCaptor<Integer> mFormatCaptor;
 
+    @Captor private ArgumentCaptor<Integer> mStreamIdCaptor;
+
+    @Captor private ArgumentCaptor<Long> mFrameIdCaptor;
+
     private CameraManager mCameraManager;
     private VirtualDevice mVirtualDevice;
     private final Executor mExecutor = getApplicationContext().getMainExecutor();
@@ -1307,6 +1311,47 @@ public class VirtualCameraTest {
 
     private void setupDefaultDeviceCameraManager() {
         setupCameraManagerForDeviceId(DEVICE_ID_DEFAULT);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_NOTIFY_ERROR)
+    public void virtualCamera_captureResponse_notifyError_triggersOnCaptureFailed()
+            throws Exception {
+        setupVirtualDeviceCameraManager();
+        VirtualCamera virtualCamera = createDefaultCameraWithMetadata(true);
+
+        mCameraManager.openCamera(BACK_CAMERA_ID, mExecutor, mCameraStateCallback);
+        verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
+                .onOpened(mCameraDeviceCaptor.capture());
+        CameraDevice cameraDevice = mCameraDeviceCaptor.getValue();
+
+        try (ImageReader reader = createImageReader(YUV_420_888)) {
+            cameraDevice.createCaptureSession(createSessionConfig(reader));
+
+            verify(mSessionStateCallback, timeout(TIMEOUT_MILLIS))
+                    .onConfigured(mCameraCaptureSessionCaptor.capture());
+            CameraCaptureSession cameraCaptureSession = mCameraCaptureSessionCaptor.getValue();
+
+            CameraCaptureSession.CaptureCallback mockCaptureCallback =
+                    mock(CameraCaptureSession.CaptureCallback.class);
+
+            CaptureRequest.Builder requestBuilder =
+                    cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+            requestBuilder.addTarget(reader.getSurface());
+
+            cameraCaptureSession.captureSingleRequest(
+                    requestBuilder.build(), mExecutor, mockCaptureCallback);
+
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    .onProcessCaptureRequest(
+                            mStreamIdCaptor.capture(), mFrameIdCaptor.capture(), any());
+
+            virtualCamera.notifyRequestError(mFrameIdCaptor.getValue());
+
+            verify(mockCaptureCallback, timeout(TIMEOUT_MILLIS))
+                    .onCaptureFailed(eq(cameraCaptureSession), any(CaptureRequest.class), any());
+        }
+        cameraDevice.close();
     }
 
     private void setupVirtualDeviceCameraManager() {

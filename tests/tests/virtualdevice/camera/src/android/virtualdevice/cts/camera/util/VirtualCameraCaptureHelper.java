@@ -52,6 +52,7 @@ import android.os.Handler;
 import android.os.SystemClock;
 import android.os.Trace;
 import android.util.ArrayMap;
+import android.util.ArraySet;
 import android.util.Log;
 import android.view.Surface;
 
@@ -68,10 +69,12 @@ import org.mockito.MockitoAnnotations;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.CountDownLatch;
@@ -82,6 +85,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.ObjLongConsumer;
+import java.util.stream.Collectors;
 
 /**
  * Helper class for testing capture scenarios with a virtual camera.
@@ -96,7 +100,7 @@ public class VirtualCameraCaptureHelper {
 
     // This needs to be bigger than kMaxWaitFirstFrame from VirtualCameraRenderThread.cc
     private static final long FAILURE_TIMEOUT = 20000L;
-    private static final int IMAGE_READER_MAX_IMAGES = 2;
+    private static final int IMAGE_READER_MAX_IMAGES = 5;
     private static final String TAG = "VirtualCameraCaptureHelper";
 
     private final Handler mImageReaderHandler = VirtualCameraUtils.createHandler(
@@ -111,6 +115,7 @@ public class VirtualCameraCaptureHelper {
     private TestCaptureCallback mCaptureCallback;
 
     private TestVirtualCameraCallback mVirtualCameraCallback;
+
     @Captor
     private ArgumentCaptor<CameraDevice> mCameraDeviceCaptor;
     @Captor
@@ -124,7 +129,7 @@ public class VirtualCameraCaptureHelper {
     private CameraDevice mCameraDevice = null;
 
     private final List<ImageReader> mOutputReaders = new ArrayList<>();
-    private final List<Image> mOutputImages = new ArrayList<>();
+    private final List<Image> mOutputImages = Collections.synchronizedList(new ArrayList<>());
     @Nullable
     private CameraCaptureSession mCaptureSession = null;
     @Nullable
@@ -305,6 +310,7 @@ public class VirtualCameraCaptureHelper {
             config.mRequestBuilderModifier.accept(request);
             CountDownLatch imageReaderLatch =
                     new CountDownLatch(config.mImageCount * readers.size());
+            mCaptureCallback.setImageReaderLatch(imageReaderLatch);
             for (int i = 0; i < readers.size(); i++) {
                 ImageReader reader = readers.get(i);
                 request.addTarget(reader.getSurface());
@@ -312,11 +318,15 @@ public class VirtualCameraCaptureHelper {
                 reader.setOnImageAvailableListener(
                         imageReader -> {
                             Image image = imageReader.acquireLatestImage();
-                            Image previousImage = mOutputImages.get(readerIndex);
-                            if (previousImage != null) {
-                                previousImage.close();
+                            if (config.mAccumulateImages) {
+                                mOutputImages.add(image);
+                            } else {
+                                Image previousImage = mOutputImages.get(readerIndex);
+                                if (previousImage != null) {
+                                    previousImage.close();
+                                }
+                                mOutputImages.set(readerIndex, image);
                             }
-                            mOutputImages.set(readerIndex, image);
                             imageReaderLatch.countDown();
                         },
                         mImageReaderHandler);
@@ -376,6 +386,12 @@ public class VirtualCameraCaptureHelper {
         }
     }
 
+    /** Returns the {@link VirtualCamera} instance. */
+    @Nullable
+    public VirtualCamera getVirtualCamera() {
+        return mVirtualCamera;
+    }
+
     /** Returns the mock for {@link CameraDevice.StateCallback}. */
     public CameraDevice.StateCallback getCameraStateCallback() {
         return mCameraStateCallback;
@@ -429,6 +445,7 @@ public class VirtualCameraCaptureHelper {
         mVirtualCameraCallback.waitForSessionConfigured();
         Mockito.verify(mSessionStateCallback, Mockito.timeout(TIMEOUT_MILLIS)).onConfigured(
                 mCameraCaptureSessionCaptor.capture());
+        mVirtualCameraCallback.waitForOnConfigureSession();
         assertThat(mVirtualCameraCallback.mConfiguredSession).isNotNull();
         mCaptureSession = mCameraCaptureSessionCaptor.getValue();
         return mCaptureSession;
@@ -444,6 +461,7 @@ public class VirtualCameraCaptureHelper {
         closeAndClearImageReaders();
 
         List<CaptureFormat> outputConfigs = config.mOutputConfigurations;
+        mOutputImages.clear();
         for (CaptureFormat outputConfiguration : outputConfigs) {
             mOutputReaders.add(
                     ImageReader.newInstance(
@@ -451,7 +469,9 @@ public class VirtualCameraCaptureHelper {
                             outputConfiguration.mHeight,
                             outputConfiguration.mFormat,
                             IMAGE_READER_MAX_IMAGES));
-            mOutputImages.add(null);
+            if (!config.mAccumulateImages) {
+                mOutputImages.add(null);
+            }
         }
 
         return mOutputReaders;
@@ -485,7 +505,7 @@ public class VirtualCameraCaptureHelper {
      */
     public void verifyCaptureFailed() {
         mCaptureCallback.waitForCaptures(1, FAILURE_TIMEOUT);
-        assertThat(mCaptureCallback.getFailedCaptureCount()).isEqualTo(1);
+        assertThat(mCaptureCallback.getCaptureFailures().size()).isEqualTo(1);
         assertThat(mCaptureCallback.getCaptureResults()).isEmpty();
     }
 
@@ -516,6 +536,23 @@ public class VirtualCameraCaptureHelper {
     @NonNull
     public List<TotalCaptureResult> getCaptureResults() {
         return mCaptureCallback.getCaptureResults();
+    }
+
+    /**
+     * Returns the list of all capture failures collected after the call to {@link
+     * #captureImages(CaptureConfiguration)}
+     */
+    @NonNull
+    public Set<CaptureFailure> getCaptureFailures() {
+        return mCaptureCallback.getCaptureFailures();
+    }
+
+    /** Returns the set of failed frame numbers. */
+    @NonNull
+    public Set<Long> getFailedFrameNumbers() {
+        return getCaptureFailures().stream()
+                .map(CaptureFailure::getFrameNumber)
+                .collect(Collectors.toSet());
     }
 
     /** Returns the last capture result collected or null if no capture result was collected. */
@@ -564,6 +601,7 @@ public class VirtualCameraCaptureHelper {
         private final List<CaptureFormat> mOutputConfigurations = new ArrayList<>();
         private Duration mCapturePeriod = null;
         private boolean mPerFrameCameraMetadataEnabled = false;
+        private boolean mAccumulateImages = false;
 
         /**
          * Set the number of image to capture
@@ -572,6 +610,16 @@ public class VirtualCameraCaptureHelper {
          */
         public CaptureConfiguration setImageCount(int imageCount) {
             mImageCount = imageCount;
+            return this;
+        }
+
+        /**
+         * Set whether to accumulate all acquired images instead of just keeping the latest one.
+         *
+         * <p>Default is false.
+         */
+        public CaptureConfiguration setAccumulateImages(boolean accumulate) {
+            mAccumulateImages = accumulate;
             return this;
         }
 
@@ -663,17 +711,29 @@ public class VirtualCameraCaptureHelper {
     private static class TestCaptureCallback extends CaptureCallback {
 
         private final ArrayList<TotalCaptureResult> mCaptureResults = new ArrayList<>();
+        private final Set<CaptureFailure> mCaptureFailures = new ArraySet<>();
         private final ArrayList<Long> mCaptureResultsDeviceTimestamps = new ArrayList<>();
         private CountDownLatch mCaptureAndErrorLatch = new CountDownLatch(0);
-        private int mFailedCaptureCount = 0;
+        private CountDownLatch mImageReaderLatch = null;
         private boolean mFailOnFailedCapture = true;
+
+        void setImageReaderLatch(CountDownLatch latch) {
+            mImageReaderLatch = latch;
+        }
 
         @Override
         public void onCaptureFailed(@NonNull CameraCaptureSession session,
                 @NonNull CaptureRequest request,
                 @NonNull CaptureFailure failure) {
-            mFailedCaptureCount++;
+            synchronized (mCaptureResults) {
+                if (!mCaptureFailures.add(failure)) {
+                    return;
+                }
+            }
             mCaptureAndErrorLatch.countDown();
+            if (mImageReaderLatch != null) {
+                mImageReaderLatch.countDown();
+            }
             if (!mFailOnFailedCapture) {
                 return;
             }
@@ -716,37 +776,41 @@ public class VirtualCameraCaptureHelper {
         }
 
         @NonNull
+        Set<CaptureFailure> getCaptureFailures() {
+            synchronized (mCaptureResults) {
+                return Set.copyOf(mCaptureFailures);
+            }
+        }
+
+        @NonNull
         public List<Long> getCaptureDeviceTimestamp() {
             synchronized (mCaptureResultsDeviceTimestamps) {
                 return List.copyOf(mCaptureResultsDeviceTimestamps);
             }
         }
 
-        public int getFailedCaptureCount() {
-            return mFailedCaptureCount;
-        }
-
         private void waitForCaptures(int expectedCaptureNumber, long timeoutMillis) {
-            int captureAndErrorCount;
+            int totalCapturesCount;
+            int failedCount;
             synchronized (mCaptureResults) {
-                captureAndErrorCount = mCaptureResults.size() + mFailedCaptureCount;
+                totalCapturesCount = mCaptureResults.size() + mCaptureFailures.size();
+                failedCount = mCaptureFailures.size();
             }
-            if (captureAndErrorCount >= expectedCaptureNumber) {
+            if (totalCapturesCount >= expectedCaptureNumber) {
                 return;
             }
-            int missingCaptureCount = expectedCaptureNumber - captureAndErrorCount;
+            int missingCaptureCount = expectedCaptureNumber - totalCapturesCount;
             mCaptureAndErrorLatch = new CountDownLatch(missingCaptureCount);
             try {
                 if (!mCaptureAndErrorLatch.await(timeoutMillis * missingCaptureCount,
                         TimeUnit.MILLISECONDS)) {
-                    synchronized (mCaptureResults) {
-                        captureAndErrorCount = mCaptureResults.size();
-                    }
                     Assert.fail(
-                            ("Timed out waiting for capture. Expected: %d, received: %d "
-                                    + "successful captures and %d errors")
-                                    .formatted(expectedCaptureNumber, captureAndErrorCount,
-                                            mFailedCaptureCount));
+                            ("Timed out waiting for capture. Expected: %d, received: %d total"
+                                            + " captures from which %d errors")
+                                    .formatted(
+                                            expectedCaptureNumber,
+                                            totalCapturesCount,
+                                            failedCount));
                 }
             } catch (InterruptedException e) {
                 throw new RuntimeException("Interrupted while waiting for capture", e);
@@ -760,10 +824,14 @@ public class VirtualCameraCaptureHelper {
         private final Map<Integer, Surface> mConfiguredStreams = new ArrayMap<>();
         private final AtomicReference<CountDownLatch> mCaptureLatch = new AtomicReference<>();
         private final CountDownLatch mSessionConfiguredLatch = new CountDownLatch(1);
+        private final CountDownLatch mOnConfigureSessionLatch = new CountDownLatch(1);
         public VirtualCameraCallback mCallbackDelegate = new DefaultVirtualCameraCallback();
 
         private VirtualCameraSessionConfig mConfiguredSession = null;
+        private ObjLongConsumer<CaptureResult> mCaptureResponse = null;
         private int mCaptureRequestCount = 0;
+        private int mLastStreamId = -1;
+        private long mLastFrameId = -1;
 
         private TestVirtualCameraCallback() {
             // No instantiation outside this helper
@@ -781,7 +849,9 @@ public class VirtualCameraCaptureHelper {
                             + captureResultConsumer
                             + "]");
             mConfiguredSession = virtualCameraSessionConfig;
+            mCaptureResponse = captureResultConsumer;
             mCallbackDelegate.onConfigureSession(virtualCameraSessionConfig, captureResultConsumer);
+            mOnConfigureSessionLatch.countDown();
         }
 
         @Override
@@ -813,6 +883,8 @@ public class VirtualCameraCaptureHelper {
                             + "], frameId = ["
                             + frameId
                             + "]");
+            mLastStreamId = streamId;
+            mLastFrameId = frameId;
             incrementCaptureCount();
             mCallbackDelegate.onProcessCaptureRequest(streamId, frameId);
         }
@@ -829,6 +901,8 @@ public class VirtualCameraCaptureHelper {
                             + "], captureRequest = ["
                             + captureRequest
                             + "]");
+            mLastStreamId = streamId;
+            mLastFrameId = frameId;
             if (captureRequest != null) {
                 synchronized (mCaptureRequests) {
                     mCaptureRequests.add(captureRequest);
@@ -870,7 +944,7 @@ public class VirtualCameraCaptureHelper {
             }
         }
 
-        /** Wait for the call to {@link TestVirtualCameraCallback#onConfigureSession} to return. */
+        /** Wait for the call to {@link TestVirtualCameraCallback#onStreamConfigured} to return. */
         public void waitForSessionConfigured() {
             try {
                 if (!mSessionConfiguredLatch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
@@ -881,10 +955,27 @@ public class VirtualCameraCaptureHelper {
             }
         }
 
+        /** Wait for the call to {@link TestVirtualCameraCallback#onConfigureSession} to return. */
+        public void waitForOnConfigureSession() {
+            try {
+                if (!mOnConfigureSessionLatch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+                    throw new TimeoutException("Timed out waiting for onConfigureSession");
+                }
+            } catch (InterruptedException | TimeoutException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
         /** Returns the currently configured session. */
         @Nullable
         public VirtualCameraSessionConfig getConfiguredSession() {
             return mConfiguredSession;
+        }
+
+        /** Returns the capture response for the currently configured session. */
+        @Nullable
+        public ObjLongConsumer<CaptureResult> getCaptureResponse() {
+            return mCaptureResponse;
         }
 
         /** Returns the number of stream configured */
@@ -899,6 +990,14 @@ public class VirtualCameraCaptureHelper {
             synchronized (mCaptureRequests) {
                 return List.copyOf(mCaptureRequests);
             }
+        }
+
+        public int getLastStreamId() {
+            return mLastStreamId;
+        }
+
+        public long getLastFrameId() {
+            return mLastFrameId;
         }
     }
 }
