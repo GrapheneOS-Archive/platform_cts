@@ -41,6 +41,7 @@ java_test_host {
         "compatibility-host-util-axt",
         "CtsHostMultiuserMessagingJavaHost",
         "android.app.flags-aconfig-java-host",
+        "android.security.flags-aconfig-java-host",
     ],
     enable_static_aconfig_pb: true,
     device_common_data: [
