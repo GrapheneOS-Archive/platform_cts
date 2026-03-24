@@ -24,6 +24,7 @@ android_test_helper_app {
         "androidx.test.rules",
         "truth",
     ],
+    libs: ["framework-annotations-lib"],
     srcs: ["src/**/*.java"],
     sdk_version: "test_current",
 }

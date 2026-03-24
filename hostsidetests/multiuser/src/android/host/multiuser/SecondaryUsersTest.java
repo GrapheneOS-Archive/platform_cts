@@ -17,12 +17,19 @@ package android.host.multiuser;
 
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import android.app.Flags;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.host.HostFlagsValueProvider;
+
 import com.android.compatibility.common.util.CddTest;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
+import com.android.tradefed.testtype.junit4.DeviceTestRunOptions;
 import com.android.tradefed.util.RunUtil;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -40,6 +47,13 @@ public final class SecondaryUsersTest extends BaseMultiUserTest {
     private static final long POLL_INTERVAL_MS = 1_000;
     private static final long WAIT_FOR_DEVICE_READY_INTERVAL_MS = 10_000;
     private static final long WAIT_FOR_BOOT_COMPLETE_INTERVAL_MINUTES = 2;
+
+    // TODO(b/495520051): remove constant (and code under it) when fixed
+    private static final boolean BUG_495520051_FIXED = false;
+
+    @Rule
+    public final CheckFlagsRule flags =
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
 
     @Override
     @Before
@@ -90,5 +104,35 @@ public final class SecondaryUsersTest extends BaseMultiUserTest {
         }
         assertWithMessage("Current user (%s) is a secondary user after boot", currentUser)
                 .that(isUserSecondary).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_FIX_USER_ID_USAGE_ON_CONTEXT_IMPL)
+    public void testGetSharedPreferences_lockedUserThrows() throws Exception {
+        assumeSupportsSecondaryUser();
+        var device = getDevice();
+        int userId = createUserWithPassword("4815162342");
+        if (!BUG_495520051_FIXED) {
+            device.reboot("To lock CE storage of user " + userId);
+        }
+
+        device.startUser(userId, /* wait= */ true);
+
+        // Make sure user is locked
+        assertWithMessage("state of user %s after start", userId)
+                .that(getStartedUserState(userId))
+                .isEqualTo("RUNNING_LOCKED");
+
+        DeviceTestRunOptions options =
+                new DeviceTestRunOptions(TEST_APP_PKG_NAME)
+                        .setDevice(getDevice())
+                        .setApkFileName(TEST_APP_PKG_APK)
+                        .setTestClassName(TEST_APP_PKG_NAME + ".UserOperationsTest")
+                        .setTestMethodName("testGetSharedPreferences_lockedUserThrows")
+                        .addInstrumentationArg("userId", String.valueOf(userId));
+
+        installPackage(options);
+
+        runDeviceTests(options);
     }
 }
