@@ -46,6 +46,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.BuildUtils;
 import android.server.wm.Condition;
@@ -136,6 +137,9 @@ public class VirtualDeviceRule implements TestRule {
     private final UserManager mUserManager = mContext.getSystemService(UserManager.class);
 
     private final WindowManagerStateHelper mWmState = new WindowManagerStateHelper();
+    // Public to prevent lint errors
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     /** Creates a rule with the required permissions for creating virtual devices and displays. */
     public static VirtualDeviceRule createDefault() {
@@ -157,7 +161,7 @@ public class VirtualDeviceRule implements TestRule {
     public Statement apply(final Statement base, final Description description) {
         assumeNotNull(mVirtualDeviceManager);
         return RuleChain
-                .outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
+                .outerRule(mCheckFlagsRule)
                 .around(new AdoptShellPermissionsRule(
                         getInstrumentation().getUiAutomation(), mPermissions))
                 .around(mFakeAssociationRule)
