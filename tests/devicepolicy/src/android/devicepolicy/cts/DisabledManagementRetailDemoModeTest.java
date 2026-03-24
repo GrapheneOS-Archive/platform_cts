@@ -29,11 +29,13 @@ import android.content.pm.PackageManager;
 import android.os.UserHandle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 
+import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.devicepolicy.ProfileOwner;
 import com.android.bedstead.nene.users.UserReference;
 import com.android.bedstead.permissions.CommonPermissions;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
@@ -98,11 +100,11 @@ public final class DisabledManagementRetailDemoModeTest {
     @EnsureHasPermission({CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
     @RequiresFlagsEnabled({
         Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        "android.app.admin.flags.force_remove_admin_skip_feature_check_for_retail_demo"
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
     })
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setActiveAdmin")
-    public void testSetActiveAdmin_disabledDeviceManagementInDemoMode_success() {
+    public void testSetActiveAdmin_success() {
         // Set the Retail demo app component as the active device admin.
         sDevicePolicyManager.setActiveAdmin(mAdminComponent, false);
 
@@ -112,5 +114,87 @@ public final class DisabledManagementRetailDemoModeTest {
 
         // Removing the active admin set on the Retaildemo app.
         sDevicePolicyManager.forceRemoveActiveAdmin(mAdminComponent, UserHandle.getCallingUserId());
+    }
+
+    @Postsubmit(reason = "new test")
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasNoProfileOwner
+    @EnsureHasPermission({CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
+    @RequiresFlagsEnabled({
+        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
+    })
+    @Test
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setProfileOwner")
+    public void testSetProfileOwner_success() throws Exception {
+        try {
+            // Set the Retail demo app component as the profile owner.
+            setOwner(OwnerType.PROFILE);
+
+            assertTrue(
+                    "Profile owner should not be null",
+                    TestApis.devicePolicy().getProfileOwner() != null);
+            assertTrue(
+                    "Retail demo package failed to be set as profile owner",
+                    TestApis.devicePolicy().getProfileOwner().toString().contains(mPkg));
+        } finally {
+            // Remove the ProfileOwner set on the RetailDemo component.
+            ProfileOwner profileOwner = TestApis.devicePolicy().getProfileOwner();
+            if (profileOwner != null) {
+                profileOwner.remove();
+            }
+        }
+    }
+
+    /**
+     * Sets the instrumented application as either a Profile Owner or a Device Owner on the current
+     * instrumented user.
+     *
+     * <p>This method temporarily marks the user's setup as incomplete to allow the setting of a
+     * device or profile owner. It first captures the current setup completion state, sets it to
+     * {@code false}, and then proceeds to set the provided {@code mAdminComponent} as an active
+     * admin. Depending on the {@code type} parameter, it will then call either {@link
+     * android.app.admin.DevicePolicyManager#setProfileOwner(ComponentName, int)} or {@link
+     * android.app.admin.DevicePolicyManager#setDeviceOwner(ComponentName, int)}. The original setup
+     * completion state is guaranteed to be restored in a {@code finally} block, ensuring proper
+     * cleanup even if an exception occurs.
+     *
+     * @param type The type of owner to set. Use {@link OwnerType#PROFILE} to set a Profile Owner,
+     *     or {@link OwnerType#DEVICE} to set a Device Owner.
+     */
+    private void setOwner(OwnerType type) {
+        UserReference user = TestApis.users().instrumented();
+
+        // Capture the initial state.
+        boolean initialSetupState = user.getSetupComplete();
+        try {
+            user.setSetupComplete(false);
+
+            // Set the Retail demo app component as the active device admin.
+            sDevicePolicyManager.setActiveAdmin(mAdminComponent, false);
+
+            switch (type) {
+                case PROFILE -> {
+                    // Set the Retail demo app component as the profile owner.
+                    sDevicePolicyManager.setProfileOwner(
+                            mAdminComponent, TestApis.users().instrumented().id());
+                }
+                case DEVICE -> {
+                    // Set the Retail demo app component as the device owner.
+                    sDevicePolicyManager.setDeviceOwner(
+                            mAdminComponent, TestApis.users().instrumented().id());
+                }
+                default -> throw new IllegalArgumentException("Unsupported OwnerType: " + type);
+            }
+        } finally {
+            // Restore the initial state.
+            user.setSetupComplete(initialSetupState);
+        }
+    }
+
+    /** Enum representing the type of device policy owner. */
+    enum OwnerType {
+        PROFILE,
+        DEVICE
     }
 }
