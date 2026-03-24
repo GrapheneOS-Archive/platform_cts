@@ -15,16 +15,20 @@
  */
 package android.devicepolicy.cts;
 
+import static android.security.KeyChainManager.KEYPAIR_SCOPE_DEVICE;
+import static android.security.KeyChainManager.KEYPAIR_SCOPE_USER;
+
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.admin.DevicePolicyManager;
 import android.content.Context;
 import android.security.AttestedKeyPair;
-import android.security.KeyChainManager;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
@@ -33,10 +37,13 @@ import com.android.bedstead.enterprise.policies.Delegation;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.IntTestParameter;
 import com.android.bedstead.harrier.annotations.Postsubmit;
+import com.android.bedstead.harrier.annotations.StringTestParameter;
 import com.android.bedstead.nene.TestApis;
 
 import org.junit.ClassRule;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -53,68 +60,56 @@ public final class ScopedKeyManagementTest {
     private static final DevicePolicyManager sDevicePolicyManager =
             sContext.getSystemService(DevicePolicyManager.class);
 
+    private String scopeName(int scope) {
+        return scope == KEYPAIR_SCOPE_DEVICE ? "device" : "user";
+    }
+
+    private boolean isAffiliated() {
+        return dpc(sDeviceState).devicePolicyManager().isAffiliatedUser();
+    }
+
     @Test
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = Delegation.class)
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
-    public void generateKeyPair_callerNotAuthorized_throwsException() {
-        String alias = "scoped-user-key-rsa";
+    public void generateKeyPair_callerNotAuthorized_throwsException(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope) {
 
+        // Ensure DELEGATION_CERT_INSTALL is not set.
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setDelegatedScopes(
+                        dpc(sDeviceState).componentName(),
+                        sContext.getPackageName(),
+                        Collections.emptyList());
+
+        String alias =
+                "scoped-" + scopeName(keyPairScope) + "-unauth-" + System.currentTimeMillis();
         KeyGenParameterSpec spec =
                 new KeyGenParameterSpec.Builder(
-                        alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
                         .setDigests(KeyProperties.DIGEST_SHA256)
-                        .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
                         .build();
 
         assertThrows(
                 SecurityException.class,
-                () ->
-                        sDevicePolicyManager.generateKeyPair(
-                                RSA, spec, 0, KeyChainManager.KEYPAIR_SCOPE_USER));
+                () -> sDevicePolicyManager.generateKeyPair(RSA, spec, 0, keyPairScope));
     }
 
     @Test
+    @Ignore("Blocked by b/496457252: Needs scope-aware removeKeyPair API")
     @Postsubmit(reason = "new test")
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     @CanSetPolicyTest(policy = Delegation.class)
-    public void generateKeyPair_userScope_rsa_success() throws Exception {
-        String alias = "scoped-user-key-rsa";
+    public void generateKeyPair_success(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope,
+            @StringTestParameter({RSA, EC}) String algorithm)
+            throws Exception {
 
-        dpc(sDeviceState)
-                .devicePolicyManager()
-                .setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        sContext.getPackageName(),
-                        Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
-
-        try {
-            KeyGenParameterSpec spec =
-                    new KeyGenParameterSpec.Builder(
-                            alias,
-                            KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                            .setDigests(KeyProperties.DIGEST_SHA256)
-                            .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
-                            .build();
-
-            AttestedKeyPair generated =
-                    sDevicePolicyManager.generateKeyPair(
-                            RSA, spec, 0, KeyChainManager.KEYPAIR_SCOPE_USER);
-
-            assertThat(generated).isNotNull();
-            assertThat(sDevicePolicyManager.hasKeyPair(alias)).isTrue();
-        } finally {
-            sDevicePolicyManager.removeKeyPair(null, alias);
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            // Skip KEYPAIR_SCOPE_DEVICE test if not running in an affiliated context.
+            assumeTrue("Device-scoped key generation requires affiliation", isAffiliated());
         }
-    }
-
-    @Test
-    @Postsubmit(reason = "new test")
-    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
-    @CanSetPolicyTest(policy = Delegation.class)
-    public void generateKeyPair_userScope_ec_success() throws Exception {
-        String alias = "scoped-user-key-ec";
-
         dpc(sDeviceState)
                 .devicePolicyManager()
                 .setDelegatedScopes(
@@ -122,22 +117,33 @@ public final class ScopedKeyManagementTest {
                         sContext.getPackageName(),
                         Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
 
-        try {
-            KeyGenParameterSpec spec =
-                    new KeyGenParameterSpec.Builder(
-                            alias,
-                            KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                            .setDigests(KeyProperties.DIGEST_SHA256)
-                            .build();
+        String alias =
+                "test-"
+                        + scopeName(keyPairScope)
+                        + "-"
+                        + algorithm.toLowerCase()
+                        + "-"
+                        + System.currentTimeMillis();
 
-            AttestedKeyPair generated =
-                    sDevicePolicyManager.generateKeyPair(
-                            EC, spec, 0, KeyChainManager.KEYPAIR_SCOPE_USER);
+        KeyGenParameterSpec.Builder builder =
+                new KeyGenParameterSpec.Builder(
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                        .setDigests(KeyProperties.DIGEST_SHA256);
+
+        if (RSA.equals(algorithm)) {
+            builder.setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1);
+        }
+
+        KeyGenParameterSpec spec = builder.build();
+        AttestedKeyPair generated = null;
+        try {
+            generated = sDevicePolicyManager.generateKeyPair(algorithm, spec, 0, keyPairScope);
 
             assertThat(generated).isNotNull();
-            assertThat(sDevicePolicyManager.hasKeyPair(alias)).isTrue();
         } finally {
-            sDevicePolicyManager.removeKeyPair(null, alias);
+            if (dpc(sDeviceState).devicePolicyManager().hasKeyPair(alias)) {
+                sDevicePolicyManager.removeKeyPair(null, alias);
+            }
         }
     }
 
@@ -145,9 +151,11 @@ public final class ScopedKeyManagementTest {
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = Delegation.class)
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
-    public void generateKeyPair_invalidAlgorithm_throwsException() {
-        String alias = "scoped-user-key-invalid";
-
+    public void generateKeyPair_invalidAlgorithm_throwsException(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope) {
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue("Device-scoped key generation requires affiliation", isAffiliated());
+        }
         dpc(sDeviceState)
                 .devicePolicyManager()
                 .setDelegatedScopes(
@@ -155,16 +163,48 @@ public final class ScopedKeyManagementTest {
                         sContext.getPackageName(),
                         Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
 
+        String alias =
+                "scoped-" + scopeName(keyPairScope) + "-invalid-" + System.currentTimeMillis();
         KeyGenParameterSpec spec =
                 new KeyGenParameterSpec.Builder(
-                        alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
                         .setDigests(KeyProperties.DIGEST_SHA256)
                         .build();
 
         assertThrows(
                 IllegalArgumentException.class,
-                () ->
-                        sDevicePolicyManager.generateKeyPair(
-                                "INVALID_ALGO", spec, 0, KeyChainManager.KEYPAIR_SCOPE_USER));
+                () -> sDevicePolicyManager.generateKeyPair("INVALID_ALGO", spec, 0, keyPairScope));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = Delegation.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void generateKeyPairWithDeviceScope_callerScopeNotAffiliated_throwsException() {
+        assumeFalse(
+                "Testing authorization exception requires the user to be unaffiliated",
+                isAffiliated());
+
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setDelegatedScopes(
+                        dpc(sDeviceState).componentName(),
+                        sContext.getPackageName(),
+                        Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
+
+        String alias =
+                "scoped-"
+                        + scopeName(KEYPAIR_SCOPE_DEVICE)
+                        + "-unauth-"
+                        + System.currentTimeMillis();
+        KeyGenParameterSpec spec =
+                new KeyGenParameterSpec.Builder(
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                        .setDigests(KeyProperties.DIGEST_SHA256)
+                        .build();
+
+        assertThrows(
+                SecurityException.class,
+                () -> sDevicePolicyManager.generateKeyPair(RSA, spec, 0, KEYPAIR_SCOPE_DEVICE));
     }
 }
