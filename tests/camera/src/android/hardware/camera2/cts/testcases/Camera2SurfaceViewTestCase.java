@@ -91,6 +91,7 @@ public class Camera2SurfaceViewTestCase extends Camera2ParameterizedTestCase {
     private static final int WAIT_FOR_SURFACE_CHANGE_TIMEOUT_MS = 2000;
 
     protected static final int WAIT_FOR_RESULT_TIMEOUT_MS = 3000;
+    protected static final int WAIT_FOR_RESULT_TIMEOUT_EXTERNAL_MS = 5000;
     protected static final float FRAME_DURATION_ERROR_MARGIN = 0.01f; // 1 percent error margin.
     protected static final int NUM_RESULTS_WAIT_TIMEOUT = 100;
     protected static final int NUM_FRAMES_WAITED_FOR_UNKNOWN_LATENCY = 8;
@@ -462,8 +463,21 @@ public class Camera2SurfaceViewTestCase extends Camera2ParameterizedTestCase {
      */
     protected static CaptureResult waitForNumResults(SimpleCaptureCallback resultListener,
             int numResultsWait) {
-        return CameraTestUtils.waitForNumResults(resultListener, numResultsWait,
-                WAIT_FOR_RESULT_TIMEOUT_MS);
+        return waitForNumResults(resultListener, numResultsWait, WAIT_FOR_RESULT_TIMEOUT_MS);
+    }
+
+    /**
+     * Wait for numResultWait frames
+     *
+     * @param resultListener The capture listener to get capture result back.
+     * @param numResultsWait Number of frame to wait
+     * @param timeout timeout to wait
+     *
+     * @return the last result, or {@code null} if there was none
+     */
+    protected static CaptureResult waitForNumResults(SimpleCaptureCallback resultListener,
+            int numResultsWait, int timeout) {
+        return CameraTestUtils.waitForNumResults(resultListener, numResultsWait, timeout);
     }
 
     /**
@@ -479,8 +493,10 @@ public class Camera2SurfaceViewTestCase extends Camera2ParameterizedTestCase {
         if (maxLatency == CameraMetadata.SYNC_MAX_LATENCY_UNKNOWN) {
             maxLatency = numResultWaitForUnknownLatency;
         }
+        int timeout = mStaticInfo.isLensFacingExternal()?
+                WAIT_FOR_RESULT_TIMEOUT_EXTERNAL_MS : WAIT_FOR_RESULT_TIMEOUT_MS;
         // Wait for settings to take effect
-        waitForNumResults(resultListener, maxLatency);
+        waitForNumResults(resultListener, maxLatency, timeout);
     }
 
     /**
@@ -499,8 +515,10 @@ public class Camera2SurfaceViewTestCase extends Camera2ParameterizedTestCase {
      */
     protected void waitForAeStable(SimpleCaptureCallback resultListener,
             int numResultWaitForUnknownLatency) {
+        int timeout = mStaticInfo.isLensFacingExternal()?
+                WAIT_FOR_RESULT_TIMEOUT_EXTERNAL_MS : WAIT_FOR_RESULT_TIMEOUT_MS;
         CameraTestUtils.waitForAeStable(resultListener, NUM_FRAMES_WAITED_FOR_UNKNOWN_LATENCY,
-                mStaticInfo, WAIT_FOR_RESULT_TIMEOUT_MS, NUM_RESULTS_WAIT_TIMEOUT);
+                mStaticInfo, timeout, NUM_RESULTS_WAIT_TIMEOUT);
     }
 
     /**
@@ -508,7 +526,7 @@ public class Camera2SurfaceViewTestCase extends Camera2ParameterizedTestCase {
      *
      * <p>Waits for {@code android.sync.maxLatency} number of results first, to make sure
      * that the result is synchronized (or {@code numResultWaitForUnknownLatency} if the latency
-     * is unknown.</p>
+     * is unknown. It will wait for extra time for external camera set up. </p>
      *
      * <p>This is a no-op for {@code LEGACY} devices since they don't report
      * the {@code aeState} result.</p>
