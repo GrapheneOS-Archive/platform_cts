@@ -24,15 +24,17 @@ import static org.junit.Assume.assumeNotNull;
 
 import android.app.Activity;
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
-import android.graphics.ImageFormat;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.params.StreamConfigurationMap;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.ImageReader;
 import android.os.ConditionVariable;
+import android.util.Size;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
 import androidx.annotation.NonNull;
@@ -88,6 +90,23 @@ public abstract class DefaultCameraAccessTestBase {
     private int accessCameraFromActivity(Activity activity, String cameraId) {
         ConditionVariable cond = new ConditionVariable();
         final CameraManager cameraManager = activity.getSystemService(CameraManager.class);
+
+        final int selectedFormat;
+        final Size selectedSize;
+        try {
+            StreamConfigurationMap map =
+                    cameraManager
+                            .getCameraCharacteristics(cameraId)
+                            .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+            if (map == null || map.getOutputFormats().length == 0) {
+                return CameraDevice.StateCallback.ERROR_CAMERA_DEVICE;
+            }
+            selectedFormat = map.getOutputFormats()[0];
+            selectedSize = map.getOutputSizes(selectedFormat)[0];
+        } catch (CameraAccessException e) {
+            return e.getReason();
+        }
+
         final int[] cameraError = {NO_ERROR};
         final List<CameraDevice> cameraDevices = new ArrayList<>();
         final List<ImageReader> imageReaders = new ArrayList<>();
@@ -98,7 +117,11 @@ public abstract class DefaultCameraAccessTestBase {
                     public void onOpened(@NonNull CameraDevice cameraDevice) {
                         cameraDevices.add(cameraDevice);
                         final ImageReader imageReader =
-                                ImageReader.newInstance(640, 480, ImageFormat.JPEG, 1);
+                                ImageReader.newInstance(
+                                        selectedSize.getWidth(),
+                                        selectedSize.getHeight(),
+                                        selectedFormat,
+                                        1);
                         imageReaders.add(imageReader);
                         try {
                             cameraDevice.createCaptureSession(
@@ -113,6 +136,8 @@ public abstract class DefaultCameraAccessTestBase {
                                         @Override
                                         public void onConfigureFailed(
                                                 @NonNull CameraCaptureSession session) {
+                                            cameraError[0] =
+                                                    CameraDevice.StateCallback.ERROR_CAMERA_DEVICE;
                                             cond.open();
                                         }
                                     },
@@ -146,6 +171,9 @@ public abstract class DefaultCameraAccessTestBase {
                                 cameraManager.openCamera(cameraId, cameraCallback, null);
                             } catch (CameraAccessException e) {
                                 cameraError[0] = e.getReason();
+                                cond.open();
+                            } catch (IllegalStateException e) {
+                                cameraError[0] = CameraDevice.StateCallback.ERROR_CAMERA_DEVICE;
                                 cond.open();
                             }
                         });
