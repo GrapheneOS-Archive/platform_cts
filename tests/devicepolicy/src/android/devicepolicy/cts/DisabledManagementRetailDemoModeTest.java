@@ -28,6 +28,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.UserHandle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.util.Log;
 
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner;
@@ -52,6 +53,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * Tests that should be validating the behavior of the retail mode package when the device
  * management feature is disabled.
@@ -60,6 +66,7 @@ import org.junit.runner.RunWith;
 public final class DisabledManagementRetailDemoModeTest {
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
+    private static final String TAG = DisabledManagementRetailDemoModeTest.class.getSimpleName();
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final DevicePolicyManager sDevicePolicyManager =
             sContext.getSystemService(DevicePolicyManager.class);
@@ -96,6 +103,49 @@ public final class DisabledManagementRetailDemoModeTest {
         // For multi-user space enable the retail demo pkg to all the users to set as active admin.
         for (UserReference user : TestApis.users().all()) {
             TestApis.packages().find(mPkg).enable(user);
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @RequiresFlagsEnabled(Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS)
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @Test
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#checkProvisioningPrecondition")
+    public void testCheckProvisioningPreCondition_success() throws Exception {
+        List<UserReference> allUsers = new ArrayList<>(TestApis.users().all());
+        Map<UserReference, Boolean> originalSetupCompleteMap = new HashMap<>();
+
+        // Save original state.
+        for (UserReference user : allUsers) {
+            originalSetupCompleteMap.put(user, user.getSetupComplete());
+        }
+        try {
+            // Mark all users as setup incomplete.
+            for (UserReference user : allUsers) {
+                user.setSetupComplete(false);
+            }
+            // Checks if the RetailDemo package meets the preconditions to initiate provisioning.
+            int provisionStatus =
+                    sDevicePolicyManager.checkProvisioningPrecondition(
+                            DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE, mPkg);
+
+            assertTrue(
+                    String.format(
+                            "Expected provisioning to be allowed (0:STATUS_OK) but found %s",
+                            provisionStatus),
+                    provisionStatus == DevicePolicyManager.STATUS_OK);
+        } finally {
+            for (UserReference user : allUsers) {
+                Boolean originalState = originalSetupCompleteMap.get(user);
+                if (originalState != null) {
+                    try {
+                        user.setSetupComplete(originalState);
+                    } catch (RuntimeException e) {
+                        Log.e(TAG, "Failed to restore setup complete state for user: " + user, e);
+                    }
+                }
+            }
         }
     }
 
