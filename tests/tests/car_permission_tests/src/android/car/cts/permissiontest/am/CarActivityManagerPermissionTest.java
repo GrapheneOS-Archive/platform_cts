@@ -32,6 +32,7 @@ import android.car.test.PermissionsCheckerRule.EnsureHasPermission;
 import android.content.ComponentName;
 import android.os.Binder;
 import android.os.IBinder;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.view.Display;
 import android.window.DisplayAreaOrganizer;
 
@@ -127,8 +128,23 @@ public class CarActivityManagerPermissionTest extends AbstractCarManagerPermissi
     public void testMoveRootTaskToDisplay_requiresPermission() {
         int taskId = 9999;
         int displayId = 999;
-        SecurityException e = assertThrows(SecurityException.class,
-                () -> mCarActivityManager.moveRootTaskToDisplay(taskId, displayId));
+        SecurityException e =
+                assertThrows(
+                        SecurityException.class,
+                        () -> mCarActivityManager.moveRootTaskToDisplay(taskId, displayId));
+
+        assertThat(e).hasMessageThat().contains(Car.PERMISSION_CONTROL_CAR_APP_LAUNCH);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.car.feature.Flags.FLAG_MOVE_TASK_TO_DISPLAY)
+    public void testMoveTaskToDisplay_requiresPermission() {
+        int taskId = 9999;
+        int displayId = 999;
+        SecurityException e =
+                assertThrows(
+                        SecurityException.class,
+                        () -> mCarActivityManager.moveTaskToDisplay(taskId, displayId));
 
         assertThat(e).hasMessageThat().contains(Car.PERMISSION_CONTROL_CAR_APP_LAUNCH);
     }
