@@ -42,6 +42,7 @@ public class ResourceManagerTestActivityBase extends Activity {
 
     private boolean mIsEncoder = false;
     protected boolean mChangingCodecImportance = false;
+    protected boolean mChangingAppStateToFrozen = false;
     private boolean mUseCodecImportanceAtConfig = false;
     private boolean mUseCodecImportanceLater = false;
     private int mWidth = 0;
@@ -69,11 +70,15 @@ public class ResourceManagerTestActivityBase extends Activity {
         public void onError(MediaCodec codec, MediaCodec.CodecException e) {
             int error = e.getErrorCode();
             Log.e(TAG, "onError " + codec.toString() + " errorCode " + error);
-            if (mChangingCodecImportance && error == MediaCodec.CodecException.ERROR_RECLAIMED) {
-                if (mFirstMediaCodec == codec) {
+            if (error == MediaCodec.CodecException.ERROR_RECLAIMED) {
+                if (mChangingCodecImportance && mFirstMediaCodec == codec) {
                     mGotReclaimedException = true;
                     mUseCodecs = false;
                     Log.d(TAG, "Codec " + codec + " Was expected to be Reclaimed");
+                } else if (mChangingAppStateToFrozen) {
+                    mGotReclaimedException = true;
+                    mUseCodecs = false;
+                    Log.d(TAG, "Codec " + codec + " Was Reclaimed since Activity was Frozen");
                 }
             }
         }
@@ -211,6 +216,8 @@ public class ResourceManagerTestActivityBase extends Activity {
             }
             // Setting this flag to track that we get an expected reclaim on expected codec.
             mChangingCodecImportance = mUseCodecImportanceAtConfig || mUseCodecImportanceLater;
+            // Check whether this test is for changing app state to cached.
+            mChangingAppStateToFrozen = extras.getBoolean("changing-app-state-to-frozen", false);
         }
 
         boolean shouldSkip = false;

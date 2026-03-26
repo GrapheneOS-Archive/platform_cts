@@ -70,6 +70,7 @@ java_defaults {
         "androidx.heifwriter_heifwriter",
         "CtsCameraUtils",
         "aconfig_mediacodec_flags_java_lib",
+        "android.media.codec-aconfig-java",
         "android.media.mediarecorder-aconfig-java",
     ],
     jni_libs: [
