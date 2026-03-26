@@ -29,12 +29,14 @@ import android.content.pm.PackageManager;
 import android.os.UserHandle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 
+import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.devicepolicy.DeviceOwner;
 import com.android.bedstead.nene.devicepolicy.ProfileOwner;
 import com.android.bedstead.nene.users.UserReference;
 import com.android.bedstead.permissions.CommonPermissions;
@@ -64,6 +66,8 @@ public final class DisabledManagementRetailDemoModeTest {
     private static final TestAppProvider sTestAppProvider = new TestAppProvider();
 
     private static final String MANAGE_DEVICE_ADMINS = "android.permission.MANAGE_DEVICE_ADMINS";
+    private static final String INTERACT_ACROSS_USERS = "android.permission.INTERACT_ACROSS_USERS";
+    private static final String QUERY_USERS = "android.permission.QUERY_USERS";
 
     private ComponentName mAdminComponent;
     private String mPkg;
@@ -142,6 +146,41 @@ public final class DisabledManagementRetailDemoModeTest {
             ProfileOwner profileOwner = TestApis.devicePolicy().getProfileOwner();
             if (profileOwner != null) {
                 profileOwner.remove();
+            }
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasPermission({
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_DEVICE_ADMINS,
+        INTERACT_ACROSS_USERS,
+        QUERY_USERS
+    })
+    @RequiresFlagsEnabled({
+        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
+    })
+    @Test
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setDeviceOwner")
+    public void testSetDeviceOwner_success() throws Exception {
+        try {
+            // Set the Retail demo app component as the device owner.
+            setOwner(OwnerType.DEVICE);
+
+            assertTrue(
+                    "Device owner should not be null",
+                    TestApis.devicePolicy().getDeviceOwner() != null);
+            assertTrue(
+                    "Retail demo package failed to be set as device owner",
+                    TestApis.devicePolicy().getDeviceOwner().toString().contains(mPkg));
+        } finally {
+            // Remove the DeviceOwner set on the RetailDemo component.
+            DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
+            if (deviceOwner != null) {
+                deviceOwner.remove();
             }
         }
     }
