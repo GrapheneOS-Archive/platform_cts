@@ -15,7 +15,6 @@
  */
 package com.android.bedstead.settings.appfunctions
 
-import android.service.settings.preferences.SettingsPreferenceMetadata
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.annotations.UsesParameterizedTestWithArgumentGenerator
 import com.android.bedstead.nene.types.OptionalBoolean
@@ -40,7 +39,7 @@ annotation class DeviceStateItemMetadataParameter(
 
     /**
      * If the value is different from ANY, preferences will be filtered using
-     * [SettingsPreferenceMetadata.isWritable] value.
+     * [DeviceStateItemMetadata.writable] value.
      */
     val isWritable: OptionalBoolean = OptionalBoolean.ANY,
 )

@@ -48,7 +48,8 @@ data class DeviceStateItem(
     val key: String,
     val jsonValue: String?,
     val name: LocalizedString?,
-    val purpose: String?
+    val purpose: String?,
+    val metadata: DeviceStateItemMetadata? = null
 ) {
     override fun toString() = key
 }
@@ -82,17 +83,40 @@ data class DeviceStateItemMetadata(
     val writable: Boolean
 ) {
 
-    /**
-     * A list of all possible values for the item.
-     */
-    val possibleValuesList: List<String>? by lazy {
-        possibleValues?.split(',')?.map {
-            val index = it.indexOf(" (")
-            if (index != -1) {
-                it.substring(0, index).trim()
-            } else {
-                it
+    fun arbitraryValue(currentValue: String): String {
+        if (possibleValues!! == "BOOL" || possibleValues == "itemization:AnyBoolean") {
+            return when (currentValue) {
+                "true" -> "false"
+                "false" -> "true"
+                else -> throw IllegalArgumentException(
+                    "currentValue=$currentValue, but true or false expected"
+                )
             }
+        } else if (possibleValues.startsWith("INTEGER")) {
+            val constraint = IntegerConstraint.fromString(possibleValues)
+            return constraint.arbitraryValue(currentValue.toInt()).toString()
+        } else if (possibleValues == "itemization:AnyString") {
+            return "$currentValue randomString"
+        } else if (possibleValues.startsWith("itemization:")) {
+            throw IllegalStateException(
+                "possibleValues=$possibleValues, it's not supported by arbitraryValue()"
+            )
+        } else {
+            // CSV
+            val possibleValuesList = possibleValues.split(',').map {
+                val index = it.indexOf(" (")
+                if (index != -1) {
+                    it.substring(0, index).trim()
+                } else {
+                    it
+                }
+            }
+            if (possibleValuesList.contains(currentValue) && possibleValuesList.size > 1) {
+                return possibleValuesList.find { it != currentValue }!!
+            }
+            throw IllegalStateException(
+                "possibleValues=$possibleValues, it's not supported by arbitraryValue()"
+            )
         }
     }
 }
@@ -105,3 +129,38 @@ data class SetDeviceStateItemResponse(
     val failureReason: String?,
     val isSuccessful: Boolean
 )
+
+private data class IntegerConstraint(
+    val min: Int,
+    val max: Int,
+    val step: Int = 1
+) {
+    fun arbitraryValue(currentValue: Int): Int {
+        return if (min == currentValue) {
+            max
+        } else {
+            min
+        }
+    }
+
+    companion object {
+        fun fromString(input: String): IntegerConstraint {
+            // Extract content: "INTEGER(min=0)" -> "min=0" | "INTEGER" -> ""
+            val content = input
+                .substringAfter(delimiter = "(", missingDelimiterValue = "")
+                .substringBefore(delimiter = ")", missingDelimiterValue = "")
+
+            // Regex handles optional whitespace and negative numbers
+            val pattern = """(\w+)\s*=\s*(-?\d+)""".toRegex()
+            val params = pattern.findAll(content).associate {
+                it.groupValues[1] to it.groupValues[2].toInt()
+            }
+
+            return IntegerConstraint(
+                min = params["min"] ?: Int.MIN_VALUE,
+                max = params["max"] ?: Int.MAX_VALUE,
+                step = params["step"] ?: 1
+            )
+        }
+    }
+}
