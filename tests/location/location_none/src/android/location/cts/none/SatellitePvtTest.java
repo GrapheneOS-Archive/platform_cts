@@ -16,6 +16,8 @@
 
 package android.location.cts.privileged;
 
+import static android.location.flags.Flags.FLAG_ENABLE_PUBLIC_SATELLITE_PVT_API;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -24,14 +26,21 @@ import android.location.SatellitePvt.ClockInfo;
 import android.location.SatellitePvt.PositionEcef;
 import android.location.SatellitePvt.VelocityEcef;
 import android.os.Parcel;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
+@RequiresFlagsEnabled(FLAG_ENABLE_PUBLIC_SATELLITE_PVT_API)
 public class SatellitePvtTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final double DELTA = 0.000001;
     private static final PositionEcef POSITION_ECEF_M = new PositionEcef(1.0, 2.0, 3.0, 4.0);
@@ -41,19 +50,23 @@ public class SatellitePvtTest {
     /**
      * Test for {@link SatellitePvt#writeToParcel}.
      *
-     * <p> The test creates a {@link SatellitePvt} object, writes it to parcel then creates it
-     * back from the parcel and checks if the same object is created.
+     * <p>The test creates a {@link SatellitePvt} object, writes it to parcel then creates it back
+     * from the parcel and checks if the same object is created.
      */
     @Test
     public void testWriteToParcel() {
-        SatellitePvt satellitePvt1 = createTestSatellitePvt(POSITION_ECEF_M, VELOCITY_ECEF_MPS,
-                CLOCK_INFO, /*ionoDelayMeters=*/ 12.0,
-                /*tropoDelayMeters=*/ 13.0,
-                /* timeOfClock= */ 1234,
-                /* timeOfEphemeris= */ 2345,
-                /* issueOfDataClock= */ 45,
-                /* issueOfDataEphemeris= */ 234,
-                /* ephemerisSource= */ 2);
+        SatellitePvt satellitePvt1 =
+                createTestSatellitePvt(
+                        POSITION_ECEF_M,
+                        VELOCITY_ECEF_MPS,
+                        CLOCK_INFO,
+                        /* ionoDelayMeters= */ 12.0,
+                        /* tropoDelayMeters= */ 13.0,
+                        /* timeOfClock= */ 1234,
+                        /* timeOfEphemeris= */ 2345,
+                        /* issueOfDataClock= */ 45,
+                        /* issueOfDataEphemeris= */ 234,
+                        /* ephemerisSource= */ 2);
         Parcel parcel = Parcel.obtain();
         satellitePvt1.writeToParcel(parcel, 0);
         parcel.setDataPosition(0);
@@ -63,28 +76,50 @@ public class SatellitePvtTest {
     }
 
     private static void verifyTestValues(SatellitePvt satPvt1, SatellitePvt satPvt2) {
-        assertEquals(satPvt1.getPositionEcef().getXMeters(),
-                     satPvt2.getPositionEcef().getXMeters(), DELTA);
-        assertEquals(satPvt1.getPositionEcef().getYMeters(),
-                     satPvt2.getPositionEcef().getYMeters(), DELTA);
-        assertEquals(satPvt1.getPositionEcef().getZMeters(),
-                     satPvt2.getPositionEcef().getZMeters(), DELTA);
-        assertEquals(satPvt1.getPositionEcef().getUreMeters(),
-                     satPvt2.getPositionEcef().getUreMeters(), DELTA);
-        assertEquals(satPvt1.getVelocityEcef().getXMetersPerSecond(),
-                     satPvt2.getVelocityEcef().getXMetersPerSecond(), DELTA);
-        assertEquals(satPvt1.getVelocityEcef().getYMetersPerSecond(),
-                     satPvt2.getVelocityEcef().getYMetersPerSecond(), DELTA);
-        assertEquals(satPvt1.getVelocityEcef().getZMetersPerSecond(),
-                     satPvt2.getVelocityEcef().getZMetersPerSecond(), DELTA);
-        assertEquals(satPvt1.getVelocityEcef().getUreRateMetersPerSecond(),
-                     satPvt2.getVelocityEcef().getUreRateMetersPerSecond(), DELTA);
-        assertEquals(satPvt1.getClockInfo().getHardwareCodeBiasMeters(),
-                     satPvt2.getClockInfo().getHardwareCodeBiasMeters(), DELTA);
-        assertEquals(satPvt1.getClockInfo().getTimeCorrectionMeters(),
-                     satPvt2.getClockInfo().getTimeCorrectionMeters(), DELTA);
-        assertEquals(satPvt1.getClockInfo().getClockDriftMetersPerSecond(),
-                     satPvt2.getClockInfo().getClockDriftMetersPerSecond(), DELTA);
+        assertEquals(
+                satPvt1.getPositionEcef().getXMeters(),
+                satPvt2.getPositionEcef().getXMeters(),
+                DELTA);
+        assertEquals(
+                satPvt1.getPositionEcef().getYMeters(),
+                satPvt2.getPositionEcef().getYMeters(),
+                DELTA);
+        assertEquals(
+                satPvt1.getPositionEcef().getZMeters(),
+                satPvt2.getPositionEcef().getZMeters(),
+                DELTA);
+        assertEquals(
+                satPvt1.getPositionEcef().getUreMeters(),
+                satPvt2.getPositionEcef().getUreMeters(),
+                DELTA);
+        assertEquals(
+                satPvt1.getVelocityEcef().getXMetersPerSecond(),
+                satPvt2.getVelocityEcef().getXMetersPerSecond(),
+                DELTA);
+        assertEquals(
+                satPvt1.getVelocityEcef().getYMetersPerSecond(),
+                satPvt2.getVelocityEcef().getYMetersPerSecond(),
+                DELTA);
+        assertEquals(
+                satPvt1.getVelocityEcef().getZMetersPerSecond(),
+                satPvt2.getVelocityEcef().getZMetersPerSecond(),
+                DELTA);
+        assertEquals(
+                satPvt1.getVelocityEcef().getUreRateMetersPerSecond(),
+                satPvt2.getVelocityEcef().getUreRateMetersPerSecond(),
+                DELTA);
+        assertEquals(
+                satPvt1.getClockInfo().getHardwareCodeBiasMeters(),
+                satPvt2.getClockInfo().getHardwareCodeBiasMeters(),
+                DELTA);
+        assertEquals(
+                satPvt1.getClockInfo().getTimeCorrectionMeters(),
+                satPvt2.getClockInfo().getTimeCorrectionMeters(),
+                DELTA);
+        assertEquals(
+                satPvt1.getClockInfo().getClockDriftMetersPerSecond(),
+                satPvt2.getClockInfo().getClockDriftMetersPerSecond(),
+                DELTA);
         assertEquals(satPvt1.getIonoDelayMeters(), satPvt2.getIonoDelayMeters(), DELTA);
         assertEquals(satPvt1.getTropoDelayMeters(), satPvt2.getTropoDelayMeters(), DELTA);
 
@@ -104,9 +139,16 @@ public class SatellitePvtTest {
     }
 
     private static SatellitePvt createTestSatellitePvt(
-            PositionEcef positionEcef, VelocityEcef velocityEcef, ClockInfo clockInfo,
-            double ionoDelayMeters, double tropoDelayMeters, int timeOfClock, int timeOfEphemeris,
-            int issueOfDataClock, int issueOfDataEphemeris, int ephemerisSource) {
+            PositionEcef positionEcef,
+            VelocityEcef velocityEcef,
+            ClockInfo clockInfo,
+            double ionoDelayMeters,
+            double tropoDelayMeters,
+            int timeOfClock,
+            int timeOfEphemeris,
+            int issueOfDataClock,
+            int issueOfDataEphemeris,
+            int ephemerisSource) {
         return new SatellitePvt.Builder()
                 .setPositionEcef(positionEcef)
                 .setVelocityEcef(velocityEcef)
