@@ -68,7 +68,6 @@ android.os.CancellationSignal
 android.os.IBinder
 android.os.Looper
 android.os.OutcomeReceiver
-android.security.AttestedKeyPair
 android.transition.Scene
 android.transition.TransitionManager
 android.util.Dumpable

@@ -1,0 +1,122 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bedstead.remoteframeworkclasses;
+
+import android.os.Parcel;
+import android.os.Parcelable;
+import android.security.AttestedKeyPair;
+
+import com.google.android.enterprise.connectedapps.annotations.CustomParcelableWrapper;
+import com.google.android.enterprise.connectedapps.internal.Bundler;
+import com.google.android.enterprise.connectedapps.internal.BundlerType;
+
+import java.security.KeyFactory;
+import java.security.KeyPair;
+import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
+import java.security.cert.Certificate;
+import java.security.spec.InvalidKeySpecException;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Custom Parcelable to transport an {@link AttestedKeyPair}.
+ * NOTE: its impossible to transfer the PrivateKey part of the AttestedKeyPair
+ * over binder since its merely a handle to a keychain key. To operate on it,
+ * dedicated methods on TestAppInstance should be created.
+ */
+@CustomParcelableWrapper(originalType = AttestedKeyPair.class)
+public final class ParcelableAttestedKeyPair implements Parcelable {
+
+    private final AttestedKeyPair mAttestedKeyPair;
+
+    /**
+     * Create a wrapper for a given {@link AttestedKeyPair}.
+     */
+    public static ParcelableAttestedKeyPair of(
+            Bundler bundler, BundlerType type,
+            AttestedKeyPair attestedKeyPair) {
+        return new ParcelableAttestedKeyPair(attestedKeyPair);
+    }
+
+    public ParcelableAttestedKeyPair(AttestedKeyPair attestedKeyPair) {
+        mAttestedKeyPair = attestedKeyPair;
+    }
+
+    public AttestedKeyPair get() {
+        return mAttestedKeyPair;
+    }
+
+    @Override
+    public int describeContents() {
+        return 0;
+    }
+
+    @Override
+    public void writeToParcel(Parcel dest, int flags) {
+        if (mAttestedKeyPair == null) {
+            dest.writeInt(0);
+            return;
+        }
+        dest.writeInt(1);
+
+        KeyPair kp = mAttestedKeyPair.getKeyPair();
+        if (kp != null && kp.getPublic() != null) {
+            dest.writeInt(1);
+            dest.writeString(kp.getPublic().getAlgorithm());
+            dest.writeByteArray(kp.getPublic().getEncoded());
+        } else {
+            dest.writeInt(0);
+        }
+        // Not serialising kp.getPrivateKey() since it cannot be sent over binder.
+
+        dest.writeSerializable(new ArrayList<>(mAttestedKeyPair.getAttestationRecord()));
+    }
+
+    public static final Creator<ParcelableAttestedKeyPair> CREATOR =
+            new Creator<ParcelableAttestedKeyPair>() {
+                @Override
+                public ParcelableAttestedKeyPair createFromParcel(Parcel in) {
+                    if (in.readInt() == 0) {
+                        return new ParcelableAttestedKeyPair(null);
+                    }
+
+                    KeyPair keyPair = null;
+                    if (in.readInt() == 1) {
+                        String algorithm = in.readString();
+                        byte[] encodedPublic = in.createByteArray();
+                        try {
+                            KeyFactory keyFactory = KeyFactory.getInstance(algorithm);
+                            PublicKey publicKey = keyFactory.generatePublic(new X509EncodedKeySpec(encodedPublic));
+                            // We set PrivateKey to null as its not possible to send it over binder
+                            keyPair = new KeyPair(publicKey, null);
+                        } catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
+                            // Fallback to null keyPair
+                        }
+                    }
+
+                    ArrayList<Certificate> attestationRecord = (ArrayList<Certificate>) in.readSerializable();
+                    return new ParcelableAttestedKeyPair(new AttestedKeyPair(keyPair, attestationRecord));
+                }
+
+                @Override
+                public ParcelableAttestedKeyPair[] newArray(int size) {
+                    return new ParcelableAttestedKeyPair[size];
+                }
+            };
+}
