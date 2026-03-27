@@ -44,6 +44,9 @@ import android.os.Environment;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
 import android.os.storage.StorageManager;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.BaseColumns;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Images.ImageColumns;
@@ -57,10 +60,13 @@ import android.util.Size;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.providers.media.flags.Flags;
+
 import com.google.common.collect.Range;
 
 import org.junit.Before;
 import org.junit.Ignore;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -80,6 +86,9 @@ import java.util.HashSet;
 @RunWith(Parameterized.class)
 public class MediaStore_Images_MediaTest {
     private static final String MIME_TYPE_JPEG = "image/jpeg";
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
     private ContentResolver mContentResolver;
@@ -675,6 +684,67 @@ public class MediaStore_Images_MediaTest {
             assertEquals(1, c.getCount());
             assertTrue(c.moveToFirst());
             assertEquals(Math.max(redId, blueId), c.getLong(0));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_GAINMAP_DETECTION)
+    public void testHasGainMapColumn_flagEnabled() throws Exception {
+        // JPEG Tests
+        assertGainmapStatus(
+                /* resId= */ R.raw.jpg_gainmap,
+                /* fileName= */ "gainmap_test.jpg",
+                /* expectedValue= */ 1);
+        assertGainmapStatus(
+                /* resId= */ R.raw.lg_g4_iso_800_jpg,
+                /* fileName= */ "sdr_test.jpg",
+                /* expectedValue= */ 0);
+
+        // PNG Tests
+        assertGainmapStatus(
+                /* resId= */ R.raw.png_hdr,
+                /* fileName= */ "gainmap_test.png",
+                /* expectedValue= */ 1);
+        assertGainmapStatus(
+                /* resId= */ R.raw.png_sdr, /* fileName= */ "sdr_test.png", /* expectedValue= */ 0);
+
+        // HEIC Tests
+        assertGainmapStatus(
+                /* resId= */ R.raw.heic_hdr,
+                /* fileName= */ "gainmap_test.heic",
+                /* expectedValue= */ 1);
+        assertGainmapStatus(
+                /* resId= */ R.raw.heic_sdr,
+                /* fileName= */ "sdr_test.heic",
+                /* expectedValue= */ 0);
+    }
+
+    private void assertGainmapStatus(int resId, String fileName, int expectedValue)
+            throws Exception {
+        final File dir = MediaProviderTestUtils.stageDir(mVolumeName);
+        final File file = new File(dir, System.nanoTime() + "_" + fileName);
+
+        try {
+            MediaProviderTestUtils.stageFile(resId, file);
+            final Uri uri = MediaProviderTestUtils.scanFile(file);
+
+            try (Cursor c =
+                    mContentResolver.query(
+                            uri,
+                            new String[] {MediaStore.Images.Media.HAS_GAIN_MAP},
+                            null,
+                            null,
+                            null)) {
+                assertNotNull("Cursor should not be null for " + fileName, c);
+                assertEquals("Cursor should have exactly 1 row for " + fileName, 1, c.getCount());
+                assertTrue("Cursor should move to first for " + fileName, c.moveToFirst());
+
+                // Verify the column matches the expected value (1 for HDR, 0 for SDR)
+                assertEquals("Gainmap status mismatch for " + fileName, expectedValue, c.getInt(0));
+            }
+        } finally {
+            file.delete();
+            MediaStore.scanFile(mContentResolver, file);
         }
     }
 }
