@@ -59,7 +59,6 @@ public class RecordingResult {
     }
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     public void addVKeys(TotalCaptureResult result) {
-        // TODO: b/332581106 - Evaluate if data added by samples surpasses socket limit
         this.addKey(result, CaptureResult.STATISTICS_LENS_INTRINSICS_SAMPLES);
     }
     public Set<CaptureResult.Key<?>> getKeys() {
