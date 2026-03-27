@@ -15,6 +15,7 @@
 package requirementsdata_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -226,6 +227,40 @@ func TestProtoFieldNumbersAreUniqueAndValid(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSpecValues(t *testing.T) {
+	reqList := mustUnmarshalRequirementList(t)
+
+	for _, req := range reqList.GetRequirements() {
+		t.Run(req.GetId(), func(t *testing.T) {
+			for mpc, spec := range req.GetSpecs() {
+				t.Run(fmt.Sprintf("MPC %v", mpc), func(t *testing.T) {
+					checkSpecValues(t, spec.GetRequiredValues(), spec.GetSpecValues(), spec.GetValueDiffExplanation())
+				})
+				for variantID, vSpec := range spec.GetVariantSpecs() {
+					t.Run(fmt.Sprintf("MPC %v Variant %s", mpc, variantID), func(t *testing.T) {
+						checkSpecValues(t, vSpec.GetRequiredValues(), vSpec.GetSpecValues(), vSpec.GetValueDiffExplanation())
+					})
+				}
+			}
+		})
+	}
+}
+
+func checkSpecValues(t *testing.T, requiredValues, specValues map[string]*pb.RequiredValue, explanation string) {
+	t.Helper()
+	hasValueDiff := false
+	for k, vSpec := range specValues {
+		if vReq, ok := requiredValues[k]; ok && !proto.Equal(vSpec, vReq) {
+			hasValueDiff = true
+			break
+		}
+	}
+
+	if hasValueDiff && explanation == "" {
+		t.Errorf("spec_values contains an override of a required_value but value_diff_explanation is empty")
 	}
 }
 
