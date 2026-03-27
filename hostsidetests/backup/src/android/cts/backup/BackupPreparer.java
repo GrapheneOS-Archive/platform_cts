@@ -79,12 +79,6 @@ public final class BackupPreparer extends BaseSwitchFullUserTargetPreparer {
     private BackupUtils mBackupUtils;
     private int mFullUserId;
 
-    /**
-     * Singleton instance used to provide static methods (like {@link #getFullUserId()}) to the
-     * tests.
-     */
-    private static @Nullable BackupPreparer sInstance;
-
     @Override
     public void setUp(TestInformation testInformation)
             throws TargetSetupError, BuildError, DeviceNotAvailableException {
@@ -98,7 +92,9 @@ public final class BackupPreparer extends BaseSwitchFullUserTargetPreparer {
         // any interference from services doing backup clean up on reboot.
         waitForBroadcastIdle();
 
-        if (mIsBackupSupported) {
+        if (!mIsBackupSupported) {
+            CLog.i("Backup not supported on %s", mDevice.getSerialNumber());
+        } else {
             BackupHostSideUtils.checkSetupComplete(mDevice);
 
             setFullUserId(testInformation);
@@ -131,25 +127,17 @@ public final class BackupPreparer extends BaseSwitchFullUserTargetPreparer {
                 }
             }
         }
-
-        // Sets the singleton used by getFullUserId()
-        if (sInstance == null) {
-            sInstance = this;
-        } else {
-            CLog.e("sInstance (%s) already set (this=%s)", sInstance, this);
-        }
     }
 
     @Override
     public void tearDown(TestInformation testInformation, Throwable e)
             throws DeviceNotAvailableException {
-        sInstance = null;
         try {
             if (mIsBackupSupported && mEnableBackup) {
                 CLog.i("Returning backup to its previous state on %s", mDevice.getSerialNumber());
                 enableBackup(mWasBackupEnabled);
-                if (mSelectLocalTransport) {
-                    CLog.i("Returning selected transport to it's previous value on %s",
+                if (mSelectLocalTransport && mOldTransport != null) {
+                    CLog.i("Returning selected transport to its previous value on %s",
                             mDevice.getSerialNumber());
                     setBackupTransport(mOldTransport);
                 }
@@ -157,20 +145,6 @@ public final class BackupPreparer extends BaseSwitchFullUserTargetPreparer {
         } finally {
             super.tearDown(testInformation, e);
         }
-    }
-
-    /**
-     * Gets the id of a (non-profile) user that could be used to run backup tests on.
-     *
-     * <p>Backup & Restore used to be available only for the primary / system user, then main user,
-     * and now any user. Hence, methods tests should call this method instead of directly calling
-     * methods (like {@link ITestDevice#getMainUserId()}) that return these ids.
-     */
-    public static int getFullUserId() {
-        Preconditions.checkState(
-                sInstance != null,
-                "BackupPreparer instance not set - did you include it in your AndroidTest.xml?");
-        return sInstance.mFullUserId;
     }
 
     private void setFullUserId(TestInformation testInformation)
