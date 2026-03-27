@@ -275,6 +275,7 @@ public class DisplayTest extends TestBase {
                 || MediaUtils.onCuttlefish());
 
         mDisplayManager = mContext.getSystemService(DisplayManager.class);
+        if (mDisplayManager != null) mDisplayManager.setAppRequestEnabledForTesting(true);
         mUiModeManager = mContext.getSystemService(UiModeManager.class);
         mDefaultDisplay = mDisplayManager.getDisplay(DEFAULT_DISPLAY);
         mSupportedWideGamuts = mDefaultDisplay.getSupportedWideColorGamut();
@@ -291,6 +292,7 @@ public class DisplayTest extends TestBase {
         if (mDisplayManager != null) {
             mDisplayManager.overrideHdrTypes(DEFAULT_DISPLAY, new int[]{});
             removeSecondaryDisplays();
+            mDisplayManager.setAppRequestEnabledForTesting(false);
         }
     }
 
