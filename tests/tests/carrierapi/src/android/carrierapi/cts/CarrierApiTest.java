@@ -55,6 +55,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.ParcelUuid;
 import android.os.PersistableBundle;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.annotations.SystemUserOnly;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -86,6 +87,7 @@ import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.UiccUtil;
+import com.android.internal.telephony.flags.Flags;
 
 import com.google.common.collect.Range;
 
@@ -278,6 +280,17 @@ public class CarrierApiTest extends BaseCarrierApiTest {
     public void testHasCarrierPrivileges() {
         assertWithMessage(NO_CARRIER_PRIVILEGES_FAILURE_MESSAGE)
                 .that(mTelephonyManager.hasCarrierPrivileges())
+                .isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_DOWNLOADABLE_SUBSCRIPTION_INCLUDE_CARRIER_IDENTIFIER_INTERNAL)
+    public void testCanManageSubscription() {
+        assertWithMessage("Failed to gain management privileges on the carrier subscription")
+                .that(
+                        mSubscriptionManager.canManageSubscription(
+                                mSubscriptionManager.getActiveSubscriptionInfo(
+                                        getActiveCarrierPrivSubId())))
                 .isTrue();
     }
 
