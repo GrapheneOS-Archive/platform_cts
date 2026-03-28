@@ -17,12 +17,13 @@
 id: "7.5/H-1-11"
 group: GROUP_CAMERA
 name: "Camera Concurrent Rear Front Streaming"
+abbreviated_spec: "Concurrent front-back streaming on primary cameras"
 description: "Concurrent camera front-back streaming"
+specification: "MUST implement concurrent front-back streaming on primary cameras."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification: "MUST implement concurrent front-back streaming on primary cameras."
     required_values {
       key: "rear_front_concurrent_camera"
       value {
@@ -35,7 +36,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification: "MUST implement concurrent front-back streaming on primary cameras."
     required_values {
       key: "rear_front_concurrent_camera"
       value {
@@ -48,7 +48,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification: "MUST implement concurrent front-back streaming on primary cameras."
     required_values {
       key: "rear_front_concurrent_camera"
       value {
@@ -61,7 +60,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification: "MUST implement concurrent front-back streaming on primary cameras."
     required_values {
       key: "rear_front_concurrent_camera"
       value {
