@@ -18,11 +18,12 @@ id: "7.1.1.1/H-1-1"
 group: GROUP_HARDWARE
 name: "Screen Resolution R"
 description: "- Screen resolution"
+abbreviated_spec: "≥{{.short_resolution_pixels}}p"
+specification: "MUST have screen resolution of at least {{.short_resolution_pixels}}p."
 specs {
   key: 30
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_30
-    specification: "MUST have screen resolution of at least 1080p."
     required_values {
       key: "long_resolution_pixels"
       value {
