@@ -17,19 +17,20 @@
 id: "5.1/H-1-21"
 group: GROUP_MEDIA
 name: "Video Codec Dynamic Color Aspect"
+abbreviated_spec: "FEATURE_DynamicColorAspect for all decoders"
 description: "Video codec dynamic color aspect"
+specification:
+  "MUST support `FEATURE_DynamicColorAspect` for all hardware video "
+  "decoders (AVC, HEVC, VP9, AV1, or later). Note: This means applications "
+  "can update the color aspects of the video content during the decoding "
+  "session. Decoders that support 10-bit and 8-bit content MUST support "
+  "dynamically switching between 8- and 10-bit content in Surface mode. "
+  "Decoders that support HDR transfer function MUST support dynamically "
+  "switching between SDR and HDR content."
 specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support `FEATURE_DynamicColorAspect` for all hardware video "
-      "decoders (AVC, HEVC, VP9, AV1, or later). Note: This means applications "
-      "can update the color aspects of the video content during the decoding "
-      "session. Decoders that support 10-bit and 8-bit content MUST support "
-      "dynamically switching between 8- and 10-bit content in Surface mode. "
-      "Decoders that support HDR transfer function MUST support dynamically "
-      "switching between SDR and HDR content."
     required_values {
       key: "dynamic_color_aspects"
       value {
@@ -42,14 +43,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support FEATURE_DynamicColorAspect for all hardware video decoders "
-      "(AVC, HEVC, VP9, AV1, or later). Note: This means applications can "
-      "update the color aspects of the video content during the decoding "
-      "session. Decoders that support 10-bit and 8-bit content MUST support "
-      "dynamically switching between 8- and 10-bit content in Surface mode. "
-      "Decoders that support HDR transfer function MUST support dynamically "
-      "switching between SDR and HDR content."
     required_values {
       key: "dynamic_color_aspects"
       value {
