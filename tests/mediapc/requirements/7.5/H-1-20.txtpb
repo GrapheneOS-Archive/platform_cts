@@ -18,14 +18,14 @@
 id: "7.5/H-1-20"
 group: GROUP_CAMERA
 name: "Camera Ultra HDR"
+abbreviated_spec: "JPEG_R output by default on primary cameras"
 description: "Ultra HDR support for primary camera"
+specification: "MUST by default output JPEG_R for the primary rear and primary front "
+      "cameras in the native camera app."
 specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST by default output JPEG_R for the primary rear and primary front "
-      "cameras in the native camera app."
     required_values {
       key: "front_camera_ultra_hdr_supported"
       value {
@@ -44,9 +44,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST by default output JPEG_R for the primary rear and primary front "
-      "cameras in the native camera app."
     required_values {
       key: "front_camera_ultra_hdr_supported"
       value {
