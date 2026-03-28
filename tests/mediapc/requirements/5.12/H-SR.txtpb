@@ -16,30 +16,25 @@
 # proto-message: Requirement
 id: "5.12/H-SR"
 group: GROUP_MEDIA
+abbreviated_spec: "SR: Feature_HdrEditing support for all HW AV1/HEVC encoders"
+specification:
+  "Are Strongly Recommended to support the `Feature_HdrEditing` "
+  "feature for all hardware AV1 and HEVC encoders present on the device."
 specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "Are Strongly Recommended to support the Feature_HdrEditing "
-      "feature for all hardware AV1 and HEVC encoders present on the device."
   }
 }
 specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "Are Strongly Recommended to support the `Feature_HdrEditing` "
-      "feature for all hardware AV1 and HEVC encoders present on the device."
   }
 }
 specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "Are Strongly Recommended to support the `Feature_HdrEditing` "
-      "feature for all hardware AV1 and HEVC encoders present on the device."
   }
 }
