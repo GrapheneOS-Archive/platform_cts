@@ -26,8 +26,8 @@ import android.companion.DevicePresenceEvent.EVENT_SELF_MANAGED_NOT_NEARBY
 import android.companion.cts.common.MAC_ADDRESS_A
 import android.companion.cts.common.PrimaryCompanionService
 import android.companion.cts.core.CoreTestBase
+import android.companion.cts.crossdevicesync.api.CrossDeviceSyncTestLib
 import android.util.Log
-import com.android.crossdevicesync.lib.api.CrossDeviceSyncTestLib
 import kotlin.time.Duration.Companion.seconds
 
 open class CrossDeviceSyncTestBase : CoreTestBase() {

@@ -28,11 +28,11 @@ import android.app.modes.ContextualModeManager.ContextualModeListener
 import android.app.modes.ContextualModesMutation
 import android.companion.CompanionDeviceManager.FLAG_UNIVERSAL_MODES
 import android.companion.cts.common.SIMPLE_EXECUTOR
+import android.companion.cts.crossdevicesync.api.CallbackWaiter
+import android.companion.cts.crossdevicesync.api.ContextualModeSyncDocument
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.compatibility.common.util.CddTest
-import com.android.crossdevicesync.lib.api.CallbackWaiter
-import com.android.crossdevicesync.lib.api.ContextualModeSyncDocument
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import org.junit.Assert.assertFalse
