@@ -17,14 +17,15 @@
 id: "5.1/H-1-11"
 group: GROUP_MEDIA
 name: "Secure Hardware Decoders"
+abbreviated_spec: "Secure support for every HW decoder AVC/HEVC/VP9/AV1"
 description: "Supports various secure hardware decoders"
+specification:
+  "MUST support a secure decoder for every hardware AVC, HEVC, VP9 or AV1 "
+  "decoder on the device."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST support a secure decoder for every hardware AVC, HEVC, VP9 or AV1 "
-      "decoder on the device."
     required_values {
       key: "secure_requirement_satisfied_boolean"
       value {
@@ -37,9 +38,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST support a secure decoder for every hardware AVC, HEVC, VP9 or AV1 "
-      "decoder on the device."
     required_values {
       key: "secure_requirement_satisfied_boolean"
       value {
@@ -52,9 +50,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support a secure decoder for every hardware AVC, HEVC, VP9, or AV1 "
-      "decoder on the device."
     required_values {
       key: "secure_requirement_satisfied_boolean"
       value {
@@ -67,9 +62,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support a secure decoder for every hardware AVC, HEVC, VP9, or AV1 "
-      "decoder on the device."
     required_values {
       key: "secure_requirement_satisfied_boolean"
       value {
