@@ -17,21 +17,22 @@
 id: "5.6/H-1-3"
 group: GROUP_MEDIA
 name: "Twenty Four Bit Audio"
+abbreviated_spec: "≥24-bit audio for stereo output"
 description: "Wired headsets and USB audio devices support 24-bit audio"
+specification:
+  "MUST support >=24-bit audio for stereo output over 3.5 mm audio jacks "
+  "if present and over USB audio if supported through the entire data path "
+  "for low latency and streaming configurations. For the low latency "
+  "configuration, AAudio should be used by the app in low-latency callback "
+  "mode. For the streaming configuration, a Java AudioTrack should be used "
+  "by the app.  In both the low latency and streaming configurations, the "
+  "HAL output sink should accept either `AUDIO_FORMAT_PCM_24_BIT`, "
+  "`AUDIO_FORMAT_PCM_24_BIT_PACKED`, `AUDIO_FORMAT_PCM_32_BIT` or "
+  "`AUDIO_FORMAT_PCM_FLOAT` for its target output format."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST support >=24-bit audio for stereo output over 3.5 mm audio jacks "
-      "if present and over USB audio if supported through the entire data path "
-      "for low latency and streaming configurations. For the low latency "
-      "configuration, AAudio should be used by the app in low-latency callback "
-      "mode. For the streaming configuration, a Java AudioTrack should be used "
-      "by the app.  In both the low latency and streaming configurations, the "
-      "HAL output sink should accept either `AUDIO_FORMAT_PCM_24_BIT`, "
-      "`AUDIO_FORMAT_PCM_24_BIT_PACKED`, `AUDIO_FORMAT_PCM_32_BIT` or "
-      "`AUDIO_FORMAT_PCM_FLOAT` for its target output format."
     required_values {
       key: "twenty_four_bit_audio_supported"
       value {
@@ -44,16 +45,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST support >=24-bit audio for stereo output over 3.5 mm audio jacks "
-      "if present and over USB audio if supported through the entire data path "
-      "for low latency and streaming configurations. For the low latency "
-      "configuration, AAudio should be used by the app in low-latency callback "
-      "mode. For the streaming configuration, a Java AudioTrack should be used "
-      "by the app. In both the low latency and streaming configurations, the "
-      "HAL output sink should accept either `AUDIO_FORMAT_PCM_24_BIT`, "
-      "`AUDIO_FORMAT_PCM_24_BIT_PACKED`, `AUDIO_FORMAT_PCM_32_BIT` or "
-      "`AUDIO_FORMAT_PCM_FLOAT` for its target output format."
     required_values {
       key: "twenty_four_bit_audio_supported"
       value {
@@ -66,16 +57,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support >= 24-bit audio for stereo output over 3.5 mm audio jacks "
-      "if present and over USB audio if supported through the entire data path "
-      "for low latency and streaming configurations. For the low latency "
-      "configuration, AAudio should be used by the app in low-latency callback "
-      "mode. For the streaming configuration, a Java AudioTrack should be used "
-      "by the app. In both the low latency and streaming configurations, the "
-      "HAL output sink should accept either `AUDIO_FORMAT_PCM_24_BIT`, "
-      "`AUDIO_FORMAT_PCM_24_BIT_PACKED`, `AUDIO_FORMAT_PCM_32_BIT` or "
-      "`AUDIO_FORMAT_PCM_FLOAT` for its target output format."
     required_values {
       key: "twenty_four_bit_audio_supported"
       value {
@@ -88,16 +69,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support >= 24-bit audio for stereo output over 3.5 mm audio jacks "
-      "if present and over USB audio if supported through the entire data path "
-      "for low latency and streaming configurations. For the low latency "
-      "configuration, AAudio should be used by the app in low-latency callback "
-      "mode. For the streaming configuration, a Java AudioTrack should be used "
-      "by the app. In both the low latency and streaming configurations, the "
-      "HAL output sink should accept either `AUDIO_FORMAT_PCM_24_BIT`, "
-      "`AUDIO_FORMAT_PCM_24_BIT_PACKED`, `AUDIO_FORMAT_PCM_32_BIT` or "
-      "`AUDIO_FORMAT_PCM_FLOAT` for its target output format."
     required_values {
       key: "twenty_four_bit_audio_supported"
       value {

@@ -17,12 +17,13 @@
 id: "8.2/H-2-3"
 group: GROUP_PERFORMANCE
 name: "Sequential Read S"
+abbreviated_spec: "≥{{.filesystem_io_rate_mbps}}MB/s"
 description: "- Sequential read"
+specification: "MUST ensure a sequential read performance of at least {{.filesystem_io_rate_mbps}} MB/s."
 specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification: "MUST ensure a sequential read performance of at least 250 MB/s."
     required_values {
       key: "filesystem_io_rate_mbps"
       value {
