@@ -17,15 +17,18 @@
 id: "5.2/H-2-1"
 group: GROUP_MEDIA
 name: "VEQ"
+abbreviated_spec: "VEQ: Meet min quality for HW AVC/HEVC"
 description: "Video encoding quality (VEQ) tests."
+specification:
+  "MUST meet the minimum quality target (BDRATE-VMAF <= {{.bdrate_vmaf}}) "
+  "defined by the video encoder rate-distortion curves for hardware AVC and "
+  "HEVC codecs, as defined in [Run Performance Class 14 (PC14)-Video encoding "
+  "quality (VEQ) "
+  "tests](https://source.android.com/docs/compatibility/cts/media-cts#run-pc14veq-cts)."
 specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST meet the minimum quality target defined by the video encoder "
-      "rate-distortion curves for hardware AVC and HEVC codecs, as defined in "
-      "Run Performance Class 14 (PC14)-Video encoding quality (VEQ) tests."
     required_values {
       key: "bdrate_vmaf"
       value {
@@ -59,10 +62,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST meet the minimum quality target defined by the video encoder "
-      "rate-distortion curves for hardware AVC and HEVC codecs, as defined in "
-      "Run Performance Class 14 (PC14)-Video encoding quality (VEQ) tests."
     required_values {
       key: "bdrate_vmaf"
       value {
@@ -96,10 +95,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST meet the minimum quality target defined by the video encoder "
-      "rate-distortion curves for hardware AVC and HEVC codecs, as defined in "
-      "Run Performance Class 14 (PC14)-Video encoding quality (VEQ) tests."
     required_values {
       key: "bdrate_vmaf"
       value {
