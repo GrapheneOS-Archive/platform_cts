@@ -15,9 +15,16 @@
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
 id: "7.4.3/H-3-1"
+comment: "This IS NOT required for any media performance class."
 group: GROUP_HARDWARE
 name: "Android 17 BLE Channel Sounding"
+abbreviated_spec:
+  "BLE Channel Sounding: Accuracy within +/- 0.5m "
+  "@{{.ble_cs_accuracy_percent}}th percentile @1m"
 description: "MUST support BLE Channel Sounding feature"
+specification:
+  "MUST support BLE Channel Sounding feature. Accuracy within +/- 0.5m "
+  "@{{.ble_cs_accuracy_percent}}th percentile @1m."
 measurements {
   key: "ble_cs_accuracy"
   value {
