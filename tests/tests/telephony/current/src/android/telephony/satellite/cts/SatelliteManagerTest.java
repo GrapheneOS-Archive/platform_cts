@@ -52,7 +52,7 @@ import android.telephony.satellite.SatelliteSubscriberProvisionStatus;
 import android.telephony.satellite.SelectedNbIotSatelliteSubscriptionCallback;
 import android.util.Log;
 
-import androidx.annotation.NonNull;
+import android.annotation.NonNull;
 
 import com.android.internal.telephony.flags.Flags;
 
@@ -1322,7 +1322,7 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         if (!shouldTestSatellite()) return;
         grantSatellitePermission();
 
-        String ctsPackageName = "android.telephony.cts";
+        String ctsPackageName = getContext().getPackageName();
         boolean containsCtsApp = false;
         List<String> resApps = sSatelliteManager.getSatelliteDataOptimizedApps();
         assertFalse(resApps.isEmpty());
@@ -1389,6 +1389,48 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             // If disable succeeded, verify that status reflects 'disabled' (restriction added)
             if (errorCode == SatelliteManager.SATELLITE_RESULT_SUCCESS) {
                 verifyAutomaticIsEnabledStatus(SUB_ID_0, false);
+            }
+        } finally {
+            revokeSatellitePermission();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testAutomaticSatelliteToggle_NotUser_ReturnsNotSupported() throws Exception {
+        if (!shouldTestSatellite()) return;
+
+        grantSatellitePermission();
+        try {
+            if (!sIsSatelliteSupported) return;
+
+            int[] nonUserReasons = {
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_UNKNOWN,
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_PURCHASE,
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_POWER,
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_CARRIER_CONFIG_UPDATE,
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_ENTITLEMENT
+            };
+
+            for (int reason : nonUserReasons) {
+                LinkedBlockingQueue<Integer> resultQueue = new LinkedBlockingQueue<>(1);
+
+                EnableRequestAttributes enableAttributes =
+                        new EnableRequestAttributes.Builder(true)
+                                .setConnectType(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC)
+                                .setSatelliteEnablementRequestReason(reason)
+                                .build();
+
+                sSatelliteManager.requestEnabled(
+                        SUB_ID_0,
+                        enableAttributes,
+                        getContext().getMainExecutor(),
+                        resultQueue::offer);
+                Integer errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+                assertNotNull("Timeout waiting for requestEnabled result", errorCode);
+
+                int expectedCode = SatelliteManager.SATELLITE_RESULT_REQUEST_NOT_SUPPORTED;
+                assertEquals(expectedCode, errorCode.intValue());
             }
         } finally {
             revokeSatellitePermission();

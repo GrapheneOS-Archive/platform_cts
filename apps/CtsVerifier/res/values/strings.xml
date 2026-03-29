@@ -2194,16 +2194,16 @@
         Fail the test if it doesn\'t show or disappears within 60s.</string>
     <string name="progress_style_test">ProgressStyle Notification Test</string>
     <string name="progress_style_info">This test checks that ProgressStyle Notifications are rendered as expected.</string>
-    <string name="progress_style_indeterminate" formatted="false">A progress style notification with an indeterminate progress was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_indeterminate" formatted="false">A progress style notification with an indeterminate progress was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The progress bar is animated.
          \n\u2022 The progress bar is obviously indeterminate, and would not be confused for 0% or 100% progress.
     </string>
-    <string name="progress_style_progress" formatted="false">A progress style notification with 40% progress was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_progress" formatted="false">A progress style notification with 40% progress was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 40% of the progress bar looks filled.
          \n\u2022 The rest of the progress bar looks unfilled.
          \n\u2022 The progress bar color is orange.
     </string>
-    <string name="progress_style_multiple_segments" formatted="false">A progress style notification with multiple progress segments was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_multiple_segments" formatted="false">A progress style notification with multiple progress segments was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \nFrom left to right:
          \n\u2022 Segment 1 is 20% of the bar and is filled and its color is orange.
@@ -2213,20 +2213,20 @@
          \n\u2022 or ALTERNATIVELY, a single theme-based color is used for all segments.
          \nImportant: In narrower views, the color segments may be replaced with a theme color.
     </string>
-    <string name="progress_style_multiple_points" formatted="false">A progress style notification with multiple progress points was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_multiple_points" formatted="false">A progress style notification with multiple progress points was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \n\u2022 Point 1 should be positioned at 20% of the progress bar\'s length and its color should be orange.
          \n\u2022 Point 2 should be positioned at the middle of the bar and its color should be green.
          \n\u2022 Point 3 should be positioned at 80% of the progress bar\'s length and its color should be blue. The progress bar\’s appearance should indicate that it is not completed yet.
     </string>
-    <string name="progress_style_start_and_end_icons" formatted="false">A progress style notification with start and end progress icons was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_start_and_end_icons" formatted="false">A progress style notification with start and end progress icons was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \n\u2022 The start icon should have S.
          \n\u2022 The start icon should be displayed at the beginning of the progress bar, with a margin between the icon and the progress bar itself.
          \n\u2022 The end icon should have E.
          \n\u2022 The end icon should be displayed at the end of the progress bar, with a margin between the icon and the progress bar.
     </string>
-    <string name="progress_style_progress_tracker_icon" formatted="false">A progress style notification with progress tracker icon was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_progress_tracker_icon" formatted="false">A progress style notification with progress tracker icon was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \n\u2022 The progress bar color should be orange.
          \n\u2022 The progress tracker icon should be displayed.
@@ -2235,19 +2235,19 @@
          \n\u2022 The progress bar should be unfilled from the progress tracker icon to the end of the bar.
          \n\u2022 The progress tracker icon should be a white arrow in a blue filled circle.
     </string>
-    <string name="progress_style_large_icon" formatted="false">A progress style notification with large icon was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_large_icon" formatted="false">A progress style notification with large icon was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \n\u2022 The progress bar color should be orange.
          \n\u2022 The large icon should be displayed in both expanded and collapsed states.
     </string>
-    <string name="progress_style_not_styled_by_progress" formatted="false">A progress style notification which is not styled by its progress was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_not_styled_by_progress" formatted="false">A progress style notification which is not styled by its progress was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The progress tracker icon should be displayed, and its position should be at 60% of the progress bar\'s length.
          \n\u2022 The progress tracker icon should be a white arrow in a blue filled circle.
          \n\u2022 Segments 1, 2 and 3 should look filled with orange, green and red respectively (ALTERNATIVELY, a single theme-based color is used for all segments).
          \n\u2022 Points 1, 2, 3, and 4 should look filled with  orange, green, orange and red, respectively.
          \nImportant: In narrower views, the color segments may be replaced with a theme color.
     </string>
-    <string name="progress_style_rtl_enabled" formatted="false">A progress style notification was posted.  Change device layout direction to RTL (Developer options > Drawing > Force RTL layout direction). Expand the notification (if it’s not already expanded), and verify that:
+    <string name="notification_progress_style_rtl_enabled" formatted="false">A progress style notification was posted.  Change device layout direction to RTL (Developer options > Drawing > Force RTL layout direction). Expand the notification (if it’s not already expanded), and verify that:
          \n\u2022 The progress tracker icon should be displayed, and its position should be at 60% of the progress bar\'s length.
          \n\u2022 The progress tracker icon should be a white arrow in a blue filled circle.
          \n\u2022 Segments from left to right should look filled with red, green, and orange colors respectively (ALTERNATIVELY, a single theme-based color is used for all segments).
@@ -2258,29 +2258,29 @@
          \nImportant: In narrower views, the color segments may be replaced with a theme color.
          \nImportant: Make sure to disable RTL mode at the end of the test.
     </string>
-    <string name="progress_style_many_segments_with_same_color" formatted="false">A progress style notification with 75% progress was posted. Expand it (if it’s not already expanded), and verify that:
+    <string name="notification_progress_style_many_segments_with_same_color" formatted="false">A progress style notification with 75% progress was posted. Expand it (if it’s not already expanded), and verify that:
          \n\u2022 75% of the bar should look filled and the rest of it should look unfilled.
          \n\u2022 The progress bar color should be orange.
     </string>
-    <string name="progress_style_semantic_color" formatted="false">A progress style notification was posted. Expand it (if it’s not already expanded), and verify that:
+    <string name="notification_progress_style_semantic_color" formatted="false">A progress style notification was posted. Expand it (if it’s not already expanded), and verify that:
          \n\u2022 The progress bar is segmented in three colors.
          \n\u2022 The first segment is green, the second is yellow/orange, and the third is red.
          \n\u2022 The points separating the segments are blue.
          \n\u2022 (note that colors may vary slightly according to the current theme).
     </string>
-    <string name="metric_style_one_chronometer" formatted="false">A notification containing a chronometer was posted.
+    <string name="notification_metric_style_one_chronometer" formatted="false">A notification containing a chronometer was posted.
          \n\u2022 The chronometer is ticking every second (regardless of whether the notification is collapsed or expanded).
          \n\u2022 The text "Clock" is shown.
          \n\u2022 The text "Stopwatch" is shown.
          \n\u2022 No text including "SHOULD NOT APPEAR" is shown.
     </string>
-    <string name="metric_style_two_metrics" formatted="false">A notification containing two metric values (one of them a chronometer) was posted.
+    <string name="notification_metric_style_two_metrics" formatted="false">A notification containing two metric values (one of them a chronometer) was posted.
          \n\u2022 The chronometer is ticking every second (regardless of whether the notification is collapsed or expanded).
          \n\u2022 The text "Clock" is shown.
          \n\u2022 The title of each metric ("Elapsed", "Laps") is shown adjacent to its value.
          \n\u2022 No text including "SHOULD NOT APPEAR" is shown.
     </string>
-    <string name="metric_style_three_metrics" formatted="false">A notification containing three metric values was posted.
+    <string name="notification_metric_style_three_metrics" formatted="false">A notification containing three metric values was posted.
          \n\u2022 The text "Fun" is shown.
          \n\u2022 The title of each metric ("Level", "Score", "Weather") is shown adjacent to its value.
          \n\u2022 No text including "SHOULD NOT APPEAR" is shown.
@@ -4409,60 +4409,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="disallow_outgoing_beam">Disallow outgoing beam</string>
     <string name="disallow_outgoing_beam_action">Switching on android beam</string>
     <string name="disallow_remove_user">Disallow remove user</string>
-    <string name="check_new_user_disclaimer">Check new user disclaimer</string>
-    <string name="check_new_user_disclaimer_info">
-        Please do the following: \n\n
-        0. Grant a permission to CtsVerifier by running \n
-        adb shell pm grant --user current com.android.cts.verifier android.permission.INTERACT_ACROSS_USERS\n\n
-        1. Check persistent notification for managed device \n\n
-        a). Open the notification UI, verify that there is a notification saying the device is managed.\n
-        b). Tap the notification\n
-        c). It should show a dialog explaining the device is managed and asking the user to accept \n
-        d). Don\'t accept initially and tap outside the dialog \n
-        e). Open the notification UI again, verify that the managed device notification is still shown \n
-        \n
-        f). Click \"Set Org\", and open the notification UI again, verify that the organization name
-        \"Foo, Inc\" is shown on the dialog \n
-        \n\n
-        2. Check adding account is restricted\n\n
-        a) Click \"Go\" to launch the \"Profiles &amp; accounts\" setting \n
-        b) navigate to \"Add account\" \n
-        \n
-        Expected: \n
-        - \"Add account\" is disabled \n
-        - Click the button will launch the new user disclaimer dialog\n
-        \n
-        c) Click accept button\n
-        \n
-        Expected: \n
-        - the screen will be dismissed \n
-        - \"Add account\" will be enabled\n
-        - Click the button will take user to the screen to add account \n
-    </string>
-    <string name="device_owner_disallow_remove_user_info">
-        Please press \'Create uninitialized user\' to create a user that is not set up. Then press the
-        \'Set restriction\' button to set the user restriction.
-        Then press \'Go\' to open \'Users\' setting. \n
-        Click the managed user to open settings.\n\n
 
-        Mark this test as passed if:\n\n
-        - \"Delete User\" is disabled.\n
-        - Tapping \"Delete user\" shows an \"Action not allowed\" dialog.\n
-        \n
-        Use the Back button to return to this page.
-    </string>
-    <string name="managed_user_disallow_remove_user_info">
-        Please press the \'Set restriction\' button to set the user restriction.
-        Then press \'Go\' to open \'Users\' setting. \n\n
-
-        Mark this test as passed if all of the following conditions are met:\n\n
-        - The \"Delete managed user from this device\" option in the overflow menu is disabled\n
-        - Clicking \"Delete managed user from this device\" in the overflow menu results in an \"Action not allowed\" dialog.\n
-        \n
-        Use the Back button to return to this page.
-    </string>
-    <string name="device_owner_disallow_remove_user_create_user">Create uninitialized user</string>
-    <string name="device_owner_remove_secondary_user">Remove uninitialized user</string>
     <string name="disallow_remove_managed_profile">Disallow remove managed profile</string>
     <string name="disallow_remove_managed_profile_action">Removing the work profile. It shouldn\'t be possible neither from the Accounts screen nor the Device Administrators screen (after selecting the Device Administrator that corresponds to the badged version of \"CTS Verifier\")</string>
     <string name="disallow_share_location">Disallow share location</string>
@@ -4880,47 +4827,6 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="set_medium_required_password_complexity">Set medium required password complexity</string>
     <string name="set_high_required_password_complexity">Set high required password complexity</string>
     <string name="remove_required_password_complexity">Remove required password complexity</string>
-
-
-
-    <string name="device_owner_disallow_user_switch">Disallow user switch</string>
-    <string name="device_owner_disallow_user_switch_info">
-        Press \'Create uninitialized user\' to create a user that is not setup.
-        Then press \'Set restriction\' button to set the user restriction.
-        Then press \'Go\' to open \'Users\' settings.
-        Confirm that:\n
-        \n
-        - Main switch is disabled and in off position\n
-        - Tapping main switch shows a \"Blocked by work policy\" dialog.\n
-        \n
-        In addition, if quick settings is available, confirm that user switcher is hidden or
-        disabled.\n
-        \n
-        The following steps apply only if the created user is visible on Users page. Confirm that:\n
-        \n
-        - Pressing on managed user opens user details page.\n
-        - \"Switch to managed user\" is disabled\n
-        - Tapping \"Switch to managed user\" shows a \"Blocked by work policy\" dialog.\n
-        \n
-        Use the Back button to return to this page.
-    </string>
-    <string name="device_owner_disallow_user_switch_info" product="automotive">
-        Press \'Create uninitialized user\' to create a user that is not setup.
-        Then press \'Set restriction\' button to set the user restriction.
-        Then press \'Go\' to open \'Users\' settings.
-        In Quick Settings, confirm that user switcher is hidden or disabled.\n
-        \n
-        The following steps apply only if the created user is visible on Users page. Confirm that:\n
-        \n
-        - Pressing on managed user opens user details page.\n
-        - \"Switch to managed user\" is disabled\n
-        - Tapping \"Switch to managed user\" shows a \"Blocked by work policy\" dialog.\n
-        \n
-        Use the Back button to return to this page.
-    </string>
-    <string name="device_owner_disallow_user_switch_create_user">Create uninitialized user</string>
-
-
 
 
 
@@ -5458,9 +5364,10 @@ You should be prompted to select credentials; choose the ones you just installed
        that a tone is correctly played.
     </string>
 
-    <string name="usb_midi_unsupported_peripheral_title">Unsupported USB Peripheral</string>
-    <string name="usb_midi_unsupported_peripheral_message">
-        Please connect a supported USB Audio Peripheral to run this test.
+    <string name="usb_midi_unvalidated_peripheral_title">Unvalidated USB Audio Interface</string>
+    <string name="usb_midi_unvalidated_peripheral_message">The connected USB Audio Interface has not been validated for use with this test.
+        The test may still pass using this interface. Please use one of the
+        <a href="https://source.android.com/docs/compatibility/cts/usb-audio#usb-audio-interface">recommended USB Audio Peripherals</a>.
     </string>
 
     <string name="midiUSBAudioTestLbl">USB Audio Playback Test:</string>
@@ -5668,7 +5575,7 @@ You should be prompted to select credentials; choose the ones you just installed
         If an Analog Headset Jack is available, please insert an Analog Loopback Plug and run the test.</string>
     <string name="audio_datapaths_nonhandheld_autopass">Non-Handheld device. A PASS is automatically granted.</string>
     <string name="audio_datapaths_emulator_autopass">Emulator device. A PASS is automatically granted.</string>
-    <string name="audio_datapaths_media_class_autopass" formatted="false">Current media performance class is %d this test requires %d or greater. A PASS is automatically granted.</string>
+    <string name="audio_datapaths_media_class_autopass" formatted="false">Current media performance class is %d. This test requires %d or greater. A PASS is automatically granted.</string>
 
     <string name="audio_datapaths_usb_nosupport">This device does not have a host-mode USB port. A PASS is automatically granted.</string>
     <string name="audio_datapaths_usb_undetermined">Support for host-mode USB could not be determined.
@@ -5709,7 +5616,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_datapaths_USB_multichannel_test">Audio Data Paths USB Multichannel Test</string>
     <string name="audio_datapaths_USB_multichannel_info">This test verifies support for multi-channel output devices for USB audio devices.
         \nThis includes Quad, 5.1, and 7.1 channel masks.
-        \nHandheld devices claiming Media Performance Class C (Android 17) MUST pass this test.
+        \nHandheld devices claiming Media Performance Class 37 (Android 17) MUST pass this test.
     </string>
     <string name="audio_datapaths_usb_multichannel_nodevices">There is no peripheral currently available for this test.
         Please connect a USB audio device supporting at least 8 channels.</string>
@@ -5727,13 +5634,13 @@ You should be prompted to select credentials; choose the ones you just installed
         \n • Ensure the physical LOOPBACK switch is set to ON so that playback loops back to the capture inputs.
         \n • If the device doesn\'t have a loopback switch, manually connect output to input channels to loopback.
         \nTest Execution:
-        \n • Press the "Start" button. The test will step through each of the 4 input channels.
+        \n • Press the \"Start\" button. The test will step through each of the 4 input channels.
         \n • Note: Only the first 4 channels will be tested even if the device supports more channels.
         \n\nTest Completion:
         \n • The test will pass automatically if a signal is detected on all 4 required input channels.
     </string>
 
-    <string name="audio_datapaths_noio">"No valid datapaths. PASS."</string>
+    <string name="audio_datapaths_noio">No valid datapaths. PASS.</string>
     <string name="audio_datapaths_results">%1$s\n%2$s -> %3$s</string>
 
     <string name="audio_loopback_calibrate_default">Default</string>
@@ -7649,6 +7556,7 @@ You should be prompted to select credentials; choose the ones you just installed
         <item>CtsWifiDirectTests</item>
         <item>CtsWifiUsdTests</item>
         <item>CtsWifiPermissionTests</item>
+        <item>CtsTelecomTest</item>
         <!-- Interactive modules -->
         <item>CtsNotificationSizeVerifierHostTest</item>
         <item>CtsSysuiInteractiveTestCases</item>

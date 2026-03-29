@@ -25,7 +25,6 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertNotNull
-import org.junit.Assume.assumeNotNull
 
 class TestAppAgentLauncher {
     private val context = InstrumentationRegistry.getInstrumentation().context
@@ -33,7 +32,15 @@ class TestAppAgentLauncher {
     fun launch(sessionName: String, packageName: String, className: String? = null): TestAppAgent {
         Log.d(TAG, "Requesting ComputerControlSession")
         val session = requestComputerControlSession(sessionName, listOf(packageName))
-        return TestAppAgent(context, session, packageName, className)
+        val agent = TestAppAgent(context, session)
+        // Launch the application in the session, being sure to close the session if the
+        // launch fails.
+        runCatching {
+            agent.launchApplication(packageName, className)
+        }.onFailure {
+            session.close()
+        }.getOrThrow()
+        return agent
     }
 
     fun requestComputerControlSession(
@@ -43,7 +50,7 @@ class TestAppAgentLauncher {
     ): ComputerControlSession {
         val future = CompletableFuture<Result<ComputerControlSession>>()
         val extension = ComputerControlExtensions.getInstance(context)
-        assumeNotNull(extension)
+        assertNotNull(extension)
         val params =
             ComputerControlSession.Params.Builder(context)
                 .setName(sessionName)
@@ -89,7 +96,8 @@ class TestAppAgentLauncher {
                 }
             },
         )
-        return future.get(TestAppAgent.SESSION_CREATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        return future
+            .get(TestAppAgent.SESSION_CREATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .getOrThrow()
     }
 

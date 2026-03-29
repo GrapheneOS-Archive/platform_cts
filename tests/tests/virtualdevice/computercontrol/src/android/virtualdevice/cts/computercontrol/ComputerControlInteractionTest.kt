@@ -23,7 +23,7 @@ import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import android.view.WindowManager
+import android.util.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
@@ -52,36 +52,33 @@ class ComputerControlInteractionTest {
 
     @get:Rule val testName = TestName()
 
+    @get:Rule val computerControlRule = ComputerControlRule()
+
     private val testAppInteractions =
         TestAppInteractionReceiver(getInstrumentation().context)
     private val focusRequester = TestAppFocusRequester(getInstrumentation().context)
 
-    private val bounds =
-        getInstrumentation()
-            .context
-            .getSystemService(WindowManager::class.java)
-            .currentWindowMetrics
-            .bounds
+    private fun getSessionSize(testAppAgent: TestAppAgent): Size = testAppAgent.getDisplaySize()
 
-    private val edgeCoordinates =
+    private fun getEdgeCoordinates(size: Size) =
         listOf(
             Pair(0, 0), // Top-left
-            Pair(bounds.width() - 1, 0), // Top-right
-            Pair(0, bounds.height() - 1), // Bottom-left
-            Pair(bounds.width() - 1, bounds.height() - 1), // Bottom-right
-            Pair(bounds.width() / 2, 0), // Top-middle
-            Pair(bounds.width() / 2, bounds.height() - 1), // Bottom-middle
-            Pair(0, bounds.height() / 2), // Left-middle
-            Pair(bounds.width() - 1, bounds.height() / 2), // Right-middle
+            Pair(size.width - 1, 0), // Top-right
+            Pair(0, size.height - 1), // Bottom-left
+            Pair(size.width - 1, size.height - 1), // Bottom-right
+            Pair(size.width / 2, 0), // Top-middle
+            Pair(size.width / 2, size.height - 1), // Bottom-middle
+            Pair(0, size.height / 2), // Left-middle
+            Pair(size.width - 1, size.height / 2), // Right-middle
         )
 
-    private val outOfBoundsCoordinates =
+    private fun getOutOfBoundsCoordinates(size: Size) =
         listOf(
             // Positive out of bounds
-            Pair(bounds.width(), 0),
-            Pair(0, bounds.height()),
-            Pair(bounds.width(), bounds.height()),
-            Pair(bounds.width() + 100, bounds.height() + 100),
+            Pair(size.width, 0),
+            Pair(0, size.height),
+            Pair(size.width, size.height),
+            Pair(size.width + 100, size.height + 100),
             // Negative coordinates
             Pair(-1, -1),
             Pair(-1, 0),
@@ -109,86 +106,63 @@ class ComputerControlInteractionTest {
     }
 
     @Test
-    fun testTap() = launchTestApp().use { testAppAgent ->
-        val x = bounds.width() / 2
-        val y = bounds.height() / 2
-        testAppAgent.tap(x, y)
+    fun testTap() =
+        launchTestApp().use { testAppAgent ->
+            val size = getSessionSize(testAppAgent)
+        val x = size.width / 2
+            val y = size.height / 2
+            testAppAgent.tap(x, y)
 
-        val tap = testAppInteractions.nextAction<Action.Tap>()
-        assertThat(tap.x).isEqualTo(x)
-        assertThat(tap.y).isEqualTo(y)
-    }
-
-    @Test
-    fun testLongPress() = launchTestApp().use { testAppAgent ->
-        val x = bounds.width() / 2
-        val y = bounds.height() / 2
-        testAppAgent.longPress(x, y)
-
-        val longPress = testAppInteractions.nextAction<Action.LongPress>()
-        assertThat(longPress.x).isEqualTo(x)
-        assertThat(longPress.y).isEqualTo(y)
-    }
+            val tap = testAppInteractions.nextAction<Action.Tap>()
+            assertThat(tap.x).isEqualTo(x)
+            assertThat(tap.y).isEqualTo(y)
+        }
 
     @Test
-    fun testLongPress_edge() = launchTestApp().use { testAppAgent ->
-        // Test long pressing at the corners and edges of the screen.
-        for ((x, y) in edgeCoordinates) {
+    fun testLongPress() =
+        launchTestApp().use { testAppAgent ->
+            val size = getSessionSize(testAppAgent)
+        val x = size.width / 2
+            val y = size.height / 2
             testAppAgent.longPress(x, y)
 
             val longPress = testAppInteractions.nextAction<Action.LongPress>()
             assertThat(longPress.x).isEqualTo(x)
             assertThat(longPress.y).isEqualTo(y)
         }
-    }
 
     @Test
-    fun testLongPress_outOfBounds() = launchTestApp().use { testAppAgent ->
-        // Test long pressing outside the screen bounds.
-        for ((x, y) in outOfBoundsCoordinates) {
-            assertThrows(IllegalArgumentException::class.java) { testAppAgent.longPress(x, y) }
+    fun testLongPress_edge() =
+        launchTestApp().use { testAppAgent ->
+            // Test long pressing at the corners and edges of the screen.
+            val size = getSessionSize(testAppAgent)
+        for ((x, y) in getEdgeCoordinates(size)) {
+                testAppAgent.longPress(x, y)
+
+                val longPress = testAppInteractions.nextAction<Action.LongPress>()
+                assertThat(longPress.x).isEqualTo(x)
+                assertThat(longPress.y).isEqualTo(y)
+            }
         }
-    }
 
     @Test
-    fun testSwipe() = launchTestApp().use { testAppAgent ->
-        val x1 = bounds.width() / 2
-        val y1 = bounds.height() / 2
-        val x2 = bounds.width() / 4
-        val y2 = bounds.height() / 4
-        testAppAgent.swipe(x1, y1, x2, y2)
-
-        val swipe = testAppInteractions.nextAction<Action.Swipe>()
-        assertThat(swipe.x1).isEqualTo(x1)
-        assertThat(swipe.y1).isEqualTo(y1)
-        assertThat(swipe.x2).isEqualTo(x2)
-        assertThat(swipe.y2).isEqualTo(y2)
-    }
+    fun testLongPress_outOfBounds() =
+        launchTestApp().use { testAppAgent ->
+            // Test long pressing outside the screen bounds.
+            val size = getSessionSize(testAppAgent)
+        for ((x, y) in getOutOfBoundsCoordinates(size)) {
+                assertThrows(IllegalArgumentException::class.java) { testAppAgent.longPress(x, y) }
+            }
+        }
 
     @Test
-    fun testSwipe_edge() = launchTestApp().use { testAppAgent ->
-        val centerX = bounds.width() / 2
-        val centerY = bounds.height() / 2
-
-        // Test swiping from/to the corners and edges of the screen.
-        val testCases =
-            edgeCoordinates.flatMap { (x, y) ->
-                listOf(
-                    // From center to edge and back
-                    arrayOf(centerX, centerY, x, y),
-                    arrayOf(x, y, centerX, centerY)
-                )
-            } +
-                listOf(
-                    // Edge to edge
-                    arrayOf(0, centerY, bounds.width() - 1, centerY), // Left to Right
-                    arrayOf(bounds.width() - 1, centerY, 0, centerY), // Right to Left
-                    arrayOf(centerX, 0, centerX, bounds.height() - 1), // Top to Bottom
-                    arrayOf(centerX, bounds.height() - 1, centerX, 0) // Bottom to Top
-                )
-
-        for (coords in testCases) {
-            val (x1, y1, x2, y2) = coords
+    fun testSwipe() =
+        launchTestApp().use { testAppAgent ->
+            val size = getSessionSize(testAppAgent)
+        val x1 = size.width / 2
+            val y1 = size.height / 2
+            val x2 = size.width / 4
+            val y2 = size.height / 4
             testAppAgent.swipe(x1, y1, x2, y2)
 
             val swipe = testAppInteractions.nextAction<Action.Swipe>()
@@ -197,197 +171,236 @@ class ComputerControlInteractionTest {
             assertThat(swipe.x2).isEqualTo(x2)
             assertThat(swipe.y2).isEqualTo(y2)
         }
-    }
 
     @Test
-    fun testSwipe_outOfBounds() = launchTestApp().use { testAppAgent ->
-        val centerX = bounds.width() / 2
-        val centerY = bounds.height() / 2
+    fun testSwipe_edge() =
+        launchTestApp().use { testAppAgent ->
+            val size = getSessionSize(testAppAgent)
+        val centerX = size.width / 2
+            val centerY = size.height / 2
 
-        // Swipes that are not entirely within the display bounds should be rejected.
-        val outOfBoundsTestCases =
-            outOfBoundsCoordinates.flatMap { (x, y) ->
-                listOf(
-                    // From center to out-of-bounds and back
-                    arrayOf(centerX, centerY, x, y),
-                    arrayOf(x, y, centerX, centerY)
-                )
-            } +
-                listOf(
-                    // From one out-of-bounds point to another, intersecting the screen
-                    arrayOf(
-                        outOfBoundsCoordinates[5].first,
-                        centerY,
-                        outOfBoundsCoordinates[0].first,
-                        centerY
-                    ), // Horizontal
-                    arrayOf(
-                        centerX,
-                        outOfBoundsCoordinates[6].second,
-                        centerX,
-                        outOfBoundsCoordinates[1].second
-                    ) // Vertical
-                )
+            // Test swiping from/to the corners and edges of the screen.
+            val testCases =
+                getEdgeCoordinates(size).flatMap { (x, y) ->
+                    listOf(
+                        // From center to edge and back
+                        arrayOf(centerX, centerY, x, y),
+                        arrayOf(x, y, centerX, centerY),
+                    )
+                } +
+                    listOf(
+                        // Edge to edge
+                        arrayOf(0, centerY, size.width - 1, centerY), // Left to Right
+                        arrayOf(size.width - 1, centerY, 0, centerY), // Right to Left
+                        arrayOf(centerX, 0, centerX, size.height - 1), // Top to Bottom
+                        arrayOf(centerX, size.height - 1, centerX, 0), // Bottom to Top
+                    )
 
-        for (coords in outOfBoundsTestCases) {
-            val (x1, y1, x2, y2) = coords
-            assertThrows(IllegalArgumentException::class.java) {
+            for (coords in testCases) {
+                val (x1, y1, x2, y2) = coords
                 testAppAgent.swipe(x1, y1, x2, y2)
+
+                val swipe = testAppInteractions.nextAction<Action.Swipe>()
+                assertThat(swipe.x1).isEqualTo(x1)
+                assertThat(swipe.y1).isEqualTo(y1)
+                assertThat(swipe.x2).isEqualTo(x2)
+                assertThat(swipe.y2).isEqualTo(y2)
             }
         }
-    }
 
     @Test
-    fun testPerformAction_GoBack() = launchTestApp().use { testAppAgent ->
-        // 1 is the action code for GoBack.
-        testAppAgent.performAction(1)
+    fun testSwipe_outOfBounds() =
+        launchTestApp().use { testAppAgent ->
+            val size = getSessionSize(testAppAgent)
+        val centerX = size.width / 2
+            val centerY = size.height / 2
 
-        val goBack = testAppInteractions.nextAction<Action.GoBack>()
-    }
+            // Swipes that are not entirely within the display bounds should be rejected.
+            val outOfBoundsTestCases =
+                getOutOfBoundsCoordinates(size).flatMap { (x, y) ->
+                    listOf(
+                        // From center to out-of-bounds and back
+                        arrayOf(centerX, centerY, x, y),
+                        arrayOf(x, y, centerX, centerY),
+                    )
+                } +
+                    listOf(
+                        // From one out-of-bounds point to another, intersecting the screen
+                        arrayOf(
+                            getOutOfBoundsCoordinates(size)[5].first,
+                            centerY,
+                            getOutOfBoundsCoordinates(size)[0].first,
+                            centerY,
+                        ), // Horizontal
+                        arrayOf(
+                            centerX,
+                            getOutOfBoundsCoordinates(size)[6].second,
+                            centerX,
+                            getOutOfBoundsCoordinates(size)[1].second,
+                        ), // Vertical
+                    )
 
-    @Test
-    fun testGetDisplaySize() = launchTestApp().use { testAppAgent ->
-        val screenSize = testAppAgent.getDisplaySize()
-        assertThat(screenSize.width).isEqualTo(bounds.width())
-        assertThat(screenSize.height).isEqualTo(bounds.height())
-    }
-
-    @Test
-    fun testTap_edge() = launchTestApp().use { testAppAgent ->
-        // Test tapping at the corners and edges of the screen.
-        for ((x, y) in edgeCoordinates) {
-            testAppAgent.tap(x, y)
-
-            val tap = testAppInteractions.nextAction<Action.Tap>()
-            assertThat(tap.x).isEqualTo(x)
-            assertThat(tap.y).isEqualTo(y)
+            for (coords in outOfBoundsTestCases) {
+                val (x1, y1, x2, y2) = coords
+                assertThrows(IllegalArgumentException::class.java) {
+                    testAppAgent.swipe(x1, y1, x2, y2)
+                }
+            }
         }
-    }
 
     @Test
-    fun testTap_outOfBounds() = launchTestApp().use { testAppAgent ->
-        // Test tapping outside the screen bounds.
-        for ((x, y) in outOfBoundsCoordinates) {
-            assertThrows(IllegalArgumentException::class.java) { testAppAgent.tap(x, y) }
+    fun testPerformAction_GoBack() =
+        launchTestApp().use { testAppAgent ->
+            // 1 is the action code for GoBack.
+            testAppAgent.performAction(1)
+
+            val goBack = testAppInteractions.nextAction<Action.GoBack>()
         }
-    }
 
     @Test
-    fun testGetScreenshot() = launchTestApp().use { testAppAgent ->
+    fun testTap_edge() =
+        launchTestApp().use { testAppAgent ->
+            // Test tapping at the corners and edges of the screen.
+            val size = getSessionSize(testAppAgent)
+        for ((x, y) in getEdgeCoordinates(size)) {
+                testAppAgent.tap(x, y)
+
+                val tap = testAppInteractions.nextAction<Action.Tap>()
+                assertThat(tap.x).isEqualTo(x)
+                assertThat(tap.y).isEqualTo(y)
+            }
+        }
+
+    @Test
+    fun testTap_outOfBounds() =
+        launchTestApp().use { testAppAgent ->
+            // Test tapping outside the screen bounds.
+            val size = getSessionSize(testAppAgent)
+        for ((x, y) in getOutOfBoundsCoordinates(size)) {
+                assertThrows(IllegalArgumentException::class.java) { testAppAgent.tap(x, y) }
+            }
+        }
+
+    @Test
+    fun testGetScreenshot() =
+        launchTestApp().use { testAppAgent ->
+            val size = getSessionSize(testAppAgent)
         val screenshot = testAppAgent.getScreenshot()
-        assertThat(screenshot).isNotNull()
-        screenshot!!.use {
-            assertThat(it.width).isEqualTo(bounds.width())
-            assertThat(it.height).isEqualTo(bounds.height())
-        }
-    }
-
-    @Test
-    fun testInsertText() = launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
-        // Insert text1 to text field 1.
-        val text1 = "Hello World"
-        val text2 = "Goodbye World"
-        focusRequester.requestFocus(Constants.TEXT_FIELD_1)
-        testAppAgent.insertText(text1)
-        var insertText1 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
-        assertThat(insertText1.textFieldId).isEqualTo(Constants.TEXT_FIELD_1)
-        assertThat(insertText1.text).isEqualTo(text1)
-
-        // Insert text2 to text field 1 again.
-        testAppAgent.insertText(text2)
-        insertText1 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
-        assertThat(insertText1.textFieldId).isEqualTo(Constants.TEXT_FIELD_1)
-        assertThat(insertText1.text).isEqualTo(text2)
-
-        // Insert text2 to text field 2.
-        focusRequester.requestFocus(Constants.TEXT_FIELD_2)
-        testAppAgent.insertText(text2)
-        val insertText2 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
-        assertThat(insertText2.textFieldId).isEqualTo(Constants.TEXT_FIELD_2)
-        assertThat(insertText2.text).isEqualTo(text2)
-    }
-
-    @Test
-    fun testInsertText_combinations() = launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
-        val textFieldId = Constants.TEXT_FIELD_1
-        focusRequester.requestFocus(textFieldId)
-
-        fun assertText(expectedText: String, expectedUncommittedText: String) {
-            val nonNullChange = testAppInteractions.nextAction<Action.TextFieldValueChange>()
-            assertThat(nonNullChange.textFieldId).isEqualTo(textFieldId)
-            assertThat(nonNullChange.text).isEqualTo(expectedText)
-            if (expectedUncommittedText.isEmpty()) {
-                assertThat(nonNullChange.uncommittedText).isAnyOf(null, "")
-            } else {
-                assertThat(nonNullChange.uncommittedText).isEqualTo(expectedUncommittedText)
+            assertThat(screenshot).isNotNull()
+            screenshot!!.use {
+                assertThat(it.width).isEqualTo(size.width)
+                assertThat(it.height).isEqualTo(size.height)
             }
         }
-        // Initial state is empty.
 
-        // Insert "text1", don't replace, commit.
-        testAppAgent.insertText("text1", replaceExisting = false, commitText = true)
-        assertText("text1", "")
+    @Test
+    fun testInsertText() =
+        launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
+            // Insert text1 to text field 1.
+            val text1 = "Hello World"
+            val text2 = "Goodbye World"
+            focusRequester.requestFocus(Constants.TEXT_FIELD_1)
+            testAppAgent.insertText(text1)
+            var insertText1 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
+            assertThat(insertText1.textFieldId).isEqualTo(Constants.TEXT_FIELD_1)
+            assertThat(insertText1.text).isEqualTo(text1)
 
-        // Insert "text2" to append, don't replace, commit.
-        testAppAgent.insertText(" text2", replaceExisting = false, commitText = true)
-        assertText("text1 text2", "")
+            // Insert text2 to text field 1 again.
+            testAppAgent.insertText(text2)
+            insertText1 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
+            assertThat(insertText1.textFieldId).isEqualTo(Constants.TEXT_FIELD_1)
+            assertThat(insertText1.text).isEqualTo(text2)
 
-        // Insert " text3" as composing text, don't replace, don't commit.
-        testAppAgent.insertText(
-            " text3",
-            replaceExisting = false,
-            commitText = false,
-            waitForStable = false
-        )
-        assertText("text1 text2 text3", "")
+            // Insert text2 to text field 2.
+            focusRequester.requestFocus(Constants.TEXT_FIELD_2)
+            testAppAgent.insertText(text2)
+            val insertText2 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
+            assertThat(insertText2.textFieldId).isEqualTo(Constants.TEXT_FIELD_2)
+            assertThat(insertText2.text).isEqualTo(text2)
+        }
 
-        // Insert " text4" to append to composing text, don't replace, don't commit.
-        testAppAgent.insertText(
-            " text4",
-            replaceExisting = false,
-            commitText = false,
-            waitForStable = false
-        )
-        assertText("text1 text2 text3 text4", "")
+    @Test
+    fun testInsertText_combinations() =
+        launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
+            val textFieldId = Constants.TEXT_FIELD_1
+            focusRequester.requestFocus(textFieldId)
 
-        // Commit the composing text by inserting an empty string, then append.
-        testAppAgent.insertText("", replaceExisting = false, commitText = true)
-        assertText("text1 text2 text3 text4", "")
-        testAppAgent.insertText(" text5", replaceExisting = false, commitText = true)
-        assertText("text1 text2 text3 text4 text5", "")
+            fun assertText(expectedText: String, expectedUncommittedText: String) {
+                val nonNullChange = testAppInteractions.nextAction<Action.TextFieldValueChange>()
+                assertThat(nonNullChange.textFieldId).isEqualTo(textFieldId)
+                assertThat(nonNullChange.text).isEqualTo(expectedText)
+                if (expectedUncommittedText.isEmpty()) {
+                    assertThat(nonNullChange.uncommittedText).isAnyOf(null, "")
+                } else {
+                    assertThat(nonNullChange.uncommittedText).isEqualTo(expectedUncommittedText)
+                }
+            }
+            // Initial state is empty.
 
-        // Replace all text and commit.
-        testAppAgent.insertText("replaced", replaceExisting = true, commitText = true)
-        assertText("replaced", "")
+            // Insert "text1", don't replace, commit.
+            testAppAgent.insertText("text1", replaceExisting = false, commitText = true)
+            assertText("text1", "")
 
-        // Replace text with composing text, don't commit.
-        testAppAgent.insertText(
-            "new composing",
-            replaceExisting = true,
-            commitText = false,
-            waitForStable = false
-        )
-        assertText("new composing", "")
+            // Insert "text2" to append, don't replace, commit.
+            testAppAgent.insertText(" text2", replaceExisting = false, commitText = true)
+            assertText("text1 text2", "")
 
-        // Append to the new composing text, don't commit.
-        testAppAgent.insertText(
-            " more",
-            replaceExisting = false,
-            commitText = false,
-            waitForStable = false
-        )
-        assertText("new composing more", "")
+            // Insert " text3" as composing text, don't replace, don't commit.
+            testAppAgent.insertText(
+                " text3",
+                replaceExisting = false,
+                commitText = false,
+                waitForStable = false,
+            )
+            assertText("text1 text2 text3", "")
 
-        // Commit the current composing text, then append.
-        testAppAgent.insertText("", replaceExisting = false, commitText = true)
-        assertText("new composing more", "")
-        testAppAgent.insertText(" final", replaceExisting = false, commitText = true)
-        assertText("new composing more final", "")
+            // Insert " text4" to append to composing text, don't replace, don't commit.
+            testAppAgent.insertText(
+                " text4",
+                replaceExisting = false,
+                commitText = false,
+                waitForStable = false,
+            )
+            assertText("text1 text2 text3 text4", "")
 
-        // Replace with empty string and commit to clear the text field.
-        testAppAgent.insertText("", replaceExisting = true, commitText = true)
-        assertText("", "")
-    }
+            // Commit the composing text by inserting an empty string, then append.
+            testAppAgent.insertText("", replaceExisting = false, commitText = true)
+            assertText("text1 text2 text3 text4", "")
+            testAppAgent.insertText(" text5", replaceExisting = false, commitText = true)
+            assertText("text1 text2 text3 text4 text5", "")
+
+            // Replace all text and commit.
+            testAppAgent.insertText("replaced", replaceExisting = true, commitText = true)
+            assertText("replaced", "")
+
+            // Replace text with composing text, don't commit.
+            testAppAgent.insertText(
+                "new composing",
+                replaceExisting = true,
+                commitText = false,
+                waitForStable = false,
+            )
+            assertText("new composing", "")
+
+            // Append to the new composing text, don't commit.
+            testAppAgent.insertText(
+                " more",
+                replaceExisting = false,
+                commitText = false,
+                waitForStable = false,
+            )
+            assertText("new composing more", "")
+
+            // Commit the current composing text, then append.
+            testAppAgent.insertText("", replaceExisting = false, commitText = true)
+            assertText("new composing more", "")
+            testAppAgent.insertText(" final", replaceExisting = false, commitText = true)
+            assertText("new composing more final", "")
+
+            // Replace with empty string and commit to clear the text field.
+            testAppAgent.insertText("", replaceExisting = true, commitText = true)
+            assertText("", "")
+        }
 
     @Test
     fun testInsertText_noFocus_isNoOp() =
@@ -398,7 +411,7 @@ class ComputerControlInteractionTest {
             testAppAgent.insertText(
                 "should not appear",
                 replaceExisting = false,
-                commitText = false
+                commitText = false,
             )
 
             // Expect no text field value change action to be received.
