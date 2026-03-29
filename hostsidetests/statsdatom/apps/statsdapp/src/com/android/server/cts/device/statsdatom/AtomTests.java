@@ -181,7 +181,7 @@ public class AtomTests {
 
     @Test
     public void testBleScanInterrupted() throws Exception {
-        BluetoothLeScanner bleScanner = sEnableBluetoothRule.mAdapter.getBluetoothLeScanner();
+        BluetoothLeScanner bleScanner = sEnableBluetoothRule.getAdapter().getBluetoothLeScanner();
         assertThat(bleScanner).isNotNull();
         ScanSettings scanSettings = new ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
@@ -249,7 +249,7 @@ public class AtomTests {
 
     private static void performBleScan(ScanSettings scanSettings, List<ScanFilter> scanFilters,
             boolean waitForResult) {
-        BluetoothLeScanner bleScanner = sEnableBluetoothRule.mAdapter.getBluetoothLeScanner();
+        BluetoothLeScanner bleScanner = sEnableBluetoothRule.getAdapter().getBluetoothLeScanner();
         assertThat(bleScanner).isNotNull();
         CountDownLatch resultsLatch = new CountDownLatch(1);
         ScanCallback scanCallback = new ScanCallback() {
