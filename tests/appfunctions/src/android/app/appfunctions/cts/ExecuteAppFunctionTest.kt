@@ -21,12 +21,16 @@ import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.ExecuteAppFunctionRequest
 import android.app.appfunctions.ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE
 import android.app.appfunctions.flags.Flags
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
+import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
 import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
+import android.app.appfunctions.testutils.AppFunctionUtils.setInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.app.appsearch.GenericDocument
+import android.app.appsearch.testutil.FrameworkFlagUtils
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -62,11 +66,20 @@ class ExecuteAppFunctionTest {
         val manager = context.getSystemService(AppFunctionManager::class.java)
         assumeNotNull(manager)
         this@ExecuteAppFunctionTest.manager = manager
+        if (Flags.enableAppFunctionPermissionV2()) {
+            setInteractionAllowlist(
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                listOf(MultiServicesHelperApp.TEST_ALLOWLIST_PACKAGE),
+            )
+        }
     }
 
     @After
     fun teardown() = doBlocking {
         uninstallPackage(MultiServicesHelperApp.PACKAGE_NAME, context, true)
+        if (Flags.enableAppFunctionPermissionV2()) {
+            clearInteractionAllowlist()
+        }
     }
 
     @Test
@@ -76,6 +89,9 @@ class ExecuteAppFunctionTest {
     )
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTI_SERVICE_BUGFIX)
     fun executeAppFunction_multipleServices_invokeCorrectService() = doBlocking {
+        FrameworkFlagUtils.assumeFlagIsEnabled(
+            "com.android.appsearch.flags.enable_handling_multiple_app_function_xml"
+        )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
             MultiServicesHelperApp.PACKAGE_NAME,
@@ -134,6 +150,9 @@ class ExecuteAppFunctionTest {
         Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE,
     )
     fun executeAppFunction_multipleServices_cannotInvokeDisabledServiceFunction() = doBlocking {
+        FrameworkFlagUtils.assumeFlagIsEnabled(
+            "com.android.appsearch.flags.enable_handling_multiple_app_function_xml"
+        )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
             MultiServicesHelperApp.PACKAGE_NAME,
