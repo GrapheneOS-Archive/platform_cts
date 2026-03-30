@@ -15,6 +15,9 @@
         <activity android:name="com.android.cts.stopandkillapp.PersistableTimeoutActivity"
             android:exported="true" android:persistableMode="persistAcrossReboots"/>
 
+        <activity android:name="com.android.cts.stopandkillapp.PersistableDelayedActivity"
+            android:exported="true" android:persistableMode="persistAcrossReboots"/>
+
         <activity-alias
             android:name="com.android.cts.stopandkillapp.AliasActivity"
             android:targetActivity="com.android.cts.stopandkillapp.PersistableActivity"
