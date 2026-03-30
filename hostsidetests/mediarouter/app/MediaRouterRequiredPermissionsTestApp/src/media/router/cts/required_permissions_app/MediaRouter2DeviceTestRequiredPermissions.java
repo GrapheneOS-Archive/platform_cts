@@ -111,7 +111,7 @@ public class MediaRouter2DeviceTestRequiredPermissions {
     @Test
     public void requiredPermissions_routeNotVisibleWhenOnePermissionNotHeld()
             throws TimeoutException {
-        assertPermissionState(PERMISSION_DENIED, Manifest.permission.POST_NOTIFICATIONS);
+        assertPermissionState(PERMISSION_DENIED, Manifest.permission.NEARBY_WIFI_DEVICES);
 
         mScreenOnActivity = launchScreenOnActivity(mContext);
         Map<String, MediaRoute2Info> routes =
@@ -122,7 +122,7 @@ public class MediaRouter2DeviceTestRequiredPermissions {
 
     @Test
     public void requiredPermissions_routeVisibleWhenOnePermissionIsHeld() throws TimeoutException {
-        assertPermissionState(PERMISSION_GRANTED, Manifest.permission.POST_NOTIFICATIONS);
+        assertPermissionState(PERMISSION_GRANTED, Manifest.permission.NEARBY_WIFI_DEVICES);
 
         mScreenOnActivity = launchScreenOnActivity(mContext);
         Map<String, MediaRoute2Info> routes =

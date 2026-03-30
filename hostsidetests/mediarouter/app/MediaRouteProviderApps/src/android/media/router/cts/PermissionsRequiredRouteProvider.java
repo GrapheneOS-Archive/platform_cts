@@ -51,7 +51,7 @@ public class PermissionsRequiredRouteProvider extends BaseFakeRouteProviderServi
                     createPermissionsRequiredRoute(
                             ROUTE_ID_REQUIRES_ONE_PERMISSION,
                             ROUTE_NAME_REQUIRES_ONE_PERMISSION,
-                            List.of(Set.of("android.permission.POST_NOTIFICATIONS"))),
+                            List.of(Set.of("android.permission.NEARBY_WIFI_DEVICES"))),
                     createPermissionsRequiredRoute(
                             ROUTE_ID_REQUIRES_ANY_PERMISSION_SET,
                             ROUTE_NAME_REQUIRES_ANY_PERMISSION_SET,
