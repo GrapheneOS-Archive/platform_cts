@@ -17,6 +17,7 @@
 package android.bluetooth.cts
 
 import android.app.PendingIntent
+import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
@@ -26,6 +27,7 @@ import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.util.isNotEmpty
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,8 +37,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assume
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Ignore
 import org.junit.Test
@@ -62,7 +68,7 @@ class BluetoothLeScanTest {
 
     @Before
     fun setUp() {
-        Assume.assumeTrue(TestUtils.isBleSupported(context))
+        assumeTrue(TestUtils.isBleSupported(context))
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
         scanner =
@@ -93,16 +99,16 @@ class BluetoothLeScanTest {
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @MediumTest
     @Test
-    fun basicBleScan() {
+    fun basicBleScan() = runBlocking {
         uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
-        val scanStartMillis = SystemClock.elapsedRealtime()
+        val scanStartNanos = SystemClock.elapsedRealtimeNanos()
         val scanResults = scan()
-        val scanEndMillis = SystemClock.elapsedRealtime()
+        val scanEndNanos = SystemClock.elapsedRealtimeNanos()
         Log.d(TAG, "scan result size: ${scanResults.size}")
 
         assertThat(scanResults).isNotEmpty()
-        verifyTimestamp(scanResults, scanStartMillis, scanEndMillis)
+        verifyTimestamp(scanResults, scanStartNanos, scanEndNanos)
     }
 
     /**
@@ -112,22 +118,19 @@ class BluetoothLeScanTest {
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @MediumTest
     @Test
-    fun scanFilter() {
+    fun scanFilter() = runBlocking {
         uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
         val filters = scanToCreateFiltersForTopStrongestNearbyBeacons()
-        if (filters.isEmpty()) {
-            Log.d(TAG, "No appropriate filter can be set")
-            return
-        }
+        assumeTrue(filters.isNotEmpty())
 
         val filterLeScanCallback = BleScanCallback()
         val settings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
         scanner.startScan(filters, settings, filterLeScanCallback)
-        TestUtils.sleep(SCAN_DURATION_MILLIS)
+        delay(SCAN_DURATION)
 
         scanner.stopScan(filterLeScanCallback)
-        TestUtils.sleep(SCAN_STOP_TIMEOUT)
+        delay(SCAN_STOP_TIMEOUT)
 
         val scanResults = filterLeScanCallback.getScanResults()
         scanResults.forEach { result ->
@@ -139,7 +142,7 @@ class BluetoothLeScanTest {
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @MediumTest
     @Test
-    fun scanFromSourceWithoutFilters() {
+    fun scanFromSourceWithoutFilters() = runBlocking {
         uiAutomation.adoptShellPermissionIdentity(
             android.Manifest.permission.BLUETOOTH_PRIVILEGED,
             android.Manifest.permission.BLUETOOTH_SCAN,
@@ -148,17 +151,17 @@ class BluetoothLeScanTest {
 
         val filterLeScanCallback = BleScanCallback()
         scanner.startScanFromSource(null, filterLeScanCallback)
-        TestUtils.sleep(SCAN_DURATION_MILLIS)
+        delay(SCAN_DURATION)
 
         scanner.stopScan(filterLeScanCallback)
-        TestUtils.sleep(SCAN_STOP_TIMEOUT)
+        delay(SCAN_STOP_TIMEOUT)
         assertThat(filterLeScanCallback.getScanResults()).isNotEmpty()
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @MediumTest
     @Test
-    fun scanFromSourceWithFilters() {
+    fun scanFromSourceWithFilters() = runBlocking {
         uiAutomation.adoptShellPermissionIdentity(
             android.Manifest.permission.BLUETOOTH_PRIVILEGED,
             android.Manifest.permission.BLUETOOTH_SCAN,
@@ -168,10 +171,10 @@ class BluetoothLeScanTest {
         val filterLeScanCallback = BleScanCallback()
         val settings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
         scanner.startScanFromSource(null, settings, null, filterLeScanCallback)
-        TestUtils.sleep(SCAN_DURATION_MILLIS)
+        delay(SCAN_DURATION)
 
         scanner.stopScan(filterLeScanCallback)
-        TestUtils.sleep(SCAN_STOP_TIMEOUT)
+        delay(SCAN_STOP_TIMEOUT)
 
         assertThat(filterLeScanCallback.getScanResults()).isNotEmpty()
     }
@@ -181,7 +184,7 @@ class BluetoothLeScanTest {
     @MediumTest
     @Test
     @Ignore("b/70865144 - Test fails because it obtains results from GmsCore explicit scan.")
-    fun opportunisticScan() {
+    fun opportunisticScan() = runBlocking {
         uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
         val opportunisticScanSettings = createScanSettings(ScanSettings.SCAN_MODE_OPPORTUNISTIC)
@@ -190,7 +193,7 @@ class BluetoothLeScanTest {
 
         // No scans are really started with opportunistic scans only.
         scanner.startScan(emptyList(), opportunisticScanSettings, emptyScanCallback)
-        TestUtils.sleep(SCAN_DURATION_MILLIS)
+        delay(SCAN_DURATION)
         assertThat(emptyScanCallback.getScanResults()).isEmpty()
 
         val regularScanCallback = BleScanCallback()
@@ -201,7 +204,7 @@ class BluetoothLeScanTest {
         }
 
         scanner.startScan(filters, regularScanSettings, regularScanCallback)
-        TestUtils.sleep(SCAN_DURATION_MILLIS)
+        delay(SCAN_DURATION)
 
         // With normal BLE scan client, opportunistic scan client will get scan results.
         assertThat(emptyScanCallback.getScanResults()).isNotEmpty()
@@ -211,10 +214,10 @@ class BluetoothLeScanTest {
         scanner.stopScan(regularScanCallback)
 
         // In case we got scan results before scan was completely stopped.
-        TestUtils.sleep(SCAN_STOP_TIMEOUT)
+        delay(SCAN_STOP_TIMEOUT)
 
         emptyScanCallback.clear()
-        TestUtils.sleep(SCAN_DURATION_MILLIS)
+        delay(SCAN_DURATION)
 
         assertThat(emptyScanCallback.getScanResults()).isEmpty()
     }
@@ -223,18 +226,14 @@ class BluetoothLeScanTest {
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @MediumTest
     @Test
-    fun batchScan() {
-        Assume.assumeTrue(isBleBatchScanSupported())
+    fun batchScan() = runBlocking {
+        assumeTrue(isBleBatchScanSupported())
         uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
-        val batchScanSettings =
-            createScanSettings(
-                ScanSettings.SCAN_MODE_LOW_LATENCY,
-                BATCH_SCAN_REPORT_DELAY_MILLIS.toLong(),
-            )
+        val batchScanSettings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, 20.seconds)
         val batchScanCallback = BleScanCallback()
         scanner.startScan(emptyList(), batchScanSettings, batchScanCallback)
-        TestUtils.sleep(SCAN_DURATION_MILLIS)
+        delay(SCAN_DURATION)
 
         scanner.flushPendingScanResults(batchScanCallback)
         flushBatchScanLatch = CountDownLatch(1)
@@ -248,9 +247,9 @@ class BluetoothLeScanTest {
         val results = batchScanCallback.getBatchScanResults()
         assertThat(results).isNotEmpty()
 
-        val scanEndMillis = SystemClock.elapsedRealtime()
+        val scanEndNanos = SystemClock.elapsedRealtimeNanos()
         scanner.stopScan(batchScanCallback)
-        verifyTimestamp(results, 0L, scanEndMillis)
+        verifyTimestamp(results, 0, scanEndNanos)
     }
 
     /** Test case for starting a scan with a PendingIntent. */
@@ -259,13 +258,11 @@ class BluetoothLeScanTest {
     @Test
     @Throws(Exception::class)
     fun startScanPendingIntent_nullnull() {
-        Assume.assumeTrue(isBleBatchScanSupported())
+        assumeTrue(isBleBatchScanSupported())
         uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
-        val broadcastIntent =
-            Intent().apply { setClass(context, BluetoothScanReceiver::class.java) }
-        val pi =
-            PendingIntent.getBroadcast(context, 1, broadcastIntent, PendingIntent.FLAG_IMMUTABLE)
+        val broadcastIntent = Intent(context, BluetoothScanReceiver::class.java)
+        val pi = PendingIntent.getBroadcast(context, 1, broadcastIntent, FLAG_IMMUTABLE)
         val latch = BluetoothScanReceiver.createCountDownLatch()
         scanner.startScan(null, null, pi)
         val gotResults = latch.await(20, TimeUnit.SECONDS)
@@ -279,20 +276,18 @@ class BluetoothLeScanTest {
     @MediumTest
     @Test
     @Throws(Exception::class)
-    fun startScanPendingIntent() {
-        Assume.assumeTrue(isBleBatchScanSupported())
+    fun startScanPendingIntent() = runBlocking {
+        assumeTrue(isBleBatchScanSupported())
         uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
-        val batchScanSettings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, 0)
+        val batchScanSettings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
         val filters = scanToCreateFiltersForTopStrongestNearbyBeacons()
         if (filters.isEmpty()) {
             Log.d(TAG, "No appropriate filter can be set")
         }
 
-        val broadcastIntent =
-            Intent().apply { setClass(context, BluetoothScanReceiver::class.java) }
-        val pi =
-            PendingIntent.getBroadcast(context, 1, broadcastIntent, PendingIntent.FLAG_IMMUTABLE)
+        val broadcastIntent = Intent(context, BluetoothScanReceiver::class.java)
+        val pi = PendingIntent.getBroadcast(context, 1, broadcastIntent, FLAG_IMMUTABLE)
         val latch = BluetoothScanReceiver.createCountDownLatch()
         scanner.startScan(filters, batchScanSettings, pi)
         val gotResults = latch.await(20, TimeUnit.SECONDS)
@@ -302,73 +297,70 @@ class BluetoothLeScanTest {
     }
 
     // Perform a BLE scan to get results of nearby BLE devices.
-    private fun scan(): Set<ScanResult> {
+    private suspend fun scan(): Set<ScanResult> {
         val regularLeScanCallback = BleScanCallback()
         scanner.startScan(regularLeScanCallback)
-        TestUtils.sleep(SCAN_DURATION_MILLIS)
+        delay(SCAN_DURATION)
 
         scanner.stopScan(regularLeScanCallback)
-        TestUtils.sleep(SCAN_STOP_TIMEOUT)
+        delay(SCAN_STOP_TIMEOUT)
 
         return regularLeScanCallback.getScanResults()
     }
 
     // Verify timestamp of all scan results are within [scanStartMillis, scanEndMillis].
-    private fun verifyTimestamp(
-        results: Collection<ScanResult>,
-        scanStartMillis: Long,
-        scanEndMillis: Long,
-    ) {
+    private fun verifyTimestamp(results: Collection<ScanResult>, startNanos: Long, endNanos: Long) {
         results.forEach { result ->
-            val timestampMillis = TimeUnit.NANOSECONDS.toMillis(result.timestampNanos)
-            assertThat(timestampMillis).isAtLeast(scanStartMillis)
-            assertThat(timestampMillis).isAtMost(scanEndMillis)
+            assertThat(result.timestampNanos).isAtLeast(startNanos)
+            assertThat(result.timestampNanos).isAtMost(endNanos)
         }
     }
 
     // Merged overloaded function via default parameter
-    private fun createScanSettings(scanMode: Int, reportDelay: Long = 0L): ScanSettings {
-        return ScanSettings.Builder().setScanMode(scanMode).setReportDelay(reportDelay).build()
-    }
+    private fun createScanSettings(scanMode: Int, reportDelay: Duration = Duration.ZERO) =
+        ScanSettings.Builder()
+            .setScanMode(scanMode)
+            .setReportDelay(reportDelay.inWholeMilliseconds)
+            .build()
 
     // Create a list of scan filters for up to 10 nearby beacons with highest signal strength.
-    private fun scanToCreateFiltersForTopStrongestNearbyBeacons(): List<ScanFilter> {
-        val scanResults = scan().toMutableList()
-        assertThat(scanResults).isNotEmpty()
+    private suspend fun scanToCreateFiltersForTopStrongestNearbyBeacons(): List<ScanFilter> {
+        return scan()
+            .also { assertThat(it).isNotEmpty() }
+            .sortedByDescending { it.rssi }
+            .take(10)
+            .mapNotNull { result ->
+                val record = result.scanRecord ?: return@mapNotNull null
 
-        // Idiomatic way to sort
-        scanResults.sortByDescending { it.rssi }
+                val serviceData = record.serviceData
+                val manufacturerSpecificData = record.manufacturerSpecificData
+                val serviceUuids = record.serviceUuids
 
-        // Take top 10 and map them directly to filters, dropping any that return null
-        return scanResults.take(10).mapNotNull { result ->
-            val record = result.scanRecord ?: return@mapNotNull null
-
-            val serviceData = record.serviceData
-            if (!serviceData.isNullOrEmpty()) {
-                val uuid = serviceData.keys.first()
-                return@mapNotNull ScanFilter.Builder()
-                    .setServiceData(uuid, byteArrayOf(0), byteArrayOf(0))
-                    .build()
+                when {
+                    !serviceData.isNullOrEmpty() -> {
+                        ScanFilter.Builder()
+                            .setServiceData(
+                                serviceData.keys.first(),
+                                byteArrayOf(0),
+                                byteArrayOf(0),
+                            )
+                            .build()
+                    }
+                    manufacturerSpecificData?.isNotEmpty() == true -> {
+                        ScanFilter.Builder()
+                            .setManufacturerData(
+                                manufacturerSpecificData.keyAt(0),
+                                byteArrayOf(0),
+                                byteArrayOf(0),
+                            )
+                            .build()
+                    }
+                    !serviceUuids.isNullOrEmpty() -> {
+                        ScanFilter.Builder().setServiceUuid(serviceUuids.first()).build()
+                    }
+                    else -> null // If none match, return null to exclude from the final list
+                }
             }
-
-            val manufacturerSpecificData = record.manufacturerSpecificData
-            if (manufacturerSpecificData != null && manufacturerSpecificData.size() > 0) {
-                return@mapNotNull ScanFilter.Builder()
-                    .setManufacturerData(
-                        manufacturerSpecificData.keyAt(0),
-                        byteArrayOf(0),
-                        byteArrayOf(0),
-                    )
-                    .build()
-            }
-
-            val serviceUuids = record.serviceUuids
-            if (!serviceUuids.isNullOrEmpty()) {
-                return@mapNotNull ScanFilter.Builder().setServiceUuid(serviceUuids.first()).build()
-            }
-
-            null // Return null if no conditions matched to exclude from the final list
-        }
     }
 
     private fun isBleBatchScanSupported() =
@@ -407,10 +399,9 @@ class BluetoothLeScanTest {
     }
 
     companion object {
-        private val TAG = BluetoothLeScanTest::class.java.simpleName
+        private val TAG = BluetoothLeScanTest::class.simpleName
 
-        private const val SCAN_DURATION_MILLIS = 10000
-        private const val BATCH_SCAN_REPORT_DELAY_MILLIS = 20000
-        private const val SCAN_STOP_TIMEOUT = 2000
+        private val SCAN_DURATION = 10.seconds
+        private val SCAN_STOP_TIMEOUT = 2.seconds
     }
 }
