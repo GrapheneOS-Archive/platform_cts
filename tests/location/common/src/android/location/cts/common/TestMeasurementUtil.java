@@ -359,13 +359,8 @@ public final class TestMeasurementUtil {
      */
     public static void assertAllGnssMeasurementSystemFields(GnssMeasurement measurement,
         SoftAssert softAssert, long timeInNs) {
-
         if (measurement.hasCorrelationVectors()) {
             verifyCorrelationVectors(measurement, softAssert, timeInNs);
-        }
-
-        if (measurement.hasSatellitePvt()) {
-            verifySatellitePvt(measurement, softAssert, timeInNs);
         }
     }
 
@@ -1162,11 +1157,11 @@ public final class TestMeasurementUtil {
      * Assert most of the fields in Satellite PVT are in expected range.
      *
      * @param measurement GnssMeasurement
-     * @param softAssert  custom SoftAssert
-     * @param timeInNs    event time in ns
+     * @param softAssert custom SoftAssert
+     * @param timeInNs event time in ns
      */
-    private static void verifySatellitePvt(GnssMeasurement measurement,
-        SoftAssert softAssert, long timeInNs) {
+    public static void verifySatellitePvt(
+            GnssMeasurement measurement, SoftAssert softAssert, long timeInNs) {
         SatellitePvt satellitePvt = measurement.getSatellitePvt();
         Range<Double> hardwareCodeBiasMetersRange = getHardwareCodeBiasMetersRange(measurement);
         Range<Double> clockDriftMpsRange = getClockDriftMpsRange(measurement);

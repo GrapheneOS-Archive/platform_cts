@@ -81,7 +81,6 @@ public class GnssMeasurementValuesTest {
     @Test
     public void testListenForGnssMeasurements() throws Exception {
         boolean isCorrVecSupported = false;
-        boolean isSatPvtSupported = false;
 
         // Checks if GPS hardware feature is present, skips test (pass) if not
         if (!TestMeasurementUtil.canTestRunOnCurrentDevice(mTestLocationManager, TAG)) {
@@ -95,7 +94,6 @@ public class GnssMeasurementValuesTest {
 
         GnssCapabilities capabilities = mTestLocationManager.getLocationManager().
                 getGnssCapabilities();
-        isSatPvtSupported = capabilities.hasSatellitePvt();
         isCorrVecSupported = capabilities.hasMeasurementCorrelationVectors();
 
         mLocationListener = new TestLocationListener(LOCATION_TO_COLLECT_COUNT);
@@ -119,14 +117,6 @@ public class GnssMeasurementValuesTest {
 
         Log.i(TAG, "Location received = " + mLocationListener.isLocationReceived());
 
-        if (isSatPvtSupported) {
-            boolean foundSatellitePvt = mMeasurementListener.awaitSatellitePvt();
-            softAssert.assertTrue(
-                    "SatellitPvt is supported. The test must find a measurement with SatellitePvt"
-                            + " within " + TestGnssMeasurementListener.MEAS_TIMEOUT_IN_SEC
-                            + " seconds.",
-                    foundSatellitePvt);
-        }
         if (isCorrVecSupported) {
             boolean foundCorrelationVector = mMeasurementListener.awaitCorrelationVector();
             softAssert.assertTrue(
