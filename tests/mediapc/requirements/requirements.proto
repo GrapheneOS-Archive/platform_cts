@@ -70,6 +70,11 @@ message Requirement {
   //
   // The variant_id is a field name safe string.
   map<string, Variant> variants = 57;
+
+  // Short version of the specification that can be used in a summary table.
+  // Supports Go templating, required_values and spec_values can be accessed
+  // using `{{.meseasuremntId}}`.
+  optional string abbreviated_spec = 10;
 }
 
 message RequirementSpec {
@@ -77,6 +82,8 @@ message RequirementSpec {
       1;
   // The specification of the requirement at the given MPC level exactly as
   // described in the CDD.
+  // Supports Go templating, required_values and spec_values can be accessed
+  // using `{{.meseasuremntId}}`.
   optional string specification = 3;
 
   // measurement_id to RequiredMeasurements
@@ -93,6 +100,18 @@ message RequirementSpec {
   // The test config id to use for this spec. If not specified, defaults to an
   // empty string.
   optional string test_config_id = 6 [default = ""];
+
+  // The specification of the values at the given MPC level exactly as
+  // described in the CDD.
+  //
+  // `spec_values` should only be present if they are different from
+  // `required_values`.
+  map<string, RequiredValue> spec_values = 7;
+
+  // An explanation of why the values in `required_values` are different fromk
+  // `spec_values`. This must be present if and only if `spec_values` is
+  // present.
+  optional string value_diff_explanation = 8;
 }
 
 enum Group {
@@ -147,6 +166,19 @@ message VariantSpec {
   // The measurement_id must match the id of a RequiredMeasurement in the parent
   // Requirement.
   map<string, RequiredValue> required_values = 4;
+
+  // The specification of the values at the given MPC level exactly as
+  // described in the CDD.
+  //
+  // `spec_values` should only be present if they are different from
+  // `required_values`. If `spec_values` is present, it must have the same keys
+  // as `required_values`.
+  map<string, RequiredValue> spec_values = 7;
+
+  // An explanation of why the values in `required_values` are different from
+  // `spec_values`. This must be present if and only if `spec_values` is
+  // present.
+  optional string value_diff_explanation = 8;
 }
 
 message TestConfig {
