@@ -16,7 +16,6 @@
 
 package android.view.cts.input;
 
-import static com.android.input.flags.Flags.FLAG_INPUT_DEVICE_VIEW_BEHAVIOR_API;
 import static com.android.input.flags.Flags.FLAG_INPUT_DEVICE_PRIMARY_DIRECTIONAL_MOTION_AXIS_API;
 
 import static org.junit.Assert.assertFalse;
@@ -60,7 +59,6 @@ public class InputDeviceViewBehaviorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_INPUT_DEVICE_VIEW_BEHAVIOR_API)
     public void testShouldSmoothScroll_onValidAxisSourceCombo_throwsNoException() {
         InputDeviceIterators.iteratorOverEveryInputDeviceMotionRange((deviceId, motionRange) -> {
             InputDevice.ViewBehavior viewBehavior =
@@ -72,7 +70,6 @@ public class InputDeviceViewBehaviorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_INPUT_DEVICE_VIEW_BEHAVIOR_API)
     public void testShouldSmoothScroll_onInvalidAxisSourceCombo_returnsFalse() {
         InputDeviceIterators.iteratorOverEveryValidDeviceId((deviceId) -> {
             InputDevice.ViewBehavior viewBehavior =
@@ -89,7 +86,6 @@ public class InputDeviceViewBehaviorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_INPUT_DEVICE_VIEW_BEHAVIOR_API)
     public void testGetViewBehavior_forValidDeviceId_returnsNonNull() {
         InputDeviceIterators.iteratorOverEveryValidDeviceId((deviceId) -> {
             assertNotNull(mInputManager.getInputDeviceViewBehavior(deviceId));
@@ -97,7 +93,6 @@ public class InputDeviceViewBehaviorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_INPUT_DEVICE_VIEW_BEHAVIOR_API)
     public void testGetViewBehavior_forInvalidDeviceId_returnsNull() {
         InputDeviceIterators.iteratorOverInvalidDeviceIds((deviceId) -> {
             assertNull(mInputManager.getInputDeviceViewBehavior(deviceId));
@@ -105,10 +100,7 @@ public class InputDeviceViewBehaviorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        FLAG_INPUT_DEVICE_VIEW_BEHAVIOR_API,
-        FLAG_INPUT_DEVICE_PRIMARY_DIRECTIONAL_MOTION_AXIS_API
-    })
+    @RequiresFlagsEnabled(FLAG_INPUT_DEVICE_PRIMARY_DIRECTIONAL_MOTION_AXIS_API)
     public void testGetPrimaryDirectionalMotionAxis_throwsNoException() {
         InputDeviceIterators.iteratorOverEveryValidDeviceId(
                 (deviceId) -> {
