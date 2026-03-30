@@ -13,12 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.example.pccapp.services;
+package com.example.pcc.host.test.services;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 
 public class PccForegroundService extends EmptyPccService {
 
@@ -43,7 +44,8 @@ public class PccForegroundService extends EmptyPccService {
                         .build();
 
         // Promote the service to the foreground
-        startForeground(NOTIFICATION_ID, notification);
+        startForeground(
+                NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE);
 
         return START_NOT_STICKY;
     }
