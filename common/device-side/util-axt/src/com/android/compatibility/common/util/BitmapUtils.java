@@ -144,7 +144,7 @@ public class BitmapUtils {
         Class<?> noparams[] = {};
         Class<?> wmClass = wallpaperManager.getClass();
         Method methodGetBitmap = wmClass.getDeclaredMethod("getBitmap", noparams);
-        return (Bitmap) methodGetBitmap.invoke(wallpaperManager, null);
+        return (Bitmap) methodGetBitmap.invoke(wallpaperManager, (Object[]) null);
     }
 
     public static ByteArrayInputStream bitmapToInputStream(Bitmap bmp) {
