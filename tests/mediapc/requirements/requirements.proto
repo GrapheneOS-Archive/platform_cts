@@ -75,6 +75,13 @@ message Requirement {
   // Supports Go templating, required_values and spec_values can be accessed
   // using `{{.meseasuremntId}}`.
   optional string abbreviated_spec = 10;
+
+  // The specification of the requirement exactly as described in the CDD.
+  // This is used as a fallback if the specification is not set in the
+  // RequirementSpec.
+  // Supports Go templating, required_values and spec_values can be accessed
+  // using `{{.meseasuremntId}}`.
+  optional string specification = 11;
 }
 
 message RequirementSpec {
@@ -83,7 +90,10 @@ message RequirementSpec {
   // The specification of the requirement at the given MPC level exactly as
   // described in the CDD.
   // Supports Go templating, required_values and spec_values can be accessed
-  // using `{{.meseasuremntId}}`.
+  // using `{{.meseasuremntId}}`
+  //
+  // This field is optional. If not set, the specification will be taken from
+  // the Requirement.specification field.
   optional string specification = 3;
 
   // measurement_id to RequiredMeasurements
