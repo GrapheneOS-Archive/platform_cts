@@ -35,6 +35,7 @@ import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.os.Trace;
 import android.util.Log;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -389,23 +390,29 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
 
         long bytesRead = 0;
         timeStart = SystemClock.elapsedRealtime();
-        while (bytesRead < TEST_DATA_SIZE_THRESHOLD) {
-            int numRead = is.read(mBufferMax);
-            bytesRead += numRead;
+        Trace.beginSection(AccessoryTestConstants.MEASURE_IN_TRANSFER_SPEED);
+        try {
+            while (bytesRead < TEST_DATA_SIZE_THRESHOLD) {
+                int numRead = is.read(mBufferMax);
+                bytesRead += numRead;
+            }
+        } finally {
+            Trace.endSection();
         }
+        double speedMBPS = (bytesRead / 1000.) / (SystemClock.elapsedRealtime() - timeStart);
 
         int numRead = is.read(result);
-        speedKBPS = (bytesRead * 8 * 1000. / 1024.) / (SystemClock.elapsedRealtime() - timeStart);
         assertEquals(1, numRead);
         assertEquals(1, result[0]);
+
         // We don't mandate min speed for now, let's collect data on what it is.
         getReportLog()
                 .setSummary(
                         "Input USB accessory transfer speed",
-                        speedKBPS,
+                        speedMBPS,
                         ResultType.HIGHER_BETTER,
-                        ResultUnit.KBPS);
-        Log.i(LOG_TAG, "Read data transfer speed is " + speedKBPS + "KBPS");
+                        ResultUnit.MBPS);
+        Log.i(LOG_TAG, "Read data transfer speed is " + speedMBPS + "MBPS");
     }
 
     private void testMeasureOutTransferSpeed(InputStream is, OutputStream os) throws IOException {
@@ -414,23 +421,29 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         byte[] result = new byte[1];
         long bytesSent = 0;
         long timeStart = SystemClock.elapsedRealtime();
-        while (bytesSent < TEST_DATA_SIZE_THRESHOLD) {
-            os.write(mOrigBufferMax);
-            bytesSent += MAX_BUFFER_SIZE;
+        Trace.beginSection(AccessoryTestConstants.MEASURE_OUT_TRANSFER_SPEED);
+        try {
+            while (bytesSent < TEST_DATA_SIZE_THRESHOLD) {
+                os.write(mOrigBufferMax);
+                bytesSent += MAX_BUFFER_SIZE;
+            }
+        } finally {
+            Trace.endSection();
         }
+        double speedMBPS = (bytesSent / 1000.) / (SystemClock.elapsedRealtime() - timeStart);
+
         int numRead = is.read(result);
-        double speedKBPS =
-                (bytesSent * 8 * 1000. / 1024.) / (SystemClock.elapsedRealtime() - timeStart);
         assertEquals(1, numRead);
         assertEquals(1, result[0]);
+
         // We don't mandate min speed for now, let's collect data on what it is.
         getReportLog()
                 .setSummary(
                         "Output USB accessory transfer speed",
-                        speedKBPS,
+                        speedMBPS,
                         ResultType.HIGHER_BETTER,
-                        ResultUnit.KBPS);
-        Log.i(LOG_TAG, "Write data transfer speed is " + speedKBPS + "KBPS");
+                        ResultUnit.MBPS);
+        Log.i(LOG_TAG, "Write data transfer speed is " + speedMBPS + "MBPS");
     }
 
     private void testEchoBufferTwiceMaxSize(InputStream is, OutputStream os) throws IOException {
@@ -504,7 +517,16 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         prepareInputTextFieldForNewTest(UsbAccessoryTestActivity.this);
         nextTest(is, os, AccessoryTestConstants.TEST_SEND_DESCRIPTOR_FULL);
-        int numRead = is.read(mBuffer32);
+        int numRead = -1;
+        Trace.beginSection(AccessoryTestConstants.TEST_SEND_DESCRIPTOR_FULL);
+        try {
+            // The companion app will take care of the actual test logic(register hid, send reports
+            // etc...) we just wait for the end of test signal ie: below read to end Trace.
+            numRead = is.read(mBuffer32);
+        } finally {
+            Trace.endSection();
+        }
+
         assertEquals(1, numRead);
         String inputText = mInputTextField.getText().toString();
         Log.i(LOG_TAG, "Received from companion: " + inputText);
