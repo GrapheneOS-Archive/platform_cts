@@ -313,7 +313,7 @@ public class SystemUtil {
      */
     public static void runWithShellPermissionIdentity(
             @NonNull UiAutomation automan, @NonNull ThrowingRunnable runnable) {
-        runWithShellPermissionIdentity(automan, runnable, null /* permissions */);
+        runWithShellPermissionIdentity(automan, runnable, (String[]) null /* permissions */);
     }
 
     /**
