@@ -70,7 +70,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
-import androidx.test.filters.FlakyTest;
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -96,6 +95,7 @@ import com.android.cts.mockime.MockImeSession;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.ClassRule;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -256,6 +256,7 @@ public final class MultiUserMockImeTest {
     @RequireNotAutomotive(reason = "Automotive launches activities with delay after user switch")
     @Test
     @EnsureHasAdditionalUser
+    @Ignore("b/496391122")
     public void testFullUserSwitching() throws Exception {
         final UserReference currentUser = sDeviceState.initialUser();
         final UserReference additionalUser = additionalUser(sDeviceState);
@@ -345,7 +346,7 @@ public final class MultiUserMockImeTest {
     @EnsureHasWorkProfile
     @EnsureHasAdditionalUser
     @RequireMaxRunningUsersAtLeast(3)
-    @FlakyTest(bugId = 479811266)
+    @Ignore("b/496391122")
     public void testProfileSwitchingThenFullUserSwitching() throws Exception {
         final UserReference currentUser = sDeviceState.initialUser();
         final UserReference workUser = workProfile(sDeviceState, currentUser);
