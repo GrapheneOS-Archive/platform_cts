@@ -38,6 +38,7 @@ import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackageAsUse
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
+import android.app.appsearch.testutil.FrameworkFlagUtils
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -899,6 +900,9 @@ class SearchAppFunctionsTest {
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTI_SERVICE_BUGFIX)
     fun searchAppFunctions_multiServiceApp_indexesBothServices() = doBlocking {
+        FrameworkFlagUtils.assumeFlagIsEnabled(
+            "com.android.appsearch.flags.enable_handling_multiple_app_function_xml"
+        )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
             MultiServicesHelperApp.PACKAGE_NAME,
@@ -942,6 +946,9 @@ class SearchAppFunctionsTest {
         Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE,
     )
     fun searchAppFunctions_multipleServices_cannotInvokeDisabledServiceFunction() = doBlocking {
+        FrameworkFlagUtils.assumeFlagIsEnabled(
+            "com.android.appsearch.flags.enable_handling_multiple_app_function_xml"
+        )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
             MultiServicesHelperApp.PACKAGE_NAME,
