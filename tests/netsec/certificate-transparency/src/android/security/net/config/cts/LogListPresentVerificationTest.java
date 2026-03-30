@@ -16,13 +16,11 @@
 
 package android.security.net.config.cts;
 
-import static android.security.net.config.cts.CertificateTransparencyTestUtils.HTTP_OK_RESPONSE_CODE;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.INSTALL_COMPLETE_ACTION;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN_2;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.downloadLogList;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.BroadcastReceiver;
@@ -36,11 +34,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.junit.AssumptionViolatedException;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.net.URL;
+import java.net.UnknownHostException;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.concurrent.CountDownLatch;
@@ -81,28 +81,22 @@ public class LogListPresentVerificationTest extends BaseTestCase {
     public void testCTVerification_sctDomain_connectionSucceeds() throws Exception {
         assumeLogListPresent();
         // Check multiple domains as part of the retrospective for b/408109183
-        URL url = new URL(SCT_PROVIDED_DOMAIN);
-        URL url2 = new URL(SCT_PROVIDED_DOMAIN_2);
-
-        HttpsURLConnection urlConnection = (HttpsURLConnection) url.openConnection();
-        HttpsURLConnection urlConnection2 = (HttpsURLConnection) url2.openConnection();
-        urlConnection.connect();
-        urlConnection2.connect();
-
-        assertEquals(urlConnection.getResponseCode(), HTTP_OK_RESPONSE_CODE);
-        assertEquals(urlConnection2.getResponseCode(), HTTP_OK_RESPONSE_CODE);
-        urlConnection.disconnect();
-        urlConnection2.disconnect();
+        TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN);
+        TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN_2);
     }
 
     @Test
     public void testX509TrustManagerExtensions_sctDomain_connectionSucceeds() throws Exception {
         assumeLogListPresent();
-        URL url = new URL(SCT_PROVIDED_DOMAIN);
+        URL url = new URL("https://" + SCT_PROVIDED_DOMAIN);
         HttpsURLConnection urlConnection = (HttpsURLConnection) url.openConnection();
         // While the connection here already verifies the SCTs, we establish it
         // to collect the certificates and manually call checkServerTrusted.
-        urlConnection.connect();
+        try {
+            urlConnection.connect();
+        } catch (UnknownHostException e) {
+            throw new AssumptionViolatedException("Unable to resolve " + url, e);
+        }
         Certificate[] certs = urlConnection.getServerCertificates();
         X509Certificate leaf = (X509Certificate) certs[0];
         X509TrustManager tm = TestUtils.getDefaultTrustManager();

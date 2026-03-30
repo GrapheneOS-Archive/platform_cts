@@ -16,10 +16,7 @@
 
 package android.security.net.config.cts;
 
-import static android.security.net.config.cts.CertificateTransparencyTestUtils.HTTP_OK_RESPONSE_CODE;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.NO_SCT_PROVIDED_DOMAIN;
-
-import static org.junit.Assert.assertEquals;
 
 import android.os.Build;
 
@@ -30,24 +27,13 @@ import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.io.IOException;
-import java.net.URL;
-
-import javax.net.ssl.HttpsURLConnection;
-
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
 public class SctValidationNoLogListPresentTest extends BaseTestCase {
 
     @Test
     @Ignore("b/471062252")
-    public void testCTVerification_whenLogListAbsent_noSctDomain_failsOpen() throws IOException {
-        URL url = new URL(NO_SCT_PROVIDED_DOMAIN);
-
-        HttpsURLConnection urlConnection = (HttpsURLConnection) url.openConnection();
-        urlConnection.connect();
-
-        assertEquals(urlConnection.getResponseCode(), HTTP_OK_RESPONSE_CODE);
-        urlConnection.disconnect();
+    public void testCTVerification_whenLogListAbsent_noSctDomain_failsOpen() throws Exception {
+        TestUtils.assertTlsConnectionSucceeds(NO_SCT_PROVIDED_DOMAIN);
     }
 }
