@@ -105,14 +105,15 @@ public class VirtualDeviceRule implements TestRule {
     /** General permissions needed for creating virtual devices and displays. */
     private static final String[] REQUIRED_PERMISSIONS =
             new String[] {
-                    Manifest.permission.CREATE_VIRTUAL_DEVICE,
-                    Manifest.permission.ADD_TRUSTED_DISPLAY,
-                    Manifest.permission.ADD_ALWAYS_UNLOCKED_DISPLAY,
-                    Manifest.permission.ADD_MIRROR_DISPLAY,
-                    Manifest.permission.ASSOCIATE_COMPANION_DEVICES,
-                    Manifest.permission.MANAGE_ROLE_HOLDERS,
-                    Manifest.permission.BYPASS_ROLE_QUALIFICATION,
-                    "android.permission.MANAGE_COMPANION_DEVICES",
+                Manifest.permission.CREATE_VIRTUAL_DEVICE,
+                Manifest.permission.ADD_TRUSTED_DISPLAY,
+                Manifest.permission.ADD_ALWAYS_UNLOCKED_DISPLAY,
+                Manifest.permission.ADD_MIRROR_DISPLAY,
+                Manifest.permission.ASSOCIATE_COMPANION_DEVICES,
+                Manifest.permission.MANAGE_ROLE_HOLDERS,
+                Manifest.permission.BYPASS_ROLE_QUALIFICATION,
+                Manifest.permission.DISABLE_KEYGUARD,
+                "android.permission.MANAGE_COMPANION_DEVICES",
             };
 
     public static final VirtualDeviceParams DEFAULT_VIRTUAL_DEVICE_PARAMS =
