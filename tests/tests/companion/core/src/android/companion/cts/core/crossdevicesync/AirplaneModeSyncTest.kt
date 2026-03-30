@@ -20,6 +20,8 @@ import android.Manifest.permission.WRITE_SECURE_SETTINGS
 import android.companion.AssociationRequest
 import android.companion.CompanionDeviceManager.FLAG_AIRPLANE_MODE
 import android.companion.cts.common.SIMPLE_EXECUTOR
+import android.companion.cts.crossdevicesync.api.AirplaneModeSyncDocument
+import android.companion.cts.crossdevicesync.api.CallbackWaiter
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.database.ContentObserver
@@ -30,8 +32,6 @@ import android.provider.Settings
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.compatibility.common.util.CddTest
-import com.android.crossdevicesync.lib.api.AirplaneModeSyncDocument
-import com.android.crossdevicesync.lib.api.CallbackWaiter
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
