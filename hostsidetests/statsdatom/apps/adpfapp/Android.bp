@@ -23,6 +23,7 @@ android_test_helper_app {
     defaults: ["cts_defaults"],
     platform_apis: true,
     min_sdk_version: "34",
+    target_sdk_version: "34",
     srcs: [
         ":CtsStatsdAdpfAppSource",
         ":statslog-statsdatom-cts-java-gen",
