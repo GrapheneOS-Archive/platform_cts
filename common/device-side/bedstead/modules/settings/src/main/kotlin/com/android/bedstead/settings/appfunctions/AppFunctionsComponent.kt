@@ -24,6 +24,13 @@ import org.junit.runners.model.FrameworkMethod
  */
 class AppFunctionsComponent {
 
+    private val deviceStateItemsMetadataMap by lazy {
+        AppFunctionsBlockingClient()
+            .getDeviceStateMetadata()
+            .flatMap { it.deviceStateItemsMetadata }
+            .associateBy { it.key }
+    }
+
     /**
      * Contains logic to handle [PerScreenDeviceStatesParameter].
      */
@@ -49,9 +56,12 @@ class AppFunctionsComponent {
         return allPerScreenDeviceStates(
             annotation.functionIdentifiers,
             annotation.packageName
-        ).flatMap { it.deviceStateItems }.map {
-            FrameworkMethodWithParameter(frameworkMethod, it)
-        }
+        ).flatMap { it.deviceStateItems }
+            .applyIsWritableFilterForDeviceStateItemList(annotation.isWritable)
+            .applyFindMetadata(annotation.findMetadata)
+            .map {
+                FrameworkMethodWithParameter(frameworkMethod, it)
+            }
     }
 
     private fun allPerScreenDeviceStates(
@@ -85,6 +95,31 @@ class AppFunctionsComponent {
             filter {
                 it.writable == isWritable.toBoolean()
             }
+        }
+    }
+
+    private fun List<DeviceStateItem>.applyIsWritableFilterForDeviceStateItemList(
+        isWritable: OptionalBoolean
+    ): List<DeviceStateItem> {
+        return if (isWritable == OptionalBoolean.ANY) {
+            this
+        } else {
+            filter {
+                deviceStateItemsMetadataMap[it.key]?.writable == isWritable.toBoolean()
+            }
+        }
+    }
+    private fun List<DeviceStateItem>.applyFindMetadata(
+        findMetadata: Boolean
+    ): List<DeviceStateItem> {
+        return if (findMetadata) {
+            map {
+                it.copy(
+                    metadata = deviceStateItemsMetadataMap[it.key]
+                )
+            }
+        } else {
+            this
         }
     }
 }

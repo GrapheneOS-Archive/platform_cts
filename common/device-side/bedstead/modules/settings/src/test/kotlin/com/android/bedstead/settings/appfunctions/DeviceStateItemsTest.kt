@@ -25,16 +25,9 @@ class DeviceStateItemsTest {
 
     @Test
     fun deviceStateItemKey_getDeviceStateMetadataDocumentContainsTheKey(
-        @DeviceStateItemsParameter
+        @DeviceStateItemsParameter(findMetadata = true)
         deviceStateItem: DeviceStateItem
     ) {
-        Truth.assertThat(deviceStateItemsMetadataKeys.contains(deviceStateItem.key)).isTrue()
-    }
-
-    companion object {
-        val deviceStateItemsMetadataKeys = AppFunctionsBlockingClient()
-            .getDeviceStateMetadata()
-            .flatMap { it.deviceStateItemsMetadata }
-            .map { it.key }
+        Truth.assertThat(deviceStateItem.metadata).isNotNull()
     }
 }

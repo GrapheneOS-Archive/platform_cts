@@ -18,6 +18,7 @@ package com.android.bedstead.settings.appfunctions
 import android.app.appfunctions.AppFunctionService
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.annotations.UsesParameterizedTestWithArgumentGenerator
+import com.android.bedstead.nene.types.OptionalBoolean
 import com.android.bedstead.settings.SETTINGS_PACKAGE_NAME
 import com.android.bedstead.settings.SettingsParameterizedTestWithArgumentGenerator
 
@@ -51,4 +52,15 @@ annotation class DeviceStateItemsParameter(
 //        "getWellbeingDeviceState",
         "getAppsDeviceState"
     ],
+
+    /**
+     * If the value is different from ANY, preferences will be filtered using
+     * [DeviceStateItemMetadata.writable] value.
+     */
+    val isWritable: OptionalBoolean = OptionalBoolean.ANY,
+
+    /**
+     * If true the framework will try to find metadata for item and make it accessible.
+     */
+    val findMetadata: Boolean = false
 )
