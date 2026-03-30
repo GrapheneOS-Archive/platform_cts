@@ -7461,7 +7461,7 @@ public class TelephonyManagerTest {
     @RequiresFlagsEnabled(
             com.android.server.telecom.flags.Flags.FLAG_TELECOM_RESOLVE_HIDDEN_DEPENDENCIES)
     public void testPersistEmergencyCallDiagnosticData() throws Exception {
-        long startTime = SystemClock.elapsedRealtime();
+        long startTime = System.currentTimeMillis() - 1;
         getContext().registerReceiver(new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
