@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dynamicConfig>
+    <entry key="remote_config_required">
+      <value>false</value>
+    </entry>
+    <entry key="google.com">
+      <value>google.com</value>
+    </entry>
+</dynamicConfig>

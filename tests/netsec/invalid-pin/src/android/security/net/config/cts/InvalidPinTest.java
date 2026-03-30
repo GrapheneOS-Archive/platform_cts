@@ -34,7 +34,7 @@ public class InvalidPinTest extends BaseTestCase {
 
     @Test
     public void testDefaultDomainUnaffected() throws Exception {
-        assertTlsConnectionSucceeds("google.com");
+        assertTlsConnectionSucceeds(TestUtils.getDynamicConfigValue("google.com"));
         assertTlsConnectionSucceeds("developer.android.com");
     }
 }

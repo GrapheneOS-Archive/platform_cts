@@ -43,7 +43,7 @@ public class DomainConfigTest extends BaseTestCase {
     public void testDefaultConfig() throws Exception {
         // The default config in this case has no trusted CAs, so all connections should fail.
         assertTlsConnectionFails("developer.android.com");
-        assertTlsConnectionFails("google.com");
+        assertTlsConnectionFails(TestUtils.getDynamicConfigValue("google.com"));
     }
 
     @Test

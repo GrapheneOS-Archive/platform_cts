@@ -30,8 +30,9 @@ public class CleartextPermittedTest extends BaseTestCase {
 
     @Test
     public void testDefaultDenied() throws Exception {
-        assertCleartextConnectionFails("google.com");
-        assertTlsConnectionSucceeds("google.com");
+        String host = TestUtils.getDynamicConfigValue("google.com");
+        assertCleartextConnectionFails(host);
+        assertTlsConnectionSucceeds(host);
     }
 
     @Test
