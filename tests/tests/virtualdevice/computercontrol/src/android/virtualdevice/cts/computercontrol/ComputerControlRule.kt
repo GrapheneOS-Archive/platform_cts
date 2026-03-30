@@ -55,7 +55,8 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     private val sessions = mutableSetOf<ComputerControlSession>()
 
     private val testNameRule = TestName()
-    private val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    // Public to prevent lint errors
+    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
     private val trackingRule =
         object : ExternalResource() {
             override fun after() {

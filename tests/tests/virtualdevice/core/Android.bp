@@ -44,10 +44,6 @@ android_test {
     ],
 
     per_testcase_directory: true,
-
-    lint: {
-        baseline_filename: "lint-baseline.xml",
-    },
 }
 
 test_module_config {
