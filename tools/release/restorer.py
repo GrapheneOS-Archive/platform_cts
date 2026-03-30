@@ -27,6 +27,7 @@ import datetime
 import json
 import os
 import tempfile
+import time
 import chunk_util
 import zip_util
 
@@ -48,6 +49,7 @@ def _get_args():
 
 
 def main():
+  total_start_time = time.time()
   args = _get_args()
   chunked_zip_path = args.chunked_zip_path
   restored_dir = args.output_dir
@@ -60,8 +62,10 @@ def main():
   with tempfile.TemporaryDirectory() as temp_dir:
     # 1. Unzip android-cts-chunked.zip
     print(f'Unzipping {chunked_zip_path}...')
+    start_time = time.time()
     chunked_extract_dir = os.path.join(temp_dir, 'chunked')
     zip_util.ZipUtil.unzip_file(chunked_zip_path, chunked_extract_dir)
+    unzip_time = time.time() - start_time
 
     # 2. Read the index json file
     index_path = os.path.join(
@@ -71,14 +75,21 @@ def main():
       index = json.load(f)
 
     # 3. Restore files
+    print('Restoring files...')
+    start_time = time.time()
     os.makedirs(restored_dir, exist_ok=True)
     chunks_dir = os.path.join(chunked_extract_dir, chunk_util.CHUNKS_DIR_NAME)
 
+    symlinks = []
     for entry in index:
       rel_path = entry['path']
-      chunks_data = entry['chunks']
       mod_time_str = entry.get('mod_time')
       mode = entry.get('mode')
+      symlink_target = entry.get('symlink_target')
+      chunks_data = entry['chunks']
+      if symlink_target is not None:
+        symlinks.append(entry)
+        continue
 
       print(f'Restoring {rel_path}...')
       target_path = os.path.join(restored_dir, rel_path)
@@ -97,6 +108,37 @@ def main():
         mtime = dt.timestamp()
         os.utime(target_path, (mtime, mtime))
 
+    for entry in symlinks:
+      rel_path = entry['path']
+      mod_time_str = entry.get('mod_time')
+      symlink_target = entry.get('symlink_target')
+
+      print(f'Restoring {rel_path}...')
+      target_path = os.path.join(restored_dir, rel_path)
+      # Use lexists to check if a broken link or incorrect file is in the way
+      if os.path.lexists(target_path):
+        os.remove(target_path)
+
+      output_dir = os.path.dirname(target_path)
+      if output_dir and not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+      # Recreate the symlink
+      os.symlink(symlink_target, target_path)
+
+      if mod_time_str:
+        # datetime.fromisoformat() handles 'Z' suffix since Python 3.11.
+        # For older versions, replace 'Z' with '+00:00'.
+        dt = datetime.datetime.fromisoformat(
+            mod_time_str.replace('Z', '+00:00')
+        )
+        mtime = dt.timestamp()
+        os.utime(target_path, (mtime, mtime), follow_symlinks=False)
+
+    restore_time = time.time() - start_time
+
+  print(f'Extracting the chunked zip file took {unzip_time:.2f}s')
+  print(f'Restoring files took {restore_time:.2f}s')
+  print(f'Total time: {time.time() - total_start_time:.2f}s')
 
 if __name__ == '__main__':
   main()
