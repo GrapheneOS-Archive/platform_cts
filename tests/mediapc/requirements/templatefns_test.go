@@ -325,3 +325,45 @@ func TestCompareReqIds(t *testing.T) {
 		})
 	}
 }
+
+func TestRender(t *testing.T) {
+	tests := []struct {
+		name    string
+		tmpl    string
+		data    any
+		want    string
+		wantErr bool
+	}{
+		{
+			name: "simple",
+			tmpl: "Hello {{.name}}",
+			data: map[string]any{"name": "World"},
+			want: "Hello World",
+		},
+		{
+			name: "helper",
+			tmpl: "Hello {{SnakeCase .name}}",
+			data: map[string]any{"name": "HelloWorld"},
+			want: "Hello hello_world",
+		},
+		{
+			name:    "error",
+			tmpl:    "Hello {{.name}",
+			data:    map[string]any{"name": "World"},
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Render(tc.tmpl, tc.data)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("Render() error = %v, wantErr %v", err, tc.wantErr)
+				return
+			}
+			if got != tc.want {
+				t.Errorf("Render() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
