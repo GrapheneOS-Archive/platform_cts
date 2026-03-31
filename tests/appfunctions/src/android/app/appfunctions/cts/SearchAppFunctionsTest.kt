@@ -38,10 +38,10 @@ import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackageAsUse
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
-import android.app.appsearch.testutil.FrameworkFlagUtils
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.flagging.AconfigPackage
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -66,6 +66,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeNotNull
+import org.junit.Assume.assumeTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
@@ -900,8 +901,11 @@ class SearchAppFunctionsTest {
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTI_SERVICE_BUGFIX)
     fun searchAppFunctions_multiServiceApp_indexesBothServices() = doBlocking {
-        FrameworkFlagUtils.assumeFlagIsEnabled(
-            "com.android.appsearch.flags.enable_handling_multiple_app_function_xml"
+        assumeTrue(
+            AconfigPackage.load("com.android.appsearch.flags").getBooleanFlagValue(
+                "enable_handling_multiple_app_function_xml",
+                false,
+            )
         )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
@@ -946,8 +950,11 @@ class SearchAppFunctionsTest {
         Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE,
     )
     fun searchAppFunctions_multipleServices_cannotInvokeDisabledServiceFunction() = doBlocking {
-        FrameworkFlagUtils.assumeFlagIsEnabled(
-            "com.android.appsearch.flags.enable_handling_multiple_app_function_xml"
+        assumeTrue(
+            AconfigPackage.load("com.android.appsearch.flags").getBooleanFlagValue(
+                "enable_handling_multiple_app_function_xml",
+                false,
+            )
         )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
