@@ -436,7 +436,9 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
       print(f'{_NAME}_mean_brightness_diff: {mean_brightness_diff}')
       logging.debug('mean_brightness_diff: %f', mean_brightness_diff)
       if abs(mean_brightness_diff) > _BRIGHTNESS_DIFF_THRESHOLD:
-        e_msg.append('Device fails the brightness difference criteria.')
+        e_msg.append('Device fails the brightness difference criteria.'
+                     f'\nmean_brightness_diff: {mean_brightness_diff:.2f}'
+                     f'\nBRIGHTNESS_DIFF_THRESHOLD: {_BRIGHTNESS_DIFF_THRESHOLD}')
 
       marginal_brightness_pass = False
       marginal_pass_msg = []
@@ -474,7 +476,9 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
       print(f'{_NAME}_mean_delta_ab_diff: {mean_delta_ab_diff}')
       logging.debug('mean_delta_ab_diff: %.2f', mean_delta_ab_diff)
       if abs(mean_delta_ab_diff) > _COLOR_DIFF_THRESHOLD:
-        e_msg.append('Device fails the color rendering difference criteria.')
+        e_msg.append('Device fails the color rendering difference criteria'
+                     f'\nmean_delta_ab_diff: {mean_delta_ab_diff:.2f}'
+                     f'\nCOLOR_DIFF_THRESHOLD: {_COLOR_DIFF_THRESHOLD}')
       # Check for marginal pass for color rendering check
       marginal_color_pass = False
       if (abs(mean_delta_ab_diff) > (
@@ -487,7 +491,9 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
       print(f'{_NAME}_mean_white_balance_diff: {mean_white_balance_diff}')
       logging.debug('mean_white_balance_diff: %f', mean_white_balance_diff)
       if abs(mean_white_balance_diff) > _AWB_DIFF_THRESHOLD:
-        e_msg.append('Device fails the white balance difference criteria.')
+        e_msg.append('Device fails the white balance difference criteria.'
+                     f'\nmean_white_balance_diff: {mean_white_balance_diff:.2f}'
+                     f'\nAWB_DIFF_THRESHOLD: {_AWB_DIFF_THRESHOLD}')
       if not fov_match:
         e_msg.append('Device fails the FOV match check.')
 
@@ -503,9 +509,10 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
       if e_msg:
         if first_api_level <= its_session_utils.ANDROID17_API_LEVEL:
           raise AssertionError(
-              f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}\n\n{e_msg}')
+              f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}\n\n'
+              + '\n\n'.join(e_msg))
         else:
-          raise AssertionError(e_msg)  # Checks mandated starting Android 17
+          raise AssertionError('\n\n'.join(e_msg))  # Checks mandated starting Android 17
       else:  # Check for marginal pass
         if (marginal_brightness_pass or marginal_while_balance_pass or
             marginal_color_pass):
