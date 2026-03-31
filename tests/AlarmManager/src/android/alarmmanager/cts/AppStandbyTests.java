@@ -379,12 +379,27 @@ public class AppStandbyTests {
     private void disableBatterySaverAndAdaptiveBattery() {
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
 
+        // This prevents the system from automatically re-enabling Battery Saver when it
+        // re-evaluates its power policy.
+        executeAndLog("settings put global low_power 0");
+
         SystemUtil.runWithShellPermissionIdentity(
                 () -> {
                     powerManager.setPowerSaveModeEnabled(false);
+                    // Disables adaptive power saving, which can enable force-app-standby.
                     powerManager.setAdaptivePowerSaveEnabled(false);
                 },
                 Manifest.permission.DEVICE_POWER);
+
+        assumeTrue(
+                "Timed out waiting for Force all apps standby to be disabled, Alarms will be "
+                        + "deferred based on battery saver",
+                waitUntil(
+                        () ->
+                                !powerManager.getPowerSaveState(
+                                                PowerManager.ServiceType.FORCE_ALL_APPS_STANDBY)
+                                        .batterySaverEnabled,
+                        TimeUnit.SECONDS.toMillis(5)));
     }
 
     private void updateAlarmManagerConstants() {
