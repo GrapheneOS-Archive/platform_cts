@@ -17,14 +17,11 @@
 package android.security.net.config.cts;
 
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.CT_ROOT_DIRECTORY_PATH;
-import static android.security.net.config.cts.CertificateTransparencyTestUtils.HTTP_OK_RESPONSE_CODE;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN_2;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.deleteLogList;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeFalse;
-import static org.junit.Assume.assumeNoException;
 
 import android.os.Build;
 
@@ -36,10 +33,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
-import java.net.URL;
-import java.net.UnknownHostException;
-
-import javax.net.ssl.HttpsURLConnection;
 
 /** CT tests when the log list is not present on the device. */
 @RunWith(AndroidJUnit4.class)
@@ -55,22 +48,8 @@ public class LogListAbsentVerificationTest extends BaseTestCase {
     public void testCTVerification_sctDomain_failsOpen() throws Exception {
         assumeLogListAbsent();
         // Check multiple domains as part of the retrospective for b/408109183
-        URL url = new URL(SCT_PROVIDED_DOMAIN);
-        URL url2 = new URL(SCT_PROVIDED_DOMAIN_2);
-
-        HttpsURLConnection urlConnection = (HttpsURLConnection) url.openConnection();
-        HttpsURLConnection urlConnection2 = (HttpsURLConnection) url2.openConnection();
-        try {
-            urlConnection.connect();
-            urlConnection2.connect();
-        } catch (UnknownHostException e) {
-            assumeNoException(e.getMessage(), e);
-        }
-
-        assertEquals(urlConnection.getResponseCode(), HTTP_OK_RESPONSE_CODE);
-        assertEquals(urlConnection2.getResponseCode(), HTTP_OK_RESPONSE_CODE);
-        urlConnection.disconnect();
-        urlConnection2.disconnect();
+        TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN);
+        TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN_2);
     }
 
     private void assumeLogListAbsent() {
