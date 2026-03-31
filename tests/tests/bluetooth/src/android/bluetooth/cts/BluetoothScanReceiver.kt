@@ -22,7 +22,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CompletableDeferred
 
 private const val TAG = "BluetoothScanReceiver"
 
@@ -43,15 +43,17 @@ class BluetoothScanReceiver : BroadcastReceiver() {
                 "Callback Type = $callbackType\n" +
                 "Error Code = $errorCode",
         )
-        countDownLatch?.let {
-            it.countDown()
-            countDownLatch = null
+
+        deferred?.let {
+            it.complete(Unit)
+            deferred = null
         }
     }
 
     companion object {
-        private var countDownLatch: CountDownLatch? = null
+        private var deferred: CompletableDeferred<Unit>? = null
 
-        @JvmStatic fun createCountDownLatch() = CountDownLatch(1).also { countDownLatch = it }
+        // Create and store a new deferred
+        fun createDeferred() = CompletableDeferred<Unit>().also { deferred = it }
     }
 }

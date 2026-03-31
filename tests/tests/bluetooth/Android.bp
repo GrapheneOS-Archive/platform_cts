@@ -21,6 +21,7 @@ android_test {
     team: "trendy_team_bluetooth",
     defaults: ["cts_defaults"],
     static_libs: [
+        "androidx.core_core-ktx",
         "androidx.test.espresso.intents",
         "androidx.test.rules",
         "android.companion.flags-aconfig-java",
