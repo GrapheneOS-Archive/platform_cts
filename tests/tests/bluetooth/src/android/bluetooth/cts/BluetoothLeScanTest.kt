@@ -33,12 +33,12 @@ import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -133,8 +133,7 @@ class BluetoothLeScanTest {
         scanner.stopScan(filterLeScanCallback)
         delay(SCAN_STOP_TIMEOUT)
 
-        val scanResults = filterLeScanCallback.getScanResults()
-        scanResults.forEach { result ->
+        filterLeScanCallback.getScanResults().forEach { result ->
             val matchesAnyFilter = filters.any { it.matches(result) }
             assertThat(matchesAnyFilter).isTrue()
         }
@@ -176,7 +175,6 @@ class BluetoothLeScanTest {
 
         scanner.stopScan(filterLeScanCallback)
         delay(SCAN_STOP_TIMEOUT)
-
         assertThat(filterLeScanCallback.getScanResults()).isNotEmpty()
     }
 
@@ -365,34 +363,28 @@ class BluetoothLeScanTest {
 
     // Helper class for BLE scan callback.
     private inner class BleScanCallback : ScanCallback() {
-        // Use thread-safe collections instead of relying on @Synchronized getters
-        private val results = ConcurrentHashMap.newKeySet<ScanResult>()
-        private val batchScanResults = ConcurrentLinkedQueue<ScanResult>()
+        private val resultsFlow = MutableStateFlow<Set<ScanResult>>(emptySet())
+        private val batchResultsFlow = MutableStateFlow<List<ScanResult>>(emptyList())
 
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             if (callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES) {
-                results.add(result)
+                resultsFlow.update { currentSet -> currentSet + result }
             }
         }
 
         override fun onBatchScanResults(results: List<ScanResult>) {
-            // In case onBatchScanResults are called due to buffer full, we want to collect all
-            // scan results.
-            batchScanResults.addAll(results)
+            batchResultsFlow.update { currentList -> currentList + results }
             flushBatchScanDeferred?.complete(Unit)
         }
 
-        // Clear regular and batch scan results.
         fun clear() {
-            results.clear()
-            batchScanResults.clear()
+            resultsFlow.value = emptySet()
+            batchResultsFlow.value = emptyList()
         }
 
-        // Return regular BLE scan results accumulated so far.
-        fun getScanResults(): Set<ScanResult> = results.toSet()
+        fun getScanResults() = resultsFlow.value
 
-        // Return batch scan results.
-        fun getBatchScanResults(): Collection<ScanResult> = batchScanResults.toList()
+        fun getBatchScanResults() = batchResultsFlow.value
     }
 
     companion object {
