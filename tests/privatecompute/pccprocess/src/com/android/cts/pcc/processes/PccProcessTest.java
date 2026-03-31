@@ -43,6 +43,7 @@ import android.widget.Toast;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.cts.pcc.appops.IPccAppOpsBinder;
 
@@ -62,6 +63,7 @@ public class PccProcessTest {
 
     private static final String TEST_OP = AppOpsManager.OPSTR_RESERVED_FOR_TESTING;
     private static final String APPOPS_TEST_PKG = "com.android.cts.pcc.appops";
+    private static final String PCC_ACTIVITY = "PccActivity";
 
     private static final int TIMEOUT_SECONDS = 5;
     private static final String CUSTOM_PCC_ALLOWED_PERMISSION =
@@ -426,5 +428,87 @@ public class PccProcessTest {
         } finally {
             mContext.unbindService(connection);
         }
+    }
+
+    @Test
+    public void testPccAppOpsStartAndFinishOp_withForegroundTransition() throws Exception {
+        final int appUid = mContext.getPackageManager().getPackageUid(APPOPS_TEST_PKG, 0);
+        final AppOpsManager appOpsManager = mContext.getSystemService(AppOpsManager.class);
+
+        final CountDownLatch latch = new CountDownLatch(1);
+        final AtomicReference<IPccAppOpsBinder> binderRef = new AtomicReference<>();
+        ServiceConnection connection =
+                new ServiceConnection() {
+                    @Override
+                    public void onServiceConnected(ComponentName name, IBinder service) {
+                        binderRef.set(IPccAppOpsBinder.Stub.asInterface(service));
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onServiceDisconnected(ComponentName name) {}
+                };
+
+        Intent intent = new Intent();
+        intent.setComponent(new ComponentName(APPOPS_TEST_PKG, APPOPS_TEST_PKG + ".PccService"));
+        mContext.bindService(intent, connection, Context.BIND_AUTO_CREATE);
+
+        try {
+            assertTrue(
+                    "Service connection timed out", latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            IPccAppOpsBinder binder = binderRef.get();
+            assertNotNull("Binder should not be null", binder);
+
+            final int pccUid = binder.getPccUid();
+
+            // Start an activity to ensure PCC process is in foreground
+            Intent activityIntent = new Intent();
+            activityIntent.setComponent(
+                    new ComponentName(APPOPS_TEST_PKG, APPOPS_TEST_PKG + "." + PCC_ACTIVITY));
+            activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            TestApis.activities().startActivity(activityIntent);
+
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        appOpsManager.setUidMode(TEST_OP, appUid, AppOpsManager.MODE_ALLOWED);
+
+                        long beforeFgTime =
+                                getOpForegroundTime(
+                                        appOpsManager, pccUid, APPOPS_TEST_PKG, TEST_OP);
+
+                        // startOp and finishOp on PCC UID
+                        int mode = binder.startOp(TEST_OP);
+                        assertEquals(AppOpsManager.MODE_ALLOWED, mode);
+                        binder.finishOp(TEST_OP);
+
+                        long afterFgTime =
+                                getOpForegroundTime(
+                                        appOpsManager, pccUid, APPOPS_TEST_PKG, TEST_OP);
+                        assertTrue(
+                                "PCC AppOp should be recorded as foreground due to PCC foreground"
+                                        + " state prior to startOp",
+                                afterFgTime > beforeFgTime);
+                    });
+        } finally {
+            mContext.unbindService(connection);
+        }
+    }
+
+    private long getOpForegroundTime(
+            AppOpsManager appOpsManager, int uid, String packageName, String opStr) {
+        java.util.List<AppOpsManager.PackageOps> packages =
+                appOpsManager.getPackagesForOps(new String[] {opStr});
+        if (packages != null) {
+            for (AppOpsManager.PackageOps pkgOps : packages) {
+                if (pkgOps.getUid() == uid && pkgOps.getPackageName().equals(packageName)) {
+                    for (AppOpsManager.OpEntry opEntry : pkgOps.getOps()) {
+                        if (opEntry.getOpStr().equals(opStr)) {
+                            return opEntry.getLastAccessForegroundTime(AppOpsManager.OP_FLAGS_ALL);
+                        }
+                    }
+                }
+            }
+        }
+        return 0L;
     }
 }

@@ -7,6 +7,10 @@ android_test_helper_app {
     sdk_version: "test_current",
     manifest: "AndroidManifest.xml",
 
+    optimize: {
+        enabled: false,
+    },
+
     srcs: [
         "src/**/*.java",
         ":PccAppOpsAidl",

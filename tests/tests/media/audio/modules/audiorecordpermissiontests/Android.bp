@@ -31,6 +31,8 @@ android_test {
         "compatibility-device-util-axt",
         "mediatestutils",
         "sts-device-util",
+        "flag-junit",
+        "android.app.privatecompute.flags-aconfig-java",
     ],
     srcs: [
         "src/**/*.java",
@@ -38,6 +40,7 @@ android_test {
     ],
     data: [
         ":CtsRecordServiceApi34",
+        ":CtsRecordServiceApi34Pcc",
         ":CtsRecordServiceApi34NoCap",
         ":CtsRecordServiceApi33",
         ":CtsPlaybackService",
