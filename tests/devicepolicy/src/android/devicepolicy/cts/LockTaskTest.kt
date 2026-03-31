@@ -891,8 +891,12 @@ class LockTaskTest {
                                 deviceState.dpc().componentName(),
                                 LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
                             )
+                    // Explicitly start the activity on the DEFAULT_DISPLAY. Otherwise the activity
+                    // may go to the last focused display on a multi-display device.
+                    val options = ActivityOptions.makeBasic()
+                            .setLaunchDisplayId(Display.DEFAULT_DISPLAY)
                     val firstActivity: Activity<TestAppActivity> =
-                        testApp.activities().any().start()
+                        testApp.activities().any().start(options.toBundle())
                     firstActivity.startLockTask()
                     val secondActivity = testApp2.activities().any()
                     val secondActivityIntent = Intent()
