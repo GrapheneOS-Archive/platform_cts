@@ -256,7 +256,7 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
         revokeAllPermissions(DEVICE_SIDE_TEST_REQUIRED_PERMISSIONS_PACKAGE);
         setPermissionEnabled(
                 DEVICE_SIDE_TEST_REQUIRED_PERMISSIONS_PACKAGE,
-                "android.permission.POST_NOTIFICATIONS",
+                "android.permission.NEARBY_WIFI_DEVICES",
                 true,
                 mUserId);
         runDeviceTests(
