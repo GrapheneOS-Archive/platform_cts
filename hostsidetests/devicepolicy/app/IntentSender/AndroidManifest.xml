@@ -24,6 +24,7 @@
         <uses-library android:name="android.test.runner"/>
 
         <activity android:name=".IntentSenderActivity"
+             android:configChanges="assetsPaths"
              android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
