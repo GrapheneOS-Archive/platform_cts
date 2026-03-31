@@ -161,15 +161,25 @@ class BedsteadAnnotationGenerator(val isHeadlessSystemUserMode: Boolean) {
         return annotation.annotationClass.java.isAnnotationPresent(RepeatingAnnotation::class.java)
     }
 
+    private val INDIRECT_ANNOTATIONS_CACHE = mutableMapOf<String, List<Annotation>>()
+
     /**
-     * Returns all indirect annotations of a given annotation. Those are the annotations that are
-     * annotating the annotation class.
+     * Returns relevant indirect annotations of a given annotation.
+     *
+     * Those are the annotations that are annotating the annotation class. These get filtered via
+     * [shouldSkipAnnotation].
      */
-    private fun getIndirectAnnotations(annotation: Annotation): Array<Annotation> {
+    private fun getIndirectAnnotations(annotation: Annotation): List<Annotation> {
         if (annotation is DynamicParameterizedAnnotation) {
-            return annotation.annotations()
+            return annotation
+                .annotations()
+                .filterNot(this::shouldSkipAnnotation)
         }
-        return annotation.annotationClass.java.getAnnotations()
+        return INDIRECT_ANNOTATIONS_CACHE.getOrPut(annotation.annotationClass.java.name) {
+            annotation.annotationClass.java
+                .getAnnotations()
+                .filterNot(this::shouldSkipAnnotation)
+        }
     }
 
     /**
@@ -181,21 +191,16 @@ class BedsteadAnnotationGenerator(val isHeadlessSystemUserMode: Boolean) {
             return false
         }
 
-        if (annotation.annotationClass.java == IncludeNone::class.java) {
+        if (annotation is IncludeNone) {
             return true
         }
 
-        val annotationPackage: String = annotation.annotationClass.java.getPackage().name
-        val annotationName: String = annotation.annotationClass.java.name
+        val annotationType = (annotation as java.lang.annotation.Annotation).annotationType()
+        val annotationPackage: String = annotationType.`package`.name
 
-        if (
-            IGNORED_ANNOTATIONS.contains(annotationName) ||
-                IGNORED_ANNOTATION_PACKAGES.contains(annotationPackage)
-        ) {
-            return true
-        }
-
-        return IGNORED_ANNOTATION_PREFIXES.stream().anyMatch { annotationPackage.startsWith(it) }
+        return IGNORED_ANNOTATIONS.contains(annotationType.name) ||
+            IGNORED_ANNOTATION_PACKAGES.contains(annotationPackage) ||
+            IGNORED_ANNOTATION_PREFIXES.stream().anyMatch { annotationPackage.startsWith(it) }
     }
 
     private fun createRunOnAnnotationsIfNeeded(annotations: List<Annotation>): List<Annotation> {
@@ -375,7 +380,6 @@ class BedsteadAnnotationGenerator(val isHeadlessSystemUserMode: Boolean) {
 
         val replacementAnnotations =
             getIndirectAnnotations(annotation)
-                .filterNot { shouldSkipAnnotation(it) }
                 .flatMap { getReplacementAnnotations(it, parameterizedAnnotations) }
                 .toList()
 
