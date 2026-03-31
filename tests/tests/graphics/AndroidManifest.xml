@@ -96,6 +96,10 @@
         <activity android:name="androidx.activity.ComponentActivity"
             android:configChanges="assetsPaths|uiMode"
             android:exported="true" />
+
+        <service android:name="android.graphics.cts.BitmapService"
+                 android:process=":remote"
+                 android:exported="false" />
     </application>
 
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
