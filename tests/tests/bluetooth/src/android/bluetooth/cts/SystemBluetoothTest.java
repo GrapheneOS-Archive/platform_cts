@@ -16,6 +16,8 @@
 
 package android.bluetooth.cts;
 
+import static android.Manifest.permission.ACCESS_FINE_LOCATION;
+import static android.Manifest.permission.BLUETOOTH_ADVERTISE;
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.Manifest.permission.BLUETOOTH_SCAN;
@@ -34,7 +36,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
-import android.Manifest;
 import android.app.UiAutomation;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -196,90 +197,64 @@ public class SystemBluetoothTest {
     @CddTest(requirements = {"7.4.3/C-2-1"})
     @Test
     public void discoveryEndMillis() {
-        boolean recoverOffState = false;
-        try {
-            if (!TestUtils.isLocationOn(mContext)) {
-                recoverOffState = true;
-                TestUtils.enableLocation(mContext);
-                mUiAutomation.grantRuntimePermission(
-                        "android.bluetooth.cts", android.Manifest.permission.ACCESS_FINE_LOCATION);
-            }
+        mUiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION);
 
-            IntentFilter filter = new IntentFilter();
-            filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED);
-            filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED);
+        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
 
-            BroadcastReceiver mockReceiver = mock(BroadcastReceiver.class);
-            mContext.registerReceiver(mockReceiver, filter);
+        BroadcastReceiver mockReceiver = mock(BroadcastReceiver.class);
+        mContext.registerReceiver(mockReceiver, filter);
 
-            try (var p = Permissions.withPermissions(BLUETOOTH_SCAN)) {
-                mAdapter.startDiscovery();
-                // Wait for any of ACTION_DISCOVERY_STARTED intent, while holding BLUETOOTH_SCAN
-                verify(mockReceiver, timeout(DISCOVERY_START_TIMEOUT)).onReceive(any(), any());
-            }
-
-            long discoveryEndTime = mAdapter.getDiscoveryEndMillis();
-            long currentTime = System.currentTimeMillis();
-            assertThat(discoveryEndTime > currentTime).isTrue();
-            assertThat(discoveryEndTime - currentTime < DEFAULT_DISCOVERY_TIMEOUT_MS).isTrue();
-
-            mContext.unregisterReceiver(mockReceiver);
-        } finally {
-            if (recoverOffState) {
-                TestUtils.disableLocation(mContext);
-            }
+        try (var p = Permissions.withPermissions(BLUETOOTH_SCAN)) {
+            mAdapter.startDiscovery();
+            // Wait for any of ACTION_DISCOVERY_STARTED intent, while holding BLUETOOTH_SCAN
+            verify(mockReceiver, timeout(DISCOVERY_START_TIMEOUT)).onReceive(any(), any());
         }
+
+        long discoveryEndTime = mAdapter.getDiscoveryEndMillis();
+        long currentTime = System.currentTimeMillis();
+        assertThat(discoveryEndTime > currentTime).isTrue();
+        assertThat(discoveryEndTime - currentTime < DEFAULT_DISCOVERY_TIMEOUT_MS).isTrue();
+
+        mContext.unregisterReceiver(mockReceiver);
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1"})
     @Test
     public void validateRepeatedDeviceDiscovery() throws InterruptedException {
-        boolean recoverOffState = false;
-        try {
-            if (!TestUtils.isLocationOn(mContext)) {
-                recoverOffState = true;
-                TestUtils.enableLocation(mContext);
-                mUiAutomation.grantRuntimePermission(
-                        "android.bluetooth.cts", Manifest.permission.ACCESS_FINE_LOCATION);
-            }
+        mUiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION);
 
-            // Test repeated start/cancel discovery
-            IntentFilter filter = new IntentFilter();
-            filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED);
-            filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
-            BroadcastReceiver receiver = mock(BroadcastReceiver.class);
-            InOrder inOrder = Mockito.inOrder(receiver);
-            mContext.registerReceiver(receiver, filter);
+        // Test repeated start/cancel discovery
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED);
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
+        BroadcastReceiver receiver = mock(BroadcastReceiver.class);
+        InOrder inOrder = Mockito.inOrder(receiver);
+        mContext.registerReceiver(receiver, filter);
 
-            try (var p =
-                    Permissions.withPermissions(
-                            BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE)) {
+        try (var p = Permissions.withPermissions(BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE)) {
 
-                assertThat(mAdapter.startDiscovery()).isTrue();
-                inOrder.verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
-                        .onReceive(
-                                any(),
-                                MockitoHamcrest.argThat(
-                                        hasAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)));
+            assertThat(mAdapter.startDiscovery()).isTrue();
+            inOrder.verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
+                    .onReceive(
+                            any(),
+                            MockitoHamcrest.argThat(
+                                    hasAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)));
 
-                // Calling startDiscovery again from same package should fail.
-                assertThat(mAdapter.startDiscovery()).isFalse();
+            // Calling startDiscovery again from same package should fail.
+            assertThat(mAdapter.startDiscovery()).isFalse();
 
-                assertThat(mAdapter.cancelDiscovery()).isTrue();
-                inOrder.verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
-                        .onReceive(
-                                any(),
-                                MockitoHamcrest.argThat(
-                                        hasAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)));
-                assertThat(mAdapter.cancelDiscovery()).isFalse();
-            }
-
-            mContext.unregisterReceiver(receiver);
-        } finally {
-            if (recoverOffState) {
-                TestUtils.disableLocation(mContext);
-            }
+            assertThat(mAdapter.cancelDiscovery()).isTrue();
+            inOrder.verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
+                    .onReceive(
+                            any(),
+                            MockitoHamcrest.argThat(
+                                    hasAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)));
+            assertThat(mAdapter.cancelDiscovery()).isFalse();
         }
+
+        mContext.unregisterReceiver(receiver);
     }
 
     /**
