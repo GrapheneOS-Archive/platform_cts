@@ -47,8 +47,8 @@ import android.telecom.cts.cuj.CujLocalVoicemailService;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
-import com.android.server.telecom.flags.Flags;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -72,6 +72,17 @@ public class LocalVoicemailTest extends BaseAppVerifier {
 
         mTelecomManager = mContext.getSystemService(TelecomManager.class);
         mAudioManager = mContext.getSystemService(AudioManager.class);
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        try {
+            if (mShouldTestTelecom) {
+                assertAudioMode(AudioManager.MODE_NORMAL);
+            }
+        } finally {
+            super.tearDown();
+        }
     }
 
     /**
