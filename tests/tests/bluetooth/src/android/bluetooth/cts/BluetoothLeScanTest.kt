@@ -16,6 +16,10 @@
 
 package android.bluetooth.cts
 
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.Manifest.permission.BLUETOOTH_SCAN
+import android.Manifest.permission.UPDATE_DEVICE_STATS
 import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.bluetooth.le.BluetoothLeScanner
@@ -31,6 +35,8 @@ import androidx.core.util.isNotEmpty
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
 import kotlin.time.Duration
@@ -45,7 +51,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.ClassRule
 import org.junit.Ignore
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -58,10 +66,11 @@ private const val TAG = "BluetoothLeScanTest"
  * placed less than 5 meters away from the DUT.
  */
 @RunWith(AndroidJUnit4::class)
+@EnsureHasPermission(ACCESS_FINE_LOCATION, BLUETOOTH_SCAN)
 class BluetoothLeScanTest {
+
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.context
-    private val uiAutomation = instrumentation.uiAutomation
 
     private var flushBatchScanDeferred: CompletableDeferred<Unit>? = null
     private lateinit var scanner: BluetoothLeScanner
@@ -83,11 +92,6 @@ class BluetoothLeScanTest {
         if (!locationOn) {
             TestUtils.enableLocation(context)
         }
-
-        uiAutomation.grantRuntimePermission(
-            "android.bluetooth.cts",
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
-        )
     }
 
     @After
@@ -95,7 +99,6 @@ class BluetoothLeScanTest {
         if (!locationOn) {
             TestUtils.disableLocation(context)
         }
-        uiAutomation.dropShellPermissionIdentity()
     }
 
     /** Basic test case for BLE scans. Checks BLE scan timestamp is within correct range. */
@@ -103,8 +106,6 @@ class BluetoothLeScanTest {
     @MediumTest
     @Test
     fun basicBleScan() = runBlocking {
-        uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
-
         val scanStartNanos = SystemClock.elapsedRealtimeNanos()
         val scanResults = scan()
         val scanEndNanos = SystemClock.elapsedRealtimeNanos()
@@ -122,8 +123,6 @@ class BluetoothLeScanTest {
     @MediumTest
     @Test
     fun scanFilter() = runBlocking {
-        uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
-
         val filters = scanToCreateFiltersForTopStrongestNearbyBeacons()
         assumeTrue(filters.isNotEmpty())
 
@@ -144,13 +143,8 @@ class BluetoothLeScanTest {
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @MediumTest
     @Test
+    @EnsureHasPermission(BLUETOOTH_PRIVILEGED, UPDATE_DEVICE_STATS)
     fun scanFromSourceWithoutFilters() = runBlocking {
-        uiAutomation.adoptShellPermissionIdentity(
-            android.Manifest.permission.BLUETOOTH_PRIVILEGED,
-            android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.UPDATE_DEVICE_STATS,
-        )
-
         val filterLeScanCallback = BleScanCallback()
         scanner.startScanFromSource(null, filterLeScanCallback)
         delay(SCAN_DURATION)
@@ -163,13 +157,8 @@ class BluetoothLeScanTest {
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @MediumTest
     @Test
+    @EnsureHasPermission(BLUETOOTH_PRIVILEGED, UPDATE_DEVICE_STATS)
     fun scanFromSourceWithFilters() = runBlocking {
-        uiAutomation.adoptShellPermissionIdentity(
-            android.Manifest.permission.BLUETOOTH_PRIVILEGED,
-            android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.UPDATE_DEVICE_STATS,
-        )
-
         val filterLeScanCallback = BleScanCallback()
         val settings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
         scanner.startScanFromSource(null, settings, null, filterLeScanCallback)
@@ -186,8 +175,6 @@ class BluetoothLeScanTest {
     @Test
     @Ignore("b/70865144 - Test fails because it obtains results from GmsCore explicit scan.")
     fun opportunisticScan() = runBlocking {
-        uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
-
         val opportunisticScanSettings = createScanSettings(ScanSettings.SCAN_MODE_OPPORTUNISTIC)
         val emptyScanCallback = BleScanCallback()
         assertThat(emptyScanCallback.getScanResults()).isEmpty()
@@ -229,7 +216,6 @@ class BluetoothLeScanTest {
     @Test
     fun batchScan() = runBlocking {
         assumeTrue(isBleBatchScanSupported())
-        uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
         val batchScanSettings =
             createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, BATCH_SCAN_DURATION)
@@ -256,7 +242,6 @@ class BluetoothLeScanTest {
     @Test
     fun startScanPendingIntent_nullnull() = runBlocking {
         assumeTrue(isBleBatchScanSupported())
-        uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
         val broadcastIntent = Intent(context, BluetoothScanReceiver::class.java)
         val pi = PendingIntent.getBroadcast(context, 1, broadcastIntent, FLAG_IMMUTABLE)
@@ -275,7 +260,6 @@ class BluetoothLeScanTest {
     @Test
     fun startScanPendingIntent() = runBlocking {
         assumeTrue(isBleBatchScanSupported())
-        uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
         val batchScanSettings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
         val filters = scanToCreateFiltersForTopStrongestNearbyBeacons()
@@ -389,6 +373,8 @@ class BluetoothLeScanTest {
     }
 
     companion object {
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
+
         private val SCAN_DURATION = 10.seconds
         private val SCAN_STOP_TIMEOUT = 2.seconds
         private val BATCH_SCAN_DURATION = 20.seconds
