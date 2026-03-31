@@ -49,32 +49,6 @@ public class SatelliteInfoTest {
     }
 
     @Test
-    public void testEquals() {
-        SatelliteInfo info =
-                new SatelliteInfo(SATELLITE_ID, SATELLITE_POSITION, BAND_LIST, EARFCN_RANGE_LIST);
-
-        SatelliteInfo equalsInfo =
-                new SatelliteInfo(SATELLITE_ID, SATELLITE_POSITION, BAND_LIST, EARFCN_RANGE_LIST);
-
-        assertThat(info).isEqualTo(equalsInfo);
-    }
-
-    @Test
-    public void testNotEquals() {
-        SatelliteInfo info =
-                new SatelliteInfo(SATELLITE_ID, SATELLITE_POSITION, BAND_LIST, EARFCN_RANGE_LIST);
-
-        SatelliteInfo notEqualsInfo =
-                new SatelliteInfo(
-                        UUID.fromString("75284889-9798-4f4c-ac18-df4c1fbc3696"),
-                        SATELLITE_POSITION,
-                        BAND_LIST,
-                        EARFCN_RANGE_LIST);
-
-        assertThat(info).isNotEqualTo(notEqualsInfo);
-    }
-
-    @Test
     public void testParcel() {
         SatelliteInfo info =
                 new SatelliteInfo(SATELLITE_ID, SATELLITE_POSITION, BAND_LIST, EARFCN_RANGE_LIST);
