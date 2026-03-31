@@ -40,6 +40,7 @@ import com.android.compatibility.common.util.CommonTestUtils;
 import com.android.compatibility.common.util.ProtoUtils;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
+import com.android.tradefed.util.CommandResult;
 
 import org.junit.After;
 import org.junit.Before;
@@ -58,11 +59,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
             + "/.PowerPolicyTestActivity";
     private static final String TEST_COMMAND_HEADER =
             "am start -n " + ANDROID_CLIENT_ACTIVITY + " --es powerpolicy ";
-    private static final String LEAVE_FORCED_SILENT_MODE_CMD =
-            "cmd car_service silent-mode forced-non-silent";
 
-    private static final String ENTER_NON_FORCED_SILENT_MODE_CMD =
-            "cmd car_service silent-mode non-forced-silent-mode";
     private static final int[] DEFAULT_STATE_MACHINE_AT_ON_VHAL_REQS = {
             PowerPolicyConstants.VhalPowerStateReq.ON,
             PowerPolicyConstants.VhalPowerStateReq.CANCEL_SHUTDOWN,
@@ -248,7 +245,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void triggerVhalPowerStateReq(int reqNo, int param) throws Exception {
-        executeCommand("cmd car_service inject-vhal-event %d %d,%d",
+        cmdHelper("car_service inject-vhal-event %d %d,%d",
                 PowerPolicyConstants.VHAL_POWER_STATE_REQ_PROPERTY_ID, reqNo, param);
     }
 
@@ -301,7 +298,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void enterForcedSilentMode() throws Exception {
-        executeCommand("cmd car_service silent-mode forced-silent");
+        cmdHelper("car_service silent-mode forced-silent");
         waitUntilForcedSilentModeChangeTo(true);
     }
 
@@ -314,8 +311,8 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void leaveForcedSilentMode() throws Exception {
-        executeCommand(LEAVE_FORCED_SILENT_MODE_CMD);
-        executeCommand(ENTER_NON_FORCED_SILENT_MODE_CMD);
+        cmdHelper("car_service silent-mode forced-non-silent");
+        cmdHelper("car_service silent-mode non-forced-silent-mode");
         waitUntilForcedSilentModeChangeTo(false);
     }
 
@@ -329,11 +326,11 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
 
     private void definePowerPolicy(String policyStr) throws Exception {
         CLog.d("definePowerPolicy: %s", policyStr);
-        executeCommand("cmd car_service define-power-policy %s", policyStr);
+        cmdHelper("car_service define-power-policy %s", policyStr);
     }
 
     private void applyPowerPolicy(String policyId) throws Exception {
-        executeCommand("cmd car_service apply-power-policy %s", policyId);
+        cmdHelper("car_service apply-power-policy %s", policyId);
         // Wait for CPMS to finish asynchronous application of the policy
         CommonTestUtils.waitUntil("timed out (" + DEFAULT_TIMEOUT_SEC
                 + "s) waiting for policy " + policyId + " to be applied",
@@ -345,11 +342,11 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void definePowerPolicyGroup(String policyGroupStr) throws Exception {
-        executeCommand("cmd car_service define-power-policy-group %s", policyGroupStr);
+        cmdHelper("car_service define-power-policy-group %s", policyGroupStr);
     }
 
     private void setPowerPolicyGroup(String policyGroupId) throws Exception {
-        executeCommand("cmd car_service set-power-policy-group %s", policyGroupId);
+        cmdHelper("car_service set-power-policy-group %s", policyGroupId);
     }
 
     private void setClientTestcase(String testcase, int userId) throws Exception {
@@ -466,6 +463,19 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
             CLog.w("device is not available, trying one more time");
             getDevice().waitForDeviceAvailable();
         }
+    }
+
+    private void cmdHelper(String command, Object... args) throws Exception {
+        // Execute cmd with -w to wait for a service to be available.
+        // Execute through timeout to ensure sufficient TTL before considering an error.
+        // Collect and check the return code.
+
+        String fullCommand = String.format("timeout 60s cmd -w " + command, args);
+        CommandResult result = getDevice().executeShellV2Command(fullCommand);
+
+        assertWithMessage("Command execution failed. Stderr: " + result.getStderr())
+                .that(result.getExitCode())
+                .isEqualTo(0);
     }
 
     private void checkDefaultPowerPolicySet(PowerPolicyTestHelper testHelper) throws Exception {
