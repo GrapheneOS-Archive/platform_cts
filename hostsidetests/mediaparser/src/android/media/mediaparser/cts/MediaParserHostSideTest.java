@@ -20,7 +20,6 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.cts.statsdatom.lib.ReportUtils;
 
-import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 import com.android.ddmlib.testrunner.RemoteAndroidTestRunner;
 import com.android.internal.os.StatsdConfigProto;
 import com.android.internal.os.StatsdConfigProto.AtomMatcher;
@@ -30,14 +29,12 @@ import com.android.os.AtomsProto;
 import com.android.os.AtomsProto.MediametricsMediaParserReported;
 import com.android.os.StatsLog.ConfigMetricsReportList;
 import com.android.os.StatsLog.EventMetricData;
-import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.device.CollectingByteOutputReceiver;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.result.CollectingTestListener;
 import com.android.tradefed.result.TestRunResult;
 import com.android.tradefed.testtype.DeviceTestCase;
-import com.android.tradefed.testtype.IBuildReceiver;
 
 import com.google.common.io.Files;
 
@@ -48,9 +45,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /** Test for checking that the MediaParser CTS tests produce the expected media metrics. */
-public class MediaParserHostSideTest extends DeviceTestCase implements IBuildReceiver {
+public class MediaParserHostSideTest extends DeviceTestCase {
 
-    private static final String MEDIAPARSER_TEST_APK = "CtsMediaParserTestCasesApp.apk";
     private static final String MEDIAPARSER_TEST_APP_PACKAGE = "android.media.mediaparser.cts";
     private static final String MEDIAPARSER_TEST_CLASS_NAME =
             "android.media.mediaparser.cts.MediaParserTest";
@@ -62,19 +58,10 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
     private static final long METRICS_WAIT_TIMEOUT_MS = 5_000;
     private static final long METRICS_WAIT_INTERVAL_MS = 100;
 
-    private IBuildInfo mCtsBuildInfo;
-
     // Resource management.
 
     @Override
-    public void setBuild(IBuildInfo buildInfo) {
-        mCtsBuildInfo = buildInfo;
-    }
-
-    @Override
     public void setUp() throws Exception {
-        File apk = new CompatibilityBuildHelper(mCtsBuildInfo).getTestFile(MEDIAPARSER_TEST_APK);
-        assertThat(getDevice().installPackage(apk, /* reinstall= */ true)).isNull();
         removeConfig();
         createAndUploadConfig();
         getAndClearReportList(); // Clear existing reports.
@@ -83,7 +70,6 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
     @Override
     public void tearDown() throws Exception {
         removeConfig();
-        getDevice().uninstallPackage(MEDIAPARSER_TEST_APP_PACKAGE);
     }
 
     // Tests.
