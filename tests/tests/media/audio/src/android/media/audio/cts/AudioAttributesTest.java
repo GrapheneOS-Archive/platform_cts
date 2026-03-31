@@ -17,7 +17,6 @@
 package android.media.audio.cts;
 
 import static android.media.audio.Flags.speakerCleanupUsage;
-import static android.media.audio.Flags.vibrationSoundUsage;
 
 import static org.testng.Assert.assertThrows;
 
@@ -54,13 +53,6 @@ public class AudioAttributesTest extends CtsAndroidTestCase {
         // Flag: android.media.audio.speaker_cleanup_usage
         if (speakerCleanupUsage()) {
             systemUsages.add(AudioAttributes.USAGE_SPEAKER_CLEANUP);
-        }
-
-        // Flag: android.media.audio.vibration_sound_usage
-        // TODO: b/460849718 - Add tests for these new attributes
-        if (vibrationSoundUsage()) {
-            systemUsages.add(AudioAttributes.USAGE_NOTIFICATION_VIBRATION);
-            systemUsages.add(AudioAttributes.USAGE_RINGTONE_VIBRATION);
         }
 
         sSystemUsages = systemUsages.stream().mapToInt(Integer::intValue).toArray();
