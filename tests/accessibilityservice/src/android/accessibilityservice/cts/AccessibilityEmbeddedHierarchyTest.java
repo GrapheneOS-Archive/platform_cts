@@ -32,7 +32,6 @@ import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.CtsWindowInfoUtils;
@@ -45,7 +44,6 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.accessibility.Flags;
 
 import androidx.lifecycle.Lifecycle;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
@@ -58,7 +56,6 @@ import com.android.compatibility.common.util.CddTest;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.RuleChain;
@@ -242,7 +239,6 @@ public class AccessibilityEmbeddedHierarchyTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_EMBEDDED_UI_USES_HOST_WINDOW_ID)
     public void testEmbeddedViews_nodesAndEventsUseHostWindowId() throws TimeoutException {
         final AccessibilityNodeInfo root = sUiAutomation.getRootInActiveWindow();
         final AccessibilityNodeInfo hostWindowNode = findHostAccessibilityNodeInfo(root);
