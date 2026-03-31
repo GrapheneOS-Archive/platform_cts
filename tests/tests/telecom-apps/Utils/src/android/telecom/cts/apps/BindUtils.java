@@ -133,7 +133,7 @@ public class BindUtils {
                             return appControl.isBound();
                         }
                     },
-                    WaitUntil.DEFAULT_TIMEOUT_MS,
+                    WaitUntil.DEFAULT_UNBIND_TIMEOUT_MS,
                     "Timed out waiting for isBound to return <FALSE>");
             long elapsedMs = SystemClock.elapsedRealtime() - startTimeMillis;
             Log.i(TAG, String.format("unbindFromApp: %s took %d milliseconds to signal it was "
