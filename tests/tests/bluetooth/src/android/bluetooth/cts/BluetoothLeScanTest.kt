@@ -35,12 +35,13 @@ import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -60,7 +61,7 @@ class BluetoothLeScanTest {
     private val context = instrumentation.context
     private val uiAutomation = instrumentation.uiAutomation
 
-    private var flushBatchScanLatch: CountDownLatch? = null
+    private var flushBatchScanDeferred: CompletableDeferred<Unit>? = null
     private lateinit var scanner: BluetoothLeScanner
 
     // Whether location is on before running the tests.
@@ -235,14 +236,10 @@ class BluetoothLeScanTest {
         scanner.startScan(emptyList(), batchScanSettings, batchScanCallback)
         delay(SCAN_DURATION)
 
+        flushBatchScanDeferred = CompletableDeferred()
         scanner.flushPendingScanResults(batchScanCallback)
-        flushBatchScanLatch = CountDownLatch(1)
 
-        try {
-            flushBatchScanLatch?.await(5, TimeUnit.SECONDS)
-        } catch (e: InterruptedException) {
-            Log.e(TAG, "interrupted!", e)
-        }
+        withTimeout(5.seconds) { flushBatchScanDeferred?.await() }
 
         val results = batchScanCallback.getBatchScanResults()
         assertThat(results).isNotEmpty()
@@ -257,15 +254,15 @@ class BluetoothLeScanTest {
     @MediumTest
     @Test
     @Throws(Exception::class)
-    fun startScanPendingIntent_nullnull() {
+    fun startScanPendingIntent_nullnull() = runBlocking {
         assumeTrue(isBleBatchScanSupported())
         uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_SCAN)
 
         val broadcastIntent = Intent(context, BluetoothScanReceiver::class.java)
         val pi = PendingIntent.getBroadcast(context, 1, broadcastIntent, FLAG_IMMUTABLE)
-        val latch = BluetoothScanReceiver.createCountDownLatch()
+        val deferred = BluetoothScanReceiver.createDeferred()
         scanner.startScan(null, null, pi)
-        val gotResults = latch.await(20, TimeUnit.SECONDS)
+        val gotResults = withTimeoutOrNull(20.seconds) { deferred.await() } != null
 
         scanner.stopScan(pi)
         assertThat(gotResults).isTrue()
@@ -288,9 +285,9 @@ class BluetoothLeScanTest {
 
         val broadcastIntent = Intent(context, BluetoothScanReceiver::class.java)
         val pi = PendingIntent.getBroadcast(context, 1, broadcastIntent, FLAG_IMMUTABLE)
-        val latch = BluetoothScanReceiver.createCountDownLatch()
+        val deferred = BluetoothScanReceiver.createDeferred()
         scanner.startScan(filters, batchScanSettings, pi)
-        val gotResults = latch.await(20, TimeUnit.SECONDS)
+        val gotResults = withTimeoutOrNull(20.seconds) { deferred.await() } != null
 
         scanner.stopScan(pi)
         assertThat(gotResults).isTrue()
@@ -382,7 +379,7 @@ class BluetoothLeScanTest {
             // In case onBatchScanResults are called due to buffer full, we want to collect all
             // scan results.
             batchScanResults.addAll(results)
-            flushBatchScanLatch?.countDown()
+            flushBatchScanDeferred?.complete(Unit)
         }
 
         // Clear regular and batch scan results.
