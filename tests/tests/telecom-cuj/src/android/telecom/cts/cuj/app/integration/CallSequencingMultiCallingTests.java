@@ -86,7 +86,8 @@ public class CallSequencingMultiCallingTests extends BaseAppVerifier {
         if (!mShouldTestTelecom) {
             return;
         }
-        List<AppControlWrapper> apps = Collections.emptyList();
+        maybeCleanupTelecom();
+        List<AppControlWrapper> apps = new ArrayList<>();
         CallSequencingValidator c1Validator = new CallSequencingValidator();
         CallSequencingValidator c2Validator = new CallSequencingValidator();
         CallSequencingValidator c3Validator = new CallSequencingValidator();
@@ -105,14 +106,9 @@ public class CallSequencingMultiCallingTests extends BaseAppVerifier {
                             throw new IllegalArgumentException(e);
                         }
                     }).toList();
-            apps = mParams.getSequence().stream().map(CallSequencingUtil::getTelecomTestApp)
-                    .map(i -> {
-                        try {
-                            return bindToApp(i);
-                        } catch (Exception e) {
-                            throw new RuntimeException(e);
-                        }
-                    }).collect(Collectors.toList());
+            for (int callType : mParams.getSequence()) {
+                apps.add(bindToApp(getTelecomTestApp(callType)));
+            }
             // Place first call
             AppControlWrapper app = apps.getFirst();
             CallAttributes attr = attrs.getFirst();
@@ -247,10 +243,34 @@ public class CallSequencingMultiCallingTests extends BaseAppVerifier {
             }
             //NOTE: the outgoing case is not possible to test right now.
         } finally {
-            c1Validator.cleanup();
-            c2Validator.cleanup();
-            c3Validator.cleanup();
-            tearDownApps(apps);
+            executeAndCatchExceptions(
+                    c1Validator::cleanup,
+                    c2Validator::cleanup,
+                    c3Validator::cleanup,
+                    () -> tearDownApps(apps));
+        }
+    }
+
+    private void executeAndCatchExceptions(Runnable... runnables) {
+        Throwable firstException = null;
+        for (Runnable runnable : runnables) {
+            try {
+                runnable.run();
+            } catch (Throwable e) {
+                if (firstException == null) {
+                    firstException = e;
+                } else {
+                    firstException.addSuppressed(e);
+                }
+            }
+        }
+        if (firstException != null) {
+            if (firstException instanceof RuntimeException) {
+                throw (RuntimeException) firstException;
+            } else if (firstException instanceof Error) {
+                throw (Error) firstException;
+            }
+            throw new RuntimeException(firstException);
         }
     }
 
