@@ -33,6 +33,7 @@ android_test {
         "kotlin-test",
         "mockito-kotlin2",
         "mockito-target-inline",
+        "bedstead",
         "PlatformProperties",
     ],
     libs: [
