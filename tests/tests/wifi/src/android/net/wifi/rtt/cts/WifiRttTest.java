@@ -58,6 +58,8 @@ import android.net.wifi.rtt.ResponderConfig;
 import android.net.wifi.rtt.ResponderLocation;
 import android.net.wifi.rtt.SecureRangingConfig;
 import android.net.wifi.rtt.WifiRttManager;
+import android.net.wifi.usd.DiscoveryResult;
+import android.net.wifi.usd.ProximityRangingInfo;
 import android.os.Build;
 import android.os.PersistableBundle;
 import android.platform.test.annotations.AppModeFull;
@@ -1787,12 +1789,12 @@ public class WifiRttTest extends TestBase {
             })
     public void testSetProximityDetectionDeviceName() {
         // Check for Proximity Detection support
-        if (mProximityDetectionCharacteristics == null) {
-            Log.d(TAG, "Skipping test as Proximity Detection is not supported");
-            return;
-        }
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
         ProximityDetectionCharacteristics pdCharacteristics =
-                mWifiRttManager.getProximityDetectionCharacteristics();
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiRttManager.getProximityDetectionCharacteristics());
         assertNotNull("Proximity detection characteristics should not be null", pdCharacteristics);
         String originalDeviceName = pdCharacteristics.getProximityDetectionDeviceName();
         assertNotNull("Proximity detection device name should not be null", originalDeviceName);
@@ -1800,13 +1802,88 @@ public class WifiRttTest extends TestBase {
         final String testDeviceName = "TestDeviceName123";
         ShellIdentityUtils.invokeWithShellPermissions(
                 () -> mWifiRttManager.setProximityDetectionDeviceName(testDeviceName));
-        pdCharacteristics = mWifiRttManager.getProximityDetectionCharacteristics();
+        pdCharacteristics =
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiRttManager.getProximityDetectionCharacteristics());
         assertNotNull(pdCharacteristics);
         assertEquals(testDeviceName, pdCharacteristics.getProximityDetectionDeviceName());
 
         // Restore the original device name
         ShellIdentityUtils.invokeWithShellPermissions(
                 () -> mWifiRttManager.setProximityDetectionDeviceName(originalDeviceName));
+    }
+
+    /** Test ProximityDetectionCharacteristics APIs */
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxNumContinuousRangingSeekerSessions",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxNumContinuousRangingAdvertiserSessions",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isConcurrentIstaRstaOperationSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMinAllowedRangingInterval80211mcMillis",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMinAllowedRangingIntervalNtbMillis",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#is80211mcBasedRangingSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isNtbSecureLtfRangingSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isNtbNonSecureLtfRangingSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#is80211mcBasedIstaRoleSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#is80211mcBasedRstaRoleSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isNtbIstaRoleSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isNtbRstaRoleSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxSupportedPacketWidth80211mcBased",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxSupportedPreamble80211mcBased",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxSupportedPacketWidthNtb",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxSupportedPreambleNtb",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isUnauthenticatedPasnModeSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isAuthenticatedPasnModeSupported"
+            })
+    public void testProximityDetectionCharacteristics() {
+        // Check for Proximity Detection support
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
+
+        assertTrue(
+                mProximityDetectionCharacteristics.getMaxNumContinuousRangingSeekerSessions() >= 1);
+        assertTrue(
+                mProximityDetectionCharacteristics.getMaxNumContinuousRangingAdvertiserSessions()
+                        >= 1);
+        mProximityDetectionCharacteristics.isConcurrentIstaRstaOperationSupported();
+        assertTrue(
+                mProximityDetectionCharacteristics.getMinAllowedRangingInterval80211mcMillis() > 0);
+        assertTrue(mProximityDetectionCharacteristics.getMinAllowedRangingIntervalNtbMillis() > 0);
+        mProximityDetectionCharacteristics.is80211mcBasedRangingSupported();
+        mProximityDetectionCharacteristics.isNtbSecureLtfRangingSupported();
+        mProximityDetectionCharacteristics.isNtbNonSecureLtfRangingSupported();
+        mProximityDetectionCharacteristics.is80211mcBasedIstaRoleSupported();
+        mProximityDetectionCharacteristics.is80211mcBasedRstaRoleSupported();
+        mProximityDetectionCharacteristics.isNtbIstaRoleSupported();
+        mProximityDetectionCharacteristics.isNtbRstaRoleSupported();
+        mProximityDetectionCharacteristics.getMaxSupportedPacketWidth80211mcBased();
+        mProximityDetectionCharacteristics.getMaxSupportedPreamble80211mcBased();
+        mProximityDetectionCharacteristics.getMaxSupportedPacketWidthNtb();
+        mProximityDetectionCharacteristics.getMaxSupportedPreambleNtb();
+        mProximityDetectionCharacteristics.isUnauthenticatedPasnModeSupported();
+        mProximityDetectionCharacteristics.isAuthenticatedPasnModeSupported();
     }
 
     /**
@@ -1824,10 +1901,9 @@ public class WifiRttTest extends TestBase {
             })
     public void testGetProximityDetectionRandomizedMacAddress() {
         // Check for Proximity Detection support
-        if (mProximityDetectionCharacteristics == null) {
-            Log.d(TAG, "Skipping test as Proximity Detection is not supported");
-            return;
-        }
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
 
         // Call the API to get the randomized MAC address.
         MacAddress macAddress =
@@ -1860,10 +1936,9 @@ public class WifiRttTest extends TestBase {
             })
     public void testProximityDetectionMacAddressCallback() throws Exception {
         // Check for Proximity Detection support
-        if (mProximityDetectionCharacteristics == null) {
-            Log.d(TAG, "Skipping test as Proximity Detection is not supported");
-            return;
-        }
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
 
         synchronized (mLock) {
             Consumer<MacAddress> callback =
@@ -1924,10 +1999,9 @@ public class WifiRttTest extends TestBase {
             })
     public void testContinuousRanging() throws InterruptedException {
         // Proximity detection feature is the main user of continuous ranging.
-        if (mProximityDetectionCharacteristics == null) {
-            Log.d(TAG, "Skipping test as Proximity Detection is not supported");
-            return;
-        }
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
 
         // Create a ResponderConfig from the builder API.
         PasnConfig pasnConfig =
@@ -2012,5 +2086,105 @@ public class WifiRttTest extends TestBase {
         assertEquals(32, rangingResult.getAvailabilityWindowDurationMillis());
         assertEquals(4, rangingResult.getNumNtbRepetitionsPerMeasurement());
         assertTrue(rangingResult.isLmrDelayed());
+    }
+
+    /** Test creating ResponderConfig from Proximity Detection peer info. */
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.ResponderConfig#fromProximityDetectionPeer",
+                "android.net.wifi.rtt.ResponderConfig#getUsdPeerId",
+                "android.net.wifi.rtt.ResponderConfig#getProximityDetectionConfig",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder#build",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder"
+                        + "#setAdvertiserRequireRangeResult",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getRangingServiceRole",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getDiscoveryChannelFrequencyMhz",
+                "android.net.wifi.rtt.ProximityDetectionConfig"
+                        + "#getPreferredRangingChannelFrequencyMhz",
+                "android.net.wifi.rtt.ProximityDetectionConfig#isAdvertiserRequireRangeResult",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getPreferredRangingMeasurementRole",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getContinuousRangingIntervalMillis",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getIngressDistanceMm",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getEgressDistanceMm",
+                "android.net.wifi.rtt.PasnConfig.Builder#build",
+                "android.net.wifi.rtt.PasnConfig#getBaseAkms",
+                "android.net.wifi.rtt.PasnConfig#getCiphers",
+                "android.net.wifi.rtt.PasnConfig#getProximityDetectionSeekerDeviceIdentityKey",
+                "android.net.wifi.rtt.PasnConfig#getPmk",
+                "android.net.wifi.rtt.SecureRangingConfig.Builder#build",
+                "android.net.wifi.rtt.SecureRangingConfig#getPasnConfig",
+                "android.net.wifi.rtt.SecureRangingConfig#isSecureHeLtfEnabled",
+                "android.net.wifi.rtt.SecureRangingConfig#isRangingFrameProtectionEnabled"
+            })
+    public void testResponderConfigFromProximityDetectionPeer() {
+        ProximityRangingInfo peerRangingInfo =
+                new ProximityRangingInfo.Builder()
+                        .setDeviceName("PeerDevice")
+                        .set80211mcBasedRangingSupported(true)
+                        .setNtbSecureLtfRangingSupported(true)
+                        .setMaxSupportedPacketWidth80211mcBased(ScanResult.CHANNEL_WIDTH_80MHZ)
+                        .setMaxSupportedPreamble80211mcBased(ScanResult.PREAMBLE_HE)
+                        .setMaxSupportedPacketWidthNtb(ScanResult.CHANNEL_WIDTH_160MHZ)
+                        .setMaxSupportedPreambleNtb(ScanResult.PREAMBLE_EHT)
+                        .build();
+        final int testPeerId = 123;
+        DiscoveryResult discoveryResult =
+                new DiscoveryResult.Builder(testPeerId)
+                        .setProximityRangingInfo(peerRangingInfo)
+                        .build();
+        ProximityDetectionConfig pdConfig =
+                new ProximityDetectionConfig.Builder(RANGING_SERVICE_ROLE_SEEKER)
+                        .setDiscoveryChannelFrequencyMhz(2412)
+                        .setPreferredRangingChannelFrequencyMhz(5180)
+                        .setAdvertiserRequireRangeResult(true)
+                        .setPreferredRangingMeasurementRole(RANGING_MEASUREMENT_ROLE_ISTA)
+                        .setContinuousRangingIntervalMillis(500)
+                        .setIngressDistanceMm(1000)
+                        .setEgressDistanceMm(5000)
+                        .build();
+
+        assertEquals(RANGING_SERVICE_ROLE_SEEKER, pdConfig.getRangingServiceRole());
+        assertEquals(2412, pdConfig.getDiscoveryChannelFrequencyMhz());
+        assertEquals(5180, pdConfig.getPreferredRangingChannelFrequencyMhz());
+        assertTrue(pdConfig.isAdvertiserRequireRangeResult());
+        assertEquals(RANGING_MEASUREMENT_ROLE_ISTA, pdConfig.getPreferredRangingMeasurementRole());
+        assertEquals(500, pdConfig.getContinuousRangingIntervalMillis());
+        assertEquals(1000, pdConfig.getIngressDistanceMm());
+        assertEquals(5000, pdConfig.getEgressDistanceMm());
+
+        final byte[] pmk = new byte[32];
+        Arrays.fill(pmk, (byte) 0x0A);
+        PasnConfig pasnConfig =
+                new PasnConfig.Builder(AKM_SAE, CIPHER_GCMP_256)
+                        .setProximityDetectionSeekerDeviceIdentityKey(TEST_DEVICE_IDENTITY_KEY)
+                        .setPmk(pmk)
+                        .build();
+        assertEquals(AKM_SAE, pasnConfig.getBaseAkms());
+        assertEquals(CIPHER_GCMP_256, pasnConfig.getCiphers());
+        assertArrayEquals(
+                TEST_DEVICE_IDENTITY_KEY,
+                pasnConfig.getProximityDetectionSeekerDeviceIdentityKey());
+        assertArrayEquals(pmk, pasnConfig.getPmk());
+
+        SecureRangingConfig secureRangingConfig =
+                new SecureRangingConfig.Builder(pasnConfig)
+                        .setSecureHeLtfEnabled(true)
+                        .setRangingFrameProtectionEnabled(true)
+                        .build();
+        assertEquals(pasnConfig, secureRangingConfig.getPasnConfig());
+        assertTrue(secureRangingConfig.isSecureHeLtfEnabled());
+        assertTrue(secureRangingConfig.isRangingFrameProtectionEnabled());
+
+        ResponderConfig responderConfig =
+                ResponderConfig.fromProximityDetectionPeer(
+                        discoveryResult, pdConfig, secureRangingConfig);
+
+        assertNotNull(responderConfig);
+        assertEquals(RESPONDER_STA, responderConfig.getResponderType());
+        assertEquals(testPeerId, responderConfig.getUsdPeerId());
+        assertEquals(pdConfig, responderConfig.getProximityDetectionConfig());
     }
 }

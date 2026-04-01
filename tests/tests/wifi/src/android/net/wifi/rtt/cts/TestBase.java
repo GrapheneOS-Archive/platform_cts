@@ -207,7 +207,8 @@ public class TestBase extends WifiJUnit4TestBase {
         if (WifiBuildCompat.isAtLeastC() && Flags.proximityRanging()) {
             try {
                 mProximityDetectionCharacteristics =
-                        mWifiRttManager.getProximityDetectionCharacteristics();
+                        ShellIdentityUtils.invokeWithShellPermissions(
+                                () -> mWifiRttManager.getProximityDetectionCharacteristics());
             } catch (SecurityException e) {
                 mProximityDetectionCharacteristics = null;
             }
