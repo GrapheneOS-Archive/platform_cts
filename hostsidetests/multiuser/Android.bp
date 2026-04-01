@@ -40,7 +40,9 @@ java_test_host {
         // but those annotations are deprecated, so at some point we should remove them...
         "compatibility-host-util-axt",
         "CtsHostMultiuserMessagingJavaHost",
+        "android.app.flags-aconfig-java-host",
     ],
+    enable_static_aconfig_pb: true,
     device_common_data: [
         ":CtsMultiuserApp",
         ":CtsMultiuserDpc",

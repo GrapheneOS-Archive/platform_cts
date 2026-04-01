@@ -163,6 +163,16 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
                 false /* ephemeral */);
     }
 
+    protected final int createUserWithPassword(String password) throws DeviceNotAvailableException {
+        int userId = getDevice().createUser("TestUser_" + System.currentTimeMillis());
+        runShellCommand("locksettings set-password --user %d %s", userId, password);
+        return userId;
+    }
+
+    protected final String getStartedUserState(int userId) throws DeviceNotAvailableException {
+        return runShellCommand("am get-started-user-state %d", userId);
+    }
+
     protected final int getGuestUser() throws Exception {
         for (int userId : getDevice().listUsers()) {
             if ((getDevice().getUserFlags(userId) & FLAG_GUEST) != 0) {
