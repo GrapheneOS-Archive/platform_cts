@@ -56,12 +56,16 @@ android_test {
         "androidx.compose.ui_ui-test-junit4",
         "platform-screenshot-diff-core",
         "android.view.flags-aconfig-java",
+        "android.os.flags-aconfig-java",
         "ravenwood-junit",
+        "perfetto_trace_android_track_event_extension_java_protos",
+        "perfetto_trace_java_protos",
     ],
     jni_libs: ["libctsgraphics_jni"],
     srcs: [
         "src/**/*.kt",
         "src/**/*.java",
+        "src/**/*.aidl",
     ],
     // Tag this module as a cts test artifact
     test_suites: [
@@ -132,6 +136,10 @@ android_ravenwood_test {
 
         // Deprecated class
         "src/android/graphics/cts/MovieTest.java",
+
+        // Requires shell commands and service binding
+        "src/android/graphics/cts/BitmapPerfettoTest.java",
+        "src/android/graphics/cts/BitmapService.java",
     ],
     auto_gen_config: true,
     build_resources: true,
