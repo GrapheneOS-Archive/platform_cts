@@ -31,7 +31,6 @@ import android.os.storage.StorageManager;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.DisabledOnRavenwood;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.system.Os;
@@ -215,7 +214,6 @@ public class EnvironmentTest {
 
     @Test
     @ApiTest(apis = "android.os.Environment#getDataSystemDeviceProtectedDirectory")
-    @RequiresFlagsEnabled(android.crashrecovery.flags.Flags.FLAG_ENABLE_CRASHRECOVERY)
     public void testGetDataSystemDeviceProtectedDirectory() {
         assertTrue(Environment.getDataSystemDeviceProtectedDirectory().isDirectory());
     }
