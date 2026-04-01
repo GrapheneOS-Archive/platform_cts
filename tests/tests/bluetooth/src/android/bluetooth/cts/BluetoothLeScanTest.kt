@@ -30,6 +30,7 @@ import android.bluetooth.le.ScanSettings
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.content.Intent
 import android.os.SystemClock
+import android.platform.test.annotations.PlatinumTest
 import android.util.Log
 import androidx.core.util.isNotEmpty
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -67,6 +68,7 @@ private const val TAG = "BluetoothLeScanTest"
  */
 @RunWith(AndroidJUnit4::class)
 @EnsureHasPermission(ACCESS_FINE_LOCATION, BLUETOOTH_SCAN)
+@PlatinumTest(focusArea = "bluetooth")
 class BluetoothLeScanTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
