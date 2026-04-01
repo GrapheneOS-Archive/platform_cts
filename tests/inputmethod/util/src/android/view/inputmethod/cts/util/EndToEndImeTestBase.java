@@ -27,6 +27,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.os.Process;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
@@ -63,6 +64,10 @@ public abstract class EndToEndImeTestBase {
     /** Feature used to represent Automotive Multi-Window targets */
     private static final String FEATURE_CAR_SPLITSCREEN_MULTITASKING =
             "android.software.car.splitscreen_multitasking";
+
+    /** Command to close system dialogs (if shown). */
+    private static final String CLOSE_SYSTEM_DIALOG_COMMAND =
+            "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS";
 
     /** Returns {@code true} if device is Automotive Multi-Window. */
     public static boolean isAutomotiveMultiWindow() {
@@ -232,6 +237,17 @@ public abstract class EndToEndImeTestBase {
         if (!sWasVerboseImeTrackerLoggingEnabled) {
             setVerboseImeTrackerLogging(false);
         }
+    }
+
+    /**
+     * Launches the home activity to clean up window manager state.
+     */
+    @After
+    public void launchHomeActivity() {
+        SystemUtil.runShellCommandOrThrow(CLOSE_SYSTEM_DIALOG_COMMAND);
+        SystemUtil.runShellCommand(
+                "am start -a android.intent.action.MAIN -c android.intent.category.HOME --user "
+                + Process.myUserHandle().getIdentifier());
     }
 
     /**
