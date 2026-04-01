@@ -481,6 +481,7 @@ public class SystemBluetoothTest {
 
     @CddTest(requirements = {"7.4.3/C-2-1"})
     @Test
+    @PlatinumTest(focusArea = "bluetooth")
     public void generateLocalOobData() {
         Executor executor = Runnable::run; // synchronous Executor
         BluetoothAdapter.OobDataCallback callback = mock(BluetoothAdapter.OobDataCallback.class);
