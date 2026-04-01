@@ -77,6 +77,9 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String ECH_DOMAIN = "tls-ech.dev";
+    private static final String ECH_OPT_OUT_DOMAIN = "stale.tls-ech.dev";
+    private static final int DEFAULT_HTTPS_PORT = 443;
+    private static final int ECH_OPT_OUT_DOMAIN_PORT = 444;
     private static final String ECH_USED_STRING = "You are using ECH. :)";
     private static final String ECH_NOT_USED_STRING = "You are not using ECH. :(";
     private static final int TIMEOUT_MS = 12_000;
@@ -156,12 +159,12 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
     private void assertConnectWithoutEchSucceeds(List<InetAddress> addresses) throws Exception {
         assumeTrue("No DNS response", addresses != null);
 
-        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0));
+        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0), DEFAULT_HTTPS_PORT, ECH_DOMAIN);
 
         sslSocket.startHandshake();
         Log.d(TAG, "successfully started handshake");
 
-        assertWebpageContent(sslSocket, ECH_NOT_USED_STRING);
+        assertWebpageContent(sslSocket, ECH_DOMAIN, ECH_NOT_USED_STRING);
     }
 
     @Test
@@ -181,7 +184,7 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
                 /* cancellationSignal= */ null,
                 callback);
         callback.waitForAnswer();
-        assertValidEchConfigList(callback.getAnswer());
+        assertValidEchConfigList(callback.getAnswer(), DEFAULT_HTTPS_PORT, ECH_USED_STRING);
     }
 
     @Test
@@ -201,10 +204,11 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
                 /* cancellationSignal= */ null,
                 callback);
         callback.waitForAnswer();
-        assertValidEchConfigList(callback.getAnswer());
+        assertValidEchConfigList(callback.getAnswer(), DEFAULT_HTTPS_PORT, ECH_USED_STRING);
     }
 
-    private void assertValidEchConfigList(HttpsEndpoint endpoint) throws Exception {
+    private void assertValidEchConfigList(HttpsEndpoint endpoint, int port, String expectedContent)
+            throws Exception {
         assumeTrue("No DNS response", endpoint != null);
 
         List<HttpsRecord> httpsRecords = endpoint.getHttpsRecords();
@@ -216,13 +220,48 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
         EchConfigList config = httpsRecords.get(0).getEchConfigList();
         assertNotNull(config);
 
-        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0));
+        String sniHostname =
+                httpsRecords.get(0).getTargetName().isEmpty()
+                    ? httpsRecords.get(0).getOwnerName()
+                    : httpsRecords.get(0).getTargetName();
+        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0), port, sniHostname);
         SSLSockets.setEchConfigList(sslSocket, config);
 
         sslSocket.startHandshake();
         Log.d(TAG, "successfully started handshake");
 
-        assertWebpageContent(sslSocket, ECH_USED_STRING);
+        assertWebpageContent(sslSocket, sniHostname, expectedContent);
+    }
+
+    @Test
+    public void testConnectWithEch_optOutInNsc_connectionSucceedsWithoutEch() throws Exception {
+        DnsCallback<HttpsEndpoint> callback = new DnsCallback<>();
+        mDnsResolverMainLooper.query(
+                /* network= */ null,
+                ECH_OPT_OUT_DOMAIN,
+                /* flags= */ 0,
+                mExecutor,
+                /* httpsTimeoutMillis= */ 1000,
+                /* cancellationSignal= */ null,
+                callback);
+        callback.waitForAnswer();
+        assertValidEchConfigList(callback.getAnswer(), ECH_OPT_OUT_DOMAIN_PORT, ECH_NOT_USED_STRING);
+    }
+
+    @Test
+    public void testConnectWithEch_optOutInNsc_separateThread_connectionSucceedsWithoutEch()
+            throws Exception {
+        DnsCallback<HttpsEndpoint> callback = new DnsCallback<>();
+        mDnsResolverCustomLooper.query(
+                /* network= */ null,
+                ECH_OPT_OUT_DOMAIN,
+                /* flags= */ 0,
+                mExecutor,
+                /* httpsTimeoutMillis= */ 1000,
+                /* cancellationSignal= */ null,
+                callback);
+        callback.waitForAnswer();
+        assertValidEchConfigList(callback.getAnswer(), ECH_OPT_OUT_DOMAIN_PORT, ECH_NOT_USED_STRING);
     }
 
     @Test
@@ -242,7 +281,7 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
                 /* cancellationSignal= */ null,
                 callback);
         callback.waitForAnswer();
-        assertCorruptedEchConfigList_throwsException(callback.getAnswer());
+        assertCorruptedEchConfigList_throwsException(callback.getAnswer(), DEFAULT_HTTPS_PORT);
     }
 
     @Test
@@ -263,10 +302,10 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
                 /* cancellationSignal= */ null,
                 callback);
         callback.waitForAnswer();
-        assertCorruptedEchConfigList_throwsException(callback.getAnswer());
+        assertCorruptedEchConfigList_throwsException(callback.getAnswer(), DEFAULT_HTTPS_PORT);
     }
 
-    private void assertCorruptedEchConfigList_throwsException(HttpsEndpoint endpoint)
+    private void assertCorruptedEchConfigList_throwsException(HttpsEndpoint endpoint, int port)
             throws Exception {
         assumeTrue("No DNS response", endpoint != null);
 
@@ -284,7 +323,11 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
         tmp[12] = 0x00;
         config = EchConfigList.fromBytes(tmp);
 
-        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0));
+        String sniHostname =
+                httpsRecords.get(0).getTargetName().isEmpty()
+                    ? httpsRecords.get(0).getOwnerName()
+                    : httpsRecords.get(0).getTargetName();
+        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0), port, sniHostname);
         SSLSockets.setEchConfigList(sslSocket, config);
 
         try {
@@ -300,19 +343,20 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
         }
     }
 
-    private SSLSocket createSocketWithSNI(InetAddress address) throws Exception {
-        SSLSocket sslSocket = (SSLSocket) SSLSocketFactory.getDefault().createSocket(address, 443);
+    private SSLSocket createSocketWithSNI(InetAddress address, int port, String sniHostname)
+            throws Exception {
+        SSLSocket sslSocket = (SSLSocket) SSLSocketFactory.getDefault().createSocket(address, port);
 
         // Enable SNI.
         SSLParameters sslParams = sslSocket.getSSLParameters();
         sslParams.setServerNames(
-                Collections.<SNIServerName>singletonList(new SNIHostName(ECH_DOMAIN)));
+                Collections.<SNIServerName>singletonList(new SNIHostName(sniHostname)));
         sslSocket.setSSLParameters(sslParams);
 
         return sslSocket;
     }
 
-    private void assertWebpageContent(SSLSocket sslSocket, String expectedString)
+    private void assertWebpageContent(SSLSocket sslSocket, String hostHeader, String expectedString)
             throws IOException {
         OutputStream outputStream = sslSocket.getOutputStream();
         PrintWriter writer = new PrintWriter(outputStream, /* autoFlush= */ true);
@@ -322,7 +366,7 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
 
         // Send a simple HTTP GET request
         String request =
-                "GET / HTTP/1.1\r\n" + "Host: " + ECH_DOMAIN + "\r\n" + "Connection: close\r\n\r\n";
+                "GET / HTTP/1.1\r\n" + "Host: " + hostHeader + "\r\n" + "Connection: close\r\n\r\n";
         writer.print(request);
         writer.flush();
 
@@ -330,6 +374,7 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
         char[] response = new char[1024];
         reader.read(response);
         String responseStr = new String(response);
+        assertTrue(responseStr.contains("<h1>" + hostHeader + "</h1>"));
         assertTrue(responseStr.contains(expectedString));
     }
 }
