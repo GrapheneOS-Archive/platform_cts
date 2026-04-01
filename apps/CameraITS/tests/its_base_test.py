@@ -170,6 +170,12 @@ class ItsBaseTest(base_test.BaseTestClass):
     cv2_version = cv2.__version__
     logging.debug('cv2_version: %s', cv2_version)
 
+    # Record build fingerprint for ResultStore upload.
+    dut_fingerprint = its_session_utils.get_build_fingerprint(self.dut.serial)
+    self.record_data(
+        {'properties': {'dut_build_fingerprint': dut_fingerprint}}
+    )
+
   def _setup_devices(self, num):
     """Sets up each device in parallel if more than one device."""
     if num not in VALID_NUM_DEVICES:
