@@ -33,10 +33,11 @@ import android.text.format.DateUtils;
 
 import org.apache.http.HttpResponse;
 import org.apache.http.client.methods.HttpGet;
-import org.apache.http.params.HttpParams;
 import org.apache.http.params.HttpConnectionParams;
+import org.apache.http.params.HttpParams;
 import org.junit.AssumptionViolatedException;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -299,6 +300,11 @@ public final class TestUtils {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
             connection.connect();
+        } catch (FileNotFoundException e) {
+            // The server returned a 404 and HttpURLConnection translated this
+            // into a FileNotFoundException. This can happen if we hit a
+            // transient error. For the purpose of this test, we were able to
+            // establish a successful TLS connection, so this is not an issue.
         } catch (UnknownHostException e) {
             throw new AssumptionViolatedException("Unable to resolve " + host, e);
         }
