@@ -53,7 +53,6 @@ import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -175,16 +174,14 @@ class BluetoothLeScanTest {
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @MediumTest
     @Test
-    @Ignore("b/70865144 - Test fails because it obtains results from GmsCore explicit scan.")
     fun opportunisticScan() = runBlocking {
         val opportunisticScanSettings = createScanSettings(ScanSettings.SCAN_MODE_OPPORTUNISTIC)
-        val emptyScanCallback = BleScanCallback()
-        assertThat(emptyScanCallback.getScanResults()).isEmpty()
+        val opportunisticScanCallback = BleScanCallback()
 
-        // No scans are really started with opportunistic scans only.
-        scanner.startScan(emptyList(), opportunisticScanSettings, emptyScanCallback)
-        delay(SCAN_DURATION)
-        assertThat(emptyScanCallback.getScanResults()).isEmpty()
+        // No scans are really started for an opportunistic client only.
+        scanner.startScan(emptyList(), opportunisticScanSettings, opportunisticScanCallback)
+        // (b/70865144) We expect no results to the opportunistic client. However, we are unable to
+        // verify empty results due to other clients, such as GMSCore, potentially starting a scan.
 
         val regularScanCallback = BleScanCallback()
         val regularScanSettings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -193,23 +190,16 @@ class BluetoothLeScanTest {
             Log.d(TAG, "No appropriate filter can be set")
         }
 
+        // Start a normal scan client
         scanner.startScan(filters, regularScanSettings, regularScanCallback)
         delay(SCAN_DURATION)
 
-        // With normal BLE scan client, opportunistic scan client will get scan results.
-        assertThat(emptyScanCallback.getScanResults()).isNotEmpty()
+        // With a normal scan, opportunistic client will also get the results.
+        assertThat(opportunisticScanCallback.getScanResults()).isNotEmpty()
 
-        // No more scan results for opportunistic scan clients once the normal BLE scan clients
-        // stops.
         scanner.stopScan(regularScanCallback)
-
-        // In case we got scan results before scan was completely stopped.
-        delay(SCAN_STOP_TIMEOUT)
-
-        emptyScanCallback.clear()
-        delay(SCAN_DURATION)
-
-        assertThat(emptyScanCallback.getScanResults()).isEmpty()
+        // (b/70865144) Similarly, stopping the normal scan should stop results to the opportunistic
+        // client, but we cannot ensure an empty scan result here due to other clients.
     }
 
     /** Test case for BLE Batch scan. */
