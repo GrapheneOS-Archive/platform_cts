@@ -66,6 +66,10 @@ public class TestNotificationAssistant extends NotificationAssistantService {
     public Map<Integer, NotificationRule> mNotificationRules = new HashMap<>();
     private CountDownLatch mNotificationRulesLatch = null;
 
+    // List of all StatusBarNotifications seen
+    public ArrayList<StatusBarNotification> mPosted = new ArrayList<>();
+    private CountDownLatch mPostedLatch = null;
+
     /**
      * This controls whether there is a listener connected or not. Depending on the method, if the
      * caller tries to use a listener after it has disconnected, NMS can throw a SecurityException.
@@ -98,6 +102,8 @@ public class TestNotificationAssistant extends NotificationAssistantService {
         mSystemAdjustmentsLatch = null;
         mNotificationRules.clear();
         mNotificationRulesLatch = null;
+        mPosted.clear();
+        mPostedLatch = null;
     }
 
     @Override
@@ -206,7 +212,12 @@ public class TestNotificationAssistant extends NotificationAssistantService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-
+        if (sbn == null) {
+            return;
+        }
+        Log.d(TAG, "onNotificationPosted: sbn=" + sbn);
+        mPosted.add(sbn);
+        maybeUpdateLatch(mPostedLatch);
     }
 
     @Override
@@ -265,6 +276,11 @@ public class TestNotificationAssistant extends NotificationAssistantService {
     public CountDownLatch setNotificationRulesLatch(int count) {
         mNotificationRulesLatch = new CountDownLatch(count);
         return mNotificationRulesLatch;
+    }
+
+    public CountDownLatch setPostedLatch(int count) {
+        mPostedLatch = new CountDownLatch(count);
+        return mPostedLatch;
     }
 
     private void maybeUpdateLatch(CountDownLatch latch) {

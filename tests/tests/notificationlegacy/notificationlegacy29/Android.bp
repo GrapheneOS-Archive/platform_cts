@@ -21,7 +21,7 @@ android_test {
     name: "CtsLegacyNotification29TestCases",
     defaults: ["cts_defaults"],
     static_libs: [
-        "bedstead",
+        "bedstead-enterprise",
         "androidx.test.rules",
         "ctstestrunner-axt",
         "androidx.test.rules",
