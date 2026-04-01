@@ -15,6 +15,7 @@
  */
 package org.hyphonate.megaaudio.player;
 
+import android.media.AudioAttributes;
 import android.util.Log;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
@@ -33,6 +34,11 @@ public class PlayerBuilder extends BuilderBase {
      * Provides audio data for this stream.
      */
     private AudioSourceProvider mSourceProvider;
+
+    /**
+     * Audio attributes for the stream.
+     */
+    private AudioAttributes mAudioAttributes;
 
     public PlayerBuilder() {
     }
@@ -63,6 +69,16 @@ public class PlayerBuilder extends BuilderBase {
     }
 
     /**
+     * Specifies the AudioAttributes for the stream.
+     * @param audioAttributes AudioAttributes for the stream.
+     * @return this PlayerBuilder (for cascaded calls)
+     */
+    public PlayerBuilder setAudioAttributes(AudioAttributes audioAttributes) {
+        mAudioAttributes = audioAttributes;
+        return this;
+    }
+
+    /**
      * Allocates and initializes an API-specific player stream.
      * @return The allocated player or null in case of error or if a player type of TYPE_NONE
      * is specified.
@@ -84,12 +100,12 @@ public class PlayerBuilder extends BuilderBase {
                 break;
 
             case TYPE_JAVA:
-                player = new JavaPlayer(mSourceProvider);
+                player = new JavaPlayer(mSourceProvider, mAudioAttributes);
                 break;
 
             case TYPE_OBOE: {
                 int playerSubType = mType & SUB_TYPE_MASK;
-                player = new OboePlayer(mSourceProvider, playerSubType);
+                player = new OboePlayer(mSourceProvider, playerSubType, mAudioAttributes);
             }
             break;
 

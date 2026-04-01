@@ -15,6 +15,7 @@
  */
 package org.hyphonate.megaaudio.player;
 
+import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioTimestamp;
@@ -63,7 +64,11 @@ public class JavaPlayer extends Player {
      * @param sourceProvider The AudioSource object providing audio data to play.
      */
     public JavaPlayer(AudioSourceProvider sourceProvider) {
-        super(sourceProvider);
+        this(sourceProvider, new AudioAttributes.Builder().build());
+    }
+
+    public JavaPlayer(AudioSourceProvider sourceProvider, AudioAttributes audioAttributes) {
+        super(sourceProvider, audioAttributes);
         if (LOG) {
             Log.d(TAG, "JavaPlayer()");
         }
@@ -116,6 +121,7 @@ public class JavaPlayer extends Player {
             AudioTrack.Builder audioTrackBuilder = new AudioTrack.Builder();
             audioTrackBuilder.setAudioFormat(formatBuilder.build())
                     .setPerformanceMode(mPerformanceMode);
+            audioTrackBuilder.setAudioAttributes(mAudioAttributes);
 
             if (mEncoding != AudioFormat.ENCODING_PCM_FLOAT) {
                 int sampleSizeInBytes = StreamBase.sampleSizeInBytes(mEncoding);

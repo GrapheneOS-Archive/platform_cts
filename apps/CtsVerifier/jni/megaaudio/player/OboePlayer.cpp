@@ -81,7 +81,8 @@ void OboePlayer::onErrorBeforeClose(AudioStream *, oboe::Result error) {
 
 StreamBase::Result OboePlayer::buildStream(
         int32_t channelCount, int32_t channelMask, int32_t sampleRate, int32_t encoding,
-        int32_t performanceMode, int32_t sharingMode, int32_t routeDeviceId) {
+        int32_t performanceMode, int32_t sharingMode, int32_t routeDeviceId, int32_t contentType,
+        int32_t usage) {
 
     if (LOG) {
         __android_log_print(ANDROID_LOG_DEBUG, TAG, "%s()", __FUNCTION__);
@@ -124,13 +125,19 @@ StreamBase::Result OboePlayer::buildStream(
             break;
         }
 
-        mBuilder.setFormat((AudioFormat) encoding);
+        mBuilder.setFormat(static_cast<AudioFormat>(encoding));
 
-        mBuilder.setPerformanceMode((PerformanceMode) performanceMode);
-        mBuilder.setSharingMode((SharingMode) sharingMode);
+        mBuilder.setPerformanceMode(static_cast<PerformanceMode>(performanceMode));
+        mBuilder.setSharingMode(static_cast<SharingMode>(sharingMode));
 
         if (mRouteDeviceId != ROUTING_DEVICE_NONE) {
             mBuilder.setDeviceId(mRouteDeviceId);
+        }
+        if (contentType != 0) {
+            mBuilder.setContentType(static_cast<ContentType>(contentType));
+        }
+        if (usage != 0) {
+            mBuilder.setUsage(static_cast<Usage>(usage));
         }
 
         result = oboe::Result::OK;
@@ -218,11 +225,11 @@ Java_org_hyphonate_megaaudio_player_OboePlayer_allocNativePlayer(
 JNIEXPORT jint JNICALL Java_org_hyphonate_megaaudio_player_OboePlayer_buildStreamN(
         JNIEnv *env, jobject thiz, jlong native_player,
         jint channel_count, jint channel_mask, jint sample_rate, jint performanceMode,
-        jint sharingMode, jint encoding, jint routeDeviceId) {
+        jint sharingMode, jint encoding, jint routeDeviceId, jint contentType, jint usage) {
 
     OboePlayer* player = (OboePlayer*)native_player;
     return player->buildStream(channel_count, channel_mask, sample_rate, encoding, performanceMode,
-                               sharingMode, routeDeviceId);
+                               sharingMode, routeDeviceId, contentType, usage);
 }
 
 JNIEXPORT jint JNICALL Java_org_hyphonate_megaaudio_player_OboePlayer_openStreamN(

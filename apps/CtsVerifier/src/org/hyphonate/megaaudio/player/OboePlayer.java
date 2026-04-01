@@ -15,6 +15,7 @@
  */
 package org.hyphonate.megaaudio.player;
 
+import android.media.AudioAttributes;
 import android.media.AudioTimestamp;
 import android.util.Log;
 
@@ -31,8 +32,17 @@ public class OboePlayer extends Player {
     private long mNativePlayer;
 
     public OboePlayer(AudioSourceProvider sourceProvider, int playerSubtype) {
-        super(sourceProvider);
+        this(
+                sourceProvider,
+                playerSubtype,
+                new AudioAttributes.Builder().build());
+    }
 
+    public OboePlayer(
+            AudioSourceProvider sourceProvider,
+            int playerSubtype,
+            AudioAttributes audioAttributes) {
+        super(sourceProvider, audioAttributes);
         mPlayerSubtype = playerSubtype;
         mAudioSource = mSourceProvider.getNativeSource();
         if (mAudioSource != null) {
@@ -60,6 +70,8 @@ public class OboePlayer extends Player {
         mSharingMode = builder.getSharingMode();
         int encoding = builder.getEncoding();
         int routeDeviceId = builder.getRouteDeviceId();
+        int contentType = mAudioAttributes.getContentType();
+        int usage = mAudioAttributes.getUsage();
         if (LOG) {
             Log.d(TAG, "build()");
             Log.d(TAG, "  chans:" + mChannelCount);
@@ -70,6 +82,8 @@ public class OboePlayer extends Player {
             Log.d(TAG, "  route device: " + routeDeviceId);
             Log.d(TAG, "  sharing mode: " + mSharingMode);
             Log.d(TAG, "  encoding: " + encoding);
+            Log.d(TAG, "  content type: " + contentType);
+            Log.d(TAG, "  usage: " + usage);
         }
         return trackBuild(
                 buildStreamN(
@@ -80,7 +94,9 @@ public class OboePlayer extends Player {
                         mPerformanceMode,
                         mSharingMode,
                         encoding,
-                        routeDeviceId));
+                        routeDeviceId,
+                        contentType,
+                        usage));
     }
 
     @Override
@@ -190,7 +206,9 @@ public class OboePlayer extends Player {
             int performanceMode,
             int sharingMode,
             int encoding,
-            int routeDeviceId);
+            int routeDeviceId,
+            int contentType,
+            int usage);
 
     private native int openStreamN(long nativePlayer);
 
