@@ -3,4 +3,8 @@
   <base-config>
     <domainEncryption mode="enabled" />
   </base-config>
+  <domain-config>
+    <domainEncryption mode="disabled" />
+    <domain>stale.tls-ech.dev</domain>
+  </domain-config>
 </network-security-config>
