@@ -31,6 +31,7 @@ import java.util.concurrent.CountDownLatch;
 
 public class WaitUntil {
     public static final long DEFAULT_TIMEOUT_MS = 10000;
+    public static final long DEFAULT_UNBIND_TIMEOUT_MS = 15000;
     private static final String CLASS_NAME = WaitUntil.class.getCanonicalName();
     private static final String TELECOM_ID_TOKEN = "_";
 
