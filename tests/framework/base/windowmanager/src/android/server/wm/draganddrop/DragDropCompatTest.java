@@ -47,7 +47,6 @@ public class DragDropCompatTest extends DragDropTest {
         executeShellCommand("am compat enable --no-kill DOWNSCALED" + " " + PACKAGE_NAME);
         executeShellCommand("am compat enable --no-kill DOWNSCALE_50" + " " + PACKAGE_NAME);
         mInvCompatScale = 1 / 0.5f;
-        mAllowedMargin = 2;
         super.setUp();
     }
 
@@ -55,7 +54,6 @@ public class DragDropCompatTest extends DragDropTest {
     public void tearDown() throws Exception {
         super.tearDown();
         mInvCompatScale = 1.0f;
-        mAllowedMargin = 0;
         executeShellCommand("am compat disable --no-kill DOWNSCALED " + PACKAGE_NAME);
         executeShellCommand("am compat disable --no-kill DOWNSCALE_50" + " " + PACKAGE_NAME);
     }
