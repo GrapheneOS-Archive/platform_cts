@@ -256,9 +256,14 @@ public class InputDeviceKeyLayoutMapTest {
 
     private void assertReceivedKeyEvent(int action, int keyCode) {
         KeyEvent receivedKeyEvent = getKeyEvent();
-        assertNotNull("Did not receive " + KeyEvent.keyCodeToString(keyCode), receivedKeyEvent);
-        assertEquals(action, receivedKeyEvent.getAction());
-        assertEquals(keyCode, receivedKeyEvent.getKeyCode());
+        String keyCodeString = KeyEvent.keyCodeToString(keyCode);
+        assertNotNull("Did not receive " + keyCodeString, receivedKeyEvent);
+        assertEquals(
+                "Received key event with unexpected key code", keyCode,
+                receivedKeyEvent.getKeyCode());
+        assertEquals(
+                "Received key event with unexpected action for key code " + keyCodeString,
+                action, receivedKeyEvent.getAction());
     }
 
     private UinputRegisterCommand createDeviceRegisterCommand() {
