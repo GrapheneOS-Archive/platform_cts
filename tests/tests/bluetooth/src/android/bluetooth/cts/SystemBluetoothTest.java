@@ -19,6 +19,8 @@ package android.bluetooth.cts;
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.Manifest.permission.BLUETOOTH_SCAN;
+import static android.bluetooth.BluetoothDevice.TRANSPORT_AUTO;
+import static android.bluetooth.BluetoothDevice.TRANSPORT_BREDR;
 
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 
@@ -480,28 +482,18 @@ public class SystemBluetoothTest {
     @CddTest(requirements = {"7.4.3/C-2-1"})
     @Test
     public void generateLocalOobData() {
-        Executor executor =
-                new Executor() {
-                    @Override
-                    public void execute(Runnable command) {
-                        command.run();
-                    }
-                };
+        Executor executor = Runnable::run; // synchronous Executor
         BluetoothAdapter.OobDataCallback callback = mock(BluetoothAdapter.OobDataCallback.class);
 
         // Invalid transport
         assertThrows(
                 IllegalArgumentException.class,
-                () ->
-                        mAdapter.generateLocalOobData(
-                                BluetoothDevice.TRANSPORT_AUTO, executor, callback));
+                () -> mAdapter.generateLocalOobData(TRANSPORT_AUTO, executor, callback));
 
         // Null callback
         assertThrows(
                 NullPointerException.class,
-                () ->
-                        mAdapter.generateLocalOobData(
-                                BluetoothDevice.TRANSPORT_BREDR, executor, null));
+                () -> mAdapter.generateLocalOobData(TRANSPORT_BREDR, executor, null));
 
         mAdapter.generateLocalOobData(BluetoothDevice.TRANSPORT_BREDR, executor, callback);
         verify(callback, timeout(OOB_TIMEOUT.toMillis())).onOobData(anyInt(), any());
