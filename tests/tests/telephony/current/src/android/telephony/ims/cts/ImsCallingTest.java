@@ -1134,6 +1134,86 @@ public class ImsCallingTest extends ImsCallingBase {
         waitForUnboundService();
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_TARGETED_HOLD_ACTIONS)
+    @Test
+    public void testTargetedSwapConcurrentCalls() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        // 1. DUT make a MO call
+        final Uri imsUri1 = Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter), null);
+        Bundle extras1 = new Bundle();
+        TelecomManager telecomManager = (TelecomManager) InstrumentationRegistry
+                .getInstrumentation().getContext().getSystemService(Context.TELECOM_SERVICE);
+        telecomManager.placeCall(imsUri1, extras1);
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+
+        mCall1 = getCall(mCurrentCallId);
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        waitForCallSessionToNotBe(null);
+        mCallSession1 = sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+        isCallActive(mCall1, mCallSession1);
+
+        // 2. Enable delayed hold response for the first call to mimic race condition
+        mCallSession1.addTestType(TestImsCallSessionImpl.TEST_TYPE_DELAYED_HOLD_RESPONSE);
+
+        // 3. DUT received MT call
+        Bundle extras2 = new Bundle();
+        sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras2);
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+
+        mCall2 = getCall(mCurrentCallId);
+        assertTrue("Call is not in Ringing State", (mCall2.getDetails().getState()
+                == Call.STATE_RINGING));
+
+        // 4. DUT answer the second call. This will trigger Telecom to hold the first call.
+        // Due to TEST_TYPE_DELAYED_HOLD_RESPONSE, the hold for mCall1 will be slow.
+        mCall2.answer(0);
+
+        // Wait for mCall2 to become active.
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return mCall2.getDetails().getState() == Call.STATE_ACTIVE;
+                    }
+                }, 15000, "Call 2 in Active State");
+
+        // Now mCall2 is ACTIVE, but mCall1 hold is still pending (delayed for 10s).
+        // Telecom still sees mCall1 as ACTIVE.
+        // Mimic Telecom sending a redundant hold request for mCall1.
+        mCall1.hold();
+
+        // Wait a bit more to allow the race condition to occur.
+        Thread.sleep(3000);
+
+        // Assert that mCall2 is STILL active. If the bug is present, it will be in HOLDING
+        // because TelephonyConnection.performHold() will target the "active" call (which is mCall2).
+        assertEquals("Call 2 should still be ACTIVE but it was erroneously HELD",
+                Call.STATE_ACTIVE, mCall2.getDetails().getState());
+
+        // Cleanup
+        mCall1.disconnect();
+        mCall2.disconnect();
+        waitForUnboundService();
+    }
+
     @Test
     public void testOutGoingCallSwap() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {

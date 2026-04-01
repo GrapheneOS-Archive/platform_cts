@@ -71,11 +71,13 @@ public class TestImsCallSessionImpl extends ImsCallSessionImplBase {
     public static final int TEST_TYPE_TRANSFER_FAILED = 1 << 11;
     public static final int TEST_TYPE_MO_STAY_AT_ESTABLISHING = 1 << 12;
     public static final int TEST_TYPE_MULTI_PARTY_ANCHOR_CONFERENCE = 1 << 13;
+    public static final int TEST_TYPE_DELAYED_HOLD_RESPONSE = 1 << 14;
 
     private int mTestType = TEST_TYPE_NONE;
     private boolean mIsOnHold = false;
     private boolean mIsTransferResultNotified = false;
     private int[] mAnbrValues = new int[3];
+    private Runnable mDelayedHoldTask;
 
     private TestImsCallSessionImpl mConfSession = null;
     private final ImsConferenceState mConfState = new ImsConferenceState();
@@ -242,6 +244,10 @@ public class TestImsCallSessionImpl extends ImsCallSessionImplBase {
     public void close() {
         Log.i(LOG_TAG, "close Call");
         setState(State.TERMINATED);
+        if (mDelayedHoldTask != null) {
+            mCallBackExecutor.removeCallbacks(mDelayedHoldTask);
+            mDelayedHoldTask = null;
+        }
     }
 
     @Override
@@ -476,22 +482,43 @@ public class TestImsCallSessionImpl extends ImsCallSessionImplBase {
     public void hold(ImsStreamMediaProfile profile) {
         if (isTestType(TEST_TYPE_HOLD_FAILED)) {
             holdFailed(profile);
+        } else if (isTestType(TEST_TYPE_DELAYED_HOLD_RESPONSE)) {
+            mDelayedHoldTask = () -> processHold(profile);
+            mCallBackExecutor.postDelayed(mDelayedHoldTask, 10000);
         } else {
-            int audioDirection = profile.getAudioDirection();
-            if (audioDirection == ImsStreamMediaProfile.DIRECTION_SEND) {
-                ImsStreamMediaProfile mediaProfile = new ImsStreamMediaProfile(
-                        ImsStreamMediaProfile.AUDIO_QUALITY_AMR,
-                        ImsStreamMediaProfile.DIRECTION_RECEIVE,
-                        ImsStreamMediaProfile.VIDEO_QUALITY_NONE,
-                        ImsStreamMediaProfile.DIRECTION_INVALID,
-                        ImsStreamMediaProfile.RTT_MODE_DISABLED);
-                ImsCallProfile mprofile = new ImsCallProfile(ImsCallProfile.SERVICE_TYPE_NORMAL,
-                        ImsCallProfile.CALL_TYPE_VOICE, new Bundle(), mediaProfile);
-                mCallProfile.updateMediaProfile(mprofile);
-            }
-            setState(ImsCallSessionImplBase.State.RENEGOTIATING);
+            processHold(profile);
+        }
+    }
 
-            if (!isTestType(TEST_TYPE_HOLD_NO_RESPONSE)) sendHoldResponse();
+    private void processHold(ImsStreamMediaProfile profile) {
+        int audioDirection = profile.getAudioDirection();
+        if (audioDirection == ImsStreamMediaProfile.DIRECTION_SEND) {
+            ImsStreamMediaProfile mediaProfile = new ImsStreamMediaProfile(
+                    ImsStreamMediaProfile.AUDIO_QUALITY_AMR,
+                    ImsStreamMediaProfile.DIRECTION_RECEIVE,
+                    ImsStreamMediaProfile.VIDEO_QUALITY_NONE,
+                    ImsStreamMediaProfile.DIRECTION_INVALID,
+                    ImsStreamMediaProfile.RTT_MODE_DISABLED);
+            ImsCallProfile mprofile = new ImsCallProfile(ImsCallProfile.SERVICE_TYPE_NORMAL,
+                    ImsCallProfile.CALL_TYPE_VOICE, new Bundle(), mediaProfile);
+            mCallProfile.updateMediaProfile(mprofile);
+        }
+        setState(ImsCallSessionImplBase.State.RENEGOTIATING);
+
+        if (!isTestType(TEST_TYPE_HOLD_NO_RESPONSE)) {
+            try {
+                if (mListener == null) {
+                    return;
+                }
+                mListener.callSessionHeld(mCallProfile);
+                mIsOnHold = true;
+            } catch (Throwable t) {
+                Throwable cause = t.getCause();
+                if (t instanceof DeadObjectException
+                        || (cause != null && cause instanceof DeadObjectException)) {
+                    fail("starting cause Throwable to be thrown: " + t);
+                }
+            }
         }
     }
 
