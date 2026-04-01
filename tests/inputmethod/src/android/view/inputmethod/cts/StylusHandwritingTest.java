@@ -106,6 +106,7 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CommonTestUtils;
 import com.android.compatibility.common.util.GestureNavSwitchHelper;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.compatibility.common.util.SettingsStateChangerRule;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.cts.input.DebugInputRule;
 import com.android.cts.input.UinputStylus;
@@ -141,6 +142,13 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     @ClassRule
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule
+    public final SettingsStateChangerRule mLongPressTimeoutRule =
+            new SettingsStateChangerRule(
+                    InstrumentationRegistry.getInstrumentation().getTargetContext(),
+                    Settings.Secure.LONG_PRESS_TIMEOUT,
+                    "5000");
 
     private static final long TIMEOUT_IN_SECONDS = 5;
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(TIMEOUT_IN_SECONDS);
