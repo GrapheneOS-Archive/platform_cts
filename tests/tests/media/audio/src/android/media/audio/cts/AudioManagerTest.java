@@ -3654,7 +3654,12 @@ public class AudioManagerTest {
         */
         assertWithMessage(assertMessage)
                 .that(intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_VALUE, -1))
-                .isEqualTo(expectedVolume);
+                .isEqualTo(mAudioManager.getStreamVolume(finalAliasStream));
+        if (finalAliasStream == stream) {
+            assertWithMessage(assertMessage)
+                    .that(intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_VALUE, -1))
+                    .isEqualTo(expectedVolume);
+        }
         assertWithMessage(assertMessage)
                 .that(mAudioManager.getStreamVolume(stream))
                 .isEqualTo(expectedVolume);
