@@ -131,6 +131,44 @@ android_library {
     },
 }
 
+android_library {
+    name: "CtsVerifierAudioLib",
+    srcs: [
+        "src/com/android/cts/verifier/audio/analyzers/*.java",
+        "src/com/android/cts/verifier/audio/audiolib/*.java",
+        "src/com/android/cts/verifier/audio/ui/*.java",
+        "src/com/android/cts/verifier/audio/wavelib/*.java",
+        "src/org/hyphonate/megaaudio/**/*.java",
+    ],
+    libs: [
+        "guava",
+    ],
+    platform_apis: true,
+    manifest: "AndroidManifestAudioLib.xml",
+}
+
+android_test {
+    name: "CtsVerifierMegaAudioTest",
+    srcs: [
+        "test/src/**/*.java",
+    ],
+    static_libs: [
+        "CtsVerifierAudioLib",
+        "androidx.test.core",
+        "androidx.test.rules",
+        "androidx.test.ext.junit",
+    ],
+    jni_libs: [
+        "libmegaaudio_jni",
+    ],
+    manifest: "test/AndroidManifest.xml",
+    test_config: "test/AndroidTest.xml",
+    platform_apis: true,
+    test_suites: [
+        "general-tests",
+    ],
+}
+
 android_test {
     name: "CtsVerifier",
     static_libs: [
