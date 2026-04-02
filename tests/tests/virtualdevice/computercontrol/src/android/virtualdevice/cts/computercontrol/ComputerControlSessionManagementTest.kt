@@ -153,6 +153,9 @@ class ComputerControlSessionManagementTest {
             componentName,
             WindowManagerState.STATE_RESUMED,
         )
+        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(
+            getDisplayId(componentName)
+        )
     }
 
     fun assertActivityResumedOnVirtualDisplay(componentName: ComponentName): Int {
@@ -339,6 +342,8 @@ class ComputerControlSessionManagementTest {
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
+            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
+
             lifecycleCallback.assertInvokeOnBlocked { testAppAgent.tap(0, 0) }
             assertThat(lifecycleCallback.blockReason)
                 .isEqualTo(ComputerControlSession.BLOCK_REASON_SECURE_CONTENT)
@@ -355,6 +360,7 @@ class ComputerControlSessionManagementTest {
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
+            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
 
             // Long press to launch the test app which is not allowlisted.
             lifecycleCallback.assertInvokeOnBlocked { testAppAgent.longPress(0, 0) }
@@ -374,6 +380,8 @@ class ComputerControlSessionManagementTest {
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
+            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
+
             lifecycleCallback.assertInvokeOnClosed { testAppAgent.close() }
             assertThat(lifecycleCallback.closeReason)
                 .isEqualTo(ComputerControlSession.CLOSE_REASON_CALLER_INITIATED)
@@ -386,6 +394,7 @@ class ComputerControlSessionManagementTest {
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
+            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
 
             lifecycleCallback.assertInvokeOnClosed { testAppAgent.handOverApplications() }
             assertThat(lifecycleCallback.closeReason)
