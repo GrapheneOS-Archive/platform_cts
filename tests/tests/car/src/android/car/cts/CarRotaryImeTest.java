@@ -40,7 +40,12 @@ import org.junit.Test;
 
 import java.io.IOException;
 
-// Note: this test must not extend AbstractCarTestCase. See b/328536639.
+/**
+ * Tests that RotaryService can switch between Rotary IME and touch IME correctly when there is a
+ * dedicated Rotary IME.
+ *
+ * <p>Note: this test must not extend AbstractCarTestCase. See b/328536639.
+ */
 public final class CarRotaryImeTest {
 
     private static final String TAG = CarRotaryImeTest.class.getSimpleName();
@@ -58,6 +63,8 @@ public final class CarRotaryImeTest {
             mContext.getSystemService(AccessibilityManager.class);
     private final InputMethodManager mInputMethodManager =
             mContext.getSystemService(InputMethodManager.class);
+
+    private String mRotaryInputMethod;
 
     @Before
     public void setUp() {
@@ -79,6 +86,11 @@ public final class CarRotaryImeTest {
         PollingCheck.waitFor(POLLING_CHECK_TIMEOUT_MILLIS,
                 () -> dumpRotaryService().contains("user"),
                 "RotaryService is not running yet");
+
+        // When there is no dedicated Rotary IME, RotaryService will not switch IME.
+        mRotaryInputMethod = getStringValueFromDumpsys("rotaryInputMethod");
+        assumeTrue(
+                "Rotary input method not installed, skipping test", !mRotaryInputMethod.isEmpty());
     }
 
     /**
@@ -86,19 +98,27 @@ public final class CarRotaryImeTest {
      */
     @Test
     public void rotaryImeNotTouchIme() {
-        String rotaryInputMethod = getStringValueFromDumpsys("rotaryInputMethod");
-        assumeTrue(
-                "Rotary input method not installed, skipping test", !rotaryInputMethod.isEmpty());
-
         String defaultTouchInputMethod = getStringValueFromDumpsys("defaultTouchInputMethod");
-        assertWithMessage("rotary IME(" + rotaryInputMethod + ") must be different"
-                + " from default touch IME(" + defaultTouchInputMethod + ")")
-                .that(rotaryInputMethod.equals(defaultTouchInputMethod)).isFalse();
+        assertWithMessage(
+                        "rotary IME("
+                                + mRotaryInputMethod
+                                + ") must be different"
+                                + " from default touch IME("
+                                + defaultTouchInputMethod
+                                + ")")
+                .that(mRotaryInputMethod.equals(defaultTouchInputMethod))
+                .isFalse();
 
         String touchInputMethod = getStringValueFromDumpsys("touchInputMethod");
-        assertWithMessage("rotary IME(" + rotaryInputMethod + ") must be different"
-                + " from touch IME(" + touchInputMethod + ")")
-                .that(rotaryInputMethod.equals(touchInputMethod)).isFalse();
+        assertWithMessage(
+                        "rotary IME("
+                                + mRotaryInputMethod
+                                + ") must be different"
+                                + " from touch IME("
+                                + touchInputMethod
+                                + ")")
+                .that(mRotaryInputMethod.equals(touchInputMethod))
+                .isFalse();
     }
 
     /**
@@ -107,18 +127,20 @@ public final class CarRotaryImeTest {
      */
     @Test
     public void rotaryImeInRotaryMode() {
-        String rotaryInputMethod = getStringValueFromDumpsys("rotaryInputMethod");
-        assumeTrue(
-                "Rotary input method not installed, skipping test", !rotaryInputMethod.isEmpty());
-
         ensureInRotaryMode();
 
         String currentInput = mInputMethodManager.getCurrentInputMethodInfo().getComponent()
                 .flattenToShortString();
 
-        assertWithMessage("In rotary mode, the current IME should be the rotary"
-                + " IME(" + rotaryInputMethod + "), but was (" + currentInput + ")")
-                .that(rotaryInputMethod.equals(currentInput)).isTrue();
+        assertWithMessage(
+                        "In rotary mode, the current IME should be the rotary"
+                                + " IME("
+                                + mRotaryInputMethod
+                                + "), but was ("
+                                + currentInput
+                                + ")")
+                .that(mRotaryInputMethod.equals(currentInput))
+                .isTrue();
     }
 
     /**
@@ -127,17 +149,17 @@ public final class CarRotaryImeTest {
      */
     @Test
     public void rotaryImeNotInTouchMode() {
-        String rotaryInputMethod = getStringValueFromDumpsys("rotaryInputMethod");
-        assumeTrue(
-                "Rotary input method not installed, skipping test", !rotaryInputMethod.isEmpty());
-
         ensureInTouchMode();
 
         String currentInput = mInputMethodManager.getCurrentInputMethodInfo().getComponent()
                 .flattenToShortString();
-        assertWithMessage("In touch mode, the current IME should not be the"
-                + " rotary IME(" + rotaryInputMethod + "), but was rotary IME")
-                .that(rotaryInputMethod.equals(currentInput)).isFalse();
+        assertWithMessage(
+                        "In touch mode, the current IME should not be the"
+                                + " rotary IME("
+                                + mRotaryInputMethod
+                                + "), but was rotary IME")
+                .that(mRotaryInputMethod.equals(currentInput))
+                .isFalse();
     }
 
     /**
