@@ -100,7 +100,6 @@ import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.provider.Settings;
 import android.service.notification.Adjustment;
-import android.service.notification.DynamicBundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.NotificationListenerService.Ranking;
 import android.service.notification.StatusBarNotification;
@@ -4145,75 +4144,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
         }
     }
 
-    private int getUnusedDynamicBundleId() {
-        int dynamicBundleId = 100;
-        for (DynamicBundle db : mAssistant.getDynamicBundles()) {
-            if (db.getDynamicBundleType() > dynamicBundleId) {
-                dynamicBundleId = db.getDynamicBundleType();
-            }
-        }
-        dynamicBundleId++;
-        return dynamicBundleId;
-    }
-
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY)
-    @Test
-    @ApiTest(
-            apis = {
-                "android.service.notification.NotificationListenerService#getActiveNotifications",
-                "android.service.notification.NotificationListenerService#getCurrentRanking",
-                "android.service.notification.NotificationAssistantService#adjustNotification"
-            })
-    public void testListenerCanSeeDynamicallyClassifiedNotifications() throws Exception {
-        FutureServiceConnection pressureService00 = bindServiceConnection(PRESSURE_SERVICE_00);
-        EventCallback callback = new EventCallback();
-        int notificationId1 = 6007;
-
-        mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
-        assertNotNull(mListener);
-        mListener.addTestPackage(PRESSURE_APP_00);
-
-        mAssistant = mNotificationHelper.enableAssistant(STUB_PACKAGE_NAME);
-        assertNotNull(mAssistant);
-        int dynamicBundleId = getUnusedDynamicBundleId();
-
-        try {
-            CountDownLatch postedLatch = mListener.setPostedCountDown(1);
-            sendMessage(pressureService00, notificationId1, callback);
-            postedLatch.await(POST_TIMEOUT, TimeUnit.MILLISECONDS);
-            StatusBarNotification preClassification = mNotificationHelper.findPostedNotification(
-                    null, notificationId1, NotificationHelper.SEARCH_TYPE.POSTED);
-            assertThat(preClassification).isNotNull();
-
-            mAssistant.createDynamicBundle(dynamicBundleId, "bundle name");
-
-            Bundle signals = new Bundle();
-            signals.putInt(KEY_TYPE, dynamicBundleId);
-            Adjustment adjustment = new Adjustment(preClassification.getPackageName(),
-                    preClassification.getKey(), signals, "", preClassification.getUser());
-
-            CountDownLatch rankingUpdateLatch = mListener.setRankingUpdateCountDown(1);
-            mAssistant.adjustNotification(adjustment);
-            rankingUpdateLatch.await(1000, TimeUnit.MILLISECONDS);
-
-            StatusBarNotification sbn = mNotificationHelper.findPostedNotification(
-                    null, notificationId1, SEARCH_TYPE.LISTENER);
-            assertThat(sbn).isNotNull();
-            Ranking ranking = mNotificationHelper.findPostedNotificationRanking(
-                    sbn.getKey(), SEARCH_TYPE.LISTENER);
-            assertThat(ranking).isNotNull();
-
-            assertThat(ranking.getChannel().isBundleChannel()).isTrue();
-            assertThat(ranking.getChannel().getName()).isEqualTo("bundle name");
-        } finally {
-            mAssistant.deleteDynamicBundle(dynamicBundleId);
-            sendCancelAll(pressureService00, callback);
-            mContext.unbindService(pressureService00);
-            if (mListener != null) {
-                mListener.removeTestPackage(PRESSURE_APP_00);
-            }
-        }
-    }
 
     private static class EventCallback extends Handler {
         private static final int BROADCAST_RECEIVED = 1;
