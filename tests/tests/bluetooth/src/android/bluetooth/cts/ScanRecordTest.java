@@ -31,12 +31,7 @@ import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/**
- * Unit test cases for {@link ScanRecord}.
- *
- * <p>To run this test, use adb shell am instrument -e class 'android.bluetooth.ScanRecordTest' -w
- * 'com.android.bluetooth.tests/android.bluetooth.BluetoothTestRunner'
- */
+/** Unit test cases for {@link ScanRecord}. */
 @RunWith(AndroidJUnit4.class)
 public class ScanRecordTest {
 

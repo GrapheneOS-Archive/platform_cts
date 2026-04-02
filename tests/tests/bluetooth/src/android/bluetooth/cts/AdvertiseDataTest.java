@@ -38,12 +38,7 @@ import org.junit.runner.RunWith;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Unit test cases for {@link AdvertiseData}.
- *
- * <p>To run the test, use adb shell am instrument -e class 'android.bluetooth.le.AdvertiseDataTest'
- * -w 'com.android.bluetooth.tests/android.bluetooth.BluetoothTestRunner'
- */
+/** Unit test cases for {@link AdvertiseData}. */
 @RunWith(AndroidJUnit4.class)
 public class AdvertiseDataTest {
 
