@@ -34,6 +34,18 @@ public class PccService extends Service {
                     return getSystemService(AppOpsManager.class)
                             .noteOp(op, android.os.Process.myUid(), getPackageName());
                 }
+
+                @Override
+                public int startOp(String op) {
+                    return getSystemService(AppOpsManager.class)
+                            .startOp(op, android.os.Process.myUid(), getPackageName(), null, null);
+                }
+
+                @Override
+                public void finishOp(String op) {
+                    getSystemService(AppOpsManager.class)
+                            .finishOp(op, android.os.Process.myUid(), getPackageName(), null);
+                }
             };
 
     @Override
