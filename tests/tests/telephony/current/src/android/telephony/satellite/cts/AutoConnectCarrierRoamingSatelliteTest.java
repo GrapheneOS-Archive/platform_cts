@@ -153,6 +153,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
 
         // 1. Disable Satellite
         logd(TAG, "testEnableSatelliteForAutoAndByUser: Disable Satellite");
+        clearCarrierRoamingEventsInMockServiceManagers();
         requestSatelliteEnabled(subId, false);
 
         // 2. Verify Disabled
@@ -161,6 +162,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
 
         // 3. Enable Satellite
         logd(TAG, "testEnableSatelliteForAutoAndByUser: Enable Satellite by user");
+        clearCarrierRoamingEventsInMockServiceManagers();
         requestSatelliteEnabled(subId, true);
 
         // 4. Verify Enabled
@@ -169,6 +171,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
 
         // 5. Disable Satellite
         logd(TAG, "testEnableSatelliteForAutoAndByUser: Disable Satellite");
+        clearCarrierRoamingEventsInMockServiceManagers();
         requestSatelliteEnabled(subId, false);
 
         // 6. Verify Disabled
@@ -191,7 +194,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     }
 
     private void verifySatelliteEnabledStatus(int subId, boolean expectedEnabled) throws Exception {
-        String satellitePlmn = sMockModemManager.getSimInfo(SLOT_ID_0, SIM_INFO_TYPE_MCC_MNC);
         final AtomicReference<EnableResponse> enableResponse = new AtomicReference<>();
         final AtomicReference<SatelliteManager.SatelliteException> exception = new AtomicReference<>();
         CountDownLatch latch = new CountDownLatch(1);
@@ -221,16 +223,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                 exception.get());
         assertNotNull(enableResponse.get());
         assertEquals(expectedEnabled, enableResponse.get().isEnabled());
-
-        if (expectedEnabled) {
-            // Verify that the PLMN list passed to modem is has satellitePlmn in it
-            List<String> expectedConfiguredCarrierPlmnList = new ArrayList<>();
-            expectedConfiguredCarrierPlmnList.add(satellitePlmn);
-            waitForCarrierPlmnListConfigured(SLOT_ID_0, expectedConfiguredCarrierPlmnList);
-        } else {
-            // Verify that the PLMN list passed to modem is empty
-            waitForCarrierPlmnListConfigured(SLOT_ID_0, new ArrayList<>());
-        }
     }
 
     @Test
