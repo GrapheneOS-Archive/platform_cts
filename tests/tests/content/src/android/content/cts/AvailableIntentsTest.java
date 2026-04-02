@@ -22,6 +22,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 
 import android.Manifest;
 import android.app.DownloadManager;
@@ -87,6 +88,7 @@ public class AvailableIntentsTest {
 
     private final Context mContext =
             InstrumentationRegistry.getInstrumentation().getTargetContext();
+
     /**
      * Uninstall CtsMotionPhotoCaptureApp.
      */
@@ -477,6 +479,8 @@ public class AvailableIntentsTest {
 
     @Test
     public void testAlarmClockSetAlarm() {
+        assumeFalse(FeatureUtil.isWatch());
+
         Intent intent = new Intent(AlarmClock.ACTION_SET_ALARM);
         intent.putExtra(AlarmClock.EXTRA_MESSAGE, "Custom message");
         intent.putExtra(AlarmClock.EXTRA_HOUR, 12);
@@ -486,12 +490,16 @@ public class AvailableIntentsTest {
 
     @Test
     public void testAlarmClockShowAlarms() {
+        assumeFalse(FeatureUtil.isWatch());
+
         Intent intent = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
         assertCanBeHandled(intent);
     }
 
     @Test
     public void testAlarmClockDismissAlarm() {
+        assumeFalse(FeatureUtil.isWatch());
+
         if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK_ONLY)) {
             return;
         }
@@ -501,6 +509,8 @@ public class AvailableIntentsTest {
 
     @Test
     public void testAlarmClockSnoozeAlarm() {
+        assumeFalse(FeatureUtil.isWatch());
+
         if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK_ONLY)) {
             return;
         }
@@ -511,6 +521,8 @@ public class AvailableIntentsTest {
 
     @Test
     public void testAlarmClockSetTimer() {
+        assumeFalse(FeatureUtil.isWatch());
+
         Intent intent = new Intent(AlarmClock.ACTION_SET_TIMER);
         intent.putExtra(AlarmClock.EXTRA_LENGTH, 60000);
         assertCanBeHandled(intent);
@@ -518,6 +530,8 @@ public class AvailableIntentsTest {
 
     @Test
     public void testAlarmClockShowTimers() {
+        assumeFalse(FeatureUtil.isWatch());
+
         if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK_ONLY)) {
             return;
         }
