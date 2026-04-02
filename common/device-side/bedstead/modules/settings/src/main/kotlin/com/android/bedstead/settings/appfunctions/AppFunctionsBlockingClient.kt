@@ -27,6 +27,7 @@ import android.os.CancellationSignal
 import android.os.OutcomeReceiver
 import android.util.Log
 import com.android.bedstead.nene.TestApis
+import com.android.bedstead.nene.exceptions.NeneException
 import com.android.bedstead.nene.utils.BlockingCallback.DefaultBlockingCallback
 import com.android.bedstead.nene.utils.ShellCommand
 import com.android.bedstead.settings.LOG_TAG
@@ -44,25 +45,25 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
         context.getSystemService(AppFunctionManager::class.java)
 
     internal fun getDeviceState(functionIdentifier: String): List<PerScreenDeviceStates> {
-        return getResultDocument(functionIdentifier)!!.asDeviceStateResult()
+        return getResultDocument(functionIdentifier).asDeviceStateResult()
     }
 
     /**
      * Returns getDeviceStateMetadata as list of [PerScreenMetadata].
      */
     fun getDeviceStateMetadata(): List<PerScreenMetadata> {
-        return getResultDocument("getDeviceStateMetadata")!!.asDeviceStateMetadataResult()
+        return getResultDocument("getDeviceStateMetadata").asDeviceStateMetadataResult()
     }
 
-    private fun getResultDocument(functionIdentifier: String): GenericDocument? {
+    private fun getResultDocument(functionIdentifier: String): GenericDocument {
         val request = ExecuteAppFunctionRequest.Builder(packageName, functionIdentifier).build()
-        return executeAppFunction(request)?.resultDocument
+        return executeAppFunction(request).resultDocument
     }
 
     /**
      * Executes getDeviceStateItem app function and returns the response.
      */
-    fun getDeviceStateItem(key: String): ExecuteAppFunctionResponse? {
+    fun getDeviceStateItem(key: String): ExecuteAppFunctionResponse {
         val innerParams = GenericDocument.Builder<GenericDocument.Builder<*>>(
             "namespace",
             "id",
@@ -89,7 +90,7 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
     /**
      * Executes setDeviceStateItem app function and returns the response.
      */
-    fun setDeviceStateItem(key: String, value: String): ExecuteAppFunctionResponse? {
+    fun setDeviceStateItem(key: String, value: String): ExecuteAppFunctionResponse {
         val innerParams = GenericDocument.Builder<GenericDocument.Builder<*>>(
             "namespace",
             "id",
@@ -117,10 +118,10 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
 
     private fun executeAppFunction(
         request: ExecuteAppFunctionRequest
-    ): ExecuteAppFunctionResponse? {
+    ): ExecuteAppFunctionResponse {
         try {
             setAppFunctionAllowlist(request.targetPackageName)
-            val callback = DefaultBlockingCallback<ExecuteAppFunctionResponse?>()
+            val callback = DefaultBlockingCallback<Any>()
             TestApis.permissions().withPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS).use {
                 appFunctionManager.executeAppFunction(
                     request,
@@ -135,15 +136,21 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
                         override fun onError(error: AppFunctionException) {
                             Log.e(
                                 LOG_TAG,
-                                "Error executing ${request.functionIdentifier}: ${error.errorMessage}",
+                                "Error executing ${request.functionIdentifier}: " +
+                                        "${error.errorMessage}",
                                 error
                             )
-                            callback.triggerCallback(null)
+                            callback.triggerCallback(error)
                         }
                     }
                 )
+                val result = callback.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                if (result is Throwable) {
+                    throw NeneException(result.message, result)
+                } else {
+                    return result as ExecuteAppFunctionResponse
+                }
             }
-            return callback.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } finally {
             clearAppFunctionAllowlist()
         }
@@ -165,7 +172,8 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
                 digest.joinToString("") { "%02X".format(it) }
             } else {
                 throw IllegalStateException(
-                    "No signatures found for package ${context.packageName}")
+                    "No signatures found for package ${context.packageName}"
+                )
             }
         val signedPackage = "${context.packageName}:$certificate"
 
@@ -193,8 +201,8 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
             .validate { output -> output.contains("Purge allowlist cache") }
             .execute()
         ShellCommand.builder(
-            "cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE")
-            .execute()
+            "cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE"
+        ).execute()
     }
 
     companion object {
