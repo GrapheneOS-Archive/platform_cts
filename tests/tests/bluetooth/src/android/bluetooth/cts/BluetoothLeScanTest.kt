@@ -29,6 +29,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.content.Intent
+import android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE
 import android.os.SystemClock
 import android.platform.test.annotations.PlatinumTest
 import android.util.Log
@@ -49,7 +50,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
@@ -76,30 +76,12 @@ class BluetoothLeScanTest {
     private var flushBatchScanDeferred: CompletableDeferred<Unit>? = null
     private lateinit var scanner: BluetoothLeScanner
 
-    // Whether location is on before running the tests.
-    private var locationOn = false
-
     @Before
     fun setUp() {
-        assumeTrue(TestUtils.isBleSupported(context))
+        assumeTrue(context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH_LE))
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
-        scanner =
-            requireNotNull(BlockingBluetoothAdapter.adapter.bluetoothLeScanner) {
-                "BluetoothLeScanner is null"
-            }
-
-        locationOn = TestUtils.isLocationOn(context)
-        if (!locationOn) {
-            TestUtils.enableLocation(context)
-        }
-    }
-
-    @After
-    fun tearDown() {
-        if (!locationOn) {
-            TestUtils.disableLocation(context)
-        }
+        scanner = BlockingBluetoothAdapter.adapter.bluetoothLeScanner!!
     }
 
     /** Basic test case for BLE scans. Checks BLE scan timestamp is within correct range. */
