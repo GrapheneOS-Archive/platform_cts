@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,127 +14,116 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static com.google.common.truth.Truth.assertThat;
-
-import android.bluetooth.le.TransportBlock;
-import android.bluetooth.le.TransportDiscoveryData;
-import android.os.Parcel;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.SmallTest;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-import java.util.ArrayList;
-import java.util.List;
+import android.bluetooth.le.TransportBlock
+import android.bluetooth.le.TransportDiscoveryData
+import android.os.Parcel
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SmallTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
- * Unit test cases for {@link TransportDiscoveryData}.
+ * Unit test cases for [TransportDiscoveryData].
  *
- * <p>To run the test, use adb shell am instrument -e class
+ * To run the test, use adb shell am instrument -e class
  * 'android.bluetooth.le.TransportDiscoveryDataTest' -w
  * 'com.android.bluetooth.tests/android.bluetooth.BluetoothTestRunner'
  */
-@RunWith(AndroidJUnit4.class)
-public class TransportDiscoveryDataTest {
+@RunWith(AndroidJUnit4::class)
+class TransportDiscoveryDataTest {
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(
-                TestUtils.isBleSupported(
-                        InstrumentationRegistry.getInstrumentation().getContext()));
+    fun setUp() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        Assume.assumeTrue(TestUtils.isBleSupported(context))
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void initList() {
-        Parcel parcel = Parcel.obtain();
-        List<TransportBlock> transportBlocks = new ArrayList();
-        transportBlocks.add(
-                new TransportBlock(1, 0, 4, new byte[] {(byte) 0xF0, 0x00, 0x02, 0x15}));
-        TransportDiscoveryData data = new TransportDiscoveryData(1, transportBlocks);
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        TransportDiscoveryData dataFromParcel =
-                TransportDiscoveryData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
+    fun initList() {
+        val parcel = Parcel.obtain()
+        val transportBlocks = mutableListOf<TransportBlock>()
+        transportBlocks.add(TransportBlock(1, 0, 4, byteArrayOf(0xF0.toByte(), 0x00, 0x02, 0x15)))
+        val data = TransportDiscoveryData(1, transportBlocks)
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = TransportDiscoveryData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void initByteArray() {
-        Parcel parcel = Parcel.obtain();
-        TransportDiscoveryData data =
-                new TransportDiscoveryData(
-                        new byte[] {0x01, 0x01, 0x00, 0x04, (byte) 0xF0, 0x00, 0x02, 0x15});
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        TransportDiscoveryData dataFromParcel =
-                TransportDiscoveryData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
+    fun initByteArray() {
+        val parcel = Parcel.obtain()
+        val data =
+            TransportDiscoveryData(
+                byteArrayOf(0x01, 0x01, 0x00, 0x04, 0xF0.toByte(), 0x00, 0x02, 0x15)
+            )
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = TransportDiscoveryData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void getValues() {
-        Parcel parcel = Parcel.obtain();
-        TransportDiscoveryData data =
-                new TransportDiscoveryData(
-                        new byte[] {0x01, 0x01, 0x00, 0x04, (byte) 0xF0, 0x00, 0x02, 0x15});
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        TransportDiscoveryData dataFromParcel =
-                TransportDiscoveryData.CREATOR.createFromParcel(parcel);
-        assertThat(data.getTransportBlocks().size()).isEqualTo(1);
-        assertThat(dataFromParcel.getTransportBlocks().size()).isEqualTo(1);
-        assertThat(data.getTransportBlocks().get(0))
-                .isEqualTo(dataFromParcel.getTransportBlocks().get(0));
-        assertThat(data.getTransportDataType()).isEqualTo(1);
-        assertThat(dataFromParcel.getTransportDataType()).isEqualTo(1);
-        assertThat(data).isEqualTo(dataFromParcel);
+    fun getValues() {
+        val parcel = Parcel.obtain()
+        val data =
+            TransportDiscoveryData(
+                byteArrayOf(0x01, 0x01, 0x00, 0x04, 0xF0.toByte(), 0x00, 0x02, 0x15)
+            )
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = TransportDiscoveryData.CREATOR.createFromParcel(parcel)
+        assertThat(data.transportBlocks.size).isEqualTo(1)
+        assertThat(dataFromParcel.transportBlocks.size).isEqualTo(1)
+        assertThat(data.transportBlocks[0]).isEqualTo(dataFromParcel.transportBlocks[0])
+        assertThat(data.transportDataType).isEqualTo(1)
+        assertThat(dataFromParcel.transportDataType).isEqualTo(1)
+        assertThat(data).isEqualTo(dataFromParcel)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void totalBytes() {
-        Parcel parcel = Parcel.obtain();
-        TransportDiscoveryData data =
-                new TransportDiscoveryData(
-                        new byte[] {0x01, 0x01, 0x00, 0x04, (byte) 0xF0, 0x00, 0x02, 0x15});
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        TransportDiscoveryData dataFromParcel =
-                TransportDiscoveryData.CREATOR.createFromParcel(parcel);
-        assertThat(data.totalBytes()).isEqualTo(8);
-        assertThat(dataFromParcel.totalBytes()).isEqualTo(8);
-        assertThat(data).isEqualTo(dataFromParcel);
+    fun totalBytes() {
+        val parcel = Parcel.obtain()
+        val data =
+            TransportDiscoveryData(
+                byteArrayOf(0x01, 0x01, 0x00, 0x04, 0xF0.toByte(), 0x00, 0x02, 0x15)
+            )
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = TransportDiscoveryData.CREATOR.createFromParcel(parcel)
+        assertThat(data.totalBytes()).isEqualTo(8)
+        assertThat(dataFromParcel.totalBytes()).isEqualTo(8)
+        assertThat(data).isEqualTo(dataFromParcel)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void toByteArray() {
-        Parcel parcel = Parcel.obtain();
-        TransportDiscoveryData data =
-                new TransportDiscoveryData(
-                        new byte[] {0x01, 0x01, 0x00, 0x04, (byte) 0xF0, 0x00, 0x02, 0x15});
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        TransportDiscoveryData dataFromParcel =
-                TransportDiscoveryData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel.toByteArray()).isEqualTo(data.toByteArray());
-        assertThat(data).isEqualTo(dataFromParcel);
+    fun toByteArray() {
+        val parcel = Parcel.obtain()
+        val data =
+            TransportDiscoveryData(
+                byteArrayOf(0x01, 0x01, 0x00, 0x04, 0xF0.toByte(), 0x00, 0x02, 0x15)
+            )
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = TransportDiscoveryData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel.toByteArray()).isEqualTo(data.toByteArray())
+        assertThat(data).isEqualTo(dataFromParcel)
     }
 }
