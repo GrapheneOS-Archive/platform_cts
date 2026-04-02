@@ -34,7 +34,6 @@ import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 import static com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 import static com.android.internal.telephony.flags.Flags.FLAG_MESSAGE_PROMOTION;
-import static com.android.internal.telephony.flags.Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES;
 import static com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS;
 import static com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS_API;
 
@@ -79,7 +78,6 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.RemoteCallback;
 import android.os.SystemClock;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -1127,8 +1125,7 @@ public class SmsManagerTest {
     }
 
     @Test
-    @RequiresFlagsDisabled({FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES})
-    public void testContentProviderAccessRestriction_flagDisabled() throws Exception {
+    public void testContentProviderAccessRestriction() throws Exception {
         Uri dummySmsUri = null;
         Context context = getInstrumentation().getContext();
         ContentResolver contentResolver = context.getContentResolver();
@@ -1168,72 +1165,14 @@ public class SmsManagerTest {
         }
     }
 
-    @Test
-    @RequiresFlagsEnabled({FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES})
-    public void testContentProviderAccessRestriction() throws Exception {
-        Uri dummySmsUri = null;
-        Context context = getInstrumentation().getContext();
-        ContentResolver contentResolver = context.getContentResolver();
-        int originalWriteSmsMode = -1;
-        String ctsPackageName = context.getPackageName();
-        try {
-            // Insert some test sms
-            originalWriteSmsMode = context.getSystemService(AppOpsManager.class)
-                    .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_WRITE_SMS,
-                            getPackageUid(ctsPackageName), ctsPackageName);
-            setModeForOps(ctsPackageName,
-                    AppOpsManager.MODE_ALLOWED, AppOpsManager.OPSTR_WRITE_SMS,
-                    AppOpsManager.OPSTR_WRITE_RESTRICTED_MESSAGES);
-            ContentValues contentValues = new ContentValues();
-            contentValues.put(Telephony.TextBasedSmsColumns.ADDRESS, "addr");
-            contentValues.put(Telephony.TextBasedSmsColumns.READ, 1);
-            contentValues.put(Telephony.TextBasedSmsColumns.SUBJECT, "subj");
-            contentValues.put(Telephony.ReadRestriction.RESTRICTED, true);
-            contentValues.put(Telephony.TextBasedSmsColumns.BODY, "created_at_"
-                    + new Date().toString().replace(" ", "_"));
-
-            dummySmsUri = contentResolver.insert(Telephony.Sms.CONTENT_URI, contentValues);
-            assertNotNull("Failed to insert test sms", dummySmsUri);
-            assertNotEquals("Failed to insert test sms", "0", dummySmsUri.getLastPathSegment());
-            testSmsAccessOnlyAsDefaultApp(LEGACY_SMS_APP);
-            testSmsAccessOnlyAsDefaultApp(MODERN_SMS_APP);
-        } finally {
-            if (dummySmsUri != null && !"/0".equals(dummySmsUri.getLastPathSegment())) {
-                final Uri finalDummySmsUri = dummySmsUri;
-                executeWithShellPermissionIdentity(() -> contentResolver.delete(finalDummySmsUri,
-                        null, null));
-            }
-            if (originalWriteSmsMode >= 0) {
-                int finalOriginalWriteSmsMode = originalWriteSmsMode;
-                executeWithShellPermissionIdentity(() ->
-                        setModeForOps(ctsPackageName,
-                                finalOriginalWriteSmsMode, AppOpsManager.OPSTR_WRITE_SMS));
-            }
-        }
-    }
-
-    private void testSmsAccessOnlyAsDefaultApp(String pkg)
-            throws Exception {
-        String originalSmsApp = getSmsApp();
-        assertNotEquals(pkg, originalSmsApp);
-        assertCanAccessSms(pkg, false);
-        try {
-            setSmsApp(pkg);
-            assertCanAccessSms(pkg, true);
-        } finally {
-            resetReadWriteSmsAppOps(pkg);
-            setSmsApp(originalSmsApp);
-        }
-    }
-
     private void testSmsAccessAboutDefaultApp(String pkg)
             throws Exception {
         String originalSmsApp = getSmsApp();
         assertNotEquals(pkg, originalSmsApp);
-        assertCanAccessSms(pkg, true);
+        assertCanAccessSms(pkg);
         try {
             setSmsApp(pkg);
-            assertCanAccessSms(pkg, true);
+            assertCanAccessSms(pkg);
         } finally {
             resetReadWriteSmsAppOps(pkg);
             setSmsApp(originalSmsApp);
@@ -1321,7 +1260,7 @@ public class SmsManagerTest {
         void run() throws Exception;
     }
 
-    private void assertCanAccessSms(String pkg, boolean canAccess) throws Exception {
+    private void assertCanAccessSms(String pkg) throws Exception {
         CompletableFuture<Bundle> callbackResult = new CompletableFuture<>();
         mContext.startActivity(new Intent()
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1332,7 +1271,7 @@ public class SmsManagerTest {
 
         assertThat(bundle.getString("class"), startsWith(pkg));
         assertThat(bundle.getString("exceptionMessage"), anyOf(equalTo(null), emptyString()));
-        assertThat(bundle.getInt("queryCount"), canAccess ? greaterThan(0) : equalTo(0));
+        assertThat(bundle.getInt("queryCount"), greaterThan(0));
     }
 
     private void init() {
