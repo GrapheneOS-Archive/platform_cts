@@ -39,6 +39,7 @@ android_test {
         "hamcrest-library",
         "NeneInternal",
         "Harrier",
+        "TestParameterInjector",
     ],
     libs: [
         "android.test.runner",
@@ -102,6 +103,7 @@ android_test {
         ":CtsMultiuserContentProviderInitial",
         ":CtsMultiuserContentProviderOther",
         ":LargeInputMethodTestApp",
+        ":CtsSuspendTestApp",
     ],
 }
 
