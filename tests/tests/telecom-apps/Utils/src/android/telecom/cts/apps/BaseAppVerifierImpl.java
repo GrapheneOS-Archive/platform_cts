@@ -184,6 +184,7 @@ public class BaseAppVerifierImpl {
         clearUserDefaultPhoneAccountOverride();
         ShellIdentityUtils.dropShellPermissionIdentity();
         HoldableTracker.clearTrackedConnections();
+        assertAudioMode(AudioManager.MODE_NORMAL);
     }
 
     public void maybeCleanupTelecom() {
