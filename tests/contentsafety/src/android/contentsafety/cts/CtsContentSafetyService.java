@@ -26,7 +26,9 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class CtsContentSafetyService extends ContentSafetyService {
@@ -42,6 +44,12 @@ public class CtsContentSafetyService extends ContentSafetyService {
         Log.i(TAG, "Received onGetFeature");
         Map<String, ParcelFileDescriptor> map = new HashMap<>();
         callback.onResult(map);
+    }
+
+    @Override
+    public List<String> onGetSupportedMimeTypes() {
+        Log.i(TAG, "Received onGetSupportedMimeTypes");
+        return Arrays.asList("JPEG", "PNG", "MPEG");
     }
 
     @Override

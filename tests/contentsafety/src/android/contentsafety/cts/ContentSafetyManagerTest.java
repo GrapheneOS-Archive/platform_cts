@@ -17,6 +17,7 @@
 package android.contentsafety.cts;
 
 import static android.Manifest.permission.CHECK_CONTENT_SAFETY;
+import static android.app.contentsafety.flags.Flags.FLAG_CONTENT_SAFETY_API_V2;
 import static android.app.contentsafety.flags.Flags.FLAG_ENABLE_CONTENTSAFETY;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
@@ -169,6 +170,21 @@ public class ContentSafetyManagerTest {
     }
 
     @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureDoesNotHavePermission(CHECK_CONTENT_SAFETY)
+    public void noAccessWhenAttemptingGetSupportedMimeTypes() {
+        Log.i(TAG, "Test noAccessWhenAttemptingGetSupportedMimeTypes:  started");
+        assertThat(mContext.checkCallingOrSelfPermission(CHECK_CONTENT_SAFETY))
+                .isEqualTo(PackageManager.PERMISSION_DENIED);
+
+        // Test non system app throws SecurityException
+        assertThrows(
+                "no access to getSupportedMimeTypes from non system component",
+                SecurityException.class,
+                () -> mContentSafetyManager.getSupportedMimeTypes());
+    }
+
+    @Test
     @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
     @EnsureDoesNotHavePermission(CHECK_CONTENT_SAFETY)
     public void noAccessWhenAttemptingGetRemoteSettingsServicePackageName() {
@@ -262,6 +278,16 @@ public class ContentSafetyManagerTest {
                     }
                 });
         assertThat(latch.await(2, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void getSupportedMimeTypesPass() throws InterruptedException {
+        List<String> types = mContentSafetyManager.getSupportedMimeTypes();
+
+        assertThat(types).isNotNull();
+        assertThat(types).containsExactly("JPEG", "PNG", "MPEG");
     }
 
     // ================Tests cancellation signal is executed as expected=====================
