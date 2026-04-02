@@ -46,7 +46,6 @@ import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.ServiceTestRule
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUser
@@ -59,14 +58,12 @@ import com.android.bedstead.nene.utils.ShellCommand
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
-import com.android.xts.root.annotations.RequireRootInstrumentation
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeNotNull
-import org.junit.Assume.assumeTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
@@ -78,8 +75,6 @@ import org.junit.runner.RunWith
 @RunWith(BedsteadJUnit4::class)
 class SearchAppFunctionsTest {
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
-    @get:Rule val serviceTestRule = ServiceTestRule()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -119,13 +114,9 @@ class SearchAppFunctionsTest {
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
-        Manifest.permission.QUERY_ALL_PACKAGES,
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
-    )
-    @RequireRootInstrumentation(
-        "Require to remove QUERY_ALL_PACKAGES permission that is granted by default when" +
-            "using Bedstead"
     )
     fun searchAppFunctions_withoutAnyPermission_shouldOnlySeeSelfFunctions() = doBlocking {
         installPackage(
@@ -154,47 +145,8 @@ class SearchAppFunctionsTest {
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
-    )
-    @EnsureHasPermission(Manifest.permission.QUERY_ALL_PACKAGES)
-    @RequireRootInstrumentation(
-        "Require to remove QUERY_ALL_PACKAGES permission that is granted by default " +
-            "when using Bedstead"
-    )
-    fun searchAppFunctions_withoutExecuteAppFunctionPermission_shouldOnlySeeSelfFunctions() =
-        doBlocking {
-            installPackage(
-                UpdatableHelperApp.ApkPaths.BASE_APP,
-                UpdatableHelperApp.PACKAGE_NAME,
-                context,
-                checkIndexation = true,
-            )
-            try {
-                val searchSpec = AppFunctionSearchSpec.Builder().build()
-
-                val resultAppFunctionsByName: Map<AppFunctionName, AppFunctionMetadata> =
-                    manager.searchAppFunctions(searchSpec).associateBy { it.name }
-
-                assertThat(resultAppFunctionsByName.keys)
-                    .containsExactlyElementsIn(CtsApp.FunctionNames.ALL_FUNCTIONS)
-            } finally {
-                uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
-            }
-        }
-
-    @Test
-    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
-    @EnsureDoesNotHavePermission(
-        Manifest.permission.QUERY_ALL_PACKAGES,
-        Manifest.permission.EXECUTE_APP_FUNCTIONS,
-        Manifest.permission.DISCOVER_APP_FUNCTIONS,
-    )
-    @RequireRootInstrumentation(
-        "Require to remove QUERY_ALL_PACKAGES permission that is granted by default " +
-            "when using Bedstead"
     )
     fun searchAppFunctions_noPermissions_shouldReturnEmpty_whenTargetOtherPackages() = doBlocking {
         installPackage(
@@ -223,13 +175,9 @@ class SearchAppFunctionsTest {
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
-        Manifest.permission.QUERY_ALL_PACKAGES,
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
-    )
-    @RequireRootInstrumentation(
-        "Require to remove QUERY_ALL_PACKAGES permission that is granted by default " +
-            "when using Bedstead"
     )
     fun searchAppFunctions_noPermissions_shouldReturnEmpty_whenTargetOtherPackagesFunctions() =
         doBlocking {
@@ -261,40 +209,6 @@ class SearchAppFunctionsTest {
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    @EnsureDoesNotHavePermission(Manifest.permission.QUERY_ALL_PACKAGES)
-    @RequireRootInstrumentation(
-        "Require to remove QUERY_ALL_PACKAGES permission that is granted by default " +
-            "when using Bedstead"
-    )
-    fun searchAppFunctions_searchAllWithExecuteAppFunctionPermission_shouldSeeAllVisiblePackages() =
-        doBlocking {
-            installPackage(
-                UpdatableHelperApp.ApkPaths.BASE_APP,
-                UpdatableHelperApp.PACKAGE_NAME,
-                context,
-                checkIndexation = true,
-            )
-            try {
-                val searchSpec = AppFunctionSearchSpec.Builder().build()
-
-                val results: List<AppFunctionMetadata> = manager.searchAppFunctions(searchSpec)
-                val functionsGroupByPackage = results.associateBy { it.packageMetadata.packageName }
-
-                assertThat(functionsGroupByPackage.keys).containsAnyIn(getVisiblePackages())
-            } finally {
-                uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
-            }
-        }
-
-    @Test
-    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.EXECUTE_APP_FUNCTIONS,
-        Manifest.permission.QUERY_ALL_PACKAGES,
-    )
     fun searchAppFunctions_searchAllWithAllPermission_shouldSeeAllPackages() = doBlocking {
         installPackage(
             UpdatableHelperApp.ApkPaths.BASE_APP,
@@ -327,10 +241,7 @@ class SearchAppFunctionsTest {
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.EXECUTE_APP_FUNCTIONS,
-        Manifest.permission.QUERY_ALL_PACKAGES,
-    )
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_appLevelAppFunctionsWithV1Xml_shouldSeeAllPlatformFields() = doBlocking {
         installPackage(
             LegacySchemaHelperApp.APK_PATH,
@@ -372,10 +283,7 @@ class SearchAppFunctionsTest {
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.EXECUTE_APP_FUNCTIONS,
-        Manifest.permission.QUERY_ALL_PACKAGES,
-    )
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_searchByScopeWithSingleScope_seeFilteredResult() = doBlocking {
         val searchSpec =
             AppFunctionSearchSpec.Builder()
@@ -393,10 +301,7 @@ class SearchAppFunctionsTest {
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.EXECUTE_APP_FUNCTIONS,
-        Manifest.permission.QUERY_ALL_PACKAGES,
-    )
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_searchByScopeWithTwoScopes_seeFilteredResult() = doBlocking {
         val searchSpec =
             AppFunctionSearchSpec.Builder()
@@ -417,12 +322,9 @@ class SearchAppFunctionsTest {
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.DISCOVER_APP_FUNCTIONS,
-        Manifest.permission.QUERY_ALL_PACKAGES,
-    )
+    @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
-    fun searchAppFunctions_hasQueryAllAndReadAppFunctionMetadataPermission_shouldSeeAllPackages() =
+    fun searchAppFunctions_hasReadAppFunctionMetadataPermission_shouldSeeAllPackages() =
         doBlocking {
             installPackage(
                 UpdatableHelperApp.ApkPaths.BASE_APP,
@@ -459,50 +361,39 @@ class SearchAppFunctionsTest {
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
-        Manifest.permission.QUERY_ALL_PACKAGES,
-    )
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
-    fun searchAppFunctions_hasQueryAllAndExecuteSystemPermission_shouldSeeAllPackages() =
-        doBlocking {
-            installPackage(
-                UpdatableHelperApp.ApkPaths.BASE_APP,
-                UpdatableHelperApp.PACKAGE_NAME,
-                context,
-                checkIndexation = true,
-            )
-            try {
-                val searchSpec = AppFunctionSearchSpec.Builder().build()
+    fun searchAppFunctions_hasExecuteSystemPermission_shouldSeeAllPackages() = doBlocking {
+        installPackage(
+            UpdatableHelperApp.ApkPaths.BASE_APP,
+            UpdatableHelperApp.PACKAGE_NAME,
+            context,
+            checkIndexation = true,
+        )
+        try {
+            val searchSpec = AppFunctionSearchSpec.Builder().build()
 
-                val results: List<AppFunctionMetadata> = manager.searchAppFunctions(searchSpec)
-                val functionsGroupByPackage = results.groupBy { it.packageMetadata.packageName }
+            val results: List<AppFunctionMetadata> = manager.searchAppFunctions(searchSpec)
+            val functionsGroupByPackage = results.groupBy { it.packageMetadata.packageName }
 
-                assertThat(functionsGroupByPackage.keys).containsAnyIn(getVisiblePackages())
-                assertThat(
-                        functionsGroupByPackage[LegacySchemaHelperApp.PACKAGE_NAME]?.map { it.name }
-                    )
-                    .containsExactlyElementsIn(LegacySchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
-                assertThat(
-                        functionsGroupByPackage[DynamicSchemaHelperApp.PACKAGE_NAME]?.map {
-                            it.name
-                        }
-                    )
-                    .containsExactlyElementsIn(DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
-            } finally {
-                uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
-            }
+            assertThat(functionsGroupByPackage.keys).containsAnyIn(getVisiblePackages())
+            assertThat(functionsGroupByPackage[LegacySchemaHelperApp.PACKAGE_NAME]?.map { it.name })
+                .containsExactlyElementsIn(LegacySchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+            assertThat(
+                    functionsGroupByPackage[DynamicSchemaHelperApp.PACKAGE_NAME]?.map { it.name }
+                )
+                .containsExactlyElementsIn(DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+        } finally {
+            uninstallPackage(UpdatableHelperApp.PACKAGE_NAME, context, checkIndexation = true)
         }
+    }
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.QUERY_ALL_PACKAGES,
-        Manifest.permission.EXECUTE_APP_FUNCTIONS,
-    )
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctionsFromLegacySchema_shouldSucceedWithPermission() = doBlocking {
         val searchSpec =
             AppFunctionSearchSpec.Builder()
@@ -521,10 +412,7 @@ class SearchAppFunctionsTest {
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @EnsureHasPermission(
-        Manifest.permission.QUERY_ALL_PACKAGES,
-        Manifest.permission.EXECUTE_APP_FUNCTIONS,
-    )
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctionsFromLegacySchema_shouldReturnCorrectMetadata() = doBlocking {
         val searchSpec =
             AppFunctionSearchSpec.Builder()
@@ -902,10 +790,8 @@ class SearchAppFunctionsTest {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTI_SERVICE_BUGFIX)
     fun searchAppFunctions_multiServiceApp_indexesBothServices() = doBlocking {
         assumeTrue(
-            AconfigPackage.load("com.android.appsearch.flags").getBooleanFlagValue(
-                "enable_handling_multiple_app_function_xml",
-                false,
-            )
+            AconfigPackage.load("com.android.appsearch.flags")
+                .getBooleanFlagValue("enable_handling_multiple_app_function_xml", false)
         )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
@@ -945,16 +831,13 @@ class SearchAppFunctionsTest {
 
     @Test
     @EnsureHasPermission(
-        Manifest.permission.QUERY_ALL_PACKAGES,
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
         Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE,
     )
     fun searchAppFunctions_multipleServices_cannotInvokeDisabledServiceFunction() = doBlocking {
         assumeTrue(
-            AconfigPackage.load("com.android.appsearch.flags").getBooleanFlagValue(
-                "enable_handling_multiple_app_function_xml",
-                false,
-            )
+            AconfigPackage.load("com.android.appsearch.flags")
+                .getBooleanFlagValue("enable_handling_multiple_app_function_xml", false)
         )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
