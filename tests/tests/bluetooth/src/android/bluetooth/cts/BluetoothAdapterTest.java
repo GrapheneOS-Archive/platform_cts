@@ -19,6 +19,7 @@ package android.bluetooth.cts;
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.Manifest.permission.BLUETOOTH_SCAN;
+import static android.Manifest.permission.LOCAL_MAC_ADDRESS;
 import static android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_DISABLED;
 import static android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_FILTERED;
 import static android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_FULL;
@@ -186,7 +187,7 @@ public class BluetoothAdapterTest {
         assertThrows(SecurityException.class, () -> mAdapter.getAddress());
 
         String address;
-        try (var p = Permissions.with(BLUETOOTH_CONNECT)) {
+        try (var p = Permissions.with(BLUETOOTH_CONNECT, LOCAL_MAC_ADDRESS)) {
             address = mAdapter.getAddress();
         }
 
