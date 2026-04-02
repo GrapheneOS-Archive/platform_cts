@@ -61,6 +61,7 @@ import com.google.common.collect.Range;
 import junitparams.JUnitParamsRunner;
 import junitparams.Parameters;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -93,12 +94,18 @@ public class BrightnessTest extends TestBase {
     public void setUp() {
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
         mDisplayManager = mContext.getSystemService(DisplayManager.class);
+        if (mDisplayManager != null) mDisplayManager.setAppRequestEnabledForTesting(true);
         mPackageManager = mContext.getPackageManager();
         launchScreenOnActivity();
         revokePermission(Manifest.permission.CONFIGURE_DISPLAY_BRIGHTNESS);
         try (var usage = new PermissionCloseable(Manifest.permission.BRIGHTNESS_SLIDER_USAGE)) {
             recordSliderEvents();
         }
+    }
+
+    @After
+    public void tearDown() {
+        if (mDisplayManager != null) mDisplayManager.setAppRequestEnabledForTesting(false);
     }
 
     @Test
