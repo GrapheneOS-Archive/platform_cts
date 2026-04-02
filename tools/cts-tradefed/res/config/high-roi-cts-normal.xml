@@ -15749,8 +15749,6 @@
     <option name="compatibility:include-filter" value="CtsWidgetTestCases[instant] android.widget.cts.ToggleButtonTest#testSetBackgroundDrawable"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases[instant] android.widget.cts.ViewAnimatorTest#testGetBaseline"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases[instant] android.widget.cts.ViewFlipperTest#testViewFlipper"/>
-    <!-- CtsWifiBroadcastsHostTestCases -->
-    <option name="compatibility:include-filter" value="CtsWifiBroadcastsHostTestCases android.wifibroadcasts.cts.WifiBroadcastsHostJUnit4Test#testCleanLogcat"/>
     <!-- CtsWifiNonUpdatableTestCases -->
     <option name="compatibility:include-filter" value="CtsWifiNonUpdatableTestCases android.net.wifi.sharedconnectivity.cts.SharedConnectivityTest#unregisterCallback_unregisterSuccessful"/>
     <option name="compatibility:include-filter" value="CtsWifiNonUpdatableTestCases android.net.wifi.sharedconnectivity.cts.app.SharedConnectivityManagerTest#bindIsCalledOnRegisterAfterUnbind"/>

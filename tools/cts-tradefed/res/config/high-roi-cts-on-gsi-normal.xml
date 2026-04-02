@@ -3198,8 +3198,6 @@
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.VideoViewTest#testPlayVideo"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.ZoomButtonTest#testSetZoomSpeed"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.inline.InlineContentViewTest#testConstructor"/>
-    <!-- CtsWifiBroadcastsHostTestCases -->
-    <option name="compatibility:include-filter" value="CtsWifiBroadcastsHostTestCases android.wifibroadcasts.cts.WifiBroadcastsHostJUnit4Test#testCleanLogcat"/>
     <!-- CtsWifiNonUpdatableTestCases -->
     <option name="compatibility:include-filter" value="CtsWifiNonUpdatableTestCases android.net.wifi.sharedconnectivity.cts.SharedConnectivityTest#unregisterCallback_unregisterSuccessful"/>
     <!-- CtsWindowManagerBackgroundActivityTestCases -->
