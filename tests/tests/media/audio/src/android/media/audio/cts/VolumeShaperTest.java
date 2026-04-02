@@ -29,8 +29,10 @@ import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.media.MediaPlayer;
+import android.media.MediaTimestamp;
 import android.media.VolumeShaper;
 import android.media.cts.AudioHelper;
 import android.os.Parcel;
@@ -270,6 +272,8 @@ public class VolumeShaperTest {
         @Override void close();
         VolumeShaper createVolumeShaper(VolumeShaper.Configuration configuration);
         String name();
+
+        void logTimestamp();
     }
 
     private static class AudioTrackPlayer implements Player {
@@ -305,6 +309,19 @@ public class VolumeShaperTest {
 
         @Override public String name() {
             return mName;
+        }
+
+        @Override
+        public void logTimestamp() {
+            AudioTimestamp outTimestamp = new AudioTimestamp();
+            if (mTrack.getTimestamp(outTimestamp)) {
+                final double mediaTimeMs =
+                        (double) outTimestamp.framePosition * 1000.0 / mTrack.getSampleRate();
+                Log.d(TAG, mName + " getTimestamp: mediaTimeMs: " + mediaTimeMs
+                        + " anchorTimeNs: " + outTimestamp.nanoTime);
+            } else {
+                Log.d(TAG, mName + " getTimestamp: failed");
+            }
         }
 
         private final AudioTrack mTrack;
@@ -360,6 +377,22 @@ public class VolumeShaperTest {
 
         @Override public String name() {
             return mName;
+        }
+
+        @Override
+        public void logTimestamp() {
+            try {
+                MediaTimestamp timestamp = mPlayer.getTimestamp();
+                if (timestamp != null) {
+                    final double mediaTimeMs = (double) timestamp.getAnchorMediaTimeUs() / 1000.0;
+                    Log.d(TAG, mName + " getTimestamp: mediaTimeMs: " + mediaTimeMs
+                            + " anchorTimeNs: " + timestamp.getAnchorSystemNanoTime());
+                } else {
+                    Log.d(TAG, mName + " getTimestamp: unavailable");
+                }
+            } catch (IllegalStateException e) {
+                Log.d(TAG, mName + " getTimestamp: failed " + e);
+            }
         }
 
         private final MediaPlayer mPlayer;
@@ -881,6 +914,11 @@ public class VolumeShaperTest {
                     final float expected = (float) i / durationMs;
                     final float actual = volumeShaper.getVolume();
                     final float epsilon = 0.05f;
+                    player.logTimestamp();
+                    Log.d(
+                            TAG,
+                            testName + " linear ramp expected: " + expected + " actual: "
+                            + actual);
                     if (AudioHelper.isRelaxedTimingDevice()) {
                         // Deflake by skipping assert. Most often, this fails on MediaPlayer.
                         if (Math.abs(expected - actual) > epsilon) {
