@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,314 +14,299 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
+// import android.bluetooth.test_utils.Permissions
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattService
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.Permissions
+import android.content.AttributionSource
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.HandlerThread
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.android.compatibility.common.util.SystemUtil.runShellCommand
+import com.google.common.truth.Truth.assertThat
+import java.util.Arrays
+import java.util.UUID
+import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
-
-import static com.google.common.truth.Truth.assertThat;
-
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assume.assumeTrue;
-
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothGatt;
-import android.bluetooth.BluetoothGattCallback;
-import android.bluetooth.BluetoothGattCharacteristic;
-import android.bluetooth.BluetoothGattService;
-import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.Permissions;
-import android.content.AttributionSource;
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.os.Handler;
-import android.os.HandlerThread;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.util.Log;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.After;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-import java.util.Arrays;
-import java.util.UUID;
+private const val TAG = "BasicBluetoothGattTest"
 
 /**
  * Tests a small part of the {@link BluetoothGatt} methods without a real Bluetooth device. Other
  * tests that run with real bluetooth connections are located in CtsVerifier.
  */
-@RunWith(AndroidJUnit4.class)
-public class BasicBluetoothGattTest {
-    private static final String TAG = BasicBluetoothGattTest.class.getSimpleName();
-    private static final String TEST_DEVICE_ADDRESS = "99:11:22:AA:BB:CC";
-    private static final UUID TEST_UUID = UUID.fromString("0000110a-0000-1000-8000-00805f9b34fb");
+@RunWith(AndroidJUnit4::class)
+class BasicBluetoothGattTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-    private final boolean mHasBluetooth =
-            mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH);
-    private final boolean mHasCompanionDevice =
-            mContext.getPackageManager()
-                    .hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP);
-    private BluetoothDevice mBluetoothDevice;
-    private BluetoothGatt mBluetoothGatt;
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    private val hasBluetooth =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
+    private val hasCompanionDevice =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)
+    private val adapter = BlockingBluetoothAdapter.adapter
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+    private var bluetoothGatt: BluetoothGatt? = null
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+    fun setUp() {
+        assumeTrue(TestUtils.isBleSupported(context))
         InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(android.Manifest.permission.BLUETOOTH_CONNECT);
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
-        mBluetoothDevice = mAdapter.getRemoteDevice(TEST_DEVICE_ADDRESS);
+            .uiAutomation
+            .adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
+        val bluetoothDevice = adapter.getRemoteDevice(TEST_DEVICE_ADDRESS)
 
-        HandlerThread handlerThread = new HandlerThread("BluetoothGattTest");
-        handlerThread.start();
-        Handler handler = new Handler(handlerThread.getLooper());
+        val handlerThread = HandlerThread("BluetoothGattTest")
+        handlerThread.start()
+        val handler = Handler(handlerThread.looper)
 
-        mBluetoothGatt =
-                mBluetoothDevice.connectGatt(
-                        mContext,
-                        /* autoConnect= */ true,
-                        new BluetoothGattCallback() {},
-                        BluetoothDevice.TRANSPORT_LE,
-                        BluetoothDevice.PHY_LE_1M,
-                        handler);
-        if (mBluetoothGatt == null) {
-            try {
-                Thread.sleep(500); // Bt is not binded yet. Wait and retry
-            } catch (InterruptedException e) {
-                Log.e(TAG, "delay connectGatt interrupted");
-            }
-            mBluetoothGatt =
-                    mBluetoothDevice.connectGatt(
-                            mContext,
-                            /* autoConnect= */ true,
-                            new BluetoothGattCallback() {},
-                            BluetoothDevice.TRANSPORT_LE,
-                            BluetoothDevice.PHY_LE_1M,
-                            handler);
-        }
-        assertThat(mBluetoothGatt).isNotNull();
+        fun connect(): BluetoothGatt? =
+            bluetoothDevice.connectGatt(
+                context,
+                /* autoConnect= */ true,
+                object : BluetoothGattCallback() {},
+                BluetoothDevice.TRANSPORT_LE,
+                BluetoothDevice.PHY_LE_1M,
+                handler,
+            )
+        bluetoothGatt =
+            connect()
+                ?: run {
+                    try {
+                        Thread.sleep(500) // Bt is not binded yet. Wait and retry
+                    } catch (e: InterruptedException) {
+                        Log.e(TAG, "delay connectGatt interrupted")
+                    }
+                    connect()
+                }
+
+        assertThat(bluetoothGatt).isNotNull()
     }
 
     @After
-    public void tearDown() {
-        if (mBluetoothGatt != null) {
-            mBluetoothGatt.disconnect();
-        }
-        InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .dropShellPermissionIdentity();
+    fun tearDown() {
+        bluetoothGatt?.disconnect()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
 
-        removeAssociation();
+        removeAssociation()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void getServices() throws Exception {
+    fun getServices() {
         // getServices() returns an empty list if service discovery has not yet been performed.
-        assertThat(mBluetoothGatt.getServices()).isEmpty();
+        assertThat(bluetoothGatt?.services).isEmpty()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void connect() throws Exception {
-        mBluetoothGatt.connect();
+    fun connect() {
+        bluetoothGatt?.connect()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void setPreferredPhy() throws Exception {
-        mBluetoothGatt.setPreferredPhy(
-                BluetoothDevice.PHY_LE_1M,
-                BluetoothDevice.PHY_LE_1M,
-                BluetoothDevice.PHY_OPTION_NO_PREFERRED);
+    fun setPreferredPhy() {
+        bluetoothGatt?.setPreferredPhy(
+            BluetoothDevice.PHY_LE_1M,
+            BluetoothDevice.PHY_LE_1M,
+            BluetoothDevice.PHY_OPTION_NO_PREFERRED,
+        )
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void getConnectedDevices() {
-        assertThrows(
-                UnsupportedOperationException.class, () -> mBluetoothGatt.getConnectedDevices());
+    fun getConnectedDevices() {
+        assertThrows(UnsupportedOperationException::class.java) { bluetoothGatt?.connectedDevices }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void getConnectionState() {
-        assertThrows(
-                UnsupportedOperationException.class, () -> mBluetoothGatt.getConnectionState(null));
+    fun getConnectionState() {
+        assertThrows(UnsupportedOperationException::class.java) {
+            bluetoothGatt?.getConnectionState(null)
+        }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void getDevicesMatchingConnectionStates() {
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> mBluetoothGatt.getDevicesMatchingConnectionStates(null));
+    fun getDevicesMatchingConnectionStates() {
+        assertThrows(UnsupportedOperationException::class.java) {
+            bluetoothGatt?.getDevicesMatchingConnectionStates(null)
+        }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void writeCharacteristic_withValueOverMaxLength() {
-        BluetoothGattCharacteristic characteristic =
-                new BluetoothGattCharacteristic(TEST_UUID, 0x0A, 0x11);
-        BluetoothGattService service =
-                new BluetoothGattService(TEST_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY);
-        service.addCharacteristic(characteristic);
+    fun writeCharacteristic_withValueOverMaxLength() {
+        val characteristic = BluetoothGattCharacteristic(TEST_UUID, 0x0A, 0x11)
+        val service = BluetoothGattService(TEST_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+        service.addCharacteristic(characteristic)
 
         // 512 is the max attribute length
-        byte[] value = new byte[513];
-        Arrays.fill(value, (byte) 0x01);
+        val value = ByteArray(513)
+        Arrays.fill(value, 0x01.toByte())
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        mBluetoothGatt.writeCharacteristic(
-                                characteristic,
-                                value,
-                                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT));
+        assertThrows(IllegalArgumentException::class.java) {
+            bluetoothGatt?.writeCharacteristic(
+                characteristic,
+                value,
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+            )
+        }
     }
 
     @Test
-    public void requestSubrateMode_withDisabledAdapter() {
+    fun requestSubrateMode_withDisabledAdapter() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Remove Associated
-        removeAssociation();
+        removeAssociation()
 
-        int userId = mContext.getUser().getIdentifier();
-        String packageName = mContext.getOpPackageName();
+        val userId = context.user.identifier
+        val packageName = context.opPackageName
+        val source = AttributionSource.myAttributionSource()
+        assertThat(source.packageName).isEqualTo("android.bluetooth.cts")
 
-        AttributionSource source = AttributionSource.myAttributionSource();
-        assertThat(source.getPackageName()).isEqualTo("android.bluetooth.cts");
-
-        try (var p = Permissions.withPermissions(BLUETOOTH_PRIVILEGED)) {
+        Permissions.withPermissions(BLUETOOTH_PRIVILEGED).use {
             assertThrows(
-                    "BluetoothGatt.requestSubrateMode without"
-                            + " a CDM association or BLUETOOTH_PRIVILEGED permission",
-                    SecurityException.class,
-                    () -> mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED));
+                "BluetoothGatt.requestSubrateMode without a CDM association or" +
+                    " BLUETOOTH_PRIVILEGED permission",
+                SecurityException::class.java,
+            ) {
+                bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED)
+            }
         }
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify error with Bluetooth disabled
-        assertThat(mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED))
-                .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
+        assertThat(bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED))
+            .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED)
 
         // Re-enable Adapter
-        if (!mAdapter.isEnabled()) {
-            assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+        if (!adapter.isEnabled) {
+            assertThat(BlockingBluetoothAdapter.enable()).isTrue()
         }
     }
 
     @Test
-    public void requestSubrateMode_verifyPermissionsAndParameters() {
+    fun requestSubrateMode_verifyPermissionsAndParameters() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Remove Associated
-        removeAssociation();
+        removeAssociation()
 
-        int userId = mContext.getUser().getIdentifier();
+        val userId = context.user.identifier
+        val source = AttributionSource.myAttributionSource()
+        assertThat(source.packageName).isEqualTo("android.bluetooth.cts")
 
-        AttributionSource source = AttributionSource.myAttributionSource();
-        assertThat(source.getPackageName()).isEqualTo("android.bluetooth.cts");
-
-        try (var p = Permissions.withPermissions(BLUETOOTH_PRIVILEGED)) {
+        Permissions.withPermissions(BLUETOOTH_PRIVILEGED).use {
             assertThrows(
-                    "BluetoothGatt.requestSubrateMode without"
-                            + " a CDM association or BLUETOOTH_PRIVILEGED permission",
-                    SecurityException.class,
-                    () -> mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED));
+                "BluetoothGatt.requestSubrateMode without a CDM association or" +
+                    " BLUETOOTH_PRIVILEGED permission",
+                SecurityException::class.java,
+            ) {
+                bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED)
+            }
         }
 
-        associateDevice();
+        associateDevice()
 
         // Check API return values under difference parameters
         // It might be with SUCCESS & FEATURE_NOT_SUPPORTED (Remote not support BLE subrating)
-        assertThat(mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_HIGH))
-                .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+        assertThat(bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_HIGH))
+            .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
 
-        assertThat(mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED))
-                .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+        assertThat(bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED))
+            .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
 
-        assertThat(mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_LOW))
-                .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+        assertThat(bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_LOW))
+            .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
 
-        assertThat(mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_OFF))
-                .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+        assertThat(bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_OFF))
+            .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_HIGH + 1));
+        assertThrows(IllegalArgumentException::class.java) {
+            bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_HIGH + 1)
+        }
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_SYSTEM_UPDATE));
+        assertThrows(IllegalArgumentException::class.java) {
+            bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_SYSTEM_UPDATE)
+        }
 
         // Remove Associated
-        removeAssociation();
+        removeAssociation()
 
         // This should throw a SecurityException because there is no CDM association
-        try (var p = Permissions.withPermissions(BLUETOOTH_PRIVILEGED)) {
+        Permissions.withPermissions(BLUETOOTH_PRIVILEGED).use {
             assertThrows(
-                    "BluetoothGatt.requestSubrateMode without"
-                            + " a CDM association or BLUETOOTH_PRIVILEGED permission",
-                    SecurityException.class,
-                    () -> mBluetoothGatt.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED));
+                "BluetoothGatt.requestSubrateMode without" +
+                    " a CDM association or BLUETOOTH_PRIVILEGED permission",
+                SecurityException::class.java,
+            ) {
+                bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED)
+            }
         }
     }
 
-    private void associateDevice() {
-        int userId = mContext.getUser().getIdentifier();
-        String packageName = mContext.getOpPackageName();
+    private fun associateDevice() {
+        val userId = context.user.identifier
+        val packageName = context.opPackageName
         if (android.companion.Flags.cmdOptions()) {
             runShellCommand(
-                    String.format(
-                            "cmd companiondevice associate %d %s --mac-address %s",
-                            userId, packageName, TEST_DEVICE_ADDRESS));
+                "cmd companiondevice associate $userId $packageName --mac-address" +
+                    " $TEST_DEVICE_ADDRESS"
+            )
         } else {
             runShellCommand(
-                    String.format(
-                            "cmd companiondevice associate %d %s %s",
-                            userId, packageName, TEST_DEVICE_ADDRESS));
+                "cmd companiondevice associate $userId $packageName $TEST_DEVICE_ADDRESS"
+            )
         }
-        String output = runShellCommand("dumpsys companiondevice");
-        assertThat(output).contains(packageName);
-        assertThat(output).ignoringCase().contains(TEST_DEVICE_ADDRESS);
+        val output = runShellCommand("dumpsys companiondevice")
+        assertThat(output).contains(packageName)
+        assertThat(output).ignoringCase().contains(TEST_DEVICE_ADDRESS)
     }
 
-    private void removeAssociation() {
-        int userId = mContext.getUser().getIdentifier();
-        String packageName = mContext.getOpPackageName();
+    private fun removeAssociation() {
+        val userId = context.user.identifier
+        val packageName = context.opPackageName
         if (android.companion.Flags.cmdOptions()) {
             runShellCommand(
-                    String.format(
-                            "cmd companiondevice disassociate %d %s --mac-address %s",
-                            userId, packageName, TEST_DEVICE_ADDRESS));
+                "cmd companiondevice disassociate $userId $packageName --mac-address" +
+                    " $TEST_DEVICE_ADDRESS"
+            )
         } else {
             runShellCommand(
-                    String.format(
-                            "cmd companiondevice disassociate %d %s %s",
-                            userId, packageName, TEST_DEVICE_ADDRESS));
+                "cmd companiondevice disassociate $userId $packageName $TEST_DEVICE_ADDRESS"
+            )
         }
+    }
+
+    companion object {
+        private const val TEST_DEVICE_ADDRESS = "99:11:22:AA:BB:CC"
+        private val TEST_UUID = UUID.fromString("0000110a-0000-1000-8000-00805f9b34fb")
     }
 }
