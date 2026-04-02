@@ -30,12 +30,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Unit test cases for Bluetooth LE scans.
- *
- * To run this test, use adb shell am instrument -e class 'android.bluetooth.ScanResultTest' -w
- * 'com.android.bluetooth.tests/android.bluetooth.BluetoothTestRunner'
- */
+/** Unit test cases for Bluetooth LE scans. */
 @RunWith(AndroidJUnit4::class)
 class ScanResultTest {
 

@@ -28,12 +28,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Unit test cases for [TransportBlock].
- *
- * To run the test, use adb shell am instrument -e class 'android.bluetooth.le.TransportBlockTest'
- * -w 'com.android.bluetooth.tests/android.bluetooth.BluetoothTestRunner'
- */
+/** Unit test cases for [TransportBlock]. */
 @RunWith(AndroidJUnit4::class)
 class TransportBlockTest {
 

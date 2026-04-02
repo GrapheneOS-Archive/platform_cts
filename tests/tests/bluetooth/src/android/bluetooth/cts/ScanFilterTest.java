@@ -46,12 +46,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/**
- * Unit test cases for Bluetooth LE scan filters.
- *
- * <p>To run this test, use adb shell am instrument -e class 'android.bluetooth.ScanFilterTest' -w
- * 'com.android.bluetooth.tests/android.bluetooth.BluetoothTestRunner'
- */
+/** Unit test cases for Bluetooth LE scan filters. */
 @RunWith(AndroidJUnit4.class)
 @SmallTest
 public class ScanFilterTest {
