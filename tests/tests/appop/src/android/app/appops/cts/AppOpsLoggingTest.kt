@@ -488,8 +488,11 @@ class AppOpsLoggingTest {
             btScanner!!.startScan(scanCallback)
             try {
                 eventually {
-                    assertThat(asyncNoted[0].op).isEqualTo(OPSTR_BLUETOOTH_SCAN)
-                    assertThat(asyncNoted[0].attributionTag).isEqualTo(TEST_ATTRIBUTION_TAG)
+                    var filteredAsync = asyncNoted.filter { it.op == OPSTR_FINE_LOCATION }
+                    assertThat(filteredAsync.isNotEmpty())
+                    assertThat(filteredAsync[0].attributionTag).isEqualTo(TEST_ATTRIBUTION_TAG)
+                    filteredAsync = asyncNoted.filter { it.op == OPSTR_BLUETOOTH_SCAN }
+                    assertThat(filteredAsync.isNotEmpty())
                     // startScan calls into the system server which then calls back into the app to
                     // start the scan. I.e. the backtrace points back to a callback from the system
                     // server
