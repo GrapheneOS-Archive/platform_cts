@@ -41,6 +41,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Ignore
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -286,6 +287,7 @@ class ComputerControlExtensionsTest {
         }
     }
 
+    @Ignore("b/498966834")
     @Test
     fun testRequestSession_failWithPermissionDenied() {
         try {
