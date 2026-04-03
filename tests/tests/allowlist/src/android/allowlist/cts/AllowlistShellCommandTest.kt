@@ -15,14 +15,17 @@
  */
 package android.allowlist.cts
 
+import android.allowlist.cts.AllowlistTestUtils.LATCH_TIMEOUT_MS
+import android.allowlist.cts.AllowlistTestUtils.TEST_PROVIDER_PACKAGE
+import android.allowlist.cts.AllowlistTestUtils.setTestProviderResponse
 import android.annotation.SuppressLint
-import android.app.appfunctions.flags.Flags
 import android.content.pm.SignedPackage
 import android.os.Bundle
 import android.os.allowlist.AllowlistManager
 import android.os.allowlist.AllowlistRequest
 import android.os.allowlist.AllowlistResponse
 import android.os.allowlist.SignedPackageMultiMap
+import android.permission.flags.Flags
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
@@ -39,7 +42,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
+@RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_TEST_PROVIDER_ENABLED)
 @AppModeFull(reason = "AllowlistManager cannot be accessed by instant apps")
 @SuppressLint("MissingPermission")
 class AllowlistShellCommandTest {
@@ -52,22 +55,34 @@ class AllowlistShellCommandTest {
     private val context = InstrumentationRegistry.getInstrumentation().context
     private val allowlistManager = context.getSystemService(AllowlistManager::class.java)!!
 
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule
+    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Before
     fun setUp() {
+        runWithShellPermissionIdentity({
+            allowlistManager.setTestAllowlistProvider(TEST_PROVIDER_PACKAGE)
+
+            // Force the system to bind to the test provider service before tests run so that
+            // the test provider service can start and receive broadcasts of setting allowlist
+            // query response.
+            val dummyRequest = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, Bundle())
+            allowlistManager.queryAllowlist(dummyRequest, context.mainExecutor) {}
+            Thread.sleep(2000)
+        }, android.Manifest.permission.QUERY_ALLOWLIST)
+
         runShellCommand("cmd allowlist clear-shell-allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}")
-        runWithShellPermissionIdentity {
-            allowlistManager.setTestProviderEnabled(true)
-        }
+        setTestProviderResponse(context, null)
     }
 
     @After
     fun tearDown() {
         runShellCommand("cmd allowlist clear-shell-allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}")
-        runWithShellPermissionIdentity {
-            allowlistManager.setTestProviderEnabled(false)
-        }
+        setTestProviderResponse(context, null)
+
+        runWithShellPermissionIdentity({
+            allowlistManager.setTestAllowlistProvider(null)
+        }, android.Manifest.permission.QUERY_ALLOWLIST)
     }
 
     @Test
@@ -214,7 +229,7 @@ class AllowlistShellCommandTest {
                     testPackage1.toShellString()
         )
         allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
-        assertThat(allowedMap.keys).containsExactly( testPackage2)
+        assertThat(allowedMap.keys).containsExactly(testPackage2)
     }
 
     @Test
@@ -229,18 +244,26 @@ class AllowlistShellCommandTest {
         )
 
         var output =
-            runShellCommand("cmd allowlist list-shell-allowlist " +
-                    AllowlistManager.ALLOWLIST_ID_TEST)
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
         assertThat(output)
             .contains("SignedPackage{packageName=test.package.1, certificateDigest=01}")
 
-        runShellCommand("cmd allowlist clear-shell-allowlist " +
-                AllowlistManager.ALLOWLIST_ID_TEST)
+        runShellCommand(
+            "cmd allowlist clear-shell-allowlist " +
+                    AllowlistManager.ALLOWLIST_ID_TEST
+        )
         output =
-            runShellCommand("cmd allowlist list-shell-allowlist " +
-                    AllowlistManager.ALLOWLIST_ID_TEST)
-        assertThat(output).contains("No Shell allowlist for ID " +
-                AllowlistManager.ALLOWLIST_ID_TEST)
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output).contains(
+            "No Shell allowlist for ID " +
+                    AllowlistManager.ALLOWLIST_ID_TEST
+        )
     }
 
     @Test
@@ -251,8 +274,10 @@ class AllowlistShellCommandTest {
         )
 
         val output =
-            runShellCommand("cmd allowlist list-shell-allowlist " +
-                    AllowlistManager.ALLOWLIST_ID_TEST)
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
         assertThat(output)
             .contains("SignedPackage{packageName=test.package.1, certificateDigest=01}")
     }
@@ -265,8 +290,10 @@ class AllowlistShellCommandTest {
         )
 
         val output =
-            runShellCommand("cmd allowlist list-shell-allowlist " +
-                    AllowlistManager.ALLOWLIST_ID_TEST)
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
         assertThat(output)
             .contains("SignedPackage{packageName=test.package.2, certificateDigest=02}")
         assertThat(output)
@@ -277,58 +304,66 @@ class AllowlistShellCommandTest {
 
     @Test
     fun testQueryAllowlist_withTestProvider_mergedPackagesWithProvider() {
-        runWithShellPermissionIdentity {
-            allowlistManager.setTestProviderEnabled(true)
-        }
-
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackage1.toShellString()},${testPackage2.toShellString()}"
+                    testPackage1.toShellString()
         )
 
-        var request = createRequest(arrayListOf(testPackage1))
-        var allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
-        assertThat(allowedPackages).containsExactly(testPackage1)
+        val responseData = Bundle().apply {
+            putParcelableArrayList(
+                AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES,
+                arrayListOf(testPackage2)
+            )
+        }
+        val customResponse =
+            AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
 
-        // TestAllowlistProvider naively returns the requested package. testPackage3 is not
-        // overridden by adb shell command, we expect it to be returned by TestAllowlistProvider.
+        setTestProviderResponse(context, customResponse)
+
         val testPackage3 = SignedPackage("test.package.3", byteArrayOf(0x3))
-        request = createRequest(arrayListOf(testPackage3))
-        allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
-        assertThat(allowedPackages).containsExactly(testPackage3)
+        val request = createRequest(arrayListOf(testPackage1, testPackage2, testPackage3))
+        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedPackages).containsExactly(testPackage1, testPackage2)
     }
 
     @Test
     fun testQueryAllowlist_withTestProvider_mergedPackageTargetsWithProvider() {
-        runWithShellPermissionIdentity {
-            allowlistManager.setTestProviderEnabled(true)
-        }
-
         runShellCommand(
             "cmd allowlist add-package-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackage1.toShellString()} $testTarget1,$testTarget2"
+                    "${testPackage1.toShellString()} $testTarget1"
         )
 
-        var request = createRequest(arrayListOf(testPackage1), arrayListOf())
-        var allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val signedTestTarget1 = SignedPackage(testTarget1, null)
+        val signedTestTarget2 = SignedPackage(testTarget2, null)
+        val responseData = Bundle().apply {
+            putParcelable(
+                AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_MULTI_MAP,
+                SignedPackageMultiMap(mapOf(
+                    testPackage1 to listOf(signedTestTarget2),
+                    testPackage2 to listOf(signedTestTarget1)
+                ))
+            )
+        }
+        val customResponse =
+            AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+        setTestProviderResponse(context, customResponse)
+
+        val request = createRequest(arrayListOf(testPackage1), arrayListOf())
+        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
         assertThat(allowedMap).containsKey(testPackage1)
         assertThat(allowedMap[testPackage1]?.map { it.packageName }).containsExactly(
             testTarget1,
             testTarget2
         )
 
-        val testTarget3 = SignedPackage("test.target.3", null)
-
-        request = createRequest(arrayListOf(testPackage1), arrayListOf(testTarget3))
-        allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
-        assertThat(allowedMap).containsKey(testPackage1)
-        assertThat(allowedMap[testPackage1]?.map { it.packageName })
-            .containsExactly(testTarget3.packageName)
+        assertThat(allowedMap).containsKey(testPackage2)
+        assertThat(allowedMap[testPackage2]?.map { it.packageName }).containsExactly(testTarget1)
     }
 
     private fun queryAllowlistPackages(
         allowlistId: Int,
-        request: AllowlistRequest
+        request: AllowlistRequest,
     ): List<SignedPackage> {
         val latch = CountDownLatch(1)
         var response: AllowlistResponse? = null
@@ -391,6 +426,5 @@ class AllowlistShellCommandTest {
         })
 
     companion object {
-        const val LATCH_TIMEOUT_MS = 5000L
     }
 }

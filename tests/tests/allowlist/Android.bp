@@ -26,6 +26,7 @@ android_test {
     srcs: [
         "src/**/*.kt",
     ],
+    defaults: ["cts_defaults"],
     static_libs: [
         "androidx.test.core",
         "compatibility-device-util-axt",
@@ -35,9 +36,13 @@ android_test {
         "flag-junit",
         "kotlin-test",
         "android.app.appfunctions.flags-aconfig-java",
+        "android.permission.flags-aconfig-java-export",
     ],
     test_suites: [
         "cts",
         "general-tests",
+    ],
+    data: [
+        ":CtsTestAllowlistProviderApp",
     ],
 }
