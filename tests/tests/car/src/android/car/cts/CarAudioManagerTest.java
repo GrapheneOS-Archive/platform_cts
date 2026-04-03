@@ -483,7 +483,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
             "android.car.media.CarAudioManager#getGroupVolume"})
     public void getGroupVolume() {
         if (mCarAudioManager.isAudioFeatureEnabled(AUDIO_FEATURE_DYNAMIC_ROUTING)) {
-            assumePrimaryZone();
+            assumePrimaryZoneExists();
         }
         int maxIndex = mCarAudioManager.getGroupMaxVolume(mVolumeGroupId);
         int minIndex = mCarAudioManager.getGroupMinVolume(mVolumeGroupId);
@@ -521,7 +521,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     @ApiTest(apis = {"android.car.media.CarAudioManager#setGroupVolume"})
     public void setGroupVolume_toMax_succeeds() {
         assumeDynamicRoutingIsEnabled();
-        assumePrimaryZone();
+        assumePrimaryZoneExists();
         int prevIndex = mCarAudioManager.getGroupVolume(mZoneId, mVolumeGroupId);
         int maxIndex = mCarAudioManager.getGroupMaxVolume(mVolumeGroupId);
 
@@ -541,7 +541,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     @ApiTest(apis = {"android.car.media.CarAudioManager#setGroupVolume"})
     public void setGroupVolume_toMin_succeeds() {
         assumeDynamicRoutingIsEnabled();
-        assumePrimaryZone();
+        assumePrimaryZoneExists();
         int prevIndex = mCarAudioManager.getGroupVolume(mZoneId, mVolumeGroupId);
         int minIndex = mCarAudioManager.getGroupMinVolume(mVolumeGroupId);
 
@@ -633,7 +633,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     @ApiTest(apis = {"android.car.media.CarAudioManager#getVolumeGroupCount"})
     public void getVolumeGroupCount() {
         if (mCarAudioManager.isAudioFeatureEnabled(AUDIO_FEATURE_DYNAMIC_ROUTING)) {
-            assumePrimaryZone();
+            assumePrimaryZoneExists();
         }
 
         assertWithMessage("Primary zone volume group count")
@@ -657,7 +657,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     @ApiTest(apis = {"android.car.media.CarAudioManager#getVolumeGroupCount"})
     public void getVolumeGroupCount_withInvalidZoneId_throwsException() {
         assumeDynamicRoutingIsEnabled();
-        assumePrimaryZone();
+        assumePrimaryZoneExists();
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> mCarAudioManager.getVolumeGroupCount(INVALID_AUDIO_ZONE));
@@ -671,7 +671,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     @ApiTest(apis = {"android.car.media.CarAudioManager#getVolumeGroupIdForUsage"})
     public void getVolumeGroupIdForUsage_forInvalidUsage_returnsInvalidId() {
         if (mCarAudioManager.isAudioFeatureEnabled(AUDIO_FEATURE_DYNAMIC_ROUTING)) {
-            assumePrimaryZone();
+            assumePrimaryZoneExists();
         }
 
         int volumeGroupId = mCarAudioManager.getVolumeGroupIdForUsage(USAGE_INVALID);
@@ -698,7 +698,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     @ApiTest(apis = {"android.car.media.CarAudioManager#getVolumeGroupIdForUsage"})
     public void getVolumeGroupIdForUsage_returnsValidId() {
         if (mCarAudioManager.isAudioFeatureEnabled(AUDIO_FEATURE_DYNAMIC_ROUTING)) {
-            assumePrimaryZone();
+            assumePrimaryZoneExists();
         }
 
         int volumeGroupId = mCarAudioManager.getVolumeGroupIdForUsage(USAGE_MEDIA);
@@ -725,7 +725,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     @ApiTest(apis = {"android.car.media.CarAudioManager#getUsagesForVolumeGroupId"})
     public void getUsagesForVolumeGroupId_returnsAtLeastOneUsage() {
         assumeDynamicRoutingIsEnabled();
-        assumePrimaryZone();
+        assumePrimaryZoneExists();
 
         int[] usages = mCarAudioManager.getUsagesForVolumeGroupId(mVolumeGroupId);
 
@@ -775,7 +775,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     @ApiTest(apis = {"android.car.media.CarAudioManager#getUsagesForVolumeGroupId"})
     public void getUsagesForVolumeGroupId_withInvalidZone_throwsException() {
         assumeDynamicRoutingIsEnabled();
-        assumePrimaryZone();
+        assumePrimaryZoneExists();
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> mCarAudioManager.getUsagesForVolumeGroupId(INVALID_AUDIO_ZONE,
@@ -1509,7 +1509,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
                 break;
             }
         }
-        assumeTrue("Secondary zones requires multiple zone configurations",
+        assumeTrue("Requires secondary zones to have multiple zone configurations",
                 secondaryZoneConfigs != null);
         return secondaryZoneConfigs;
     }
@@ -2075,7 +2075,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
     }
 
     private void assumeNoPrimaryZoneAudioMediaApprovers() {
-        assumeTrue("Primary zone audio media approvers must be empty",
+        assumeTrue("Requires primary zone audio media approvers to be empty",
                 getNumberOfPrimaryZoneAudioMediaCallbacks() == 0);
     }
 
@@ -2170,11 +2170,11 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
 
     private void assumeCurrentZoneIsPrimary() {
         OccupantZoneInfo info = mCarOccupantZoneManager.getMyOccupantZone();
-        assumeTrue("Current zone and user is not primary",
+        assumeTrue("Requires current zone to be primary",
                 info != null && info.occupantType == CarOccupantZoneManager.OCCUPANT_TYPE_DRIVER);
     }
 
-    private void assumePrimaryZone() {
+    private void assumePrimaryZoneExists() {
         List<CarAudioZoneProto> zoneProtoList = mCarAudioServiceProtoDump.getCarAudioZonesList();
         for (int zoneIndex = 0; zoneIndex < zoneProtoList.size(); zoneIndex++) {
             int zoneId = zoneProtoList.get(zoneIndex).getId();
@@ -2184,7 +2184,7 @@ public final class CarAudioManagerTest extends AbstractCarTestCase {
                 break;
             }
         }
-        assumeTrue("Primary zone exists", mZoneId == PRIMARY_AUDIO_ZONE);
+        assumeTrue("Requires primary zone to exist", mZoneId == PRIMARY_AUDIO_ZONE);
     }
 
     private void readFirstVolumeGroupAndVolumeGroupCountFromProto(CarAudioZoneProto zoneProto) {
