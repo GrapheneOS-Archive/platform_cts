@@ -38,7 +38,6 @@ android_test {
         "android.app.privatecompute.flags-aconfig-java",
         "privatecompute-common",
         "compatibility-device-util-axt",
-        "bedstead",
     ],
 
     test_suites: [
