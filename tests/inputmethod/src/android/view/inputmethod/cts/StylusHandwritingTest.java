@@ -620,7 +620,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
         }
     }
 
-    @FlakyTest(bugId = 210039666)
     @Test
     /**
      * Inject Stylus events on top of focused editor and verify Handwriting is started and InkWindow
@@ -1427,7 +1426,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * {@link InputMethodService#onUpdateEditorToolType(int)} lifecycle method.
      */
     @Test
-    @FlakyTest
     @RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS)
     public void testOnViewClicked_withStylusTap() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
@@ -1485,7 +1483,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * {@link InputMethodService#onUpdateEditorToolType(int)} lifecycle method.
      */
     @Test
-    @FlakyTest
     @RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS)
     public void testOnViewClicked_withFingerTap() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(

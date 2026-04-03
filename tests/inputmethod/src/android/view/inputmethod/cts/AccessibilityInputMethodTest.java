@@ -53,7 +53,6 @@ import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -105,7 +104,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testLifecycle() throws Exception {
         testA11yIme((uiAutomation, imeSession, a11yImeSession) -> {
             final var stream = a11yImeSession.openEventStream();
@@ -150,7 +148,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testRestartInput() throws Exception {
         testA11yIme((uiAutomation, imeSession, a11yImeSession) -> {
             final var stream = a11yImeSession.openEventStream();
@@ -245,7 +242,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testNoFallbackInputConnection() throws Exception {
         final String marker = getTestMarker();
         testA11yIme((uiAutomation, imeSession, a11yImeSession) -> {
@@ -302,7 +298,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testNoFallbackInputConnectionAfterRestartInput() throws Exception {
         final String marker = getTestMarker();
         testA11yIme((uiAutomation, imeSession, a11yImeSession) -> {
@@ -534,7 +529,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testInvalidateInput() throws Exception {
         // If IC#takeSnapshot() returns true, it should work, even if IC#{begin,end}BatchEdit()
         // always return false.
@@ -551,7 +545,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testInvalidateInputFallback() throws Exception {
         // If IC#takeSnapshot() returns false, then fall back to IMM#restartInput()
         testInvalidateInputMain((view, editable) -> new TestInputConnection(view, editable) {
