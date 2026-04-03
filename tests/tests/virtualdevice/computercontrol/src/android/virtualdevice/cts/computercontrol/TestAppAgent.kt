@@ -30,13 +30,16 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-class TestAppAgent(private val context: Context, private val session: ComputerControlSession) :
-    AutoCloseable {
+class TestAppAgent(
+    private val context: Context,
+    private val session: ComputerControlSession,
+    lifecycleCb: ComputerControlSession.LifecycleCallback? = null,
+) : AutoCloseable {
     private val sessionCloseFuture = CompletableFuture<Void>()
 
     /** Lifecycle callback that can be installed on the test agent. */
     var lifecycleCallback: AtomicReference<ComputerControlSession.LifecycleCallback?> =
-        AtomicReference(null)
+        AtomicReference(lifecycleCb)
 
     init {
         val proxyLifecycleCallback = polledDelegate { lifecycleCallback.get() }

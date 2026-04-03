@@ -135,9 +135,13 @@ class ComputerControlSessionManagementTest {
     }
 
     private fun launchTestAppAgent(
-        packageNames: List<String> = listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME)
+        packageNames: List<String> = listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME),
+        lifecycleCallback: ComputerControlSession.LifecycleCallback? = null,
     ): TestAppAgent {
-        return computerControlRule.launchTestAppAgent(packageNames)
+        return computerControlRule.launchTestAppAgent(
+            packageNames = packageNames,
+            lifecycleCallback = lifecycleCallback
+        )
     }
 
     // Returns the display id of the given component name.
@@ -327,10 +331,9 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun testLifecycleCallback_onActive() {
-        val lifecycleCallback = LifecycleCallbackImpl()
-        lifecycleCallback.assertInvokeOnActive {
-            launchTestAppAgent().use { testAppAgent ->
-                testAppAgent.lifecycleCallback.set(lifecycleCallback)
+        LifecycleCallbackImpl().apply {
+            assertInvokeOnActive {
+                launchTestAppAgent(lifecycleCallback = this).use {}
             }
         }
     }
