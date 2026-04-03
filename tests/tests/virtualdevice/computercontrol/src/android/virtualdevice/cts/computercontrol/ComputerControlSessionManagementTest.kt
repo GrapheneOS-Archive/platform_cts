@@ -27,6 +27,7 @@ import android.text.TextUtils
 import android.util.Log
 import android.view.Display
 import android.view.Surface
+import android.virtualdevice.cts.computercontrol.ComputerControlRule.Companion.getWithMessage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.extensions.computercontrol.ComputerControlSession
@@ -49,7 +50,7 @@ class ComputerControlSessionManagementTest {
         private val future = CompletableFuture<Void>()
 
         fun waitForSessionStable() {
-            future.get(5, TimeUnit.SECONDS)
+            future.getWithMessage(5, TimeUnit.SECONDS, "session stability")
         }
 
         override fun onSessionStable() {
@@ -83,21 +84,21 @@ class ComputerControlSessionManagementTest {
             Log.d(TAG, "assertInvokeOnActive")
             onActiveComplete = CompletableFuture<Void>()
             block()
-            onActiveComplete!!.get(5, TimeUnit.SECONDS)
+            onActiveComplete!!.getWithMessage(5, TimeUnit.SECONDS, "onActive callback")
         }
 
         fun assertInvokeOnBlocked(block: () -> Unit) {
             Log.d(TAG, "assertInvokeOnBlocked")
             onBlockedComplete = CompletableFuture<Void>()
             block()
-            onBlockedComplete!!.get(5, TimeUnit.SECONDS)
+            onBlockedComplete!!.getWithMessage(5, TimeUnit.SECONDS, "onBlocked callback")
         }
 
         fun assertInvokeOnClosed(block: () -> Unit) {
             Log.d(TAG, "assertInvokeOnClosed")
             onClosedComplete = CompletableFuture<Void>()
             block()
-            onClosedComplete!!.get(5, TimeUnit.SECONDS)
+            onClosedComplete!!.getWithMessage(5, TimeUnit.SECONDS, "onClosed callback")
         }
 
         override fun onActive() {

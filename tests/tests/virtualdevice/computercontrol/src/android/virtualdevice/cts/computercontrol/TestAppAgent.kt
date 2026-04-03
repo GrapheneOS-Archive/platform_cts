@@ -23,6 +23,7 @@ import android.os.SystemProperties
 import android.util.Log
 import android.util.Size
 import android.view.accessibility.AccessibilityWindowInfo
+import android.virtualdevice.cts.computercontrol.ComputerControlRule.Companion.getWithMessage
 import com.android.extensions.computercontrol.ComputerControlSession
 import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
@@ -58,7 +59,11 @@ class TestAppAgent(
     override fun close() {
         session.close()
         // Wait for the onClosed() callback to be invoked.
-        sessionCloseFuture.get(SESSION_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        sessionCloseFuture.getWithMessage(
+            SESSION_CLOSE_TIMEOUT_SECONDS,
+            TimeUnit.SECONDS,
+            "session to close"
+        )
     }
 
     fun launchApplication(packageName: String, className: String? = null) {
@@ -143,7 +148,7 @@ class TestAppAgent(
         try {
             action()
             Log.d("TestAppAgent", "Waiting for session to be stable")
-            future.get(5, TimeUnit.SECONDS)
+            future.getWithMessage(5, TimeUnit.SECONDS, "session to be stable")
             Log.d("TestAppAgent", "Session is stable")
         } finally {
             session.clearStabilityListener()
