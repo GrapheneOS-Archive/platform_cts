@@ -102,6 +102,54 @@ class Utils {
     private static final Map<Integer, Bitmap> sNewRenderBitmaps = new ArrayMap<>();
     private static final Map<Integer, Bitmap> sPreVRenderedBitmaps = new ArrayMap<>();
 
+    private static final Map<Integer, PdfRenderer> sRenderers = new ArrayMap<>();
+    private static final Map<Integer, PdfRenderer.Page> sPages = new ArrayMap<>();
+    private static final Map<Integer, PdfRenderer> sNewRenderers = new ArrayMap<>();
+    private static final Map<Integer, PdfRenderer.Page> sNewPages = new ArrayMap<>();
+    private static final Map<Integer, PdfRendererPreV> sPreVRenderers = new ArrayMap<>();
+    private static final Map<Integer, PdfRendererPreV.Page> sPreVPages = new ArrayMap<>();
+
+    @NonNull
+    static PdfRenderer.Page getPage(@RawRes int docRes, @NonNull Context context)
+            throws IOException {
+        PdfRenderer.Page page = sPages.get(docRes);
+        if (page == null) {
+            PdfRenderer renderer = createRenderer(docRes, context);
+            sRenderers.put(docRes, renderer);
+            page = renderer.openPage(0);
+            sPages.put(docRes, page);
+        }
+        return page;
+    }
+
+    @NonNull
+    static PdfRenderer.Page getNewPage(@RawRes int docRes, @NonNull Context context)
+            throws IOException {
+        PdfRenderer.Page page = sNewPages.get(docRes);
+        if (page == null) {
+            PdfRenderer renderer =
+                    createRendererUsingNewConstructor(
+                            docRes, context, SAMPLE_LOAD_PARAMS_FOR_TESTING_NEW_CONSTRUCTOR);
+            sNewRenderers.put(docRes, renderer);
+            page = renderer.openPage(0);
+            sNewPages.put(docRes, page);
+        }
+        return page;
+    }
+
+    @NonNull
+    static PdfRendererPreV.Page getPreVPage(@RawRes int docRes, @NonNull Context context)
+            throws IOException {
+        PdfRendererPreV.Page page = sPreVPages.get(docRes);
+        if (page == null) {
+            PdfRendererPreV renderer = createPreVRenderer(docRes, context, null);
+            sPreVRenderers.put(docRes, renderer);
+            page = renderer.openPage(0);
+            sPreVPages.put(docRes, page);
+        }
+        return page;
+    }
+
     /**
      * Create a {@link PdfRenderer} pointing to a file copied from a resource.
      *
@@ -350,16 +398,25 @@ class Utils {
             return 1;
         }
 
-        int[] aPx = new int[a.getWidth() * a.getHeight()];
-        int[] bPx = new int[b.getWidth() * b.getHeight()];
-        a.getPixels(aPx, 0, a.getWidth(), 0, 0, a.getWidth(), a.getHeight());
-        b.getPixels(bPx, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+        if (a.sameAs(b)) {
+            return 0;
+        }
 
+        int width = a.getWidth();
+        int height = a.getHeight();
+        int totalPixels = width * height;
         int badPixels = 0;
-        int totalPixels = a.getWidth() * a.getHeight();
-        for (int i = 0; i < totalPixels; i++) {
-            if (aPx[i] != bPx[i]) {
-                badPixels++;
+
+        int[] aPx = new int[width];
+        int[] bPx = new int[width];
+
+        for (int y = 0; y < height; y++) {
+            a.getPixels(aPx, 0, width, 0, y, width, 1);
+            b.getPixels(bPx, 0, width, 0, y, width, 1);
+            for (int x = 0; x < width; x++) {
+                if (aPx[x] != bPx[x]) {
+                    badPixels++;
+                }
             }
         }
 
