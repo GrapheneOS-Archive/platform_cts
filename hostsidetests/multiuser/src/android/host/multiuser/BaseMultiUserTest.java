@@ -169,8 +169,12 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
         return userId;
     }
 
-    protected final String getStartedUserState(int userId) throws DeviceNotAvailableException {
-        return runShellCommand("am get-started-user-state %d", userId);
+    protected final UserStartedState getStartedUserState(int userId)
+            throws DeviceNotAvailableException {
+        String state = runShellCommand("am get-started-user-state %d", userId);
+        return state.equals("User is not started: " + userId)
+                ? UserStartedState.NOT_STARTED
+                : UserStartedState.valueOf(state);
     }
 
     protected final int getGuestUser() throws Exception {
@@ -207,10 +211,19 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
                 .that(getDevice().listUsers()).contains(userId);
     }
 
-    protected void assertCurrentUser(String when, int userId) throws DeviceNotAvailableException {
+    protected final void assertCurrentUser(String when, int userId)
+            throws DeviceNotAvailableException {
         assertWithMessage("current user %s", when)
                 .that(getDevice().getCurrentUser())
                 .isEqualTo(userId);
+    }
+
+    protected final void assertUserStartedState(
+            int userId, String when, UserStartedState expectedState)
+            throws DeviceNotAvailableException {
+        assertWithMessage("started state of user %s %s", userId, when)
+                .that(getStartedUserState(userId))
+                .isEqualTo(expectedState);
     }
 
     @FormatMethod
@@ -321,5 +334,16 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
             }
             return new HashSet<>();
         }
+    }
+
+    // Add more on demand.
+    // NOTE: it would be "safer" to use a explicitly String for the state returned by am (which in
+    // turn are derived from UserState.stateToString()) instead of using the enum name), but in
+    // reality the latter is unlikely to change (and if it does, we'd need to change the former as
+    // well).
+    enum UserStartedState {
+        NOT_STARTED,
+        RUNNING_LOCKED,
+        RUNNING_UNLOCKED
     }
 }
