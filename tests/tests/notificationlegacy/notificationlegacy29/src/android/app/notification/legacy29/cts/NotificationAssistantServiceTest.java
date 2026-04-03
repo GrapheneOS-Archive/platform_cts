@@ -87,7 +87,6 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.provider.Telephony;
 import android.service.notification.Adjustment;
-import android.service.notification.DynamicBundle;
 import android.service.notification.Flags;
 import android.service.notification.NotificationAssistantService;
 import android.service.notification.NotificationListenerService;
@@ -1439,129 +1438,6 @@ public class NotificationAssistantServiceTest {
         out = new NotificationListenerService.Ranking();
         mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
         assertNull(out.getSummarization());
-    }
-
-    private int getUnusedDynamicBundleId() {
-        int dynamicBundleId = 100;
-        for (DynamicBundle db : mAssistant.getDynamicBundles()) {
-            if (db.getDynamicBundleType() > dynamicBundleId) {
-                dynamicBundleId = db.getDynamicBundleType();
-            }
-        }
-        dynamicBundleId++;
-        return dynamicBundleId;
-    }
-
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY)
-    @Test
-    public void testDynamicBundles() throws Exception {
-        setUpListeners();
-        int dynamicBundleId = getUnusedDynamicBundleId();
-
-        mAssistant.createDynamicBundle(dynamicBundleId, "name");
-
-        assertThat(mAssistant.getDynamicBundles())
-                .contains(new DynamicBundle(dynamicBundleId, "name"));
-
-        mAssistant.createDynamicBundle(dynamicBundleId, "update name");
-
-        assertThat(mAssistant.getDynamicBundles())
-                .contains(new DynamicBundle(dynamicBundleId, "name"));
-        assertThat(mAssistant.getDynamicBundles())
-                .doesNotContain(new DynamicBundle(dynamicBundleId, "update name"));
-
-        mAssistant.deleteDynamicBundle(dynamicBundleId);
-
-        assertThat(mAssistant.getDynamicBundles()).doesNotContain(
-                new DynamicBundle(dynamicBundleId, "name"));
-    }
-
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY)
-    @Test
-    public void testDynamicBundles_outOfRange() throws Exception {
-        setUpListeners();
-
-        assertThrows(IllegalArgumentException.class,
-                () -> mAssistant.createDynamicBundle(99, "name"));
-
-        assertThat(mAssistant.getDynamicBundles())
-                .doesNotContain(new DynamicBundle(99, "name"));
-
-        assertThrows(IllegalArgumentException.class,
-                () -> mAssistant.createDynamicBundle(201, "name"));
-
-        assertThat(mAssistant.getDynamicBundles())
-                .doesNotContain(new DynamicBundle(201, "name"));
-    }
-
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY)
-    @Test
-    public void testDynamicBundles_classifyToDynamicBundle() throws Exception {
-        setUpListeners();
-        int dynamicBundleId = getUnusedDynamicBundleId();
-
-        try {
-            mAssistant.createDynamicBundle(dynamicBundleId, "bundle name");
-
-            sendNotification(1, null, ICON_ID);
-            StatusBarNotification sbn = mHelper.findPostedNotification(
-                    null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
-            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
-            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
-
-            Bundle signals = new Bundle();
-            signals.putInt(KEY_TYPE, dynamicBundleId);
-            Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals, "",
-                    sbn.getUser());
-            CountDownLatch rankingUpdateLatch =
-                    mNotificationListenerService.setRankingUpdateCountDown(1);
-            mAssistant.adjustNotification(adjustment);
-            rankingUpdateLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
-            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
-
-            assertThat(out.getChannel().isBundleChannel()).isTrue();
-            assertThat(out.getChannel().getName()).isEqualTo("bundle name");
-        } finally {
-            mAssistant.deleteDynamicBundle(dynamicBundleId);
-        }
-    }
-
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY)
-    @Test
-    public void testDynamicBundles_classifyToDynamicBundle_thenDeleteBundle() throws Exception {
-        setUpListeners();
-        int dynamicBundleId = getUnusedDynamicBundleId();
-
-        mAssistant.createDynamicBundle(dynamicBundleId, "bundle name");
-
-        sendNotification(1, null, ICON_ID);
-        StatusBarNotification sbn = mHelper.findPostedNotification(
-                null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
-        NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
-        mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
-
-        Bundle signals = new Bundle();
-        signals.putInt(KEY_TYPE, dynamicBundleId);
-        Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals, "",
-                sbn.getUser());
-        CountDownLatch rankingUpdateLatch =
-                mNotificationListenerService.setRankingUpdateCountDown(1);
-        mAssistant.adjustNotification(adjustment);
-        rankingUpdateLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
-        mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
-
-        assertThat(out.getChannel().isBundleChannel()).isTrue();
-        assertThat(out.getChannel().getName()).isEqualTo("bundle name");
-
-        // deleting bundle returns the notification to its original channel
-        rankingUpdateLatch =
-                mNotificationListenerService.setRankingUpdateCountDown(1);
-        mAssistant.deleteDynamicBundle(dynamicBundleId);
-        rankingUpdateLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
-
-        mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
-
-        assertThat(out.getChannel().getId()).isEqualTo(sbn.getNotification().getChannelId());
     }
 
     @Test
