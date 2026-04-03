@@ -190,14 +190,17 @@ public class CtsSyncManagerTest {
     }
 
     /** Ensure there's some network transport with INTERNET capability */
-    private void assertHasNetwork() {
+    private void assertHasNetwork() throws Exception {
         ConnectivityManager cm = InstrumentationRegistry.getContext()
                 .getSystemService(ConnectivityManager.class);
-        Network network = cm.getActiveNetwork();
-        assertTrue("Network should be available", network != null);
-        NetworkCapabilities caps = cm.getNetworkCapabilities(network);
-        assertTrue("Network should be available",
-                caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET));
+        waitUntil("Network should be available", /* timeoutSeconds= */ 20, () -> {
+            Network network = cm.getActiveNetwork();
+            if (network == null) {
+                return false;
+            }
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        });
     }
 
     @Test
