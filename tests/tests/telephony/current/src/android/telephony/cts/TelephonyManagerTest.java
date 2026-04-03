@@ -433,11 +433,11 @@ public class TelephonyManagerTest {
         cr.append(
                 "\"com.dish.wireless.carrierapp\": {\"carrierIds\": [2518,2519,2525],"
                     + "\"callerSHA256Ids\":"
-                    + "[\"2035bae39454dc27713a7a7b16c233a1a81a64a7434272234ea583939f48f6ac\"]},");
+                    + "[\"2035BAE39454DC27713A7A7B16C233A1A81A64A7434272234EA583939F48F6AC\"]},");
         cr.append(
                 "\"com.dish.wireless.boostone\": {\"carrierIds\": [2518,2519,2525],"
                     + "\"callerSHA256Ids\":"
-                    + "[\"2035bae39454dc27713a7a7b16c233a1a81a64a7434272234ea583939f48f6ac\"]}");
+                    + "[\"2035BAE39454DC27713A7A7B16C233A1A81A64A7434272234EA583939F48F6AC\"]}");
         cr.append('}');
         return cr.toString();
     }
