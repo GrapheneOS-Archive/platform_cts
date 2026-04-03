@@ -56,6 +56,11 @@ public class InstallDontKillTest {
     private static final int WAIT_MILLIS = 5000;
     private static final int ADJUSTED_DELETE_DELAY_MILLIS = 9 * 1000;
 
+    private static final String STUB_PACKAGE_APK = TMP_PATH + "CtsSyncAccountAccessStubs.apk";
+    private static final String STUB_PACKAGE_SPLIT =
+            TMP_PATH + "CtsSyncAccountAccessStubs_mdpi-v4.apk";
+    private static final String STUB_PACKAGE_NAME = "com.android.cts.stub";
+
     private Context mContext;
     private String mPackageName;
     private String mOldPath;
@@ -108,25 +113,56 @@ public class InstallDontKillTest {
         assertThat(new File(mPathAfterFirstSplitInstall).exists()).isFalse();
     }
 
+    @Test
+    public void testDontKill_oldPathsDeletedAfterFullUpdate() throws Exception {
+        // For this test we must use a different package than the test package itself because it
+        // involves the killing of the app.
+        String oldPath = installBase(STUB_PACKAGE_NAME, STUB_PACKAGE_APK);
+        String pathAfterSplitInstall =
+                installSplitWithDontKill(STUB_PACKAGE_NAME, STUB_PACKAGE_SPLIT);
+        // Test that the old code paths are still accessible and new splits are linked back to them
+        assertThat(new File(oldPath).exists()).isTrue();
+        assertThat(new File(pathAfterSplitInstall).exists()).isTrue();
+        // Now update the app normally without DontKill
+        String pathAfterFullUpdate = installBase(STUB_PACKAGE_NAME, STUB_PACKAGE_APK);
+        assertThat(new File(pathAfterFullUpdate).exists()).isTrue();
+        // Assert that old paths are deleted
+        assertThat(new File(oldPath).exists()).isFalse();
+        assertThat(new File(pathAfterSplitInstall).exists()).isFalse();
+    }
+
     private void installSplitsWithDontKill() throws Exception {
         // Install a split for this test itself and check that the code path has changed
-        assertThat(SystemUtil.runShellCommand(String.format(
-                "pm install -p %s --dont-kill %s", mPackageName, SPLIT_APK_1))
-        ).isEqualTo("Success\n");
-        mPathAfterFirstSplitInstall = mPackageManager.getApplicationInfo(
-                mPackageName,  ApplicationInfoFlags.of(0)).getCodePath();
+        mPathAfterFirstSplitInstall = installSplitWithDontKill(mPackageName, SPLIT_APK_1);
         assertThat(mPathAfterFirstSplitInstall).isNotEqualTo(mOldPath);
         // Do it again with another split
-        assertThat(SystemUtil.runShellCommand(String.format(
-                "pm install -p %s --dont-kill %s", mPackageName, SPLIT_APK_2))
-        ).isEqualTo("Success\n");
-        mPathAfterSecondSplitInstall = mPackageManager.getApplicationInfo(
-                mPackageName,  ApplicationInfoFlags.of(0)).getCodePath();
+        mPathAfterSecondSplitInstall = installSplitWithDontKill(mPackageName, SPLIT_APK_2);
         assertThat(mPathAfterSecondSplitInstall).isNotEqualTo(mPathAfterFirstSplitInstall);
         // Test that the files in the new code path are accessible
         assertThat(new File(mPathAfterSecondSplitInstall, BASE_SPLIT_NAME).exists()).isTrue();
         assertThat(new File(mPathAfterSecondSplitInstall, SPLIT_NAME_1).exists()).isTrue();
         assertThat(new File(mPathAfterSecondSplitInstall, SPLIT_NAME_2).exists()).isTrue();
+    }
+
+    private String installBase(String packageName, String basePath)
+            throws PackageManager.NameNotFoundException {
+        assertThat(SystemUtil.runShellCommand(String.format("pm install %s", basePath)))
+                .isEqualTo("Success\n");
+        return mPackageManager
+                .getApplicationInfo(packageName, ApplicationInfoFlags.of(0))
+                .getCodePath();
+    }
+
+    private String installSplitWithDontKill(String packageName, String splitPath)
+            throws PackageManager.NameNotFoundException {
+        assertThat(
+                        SystemUtil.runShellCommand(
+                                String.format(
+                                        "pm install -p %s --dont-kill %s", packageName, splitPath)))
+                .isEqualTo("Success\n");
+        return mPackageManager
+                .getApplicationInfo(packageName, ApplicationInfoFlags.of(0))
+                .getCodePath();
     }
 
     private String getDeleteDelayInDeviceConfig() {
