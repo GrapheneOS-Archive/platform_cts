@@ -2141,13 +2141,13 @@ public class NotificationAssistantServiceTest {
 
             // Send one notification for profile & one notification for the parent user.
             // When the flag is off, the assistant should only see the one for the parent user.
-            // Use the countdown latch for mNotificationListenerService to ensure that both
-            // posted notifications get through, as listeners are expected to see profile
-            // notifications.
-            CountDownLatch postedLatch = mNotificationListenerService.setPostedCountDown(2);
             sendNotificationAsProfile(1);
             sendNotification(2, null, ICON_ID);
-            postedLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            // While ideally we would use a countdown latch here to avoid Thread.sleep, this test
+            // is meant to test the *lack* of receipt of the profile notification. So give it some
+            // time to be certain that the assistant only receives one and not both notifications.
+            Thread.sleep(SLEEP_TIME);
 
             // only contains the notification from the primary user
             assertThat(mAssistant.mPosted).hasSize(1);
