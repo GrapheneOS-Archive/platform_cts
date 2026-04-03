@@ -16,6 +16,7 @@
 
 package android.devicepolicy.cts;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -232,6 +233,40 @@ public final class DisabledManagementRetailDemoModeTest {
             if (deviceOwner != null) {
                 deviceOwner.remove();
             }
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasPermission({CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
+    @RequiresFlagsEnabled({
+        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
+    })
+    @Test
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#isAdminActive",
+                "android.app.admin.DevicePolicyManager#setActiveAdmin",
+            })
+    public void testIsAdminActive_success() throws Exception {
+        // Verify that retail demo package is not registered as an active device admin.
+        assertFalse(
+                "Retail demo package should not be the active admin",
+                sDevicePolicyManager.isAdminActive(mAdminComponent));
+
+        try {
+            // Set the active device admin.
+            sDevicePolicyManager.setActiveAdmin(mAdminComponent, false);
+
+            // Verify that retail demo package is registered as an active device admin.
+            assertTrue(
+                    "Retail demo package should be the active admin",
+                    sDevicePolicyManager.isAdminActive(mAdminComponent));
+        } finally {
+            // Removing the active admin set on the retail demo app.
+            sDevicePolicyManager.forceRemoveActiveAdmin(
+                    mAdminComponent, UserHandle.getCallingUserId());
         }
     }
 
