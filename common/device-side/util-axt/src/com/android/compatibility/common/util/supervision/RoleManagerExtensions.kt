@@ -22,6 +22,7 @@ import android.app.role.RoleManager.ROLE_SUPERVISION
 import android.app.role.RoleManager.ROLE_SYSTEM_SUPERVISION
 import android.app.supervision.SupervisionManager
 import android.content.Context
+import android.os.UserHandle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
@@ -33,6 +34,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 fun withSystemSupervisionRoleHeld(action: () -> Unit) =
     withRoleHeld(ROLE_SYSTEM_SUPERVISION, action)
+
+fun withSystemSupervisionRoleHeldForUser(
+    user: UserHandle,
+    packageName: String? = null,
+    action: () -> Unit
+) = withRoleHeld(ROLE_SYSTEM_SUPERVISION, action, packageName?.let { listOf(it) }, user)
 
 fun withSupervisionRoleHeld(action: () -> Unit) =
     withRoleHeld(ROLE_SUPERVISION, action)
@@ -47,8 +54,14 @@ fun withSupervisionRoleHeld(packageNames: List<String>, action: () -> Unit) =
  * the role. Once the [action] is completed, it automatically removes the role holders and restores
  * the supervision state.
  */
-private fun withRoleHeld(roleName: String, action: () -> Unit, packages: List<String>? = null) {
+private fun withRoleHeld(
+    roleName: String,
+    action: () -> Unit,
+    packages: List<String>? = null,
+    user: UserHandle? = null
+) {
     val context = InstrumentationRegistry.getInstrumentation().getTargetContext()
+    val targetUser = user ?: context.getUser()
     val roleManager = context.getSystemService(RoleManager::class.java)
     val supervisionManager = context.getSystemService(SupervisionManager::class.java)
     val roleHolderPackages = packages ?: listOf(context.packageName)
@@ -56,10 +69,14 @@ private fun withRoleHeld(roleName: String, action: () -> Unit, packages: List<St
         supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(true)
         assertThat(supervisionManager.shouldAllowBypassingSupervisionRoleQualification()).isTrue()
         roleManager.setBypassingRoleQualification(true)
-        roleHolderPackages.forEach { roleManager.addRoleHolder(context, roleName, it) }
+        roleHolderPackages.forEach {
+            roleManager.addRoleHolderForUser(context, roleName, it, targetUser)
+        }
         action()
     } finally {
-        roleHolderPackages.forEach { roleManager.removeRoleHolder(context, roleName, it) }
+        roleHolderPackages.forEach {
+            roleManager.removeRoleHolderForUser(context, roleName, it, targetUser)
+        }
         roleManager.setBypassingRoleQualification(false)
         supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(false)
         assertThat(supervisionManager.shouldAllowBypassingSupervisionRoleQualification()).isFalse()
@@ -75,9 +92,13 @@ private val TIMEOUT = 5.seconds
  * `addRoleHolderAsUser` and for the `OnRoleHoldersChangedListener` to be called, before finally
  * verifying that `getRoleHolders` includes this package.
  */
-private fun RoleManager.addRoleHolder(context: Context, roleName: String, packageName: String) {
+private fun RoleManager.addRoleHolderForUser(
+    context: Context,
+    roleName: String,
+    packageName: String,
+    user: UserHandle
+) {
     val listenerLatch = CountDownLatch(1)
-    val user = context.getUser()
     val listener = OnRoleHoldersChangedListener { changedRoleName, _ ->
         if (roleName == changedRoleName) {
             listenerLatch.countDown()
@@ -88,23 +109,29 @@ private fun RoleManager.addRoleHolder(context: Context, roleName: String, packag
     try {
         val callbackResult = runBlocking {
             withTimeoutOrNull(TIMEOUT) {
-                addRoleHolderInternal(context, roleName, packageName)
+                addRoleHolderInternal(context, roleName, packageName, user)
             }
         }
         assertThat(callbackResult).isTrue()
 
         val listenerCalled = listenerLatch.await(TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
         assertThat(listenerCalled).isTrue()
-        assertThat(getRoleHolders(roleName)).contains(packageName)
+
+        assertThat(getRoleHoldersAsUser(roleName, user)).contains(packageName)
     } finally {
         removeOnRoleHoldersChangedListenerAsUser(listener, user)
     }
 }
 
-private fun RoleManager.removeRoleHolder(context: Context, roleName: String, packageName: String) {
+private fun RoleManager.removeRoleHolderForUser(
+    context: Context,
+    roleName: String,
+    packageName: String,
+    user: UserHandle
+) {
     val result = runBlocking {
         withTimeoutOrNull(TIMEOUT) {
-            removeRoleHolderInternal(context, roleName, packageName)
+            removeRoleHolderInternal(context, roleName, packageName, user)
         }
     }
     assertThat(result).isTrue()
@@ -113,14 +140,15 @@ private fun RoleManager.removeRoleHolder(context: Context, roleName: String, pac
 private suspend fun RoleManager.addRoleHolderInternal(
     context: Context,
     roleName: String,
-    packageName: String
+    packageName: String,
+    user: UserHandle
 ): Boolean =
     suspendCancellableCoroutine { continuation ->
         addRoleHolderAsUser(
             roleName,
             packageName,
             RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
-            context.getUser(),
+            user,
             context.getMainExecutor(),
             { successful ->
                 continuation.resume(successful) { _, _, _ -> }
@@ -131,14 +159,15 @@ private suspend fun RoleManager.addRoleHolderInternal(
 private suspend fun RoleManager.removeRoleHolderInternal(
     context: Context,
     roleName: String,
-    packageName: String
+    packageName: String,
+    user: UserHandle
 ): Boolean =
     suspendCancellableCoroutine { continuation ->
         removeRoleHolderAsUser(
             roleName,
             packageName,
             RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
-            context.getUser(),
+            user,
             context.getMainExecutor(),
             { successful ->
                 continuation.resume(successful) { _, _, _ -> }

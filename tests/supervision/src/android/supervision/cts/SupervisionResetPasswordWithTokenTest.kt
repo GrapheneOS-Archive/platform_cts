@@ -17,6 +17,7 @@
 package android.supervision.cts
 
 import android.Manifest.permission.BYPASS_ROLE_QUALIFICATION
+import android.Manifest.permission.INTERACT_ACROSS_USERS_FULL
 import android.Manifest.permission.MANAGE_ROLE_HOLDERS
 import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
 import android.app.KeyguardManager
@@ -29,9 +30,12 @@ import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
+import com.android.bedstead.testapp.TestAppInstance
+import com.android.bedstead.testapp.TestAppProvider
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
 import com.android.compatibility.common.util.supervision.withSystemSupervisionRoleHeld
+import com.android.compatibility.common.util.supervision.withSystemSupervisionRoleHeldForUser
 import com.android.eventlib.EventLogs
 import com.google.common.truth.Truth.assertThat
 import kotlin.use
@@ -98,11 +102,41 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
             ]
     )
     @EnsureHasPermission(BYPASS_ROLE_QUALIFICATION, MANAGE_ROLE_HOLDERS, OBSERVE_ROLE_HOLDERS)
-    fun resetPasswordWithToken_badToken_failure() {
+    fun resetPasswordWithToken_badToken_failsToReset() {
         withSupervisionRolesHeld {
             assumeTrue(devicePolicyManager.setResetPasswordToken(null, TOKEN))
             assertThat(devicePolicyManager.resetPasswordWithToken(null, VALID_PIN, BAD_TOKEN, 0))
                 .isFalse()
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setResetPasswordToken",
+                "android.app.admin.DevicePolicyManager#clearResetPasswordToken",
+                "android.app.admin.DevicePolicyManager#isResetPasswordTokenActive",
+                "android.app.admin.DevicePolicyManager#resetPasswordWithToken",
+            ]
+    )
+    @EnsureHasPermission(
+        BYPASS_ROLE_QUALIFICATION,
+        MANAGE_ROLE_HOLDERS,
+        OBSERVE_ROLE_HOLDERS,
+        INTERACT_ACROSS_USERS_FULL,
+    )
+    fun resetPasswordWithToken_withoutToken_failsToReset() {
+        withTestAppForUser { user, app ->
+            withSystemSupervisionRoleHeldForUser(user.userHandle(), app.packageName()) {
+                assertThat(app.devicePolicyManager().setResetPasswordToken(null, TOKEN)).isTrue()
+                assertThat(app.devicePolicyManager().clearResetPasswordToken(null)).isTrue()
+                assertThat(app.devicePolicyManager().isResetPasswordTokenActive(null)).isFalse()
+                assertThat(
+                        app.devicePolicyManager().resetPasswordWithToken(null, VALID_PIN, TOKEN, 0)
+                    )
+                    .isFalse()
+            }
         }
     }
 
@@ -162,10 +196,12 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
         }
     }
 
-    private fun withTestUser(action: (user: UserReference) -> Unit) {
+    private fun withTestAppForUser(action: (user: UserReference, app: TestAppInstance) -> Unit) {
         TestApis.users().createUser().forTesting(true).createAndStart().use { user ->
             try {
-                callWithShellPermissionIdentity(MANAGE_ROLE_HOLDERS) { action(user) }
+                TestAppProvider().any().install(user).use { app ->
+                    callWithShellPermissionIdentity(MANAGE_ROLE_HOLDERS) { action(user, app) }
+                }
             } finally {
                 user.remove()
             }
