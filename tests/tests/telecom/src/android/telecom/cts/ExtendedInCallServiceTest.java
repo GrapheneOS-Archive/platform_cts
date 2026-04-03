@@ -995,6 +995,8 @@ public class ExtendedInCallServiceTest extends BaseTelecomTestWithMockServices {
         int capabilities = connection.getConnectionCapabilities();
         connection.setConnectionCapabilities(capabilities | Connection.CAPABILITY_TRANSFER);
 
+        assertCallCapabilities(call, Call.Details.CAPABILITY_TRANSFER);
+
         Uri transferNumber = createTestNumber();
         call.transfer(transferNumber, false);
 
@@ -1031,6 +1033,8 @@ public class ExtendedInCallServiceTest extends BaseTelecomTestWithMockServices {
         int capabilities = connection1.getConnectionCapabilities();
         connection1.setConnectionCapabilities(
                 capabilities | Connection.CAPABILITY_TRANSFER_CONSULTATIVE);
+
+        assertCallCapabilities(call1, Call.Details.CAPABILITY_TRANSFER_CONSULTATIVE);
 
         // Calling with call1 as parameter, as the otherCall.state == HOLD is
         // expected in transfer()
