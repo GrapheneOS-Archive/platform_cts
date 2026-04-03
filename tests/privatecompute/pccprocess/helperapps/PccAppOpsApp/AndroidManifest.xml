@@ -19,7 +19,6 @@
 
     <application>
         <service android:name="com.android.cts.pcc.appops.PccService" android:privateComputeCore="true" android:exported="true"/>
-        <activity android:name="com.android.cts.pcc.appops.PccActivity" android:privateComputeCore="true" android:exported="true"/>
     </application>
 
 </manifest>

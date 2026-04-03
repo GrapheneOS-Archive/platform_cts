@@ -18,7 +18,6 @@ package android.media.audio.cts.audiopermissiontests;
 
 import static android.app.AppOpsManager.OPSTR_RECORD_AUDIO;
 import static android.app.AppOpsManager.OP_RECORD_AUDIO;
-import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
 import static android.media.audio.cts.audiopermissiontests.common.ActionsKt.*;
 
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
@@ -28,41 +27,38 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
+import static org.junit.Assume.assumeFalse;
 
 import android.app.AppOpsManager;
 import android.app.Instrumentation;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.audio.cts.audiopermissiontests.common.IAttrProvider;
+import android.media.audio.cts.audiopermissiontests.UtilsKt;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AsbSecurityTest;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.util.Log;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.sts.common.util.StsExtraBusinessLogicTestCase;
-
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -80,7 +76,6 @@ public class AudioRecordPermissionTests extends StsExtraBusinessLogicTestCase {
     static final String TAG = "AudioRecordPermissionTests";
     // Keep in sync with test apps
     static final String API_34_PACKAGE = "android.media.audio.cts.CtsRecordServiceApi34";
-    static final String API_34_PCC_PACKAGE = "android.media.audio.cts.api34pcc";
     // Behavior changes with targetSdk >= 34, so test both cases
     // For API 33 and prior, we permit apps to continue recording when they lose capabilities
     // from the foreground state. This is unintended, but we don't want to change behavior for them.
@@ -101,9 +96,6 @@ public class AudioRecordPermissionTests extends StsExtraBusinessLogicTestCase {
     // Used in teardown
     private Set<String> mServiceStartedPackages = new HashSet<>();
     private Set<String> mActivityStartedPackages = new HashSet<>();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @BeforeClass
     public static void classSetup() {
@@ -127,7 +119,6 @@ public class AudioRecordPermissionTests extends StsExtraBusinessLogicTestCase {
                     Settings.Global.APP_OPS_CONSTANTS, sOldAppOpsConsts);
         });
     }
-
 
     @Before
     public void setup() throws Exception {
@@ -164,25 +155,6 @@ public class AudioRecordPermissionTests extends StsExtraBusinessLogicTestCase {
         assertTrue(getOpState(TEST_PACKAGE));
     }
 
-    @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
-    public void testStartRecordTop_Pcc_isNotSilenced() throws Exception {
-        SystemUtil.runShellCommand(
-                InstrumentationRegistry.getInstrumentation(),
-                "cmd pcc_sandbox enable-trust-instrumented-clients");
-        try {
-            final var testPackage = API_34_PCC_PACKAGE;
-            startActivity(testPackage);
-            assumeTrue(startServiceRecording(testPackage));
-            assertTrue(getOpStateInner(testPackage, true));
-            stopActivity(testPackage);
-            stopService(testPackage);
-        } finally {
-            SystemUtil.runShellCommand(
-                    InstrumentationRegistry.getInstrumentation(),
-                    "cmd pcc_sandbox disable-trust-instrumented-clients");
-        }
-    }
 
     @Test
     public void testStartRecordForegroundServiceWithMicCapabilities_isNotSilenced()
@@ -752,55 +724,24 @@ public class AudioRecordPermissionTests extends StsExtraBusinessLogicTestCase {
         future.get(FUTURE_WAIT_SECS, TimeUnit.SECONDS);
     }
 
+    // Listener sometimes has issues, and this is slow anyway, so use a hacky poll block
     private void waitForOpState(String packageName, int state) throws Exception {
-        waitForOpStateInner(packageName, state, false);
-    }
-
-    private void waitForOpStateInner(String packageName, int state, boolean checkPcc)
-            throws Exception {
-        int uid = mContext.getPackageManager().getPackageUid(packageName, /* flags= */ 0);
-        if (checkPcc && uid < 30000) {
-            uid = uid + 20000;
-        }
-        final int finalUid = uid;
-        Log.i(TAG, "waitForOpState for " + packageName + " (uid=" + finalUid + ") state=" + state);
+        final var uid = mContext.getPackageManager().getPackageUid(packageName, /* flags= */ 0);
         final var appOps = mContext.getSystemService(AppOpsManager.class);
         // AMS proc transition is ~5s
         for (int i = 0; i < 7 /* 7s */; i++) {
-            final int opState =
-                    appOps.unsafeCheckOpNoThrow(OPSTR_RECORD_AUDIO, finalUid, packageName);
+            final int opState = appOps.unsafeCheckOpNoThrow(OPSTR_RECORD_AUDIO, uid, packageName);
             if (opState == state) return;
             Thread.sleep(1000);
         }
         // timed out
-        assertTrue("Timed out waiting for op state " + state + " for " + packageName, false);
+        assertTrue(false);
     }
 
     private boolean getOpState(String packageName) throws Exception {
-        return getOpStateInner(packageName, false);
-    }
-
-    private boolean getOpStateInner(String packageName, boolean checkPcc) throws Exception {
-        int uid = mContext.getPackageManager().getPackageUid(packageName, /* flags= */ 0);
-        if (checkPcc && uid < 30000) {
-            uid = uid + 20000;
-        }
-        final int finalUid = uid;
-        return runWithShellPermissionIdentity(
-                () -> {
-                    boolean active =
-                            mContext.getSystemService(AppOpsManager.class)
-                                    .isOperationActive(OP_RECORD_AUDIO, finalUid, packageName);
-                    Log.i(
-                            TAG,
-                            "getOpState for "
-                                    + packageName
-                                    + " (uid="
-                                    + finalUid
-                                    + ") returns "
-                                    + active);
-                    return active;
-                });
+        final var uid = mContext.getPackageManager().getPackageUid(packageName, /* flags= */ 0);
+        return runWithShellPermissionIdentity(() ->mContext.getSystemService(AppOpsManager.class)
+                .isOperationActive(OP_RECORD_AUDIO, uid, packageName));
     }
 
     private Future makeFuture(String action) {

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copyright (C) 2026 The Android Open Source Project
+<!-- Copyright (C) 2021 The Android Open Source Project
 
      Licensed under the Apache License, Version 2.0 (the "License");
      you may not use this file except in compliance with the License.
@@ -33,7 +33,6 @@
         <option name="install-arg" value="-t" />
         <option name="test-file-name" value="CtsMediaAudioPermissionTestCases.apk" />
         <option name="test-file-name" value="CtsRecordServiceApi34.apk" />
-        <option name="test-file-name" value="CtsRecordServiceApi34Pcc.apk" />
         <option name="test-file-name" value="CtsRecordServiceApi34NoCap.apk" />
         <option name="test-file-name" value="CtsRecordServiceApi33.apk" />
         <option name="test-file-name" value="CtsPlaybackService.apk" />
@@ -41,18 +40,12 @@
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.media.audio.cts.CtsRecordServiceApi34NoCap" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.media.audio.cts.CtsRecordServiceApi34" />
-        <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.media.audio.cts.api34pcc" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.media.audio.cts.CtsRecordServiceApi33" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.media.audio.cts.CtsPlaybackService" />
-        <option name="run-command" value="cmd pcc_sandbox add-allowed-package android.media.audio.cts.api34pcc" />
-        <option name="run-command" value="cmd pcc_sandbox add-allowed-package android.media.audio.cts.audiopermissiontests" />
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS android.media.audio.cts.CtsRecordServiceApi34NoCap" />
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS android.media.audio.cts.CtsRecordServiceApi34" />
-        <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS android.media.audio.cts.api34pcc" />
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS android.media.audio.cts.CtsRecordServiceApi33" />
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS android.media.audio.cts.CtsPlaybackService" />
-        <option name="teardown-command" value="cmd pcc_sandbox remove-allowed-package android.media.audio.cts.api34pcc" />
-        <option name="teardown-command" value="cmd pcc_sandbox remove-allowed-package android.media.audio.cts.audiopermissiontests" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.media.audio.cts.audiopermissiontests" />

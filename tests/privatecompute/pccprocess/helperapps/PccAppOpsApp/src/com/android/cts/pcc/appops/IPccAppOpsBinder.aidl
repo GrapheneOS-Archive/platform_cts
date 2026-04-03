@@ -19,6 +19,4 @@ package com.android.cts.pcc.appops;
 interface IPccAppOpsBinder {
     int getPccUid();
     int noteOp(String op);
-    int startOp(String op);
-    void finishOp(String op);
 }
