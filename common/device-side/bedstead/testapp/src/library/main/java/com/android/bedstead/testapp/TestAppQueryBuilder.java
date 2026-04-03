@@ -377,7 +377,6 @@ public final class TestAppQueryBuilder implements Queryable {
             return false;
         }
 
-        // TODO(b/320666412): Enable querying test apps using xml content
         boolean isHeadlessDOSingleUser = details.mMetadata.stream().anyMatch(m ->
                 m.key() != null && m.value() != null && m.value().asString() != null
                         && m.key().equals("headless_do_single_user")
