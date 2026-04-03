@@ -36,7 +36,8 @@ public:
 
     Result buildStream(
             int32_t channelCount, int32_t channelMask, int32_t sampleRate, int32_t encoding,
-            int32_t performanceMode, int32_t sharingMode, int32_t routeDeviceId);
+            int32_t performanceMode, int32_t sharingMode, int32_t routeDeviceId,
+            int32_t contentType, int32_t usage);
 
     Result openStream();
 

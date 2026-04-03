@@ -15,6 +15,7 @@
  */
 package org.hyphonate.megaaudio.player;
 
+import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTimestamp;
 import android.media.AudioTrack;
@@ -36,7 +37,12 @@ public abstract class Player extends StreamBase {
     private ArrayList<BufferCallback> mCallbacks = new ArrayList<BufferCallback>();
 
     public Player(AudioSourceProvider sourceProvider) {
+        this(sourceProvider, new AudioAttributes.Builder().build());
+    }
+
+    public Player(AudioSourceProvider sourceProvider, AudioAttributes audioAttributes) {
         mSourceProvider = sourceProvider;
+        mAudioAttributes = audioAttributes;
     }
 
     /*
@@ -49,6 +55,9 @@ public abstract class Player extends StreamBase {
 
     protected AudioSourceProvider mSourceProvider;
 
+    /** Audio attributes */
+    protected AudioAttributes mAudioAttributes;
+
     /** <code>true</code> if currently playing audio data */
     protected boolean mPlaying;
 
@@ -57,6 +66,13 @@ public abstract class Player extends StreamBase {
      */
     public AudioSource getAudioSource() {
         return mAudioSource;
+    }
+
+    /**
+     * @return The AudioAttributes for this Player.
+     */
+    public AudioAttributes getAudioAttributes() {
+        return mAudioAttributes;
     }
 
     //

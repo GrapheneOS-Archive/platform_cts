@@ -15,6 +15,7 @@
  */
 package org.hyphonate.megaaudio.duplex;
 
+import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.util.Log;
 
@@ -42,6 +43,7 @@ public class DuplexAudioManager {
 
     private int mPlayerSampleRate = 48000;
     private int mNumPlayerBurstFrames;
+    private AudioAttributes mPlayerAudioAttributes = new AudioAttributes.Builder().build();
 
     // see Performance Mode Constants in BuilderBase.java
     private int mPlayerPerformanceMode = BuilderBase.PERFORMANCE_MODE_LOWLATENCY;
@@ -90,6 +92,10 @@ public class DuplexAudioManager {
 
     public void setEncoding(int encoding) {
         mEncoding = encoding;
+    }
+
+    public void setPlayerAudioAttributes(AudioAttributes audioAttributes) {
+        mPlayerAudioAttributes = audioAttributes;
     }
 
     //
@@ -313,6 +319,7 @@ public class DuplexAudioManager {
                 PlayerBuilder builder = (PlayerBuilder) new PlayerBuilder()
                         .setPlayerType(playerType)
                         .setSourceProvider(mSourceProvider)
+                        .setAudioAttributes(mPlayerAudioAttributes)
                         .setSampleRate(mPlayerSampleRate)
                         .setSharingMode(mPlayerSharingMode)
                         .setRouteDevice(mPlayerSelectedDevice)
