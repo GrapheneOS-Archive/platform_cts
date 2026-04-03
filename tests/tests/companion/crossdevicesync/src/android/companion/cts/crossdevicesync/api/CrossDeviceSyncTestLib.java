@@ -83,13 +83,19 @@ public class CrossDeviceSyncTestLib implements AutoCloseable {
 
         mStorage = new InMemoryStorage();
         TimestampProvider timestampProvider = new DefaultTimestampProvider();
-        SharedDataStoreHandle.Factory sharedDataStoreHandleFactory =
-                new SharedDataStoreHandleFactory(
-                        nodeIdProvider, mStorage, frameworkStatsLogProxy, timestampProvider);
 
         Object networkLock = new Object();
         DelayedExecutor mainDelayedExecutor =
                 new HandlerDelayedExecutorImpl(new Handler(Looper.getMainLooper()));
+
+        SharedDataStoreHandle.Factory sharedDataStoreHandleFactory =
+                new SharedDataStoreHandleFactory(
+                        nodeIdProvider,
+                        mStorage,
+                        frameworkStatsLogProxy,
+                        timestampProvider,
+                        mainDelayedExecutor,
+                        clock);
 
         CompanionActionController companionActionController =
                 new CompanionActionControllerImpl(

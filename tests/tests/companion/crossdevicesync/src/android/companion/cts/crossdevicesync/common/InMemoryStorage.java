@@ -17,9 +17,11 @@
 package android.companion.cts.crossdevicesync.common;
 
 import android.annotation.Nullable;
+import android.util.Log;
 
 import com.android.internal.infra.AndroidFuture;
 import com.android.internal.util.FunctionalUtils.ThrowingConsumer;
+import com.android.internal.util.FunctionalUtils.ThrowingFunction;
 import com.android.server.companion.datatransfer.crossdevicesync.common.Utils;
 import com.android.server.companion.datatransfer.crossdevicesync.data.storage.IStorage;
 
@@ -37,22 +39,29 @@ import java.util.concurrent.Executors;
 
 /** In-memory implementation of {@link IStorage} for testing. */
 public class InMemoryStorage implements IStorage {
+    private static final String TAG = "InMemoryStorage";
 
     private final Map<String, byte[]> mDocuments = new HashMap<>();
     private final Map<String, byte[]> mMetadata = new HashMap<>();
     private final Map<String, byte[]> mSchema = new HashMap<>();
     private final ExecutorService mExecutorService = Executors.newSingleThreadExecutor();
-    private boolean mOpen;
+    private int mOpenCount;
 
     @Override
     public void open() {
-        mOpen = true;
+        mOpenCount++;
+        Log.i(TAG, "InMemoryStorage is open!");
+    }
+
+    @Override
+    public boolean isOpen() {
+        return mOpenCount > 0;
     }
 
     @Nullable
     @Override
     public byte[] getDocument(String docId) throws StorageException {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         return mDocuments.get(docId);
@@ -60,7 +69,7 @@ public class InMemoryStorage implements IStorage {
 
     @Override
     public void persistDocument(String docId, byte[] document) throws StorageException {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         mDocuments.put(docId, document);
@@ -68,7 +77,7 @@ public class InMemoryStorage implements IStorage {
 
     @Override
     public byte[] getDocumentSchema(String docId) throws StorageException {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         return mSchema.get(docId);
@@ -76,7 +85,7 @@ public class InMemoryStorage implements IStorage {
 
     @Override
     public void persistDocumentSchema(String docId, byte[] documentSchema) throws StorageException {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         mSchema.put(docId, documentSchema);
@@ -85,7 +94,7 @@ public class InMemoryStorage implements IStorage {
     @Override
     @Nullable
     public byte[] getMetadata(String docId) throws StorageException {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         return mMetadata.get(docId);
@@ -93,15 +102,25 @@ public class InMemoryStorage implements IStorage {
 
     @Override
     public void persistMetadata(String docId, byte[] metadata) throws StorageException {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         mMetadata.put(docId, metadata);
     }
 
     @Override
+    @Nullable
+    public <T> T transactAndReturn(ThrowingFunction<IStorage, T> transactionApplier)
+            throws Exception {
+        if (!isOpen()) {
+            throw new StorageException();
+        }
+        return transactionApplier.applyOrThrow(this);
+    }
+
+    @Override
     public void transact(ThrowingConsumer<IStorage> transactionApplier) throws Exception {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         transactionApplier.acceptOrThrow(this);
@@ -109,7 +128,7 @@ public class InMemoryStorage implements IStorage {
 
     @Override
     public List<String> getAllDocumentIds() throws StorageException {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         Set<String> ids = new HashSet<>();
@@ -121,7 +140,7 @@ public class InMemoryStorage implements IStorage {
 
     @Override
     public void deleteDocuments(List<String> docIds) throws StorageException {
-        if (!mOpen) {
+        if (!isOpen()) {
             throw new StorageException();
         }
         for (String docId : docIds) {
@@ -133,7 +152,11 @@ public class InMemoryStorage implements IStorage {
 
     @Override
     public void close() {
-        mOpen = false;
+        mOpenCount--;
+        if (mOpenCount < 0) {
+            mOpenCount = 0;
+        }
+        Log.i(TAG, "InMemoryStorage is closed!");
     }
 
     @Override
@@ -159,7 +182,7 @@ public class InMemoryStorage implements IStorage {
 
     @Override
     public boolean deleteDatabase() {
-        close();
+        mOpenCount = 0;
         boolean hasData = !mDocuments.isEmpty() || !mMetadata.isEmpty() || !mSchema.isEmpty();
         mDocuments.clear();
         mMetadata.clear();
