@@ -99,7 +99,6 @@ import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.UiAutomatorUtils2;
-import com.android.media.flags.Flags;
 
 import com.google.common.util.concurrent.SettableFuture;
 
@@ -252,7 +251,6 @@ public class OutputSwitcherTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void showSystemOutputSwitcherWithMediaSession_oneSession_showsSessionInfo()
             throws Exception {
         mService.removeAllRoutesExcept(List.of(ROUTE_ID1, ROUTE_ID2));
@@ -275,7 +273,6 @@ public class OutputSwitcherTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void showSystemOutputSwitcherWithMediaSession_twoSessions_showsSession2Info()
             throws Exception {
         mService.removeAllRoutesExcept(List.of(ROUTE_ID1, ROUTE_ID2));

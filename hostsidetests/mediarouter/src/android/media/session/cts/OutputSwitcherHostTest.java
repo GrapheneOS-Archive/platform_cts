@@ -18,12 +18,10 @@ package android.media.session.cts;
 
 import android.media.router.cts.BaseMediaRouter2HostSideTest;
 import android.platform.test.annotations.RequiresDevice;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
 import com.android.ddmlib.NullOutputReceiver;
-import com.android.media.flags.Flags;
 import com.android.tradefed.device.BackgroundDeviceAction;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 
@@ -61,7 +59,6 @@ public class OutputSwitcherHostTest extends BaseMediaRouter2HostSideTest {
         getDevice().uninstallPackage(OWNER_PKG);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @RequiresDevice
     @Test
     public void testShowSystemOutputSwitcherWithOverriddenMediaSessionOwner() throws Exception {
