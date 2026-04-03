@@ -38,10 +38,12 @@ import android.keystore.cts.util.EmptyArray;
 import android.keystore.cts.util.ImportedKey;
 import android.keystore.cts.util.StrictModeDetector;
 import android.keystore.cts.util.TestUtils;
+import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 import android.security.keystore.KeyProtection;
+import android.security.keystore.UserNotAuthenticatedException;
 import android.util.Pair;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -72,6 +74,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
@@ -569,15 +572,53 @@ public class CipherTest {
         }
     }
 
-    private boolean isDecryptValid(byte[] expectedPlaintext, byte[] ciphertext, Cipher cipher,
-            AlgorithmParameters params, ImportedKey key) {
+    /**
+     * Initializes a {@link Cipher} with retries on {@link UserNotAuthenticatedException}s.
+     *
+     * <p>The keystore may still be locked for a short time after the user unlocks the device. This
+     * function can workaround this timing issue by checking the locked keystore failure case of
+     * UserNotAuthenticatedException and retrying the cipher init after a short delay.
+     */
+    private void cipherInitWithRetries(
+            Cipher cipher, int mode, Key key, Optional<AlgorithmParameters> params)
+            throws Exception {
+        for (int i = 3; i > 0; i--) {
+            try {
+                if (params.isPresent()) {
+                    cipher.init(mode, key, params.get());
+                } else {
+                    cipher.init(mode, key);
+                }
+                break;
+            } catch (UserNotAuthenticatedException e) {
+                if (i > 1) {
+                    SystemClock.sleep(1000);
+                    continue;
+                }
+                throw e;
+            }
+        }
+    }
+
+    private boolean isDecryptValid(
+            byte[] expectedPlaintext,
+            byte[] ciphertext,
+            Cipher cipher,
+            AlgorithmParameters params,
+            ImportedKey key,
+            boolean retry) {
         try {
             Key decryptionKey = key.getKeystoreBackedDecryptionKey();
-            cipher.init(Cipher.DECRYPT_MODE, decryptionKey, params);
+            if (retry) {
+                cipherInitWithRetries(
+                        cipher, Cipher.DECRYPT_MODE, decryptionKey, Optional.of(params));
+            } else {
+                cipher.init(Cipher.DECRYPT_MODE, decryptionKey, params);
+            }
             byte[] actualPlaintext = cipher.doFinal(ciphertext);
             assertArrayEquals(expectedPlaintext, actualPlaintext);
             return true;
-        } catch (Throwable e) {
+        } catch (Exception e) {
             return false;
         }
     }
@@ -651,7 +692,14 @@ public class CipherTest {
                         }
 
                         Cipher cipher = Cipher.getInstance(algorithm, provider);
-                        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey);
+                        // Cipher init with retries to ensure the keystore has time to be unlocked
+                        // after the device unlock.
+                        cipherInitWithRetries(
+                                cipher,
+                                Cipher.ENCRYPT_MODE,
+                                encryptionKey,
+                                /* params= */ Optional.empty());
+
                         AlgorithmParameters params = cipher.getParameters();
                         byte[] ciphertext = cipher.doFinal(plaintext);
                         byte[] expectedPlaintext = plaintext;
@@ -669,20 +717,37 @@ public class CipherTest {
                         // Attempt to decrypt the data with the device locked.
                         cipher = Cipher.getInstance(algorithm, provider);
                         assertFalse(
-                                isDecryptValid(expectedPlaintext, ciphertext, cipher, params,
-                                        key));
+                                isDecryptValid(
+                                        expectedPlaintext,
+                                        ciphertext,
+                                        cipher,
+                                        params,
+                                        key,
+                                        /* retry= */ false));
 
                         // Then attempt to decrypt the data with the device unlocked
                         // This should succeed
                         dl.performDeviceUnlock();
                         cipher = Cipher.getInstance(algorithm, provider);
-                        assertTrue(isDecryptValid(expectedPlaintext, ciphertext, cipher, params,
-                                key));
+                        assertTrue(
+                                isDecryptValid(
+                                        expectedPlaintext,
+                                        ciphertext,
+                                        cipher,
+                                        params,
+                                        key,
+                                        /* retry= */ true));
 
                         // Ensure a second decryption also succeeds
                         cipher = Cipher.getInstance(algorithm, provider);
-                        assertTrue(isDecryptValid(expectedPlaintext, ciphertext, cipher, params,
-                                key));
+                        assertTrue(
+                                isDecryptValid(
+                                        expectedPlaintext,
+                                        ciphertext,
+                                        cipher,
+                                        params,
+                                        key,
+                                        /* retry= */ false));
                     } catch (Throwable e) {
                         throw new RuntimeException(
                                 "Failed on createWhileLocked " + createWhileLocked + " for " +
