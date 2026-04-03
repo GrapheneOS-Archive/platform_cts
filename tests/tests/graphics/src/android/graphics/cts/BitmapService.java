@@ -20,6 +20,7 @@ import android.app.Service;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.IBinder;
+import android.os.RemoteException;
 import android.os.Trace;
 import android.util.Log;
 
@@ -31,38 +32,28 @@ public class BitmapService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        // Register with Perfetto and trigger connection by emitting a dummy event.
+        // Manually register with Perfetto using reflection because it's @hide.
         try {
-            Class<?> traceClass = Trace.class;
-            Method registerMethod = traceClass.getMethod("registerWithPerfetto");
-            registerMethod.invoke(null);
-            Trace.beginSection("ServicePerfettoWarmup");
-            Trace.endSection();
+            Method method = Trace.class.getMethod("registerWithPerfetto");
+            method.invoke(null);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize Perfetto: " + e.getMessage());
+            Log.e(TAG, "Failed to register with Perfetto: " + e.getMessage());
         }
     }
 
-    private final IBitmapService.Stub mBinder =
-            new IBitmapService.Stub() {
-                @Override
-                public boolean sendBitmap(Bitmap bitmap) {
-                    if (bitmap != null) {
-                        Log.i(
-                                TAG,
-                                "Received bitmap: "
-                                        + bitmap.getWidth()
-                                        + "x"
-                                        + bitmap.getHeight()
-                                        + " size: "
-                                        + bitmap.getAllocationByteCount());
-                        return true;
-                    } else {
-                        Log.i(TAG, "Received null bitmap");
-                        return false;
-                    }
-                }
-            };
+    private final IBitmapService.Stub mBinder = new IBitmapService.Stub() {
+        @Override
+        public boolean sendBitmap(Bitmap bitmap) throws RemoteException {
+            if (bitmap != null) {
+                Log.i(TAG, "Received bitmap: " + bitmap.getWidth() + "x" + bitmap.getHeight()
+                        + " size: " + bitmap.getAllocationByteCount());
+                return true;
+            } else {
+                Log.i(TAG, "Received null bitmap");
+                return false;
+            }
+        }
+    };
 
     @Override
     public IBinder onBind(Intent intent) {
