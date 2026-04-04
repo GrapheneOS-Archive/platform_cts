@@ -226,6 +226,14 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
                 .isEqualTo(expectedState);
     }
 
+    protected final void assertIsUserSecure(int userId, boolean expected)
+            throws DeviceNotAvailableException {
+        String actual = runShellCommand("locksettings is-user-secure --user %d", userId);
+        assertWithMessage("locksettings is-user-secure --user %s", userId)
+                .that(actual)
+                .isEqualTo(Boolean.toString(expected));
+    }
+
     @FormatMethod
     protected final String runShellCommand(@FormatString String fmt, @Nullable Object... args)
             throws DeviceNotAvailableException {

@@ -160,12 +160,13 @@ public final class SecondaryUsersTest extends BaseMultiUserTest {
     @RequiresFlagsEnabled(FLAG_LOCK_CE_STORAGE_WHEN_USER_NOT_RUNNING)
     public void testStartUser_withCredentials() throws Exception {
         int userId = createUserWithPassword("4815162342");
+        assertIsUserSecure(userId, true);
 
         startUserRightAway(userId);
         eventually(() -> assertUserStartedState(userId, "after start", RUNNING_LOCKED));
 
         // Unlock it...
-        runShellCommand("cmd lock_settings verify --old 4815162342 --user %d", userId);
+        runShellCommand("locksettings verify --old 4815162342 --user %d", userId);
         eventually(() -> assertUserStartedState(userId, "after unlocking it", RUNNING_UNLOCKED));
     }
 
