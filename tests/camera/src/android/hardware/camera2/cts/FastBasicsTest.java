@@ -18,42 +18,45 @@ package android.hardware.camera2.cts;
 
 import static android.hardware.camera2.cts.CameraTestUtils.*;
 
-import com.android.ex.camera2.blocking.BlockingSessionCallback;
-
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.ImageFormat;
 import android.graphics.SurfaceTexture;
 import android.hardware.Camera;
-import android.hardware.cts.helpers.CameraUtils;
-import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.cts.CameraTestUtils.SimpleCaptureCallback;
+import android.hardware.camera2.cts.CameraTestUtils.SimpleImageReaderListener;
+import android.hardware.camera2.cts.helpers.StaticMetadata;
+import android.hardware.camera2.cts.testcases.Camera2SurfaceViewTestCase;
+import android.hardware.cts.helpers.CameraUtils;
+import android.media.CamcorderProfile;
 import android.media.Image;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaRecorder;
+import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
 import android.util.Log;
 import android.util.Size;
+import android.view.Surface;
 
-import java.nio.ByteBuffer;
+import com.android.ex.camera2.blocking.BlockingSessionCallback;
 
-import android.hardware.camera2.cts.Camera2SurfaceViewCtsActivity;
-import android.hardware.camera2.cts.CameraTestUtils.SimpleCaptureCallback;
-import android.hardware.camera2.cts.CameraTestUtils.SimpleImageReaderListener;
-import android.hardware.camera2.cts.testcases.Camera2SurfaceViewTestCase;
-
-import org.junit.runners.Parameterized;
-import org.junit.runner.RunWith;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Quick-running test for very basic camera operation for all cameras
- * and both camera APIs.
+ * Quick-running test for very basic camera operation for all cameras and both camera APIs.
  *
- * May not take more than a few seconds to run, to be suitable for quick
- * testing.
+ * <p>May not take more than a few seconds to run, to be suitable for quick testing.
  */
-
 @RunWith(Parameterized.class)
 public class FastBasicsTest extends Camera2SurfaceViewTestCase {
     private static final String TAG = "FastBasicsTest";
@@ -73,8 +76,11 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
                 Log.i(TAG, "Testing camera2 API for camera device " + cameraIdsUnderTest[i]);
 
                 if (!mAllStaticInfo.get(cameraIdsUnderTest[i]).isColorOutputSupported()) {
-                    Log.i(TAG, "Camera " + cameraIdsUnderTest[i] +
-                            " does not support color outputs, skipping");
+                    Log.i(
+                            TAG,
+                            "Camera "
+                                    + cameraIdsUnderTest[i]
+                                    + " does not support color outputs, skipping");
                     continue;
                 }
 
@@ -96,8 +102,14 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
         SimpleCaptureCallback resultListener = new SimpleCaptureCallback();
         SimpleImageReaderListener imageListener = new SimpleImageReaderListener();
 
-        prepareStillCaptureAndStartPreview(previewRequest, stillCaptureRequest,
-                previewSize, stillSize, resultListener, imageListener, false /*isHeic*/);
+        prepareStillCaptureAndStartPreview(
+                previewRequest,
+                stillCaptureRequest,
+                previewSize,
+                stillSize,
+                resultListener,
+                imageListener,
+                false /*isHeic*/);
 
         CaptureResult result = resultListener.getCaptureResult(WAIT_FOR_FRAMES_TIMEOUT_MS);
 
@@ -140,6 +152,132 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
         closeImageReader();
     }
 
+    @Presubmit
+    @Test
+    public void testCamera2Recording() throws Exception {
+        String[] cameraIdsUnderTest = getCameraIdsUnderTest();
+        for (int i = 0; i < cameraIdsUnderTest.length; i++) {
+            try {
+                Log.i(TAG, "Testing camera2 recording for camera device " + cameraIdsUnderTest[i]);
+
+                StaticMetadata staticInfo = mAllStaticInfo.get(cameraIdsUnderTest[i]);
+                if (!staticInfo.isColorOutputSupported()) {
+                    Log.i(
+                            TAG,
+                            "Camera "
+                                    + cameraIdsUnderTest[i]
+                                    + " does not support color outputs, skipping");
+                    continue;
+                }
+
+                if (staticInfo.isExternalCamera()) {
+                    Log.i(
+                            TAG,
+                            "Camera "
+                                    + cameraIdsUnderTest[i]
+                                    + " does not support CamcorderProfile, skipping");
+                    continue;
+                }
+
+                openDevice(cameraIdsUnderTest[i]);
+                camera2RecordingTestByCamera();
+            } finally {
+                closeDevice();
+            }
+        }
+    }
+
+    private void camera2RecordingTestByCamera() throws Exception {
+        int cameraId = Integer.valueOf(mCamera.getId());
+        CamcorderProfile profile = null;
+        if (CamcorderProfile.hasProfile(cameraId, CamcorderProfile.QUALITY_480P)) {
+            profile = CamcorderProfile.get(cameraId, CamcorderProfile.QUALITY_480P);
+        } else if (CamcorderProfile.hasProfile(cameraId, CamcorderProfile.QUALITY_LOW)) {
+            profile = CamcorderProfile.get(cameraId, CamcorderProfile.QUALITY_LOW);
+        }
+        assertNotNull("CamcorderProfile not found for camera " + cameraId, profile);
+
+        Size videoSize = new Size(profile.videoFrameWidth, profile.videoFrameHeight);
+        int videoFrameRate = profile.videoFrameRate;
+        String videoFileName = mDebugFileNameBase + "/fast_basics_video.mp4";
+
+        MediaRecorder mediaRecorder = new MediaRecorder(mContext);
+        try {
+            mediaRecorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+            mediaRecorder.setOutputFormat(profile.fileFormat);
+            mediaRecorder.setVideoEncoder(profile.videoCodec);
+            mediaRecorder.setVideoSize(videoSize.getWidth(), videoSize.getHeight());
+            mediaRecorder.setVideoFrameRate(videoFrameRate);
+            mediaRecorder.setVideoEncodingBitRate(profile.videoBitRate);
+            mediaRecorder.setOutputFile(videoFileName);
+            mediaRecorder.prepare();
+
+            Surface recordingSurface = mediaRecorder.getSurface();
+            assertNotNull("Recording surface is null", recordingSurface);
+
+            updatePreviewSurface(videoSize);
+
+            List<Surface> outputSurfaces = new ArrayList<Surface>();
+            outputSurfaces.add(mPreviewSurface);
+            outputSurfaces.add(recordingSurface);
+
+            mSessionListener = new BlockingSessionCallback();
+            mSession = configureCameraSession(mCamera, outputSurfaces, mSessionListener, mHandler);
+
+            CaptureRequest.Builder recordingRequestBuilder =
+                    mCamera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+            recordingRequestBuilder.addTarget(mPreviewSurface);
+            recordingRequestBuilder.addTarget(recordingSurface);
+
+            mSession.setRepeatingRequest(recordingRequestBuilder.build(), null, mHandler);
+
+            mediaRecorder.start();
+            SystemClock.sleep(2000);
+            mediaRecorder.stop();
+
+            mSession.stopRepeating();
+
+            // Validation
+            File outFile = new File(videoFileName);
+            assertTrue("Video file does not exist", outFile.exists());
+            assertTrue("Video file is empty", outFile.length() > 0);
+
+            MediaExtractor extractor = new MediaExtractor();
+            try {
+                extractor.setDataSource(videoFileName);
+                int numTracks = extractor.getTrackCount();
+                assertTrue("Video file has no tracks", numTracks > 0);
+
+                boolean foundVideoTrack = false;
+                for (int i = 0; i < numTracks; i++) {
+                    MediaFormat format = extractor.getTrackFormat(i);
+                    String mime = format.getString(MediaFormat.KEY_MIME);
+                    if (mime.startsWith("video/")) {
+                        foundVideoTrack = true;
+                        int width = format.getInteger(MediaFormat.KEY_WIDTH);
+                        int height = format.getInteger(MediaFormat.KEY_HEIGHT);
+                        assertEquals("Video width mismatch", videoSize.getWidth(), width);
+                        assertEquals("Video height mismatch", videoSize.getHeight(), height);
+
+                        long durationUs = format.getLong(MediaFormat.KEY_DURATION);
+                        assertTrue(
+                                "Video duration too short: " + durationUs + "us",
+                                durationUs > 1000000); // Expect > 1s for 2s sleep
+                        break;
+                    }
+                }
+                assertTrue("No video track found in recorded file", foundVideoTrack);
+            } finally {
+                extractor.release();
+                if (!DEBUG) {
+                    outFile.delete();
+                }
+            }
+        } finally {
+            mediaRecorder.release();
+        }
+    }
+
     private class Camera1Listener
             implements SurfaceTexture.OnFrameAvailableListener, Camera.PictureCallback {
 
@@ -147,13 +285,14 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
         private boolean mGotFrame = false;
 
         public boolean waitForFrame() {
-            synchronized(mFrameSignal) {
+            synchronized (mFrameSignal) {
                 boolean waited = false;
                 while (!waited) {
                     try {
                         mFrameSignal.wait(WAIT_FOR_FRAMES_TIMEOUT_MS);
                         waited = true;
                     } catch (InterruptedException e) {
+                        // Ignore
                     }
                 }
                 return mGotFrame;
@@ -161,7 +300,7 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
         }
 
         public void onFrameAvailable(SurfaceTexture s) {
-            synchronized(mFrameSignal) {
+            synchronized (mFrameSignal) {
                 mGotFrame = true;
                 mFrameSignal.notifyAll();
             }
@@ -173,7 +312,7 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
 
         public byte[] waitForPicture() {
             Log.i(TAG, "waitForPicture called");
-            synchronized(mPictureSignal) {
+            synchronized (mPictureSignal) {
                 boolean waited = false;
                 while (!waited) {
                     try {
@@ -190,7 +329,7 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
 
         public void onPictureTaken(byte[] data, Camera camera) {
             Log.i(TAG, "onPictureTaken called");
-            synchronized(mPictureSignal) {
+            synchronized (mPictureSignal) {
                 mPictureData = data;
                 mGotPicture = true;
                 mPictureSignal.notifyAll();

@@ -9,14 +9,9 @@
       ]
     }
   ],
-  "presubmit": [
+  "imports": [
     {
-      "name": "CtsCameraTestCases",
-      "options": [
-        {
-          "include-filter": "android.hardware.camera2.cts.FastBasicsTest"
-        }
-      ]
+      "path": "frameworks/av/camera"
     }
   ]
 }
