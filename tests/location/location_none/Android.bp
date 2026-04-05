@@ -38,6 +38,7 @@ android_test {
         "android.test.base.stubs.system",
     ],
     srcs: ["src/**/*.java"],
+    platform_apis: true,
     test_suites: [
         "cts",
         "general-tests",
