@@ -739,6 +739,12 @@ public class TelephonyManagerTest {
         return false;
     }
 
+    private boolean isTestOrInternationalOperator(String operatorNumeric) {
+        // Check for test operators (001) and international operators (901).
+        return operatorNumeric != null
+                && (operatorNumeric.startsWith("001") || operatorNumeric.startsWith("901"));
+    }
+
     @Test
     @RequiresFlagsEnabled(
             android.telecom.flags.Flags.FLAG_MOVE_GET_TTY_MODE_TO_TELEPHONY_MANAGER)
@@ -1588,32 +1594,50 @@ public class TelephonyManagerTest {
                 "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
                 hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
-        String countryCode = mTelephonyManager.getNetworkCountryIso();
-        ServiceState serviceState = mTelephonyManager.getServiceState();
-        if (serviceState != null && (serviceState.getState()
-                == ServiceState.STATE_IN_SERVICE || serviceState.getState()
-                == ServiceState.STATE_EMERGENCY_ONLY)) {
-            assertTrue("Country code '" + countryCode + "' did not match "
-                    + ISO_COUNTRY_CODE_PATTERN,
-                    Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode));
-        } else {
-            assertTrue("Country code could be empty when out of service",
-                    Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode)
-                    || TextUtils.isEmpty(countryCode));
+        String operatorNumeric = mTelephonyManager.getNetworkOperator();
+        if (!isTestOrInternationalOperator(operatorNumeric)) {
+            String countryCode = mTelephonyManager.getNetworkCountryIso();
+            ServiceState serviceState = mTelephonyManager.getServiceState();
+            if (serviceState != null
+                    && (serviceState.getState() == ServiceState.STATE_IN_SERVICE
+                            || serviceState.getState() == ServiceState.STATE_EMERGENCY_ONLY)) {
+                assertTrue(
+                        "Country code '"
+                                + countryCode
+                                + "' did not match "
+                                + ISO_COUNTRY_CODE_PATTERN,
+                        Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode));
+            } else {
+                assertTrue(
+                        "Country code could be empty when out of service",
+                        Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode)
+                                || TextUtils.isEmpty(countryCode));
+            }
         }
 
+        Set<Integer> checkedSlots = new HashSet<>();
         int[] allSubs = ShellIdentityUtils.invokeMethodWithShellPermissions(
                 mSubscriptionManager, (sm) -> sm.getActiveSubscriptionIdList());
-        for (int i : allSubs) {
-            countryCode = mTelephonyManager.getNetworkCountryIso(
-                    SubscriptionManager.getSlotIndex(i));
-            serviceState = mTelephonyManager.createForSubscriptionId(i).getServiceState();
+        for (int subId : allSubs) {
+            TelephonyManager tm = mTelephonyManager.createForSubscriptionId(subId);
+            int slot = SubscriptionManager.getSlotIndex(subId);
+            checkedSlots.add(slot);
 
+            operatorNumeric = tm.getNetworkOperator();
+            if (isTestOrInternationalOperator(operatorNumeric)) continue;
+
+            String countryCode = mTelephonyManager.getNetworkCountryIso(slot);
+            ServiceState serviceState = tm.getServiceState();
             if (serviceState != null && (serviceState.getState()
                     == ServiceState.STATE_IN_SERVICE || serviceState.getState()
                     == ServiceState.STATE_EMERGENCY_ONLY)) {
-                assertTrue("Country code '" + countryCode + "' did not match "
-                        + ISO_COUNTRY_CODE_PATTERN + " for slot " + i,
+                assertTrue(
+                        "Country code '"
+                                + countryCode
+                                + "' did not match "
+                                + ISO_COUNTRY_CODE_PATTERN
+                                + " for slot "
+                                + slot,
                         Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode));
             } else {
                 assertTrue("Country code could be empty when out of service",
@@ -1622,11 +1646,14 @@ public class TelephonyManagerTest {
             }
         }
 
-        for (int i = 0; i < mTelephonyManager.getPhoneCount(); i++) {
-            countryCode = mTelephonyManager.getNetworkCountryIso(i);
-            assertTrue("Country code must match " + ISO_COUNTRY_CODE_PATTERN + "or empty",
+        // Iterate over the remaining slots without active subscriptions.
+        for (int slot = 0; slot < mTelephonyManager.getPhoneCount(); slot++) {
+            if (checkedSlots.contains(slot)) continue;
+            String countryCode = mTelephonyManager.getNetworkCountryIso(slot);
+            assertTrue(
+                    "Country code must match " + ISO_COUNTRY_CODE_PATTERN + " or empty",
                     Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode)
-                    || TextUtils.isEmpty(countryCode));
+                            || TextUtils.isEmpty(countryCode));
         }
     }
 
