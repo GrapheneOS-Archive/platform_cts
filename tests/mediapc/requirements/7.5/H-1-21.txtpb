@@ -17,12 +17,13 @@
 id: "7.5/H-1-21"
 group: GROUP_CAMERA
 name: "At least one camera"
+abbreviated_spec: "≥1 front or rear camera"
 description: "At least one camera"
+specification: "MUST have at least one front facing camera or rear facing camera."
 specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification: "MUST have at least one front facing camera or rear facing camera."
     required_values {
       key: "front_and_rear_camera_count"
       value {
@@ -35,7 +36,6 @@ specs {
   key: 20
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
-    specification: "MUST have at least one front facing camera or rear facing camera."
     required_values {
       key: "front_and_rear_camera_count"
       value {
