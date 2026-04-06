@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 The Android Open Source Project
+ * Copyright 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,15 +16,15 @@
 
 package android.app.appsearch.testutil;
 
-import android.annotation.NonNull;
 import android.util.Log;
 
-import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 import org.junit.Assume;
 
 import java.lang.reflect.Method;
+import java.util.Objects;
 
-/** Utility class for framework flag operations in tests. */
+/** Utility class for framework only flag operations in tests. */
 // TODO(b/383440585): Use RequiresFlagsEnabled once it supports running on mainline modules.
 public final class FrameworkFlagUtils {
     private static final String TAG = "FrameworkFlagUtils";

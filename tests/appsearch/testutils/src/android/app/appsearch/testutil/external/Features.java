@@ -317,6 +317,8 @@ public interface Features {
      * AppSearchSchema.StringPropertyConfig#DELETE_PROPAGATION_TYPE_PROPAGATE_FROM} and {@link
      * AppSearchSchema.StringPropertyConfig.Builder#setDeletePropagationType}.
      */
+    // TODO(b/384947619) unhide the API once it is ready.
+
     String SCHEMA_STRING_PROPERTY_CONFIG_DELETE_PROPAGATION_TYPE_PROPAGATE_FROM =
             "SCHEMA_STRING_PROPERTY_CONFIG_DELETE_PROPAGATION_TYPE_PROPAGATE_FROM";
 
