@@ -23,20 +23,9 @@ import com.google.common.collect.ImmutableSet;
 /** Host side of compat test for android.os.Looper. */
 public class LooperCompatChangesHostTest extends CompatChangeGatingTestCase {
 
-    protected static final String TEST_APK = "CtsHostLooperCompatTestApp.apk";
     protected static final String TEST_PKG = "android.os.loopercompattests";
 
     private static final long LOOPER_CLEARS_THREAD_INTERRUPTED = 458413887L;
-
-    @Override
-    protected void setUp() throws Exception {
-        installPackage(TEST_APK, true);
-    }
-
-    @Override
-    protected void tearDown() throws Exception {
-        uninstallPackage(TEST_PKG, true);
-    }
 
     public void testLooperClearsThreadInterruptedEnabled() throws Exception {
         runDeviceCompatTest(
