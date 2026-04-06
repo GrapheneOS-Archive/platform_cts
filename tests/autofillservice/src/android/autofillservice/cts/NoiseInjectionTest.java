@@ -219,10 +219,7 @@ public class NoiseInjectionTest extends AutoFillServiceTestCase.ManualActivityLa
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_STRING_REBUILD_API,
-        Flags.FLAG_STRING_REBUILD_PERSISTENT_MASTERSEED
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_STRING_REBUILD_API)
     public void testSensitiveText_randomNoiseInjected() throws Exception {
         enableService();
 
