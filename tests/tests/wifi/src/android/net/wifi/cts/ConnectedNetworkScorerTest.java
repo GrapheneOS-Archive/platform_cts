@@ -933,7 +933,7 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
                     // Connect using wifi network suggestion.
                     WifiNetworkSuggestion.Builder suggestionBuilder =
                             TestHelper
-                                    .createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                                    .createSuggestionBuilderWithCredentialFromSavedNetwork(
                                     testNetwork);
                     if (restrictedNetworkCapabilities.contains(NET_CAPABILITY_OEM_PAID)) {
                         suggestionBuilder.setOemPaid(true);
