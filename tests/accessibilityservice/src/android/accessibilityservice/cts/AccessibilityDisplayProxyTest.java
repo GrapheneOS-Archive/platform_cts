@@ -96,9 +96,6 @@ import android.hardware.display.VirtualDisplay;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.SparseArray;
@@ -263,10 +260,6 @@ public class AccessibilityDisplayProxyTest {
     private InstrumentedAccessibilityServiceTestRule<StubProxyConcurrentAccessibilityService>
             mNonProxyServiceRule = new InstrumentedAccessibilityServiceTestRule<>(
             StubProxyConcurrentAccessibilityService.class, false);
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule(sUiAutomation);
 
     private AccessibilityDumpOnFailureRule mDumpOnFailureRule =
             new AccessibilityDumpOnFailureRule();
@@ -1326,8 +1319,6 @@ public class AccessibilityDisplayProxyTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            com.android.server.accessibility.Flags.FLAG_TRACK_PROXYED_CLIENTS_IN_A11Y_USER_STATE)
     public void moveSeparateProcessAppFromProxyDisplayToDefaultDisplay_notifiesAppOfA11yService()
             throws TimeoutException, InterruptedException {
         // TODO: b/336552993 - Investigate and re-enable Proxy tests on Android Auto.
