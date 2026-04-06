@@ -2157,6 +2157,14 @@ public class TelephonyManagerTest {
                 == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             fail("Expected SIM inserted");
         }
+
+        // Skip test on test or international SIM cards, that may not have explicit
+        // locale information.
+        String operatorNumeric = mTelephonyManager.getSimOperator();
+        assumeFalse(
+                "Test skipped for test or international SIM card",
+                isTestOrInternationalOperator(operatorNumeric));
+
         Locale locale = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
                 (tm) -> tm.getSimLocale());
         Log.d(TAG, "testGetSimLocale: " + locale);
