@@ -41,6 +41,7 @@ import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -94,7 +95,7 @@ class BluetoothLeScanTest {
         val scanEndNanos = SystemClock.elapsedRealtimeNanos()
         Log.d(TAG, "scan result size: ${scanResults.size}")
 
-        assertThat(scanResults).isNotEmpty()
+        assertScanResultsNotEmpty(scanResults)
         verifyTimestamp(scanResults, scanStartNanos, scanEndNanos)
     }
 
@@ -117,9 +118,11 @@ class BluetoothLeScanTest {
         scanner.stopScan(filterLeScanCallback)
         delay(SCAN_STOP_TIMEOUT)
 
-        filterLeScanCallback.getScanResults().forEach { result ->
+        val results = filterLeScanCallback.getScanResults()
+        assertScanResultsNotEmpty(results)
+        results.forEach { result ->
             val matchesAnyFilter = filters.any { it.matches(result) }
-            assertThat(matchesAnyFilter).isTrue()
+            assertScanResultsNotEmpty(matchesAnyFilter)
         }
     }
 
@@ -134,7 +137,7 @@ class BluetoothLeScanTest {
 
         scanner.stopScan(filterLeScanCallback)
         delay(SCAN_STOP_TIMEOUT)
-        assertThat(filterLeScanCallback.getScanResults()).isNotEmpty()
+        assertScanResultsNotEmpty(filterLeScanCallback.getScanResults())
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
@@ -149,7 +152,7 @@ class BluetoothLeScanTest {
 
         scanner.stopScan(filterLeScanCallback)
         delay(SCAN_STOP_TIMEOUT)
-        assertThat(filterLeScanCallback.getScanResults()).isNotEmpty()
+        assertScanResultsNotEmpty(filterLeScanCallback.getScanResults())
     }
 
     /** Test of opportunistic BLE scans. */
@@ -177,7 +180,7 @@ class BluetoothLeScanTest {
         delay(SCAN_DURATION)
 
         // With a normal scan, opportunistic client will also get the results.
-        assertThat(opportunisticScanCallback.getScanResults()).isNotEmpty()
+        assertScanResultsNotEmpty(opportunisticScanCallback.getScanResults())
 
         scanner.stopScan(regularScanCallback)
         // (b/70865144) Similarly, stopping the normal scan should stop results to the opportunistic
@@ -203,7 +206,7 @@ class BluetoothLeScanTest {
         withTimeout(BATCH_SCAN_TIMEOUT) { flushBatchScanDeferred?.await() }
 
         val results = batchScanCallback.getBatchScanResults()
-        assertThat(results).isNotEmpty()
+        assertScanResultsNotEmpty(results)
 
         val scanEndNanos = SystemClock.elapsedRealtimeNanos()
         scanner.stopScan(batchScanCallback)
@@ -225,7 +228,7 @@ class BluetoothLeScanTest {
             withTimeoutOrNull(PENDING_INTENT_SCAN_DURATION) { deferred.await() } != null
 
         scanner.stopScan(pi)
-        assertThat(gotResults).isTrue()
+        assertScanResultsNotEmpty(gotResults)
     }
 
     /** Test case for starting a scan with a PendingIntent. */
@@ -249,7 +252,7 @@ class BluetoothLeScanTest {
             withTimeoutOrNull(PENDING_INTENT_SCAN_DURATION) { deferred.await() } != null
 
         scanner.stopScan(pi)
-        assertThat(gotResults).isTrue()
+        assertScanResultsNotEmpty(gotResults)
     }
 
     // Perform a BLE scan to get results of nearby BLE devices.
@@ -262,6 +265,17 @@ class BluetoothLeScanTest {
         delay(SCAN_STOP_TIMEOUT)
 
         return regularLeScanCallback.getScanResults()
+    }
+
+    private fun assertScanResultsNotEmpty(results: Any?) {
+        val hasResults =
+            when (results) {
+                is Boolean -> results
+                is Collection<*> -> results.isNotEmpty()
+                else -> false
+            }
+        val message = "No BLE scan results found. Ensure there are beacons are close to the DUT"
+        assertWithMessage(message).that(hasResults).isTrue()
     }
 
     // Verify timestamp of all scan results are within [scanStartMillis, scanEndMillis].
