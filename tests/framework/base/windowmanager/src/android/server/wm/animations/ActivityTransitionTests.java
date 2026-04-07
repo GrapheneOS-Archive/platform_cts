@@ -45,9 +45,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorSpace;
 import android.graphics.Insets;
+import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Bundle;
@@ -628,6 +630,10 @@ public class ActivityTransitionTests extends ActivityManagerTestBase {
         final ArrayList<AssertionResult> failedResults = new ArrayList<>();
         int sleepDurationMilliseconds = 1;
         Bitmap screenshot = null;
+        // Track the information needed to draw lines on the best failing screenshot
+        Bitmap lastFailingScreenshot = null;
+        Point firstWrongPixel = null;
+
         for (int i = 0; i < 13; i++) {
             final boolean isTransitionRunning = WindowManagerState.APP_STATE_RUNNING.equals(
                     mWmState.getDisplay(getMainDisplayId()).getAppTransitionState());
@@ -636,6 +642,16 @@ public class ActivityTransitionTests extends ActivityManagerTestBase {
             if (isTransitionRunning) {
                 screenshot = mInstrumentation.getUiAutomation().takeScreenshot();
                 result = assertFunction.apply(screenshot);
+
+                if (result.isFailure && result instanceof ColorCheckResult) {
+                    // Store the screenshot and pixel for potential line drawing later
+                    lastFailingScreenshot = screenshot;
+                    firstWrongPixel = ((ColorCheckResult) result).firstWrongPixel;
+                    if (firstWrongPixel == null) {
+                        // If no specific pixel, just keep the screenshot
+                        lastFailingScreenshot = screenshot;
+                    }
+                }
             } else {
                 result = new AssertionResult(true,
                         "Screenshot ignored because there is no running transition");
@@ -649,12 +665,29 @@ public class ActivityTransitionTests extends ActivityManagerTestBase {
             mWmState.computeState();
             sleepDurationMilliseconds *= 2;
         }
-        dumpOnFailure.dumpOnFailure("last_screenshot",  screenshot);
+
+        // Dump screenshot on failure
+        Bitmap finalDump = screenshot;
+        if (lastFailingScreenshot != null && firstWrongPixel != null) {
+            // Draw lines on the last failing screenshot if firstWrongPixel exists.
+            final Bitmap mutableBitmap = lastFailingScreenshot.copy(Bitmap.Config.ARGB_8888, true);
+            final Canvas canvas = new Canvas(mutableBitmap);
+            final Paint paint = new Paint();
+            paint.setColor(Color.MAGENTA);
+            paint.setStrokeWidth(5);
+            canvas.drawLine(
+                    0, firstWrongPixel.y, mutableBitmap.getWidth(), firstWrongPixel.y, paint);
+            canvas.drawLine(
+                    firstWrongPixel.x, 0, firstWrongPixel.x, mutableBitmap.getHeight(), paint);
+            finalDump = mutableBitmap;
+        } else if (lastFailingScreenshot != null) {
+            finalDump = lastFailingScreenshot;
+        }
+        dumpOnFailure.dumpOnFailure("last_screenshot", finalDump);
 
         fail("No screenshot of the activity transition passed the assertions ::\n"
                 + String.join(",\n", failedResults.stream().map(Object::toString)
                 .toArray(String[]::new)));
-
     }
 
     private Function<Bitmap, AssertionResult> createAssertAppRegionOfScreenIsColor(int color,
