@@ -52,6 +52,10 @@ import kotlinx.coroutines.runBlocking
 @AppModeFull(reason = "The SupervisionManager API is not available in instant apps.")
 open class BaseSupervisionTest {
 
+    val supervisionManager by lazy { context.getSystemService(SupervisionManager::class.java)!! }
+    val userManager by lazy { context.getSystemService(UserManager::class.java)!! }
+    val roleManager by lazy { context.getSystemService(RoleManager::class.java)!! }
+
     fun setSupervisionEnabled(enabled: Boolean) {
         callWithShellPermissionIdentity(BYPASS_ROLE_QUALIFICATION, QUERY_USERS) {
             if (supervisionManager.isSupervisionEnabled() != enabled) {
@@ -204,9 +208,6 @@ open class BaseSupervisionTest {
     companion object {
         val context: Context = TestApis.context().instrumentedContext()
         val TIMEOUT = 60.seconds.inWholeSeconds
-        val supervisionManager = context.getSystemService(SupervisionManager::class.java)!!
-        val userManager = context.getSystemService(UserManager::class.java)!!
-        val roleManager = context.getSystemService(RoleManager::class.java)!!
     }
 }
 

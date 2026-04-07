@@ -53,6 +53,9 @@ import org.testng.Assert.assertThrows
 )
 class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
 
+    val devicePolicyManager by lazy { context.getSystemService(DevicePolicyManager::class.java)!! }
+    val localKeyguardManager by lazy { context.getSystemService(KeyguardManager::class.java)!! }
+
     @Before
     fun setUp() {
         EventLogs.resetLogs()
@@ -209,10 +212,6 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
     }
 
     companion object {
-        val devicePolicyManager: DevicePolicyManager =
-            context.getSystemService(DevicePolicyManager::class.java)
-        val localKeyguardManager: KeyguardManager =
-            context.getSystemService(KeyguardManager::class.java)
         val TOKEN: ByteArray = "abcdefghijklmnopqrstuvwxyz0123456789".toByteArray()
         val BAD_TOKEN: ByteArray = "abcdefghijklmnopqrstuvwxyz012345678*".toByteArray()
         val VALID_PIN: String = "1234"
