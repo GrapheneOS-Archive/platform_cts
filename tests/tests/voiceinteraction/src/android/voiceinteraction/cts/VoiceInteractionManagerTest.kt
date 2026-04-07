@@ -28,6 +28,7 @@ import android.permission.flags.Flags.FLAG_ASSIST_SETTINGS_PRIVACY_IMPROVEMENTS_
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.provider.Settings
 import android.voiceinteraction.cts.testcore.Helper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,6 +36,7 @@ import androidx.test.rule.ActivityTestRule
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.SettingsStateKeeperRule
 import com.android.compatibility.common.util.SettingsStateManager
+import com.android.compatibility.common.util.SystemUtil.eventually
 import com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -67,6 +69,10 @@ class VoiceInteractionManagerTest {
         SettingsStateManager(context, ASSIST_SCREENSHOT_ENABLED)
     private val readScreenContextDeniedCountManager =
         SettingsStateManager(context, READ_SCREEN_CONTEXT_REQUEST_DENIED_COUNT)
+    private val assistantManager =
+        SettingsStateManager(context, Settings.Secure.ASSISTANT)
+    private val voiceInteractionServiceManager =
+        SettingsStateManager(context, Settings.Secure.VOICE_INTERACTION_SERVICE)
 
     private lateinit var appOpsManager: AppOpsManager
     private lateinit var roleManager: RoleManager
@@ -92,6 +98,7 @@ class VoiceInteractionManagerTest {
 
         if (originalRoleHolder == ASSISTANT_ROLE_HOLDER_PACKAGE) {
             Helper.removeAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
+            waitUntilAssistantSettingsSynced(false)
             originalRoleHolder = null
         }
     }
@@ -99,10 +106,12 @@ class VoiceInteractionManagerTest {
     @After
     fun cleanup() {
         Helper.removeAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
+        waitUntilAssistantSettingsSynced(false)
 
         // Restore to original, assistant is singleton role
         originalRoleHolder?.let {
             Helper.addAssistRoleHolder(it, context, roleManager)
+            waitUntilAssistantSettingsSynced(false)
         }
 
         assertThat(Helper.getAssistRoleHolders(roleManager))
@@ -110,7 +119,10 @@ class VoiceInteractionManagerTest {
     }
 
     @ApiTest(
-        apis = ["android.app.voiceinteraction.VoiceInteractionManager#createRequestReadScreenContextIntent"]
+        apis = [
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#createRequestReadScreenContextIntent"
+        ]
     )
     @Test
     fun testCreateRequestReadScreenContextIntent() {
@@ -126,11 +138,15 @@ class VoiceInteractionManagerTest {
     }
 
     @ApiTest(
-        apis = ["android.app.voiceinteraction.VoiceInteractionManager#getReadScreenContextRequestState"]
+        apis = [
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#getReadScreenContextRequestState"
+        ]
     )
     @Test
     fun testGetReadScreenContextRequestState() {
         Helper.addAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
+        waitUntilAssistantSettingsSynced(true)
 
         setAppOpMode(AppOpsManager.MODE_ALLOWED)
         assertReadScreenContextRequestState(
@@ -150,7 +166,10 @@ class VoiceInteractionManagerTest {
     }
 
     @ApiTest(
-        apis = ["android.app.voiceinteraction.VoiceInteractionManager#getReadScreenContextRequestState"]
+        apis = [
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#getReadScreenContextRequestState"
+        ]
     )
     @Test
     fun testGetReadScreenContextRequestState_nonRoldHolder() {
@@ -165,17 +184,21 @@ class VoiceInteractionManagerTest {
     }
 
     @ApiTest(
-        apis = ["android.app.voiceinteraction.VoiceInteractionManager#getReadScreenContextRequestState"]
+        apis = [
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#getReadScreenContextRequestState"
+        ]
     )
     @Test
     fun testGetReadScreenContextRequestStateForUid() {
         Helper.addAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
+        waitUntilAssistantSettingsSynced(true)
 
         setAppOpMode(AppOpsManager.MODE_ALLOWED)
         assertWithMessage(
             "Expected state to be" +
-            " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_GRANTED} when" +
-            " MODE_ALLOWED"
+                " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_GRANTED} when" +
+                " MODE_ALLOWED"
         )
             .that(getReadScreenContextRequestState())
             .isEqualTo(VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_GRANTED)
@@ -183,8 +206,8 @@ class VoiceInteractionManagerTest {
         setAppOpMode(AppOpsManager.MODE_IGNORED)
         assertWithMessage(
             "Expected state to be" +
-            " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_REQUESTABLE} when" +
-            " MODE_IGNORED"
+                " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_REQUESTABLE} when" +
+                " MODE_IGNORED"
         )
             .that(getReadScreenContextRequestState())
             .isEqualTo(VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_REQUESTABLE)
@@ -193,15 +216,18 @@ class VoiceInteractionManagerTest {
         setReadScreenContextRequestDeniedCount(BLOCKED_DENIED_COUNT)
         assertWithMessage(
             "Expected state to be" +
-            " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE} when" +
-            " denied count $BLOCKED_DENIED_COUNT"
+                " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE} when" +
+                " denied count $BLOCKED_DENIED_COUNT"
         )
             .that(getReadScreenContextRequestState())
             .isEqualTo(VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE)
     }
 
     @ApiTest(
-        apis = ["android.app.voiceinteraction.VoiceInteractionManager#getReadScreenContextRequestState"]
+        apis = [
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#getReadScreenContextRequestState"
+        ]
     )
     @Test
     fun testGetReadScreenContextRequestStateForUid_nonRoldHolder() {
@@ -212,8 +238,8 @@ class VoiceInteractionManagerTest {
         setReadScreenContextRequestDeniedCount(0)
         assertWithMessage(
             "Expected state to be" +
-            " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE} when" +
-            " not role holder"
+                " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE} when" +
+                " not role holder"
         )
             .that(getReadScreenContextRequestState())
             .isEqualTo(VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE)
@@ -225,6 +251,7 @@ class VoiceInteractionManagerTest {
     )
     fun testCanReadAssistStructure() {
         Helper.addAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
+        waitUntilAssistantSettingsSynced(true)
 
         // Mode Allowed
         setAppOpMode(AppOpsManager.MODE_ALLOWED)
@@ -264,51 +291,56 @@ class VoiceInteractionManagerTest {
         apis = ["android.app.voiceinteraction.VoiceInteractionManager#canReadScreenContext"]
     )
     fun testCanReadAssistStructure_nonRoleHolder() {
+        // Ensure VIMS is synced before starting
+        waitUntilAssistantSettingsSynced(false)
+
         assertThat(Helper.getAssistRoleHolders(roleManager))
             .doesNotContain(ASSISTANT_ROLE_HOLDER_PACKAGE)
 
-        val initialAssistStructureSecureSettings =
-            assistStructureEnabledManager.get() ?: "0"
-        val initialAssistScreenshotSecureSettings =
-            assistScreenshotEnabledManager.get() ?: "0"
+        // Force settings to 0 to ensure a consistent starting state.
+        // This avoids flakiness if the system asynchronously resets these to 0 later.
+        assistStructureEnabledManager.set("0")
+        assistScreenshotEnabledManager.set("0")
 
         // Mode Allowed
         setAppOpMode(AppOpsManager.MODE_ALLOWED)
         assertCanReadScreenContext(false)
         assertAssistSettingState(
-            initialAssistStructureSecureSettings,
-            initialAssistScreenshotSecureSettings,
+            expectedAssistStructureSecureSettingEnabled = "0",
+            expectedAssistScreenshotSecureSettingEnabled = "0"
         )
 
         // Mode ignored
         setAppOpMode(AppOpsManager.MODE_IGNORED)
         assertCanReadScreenContext(false)
         assertAssistSettingState(
-            initialAssistStructureSecureSettings,
-            initialAssistScreenshotSecureSettings,
+            expectedAssistStructureSecureSettingEnabled = "0",
+            expectedAssistScreenshotSecureSettingEnabled = "0"
         )
 
         // Mode default
         setAppOpMode(AppOpsManager.MODE_DEFAULT)
         assertCanReadScreenContext(false)
         assertAssistSettingState(
-            initialAssistStructureSecureSettings,
-            initialAssistScreenshotSecureSettings,
+            expectedAssistStructureSecureSettingEnabled = "0",
+            expectedAssistScreenshotSecureSettingEnabled = "0"
         )
 
         // Mode errored
         setAppOpMode(AppOpsManager.MODE_ERRORED)
         assertCanReadScreenContext(false)
         assertAssistSettingState(
-            initialAssistStructureSecureSettings,
-            initialAssistScreenshotSecureSettings,
+            expectedAssistStructureSecureSettingEnabled = "0",
+            expectedAssistScreenshotSecureSettingEnabled = "0"
         )
     }
 
     @ApiTest(
         apis = [
-            "android.app.voiceinteraction.VoiceInteractionManager#incrementReadScreenContextRequestDeniedCount",
-            "android.app.voiceinteraction.VoiceInteractionManager#clearReadScreenContextRequestDeniedCount",
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#incrementReadScreenContextRequestDeniedCount",
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#clearReadScreenContextRequestDeniedCount",
         ]
     )
     @Test
@@ -409,6 +441,32 @@ class VoiceInteractionManagerTest {
             .isEqualTo(isReadable)
     }
 
+    private fun waitUntilAssistantSettingsSynced(shouldContainTestAssistant: Boolean) {
+        eventually({
+            val assistant = assistantManager.get() ?: ""
+            val vis = voiceInteractionServiceManager.get() ?: ""
+            if (shouldContainTestAssistant) {
+                assertWithMessage(
+                    "Assistant settings should contain $ASSISTANT_ROLE_HOLDER_PACKAGE"
+                )
+                    .that(
+                        assistant.contains(ASSISTANT_ROLE_HOLDER_PACKAGE) ||
+                            vis.contains(ASSISTANT_ROLE_HOLDER_PACKAGE)
+                    )
+                    .isTrue()
+            } else {
+                assertWithMessage(
+                    "Assistant settings should NOT contain $ASSISTANT_ROLE_HOLDER_PACKAGE"
+                )
+                    .that(
+                        !assistant.contains(ASSISTANT_ROLE_HOLDER_PACKAGE) &&
+                            !vis.contains(ASSISTANT_ROLE_HOLDER_PACKAGE)
+                    )
+                    .isTrue()
+            }
+        }, ASSISTANT_SETTINGS_SYNC_TIMEOUT_MILLIS)
+    }
+
     private fun assertAssistSettingState(
         expectedAssistStructureSecureSettingEnabled: String,
         expectedAssistScreenshotSecureSettingEnabled: String,
@@ -419,7 +477,8 @@ class VoiceInteractionManagerTest {
             .that(assistStructureEnabledManager.get())
             .isEqualTo(expectedAssistStructureSecureSettingEnabled)
         assertWithMessage(
-            "Expected $ASSIST_SCREENSHOT_ENABLED to be $expectedAssistScreenshotSecureSettingEnabled"
+            "Expected $ASSIST_SCREENSHOT_ENABLED to be " +
+                expectedAssistScreenshotSecureSettingEnabled
         )
             .that(assistScreenshotEnabledManager.get())
             .isEqualTo(expectedAssistScreenshotSecureSettingEnabled)
@@ -440,6 +499,7 @@ class VoiceInteractionManagerTest {
         private const val READ_SCREEN_CONTEXT_REQUEST_DENIED_COUNT =
             "read_screen_context_request_denied_count"
         private const val ACTIVITY_WAIT_TIMEOUT_MILLIS: Long = 5000
+        private const val ASSISTANT_SETTINGS_SYNC_TIMEOUT_MILLIS: Long = 5000
         private const val BLOCKED_DENIED_COUNT = 10
     }
 }
