@@ -121,6 +121,7 @@ java_genrule {
         ":EmptyTestApp",
         ":NotEmptyTestApp",
         ":DeviceAdminTestApp",
+        ":RetailDeviceAdminTestApp",
         ":TestOnlyDeviceAdminTestApp",
         ":LockTaskApp",
         ":DelegateTestApp",
@@ -146,6 +147,7 @@ java_genrule {
         "testapps/EmptyTestApp.apk",
         "testapps/NotEmptyTestApp.apk",
         "testapps/DeviceAdminTestApp.apk",
+        "testapps/RetailDeviceAdminTestApp.apk",
         "testapps/TestOnlyDeviceAdminTestApp.apk",
         "testapps/LockTaskApp.apk",
         "testapps/DelegateTestApp.apk",
@@ -174,6 +176,7 @@ java_genrule {
         " && cp $(location :EmptyTestApp) $(genDir)/testapps" +
         " && cp $(location :NotEmptyTestApp) $(genDir)/testapps" +
         " && cp $(location :DeviceAdminTestApp) $(genDir)/testapps" +
+        " && cp $(location :RetailDeviceAdminTestApp) $(genDir)/testapps" +
         " && cp $(location :TestOnlyDeviceAdminTestApp) $(genDir)/testapps" +
         " && cp $(location :LockTaskApp) $(genDir)/testapps" +
         " && cp $(location :DelegateTestApp) $(genDir)/testapps" +
@@ -257,6 +260,26 @@ android_test_helper_app {
     manifest: "manifests/DeviceAdminManifest.xml",
     additional_manifests: ["CommonManifest.xml"],
     min_sdk_version: "29",
+    sdk_version: "system_current",
+}
+
+android_test_helper_app {
+    name: "RetailDeviceAdminTestApp",
+    static_libs: [
+        "TestApp_TestApps",
+    ],
+    defaults: ["mts-target-sdk-version-current"],
+    resource_dirs: ["src/testapps/main/res/device_admin"],
+    manifest: "manifests/RetailDeviceAdminManifest.xml",
+    additional_manifests: ["CommonManifest.xml"],
+    aaptflags: [
+        "--rename-manifest-package com.google.android.retaildemo",
+    ],
+    min_sdk_version: "29",
+    certificate: select(soong_config_variable("ANDROID", "dev_keystore_available"), {
+        true: ":com.google.android.retaildemo",
+        default: "platform",
+    }),
     sdk_version: "system_current",
 }
 
