@@ -18,13 +18,13 @@ package android.accessibility.cts.common;
 
 import static com.android.compatibility.common.util.TestUtils.waitOn;
 
-import static junit.framework.Assert.assertFalse;
-import static junit.framework.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
@@ -127,7 +127,9 @@ public class InstrumentedAccessibilityService extends AccessibilityService {
     public void runOnServiceSync(Runnable runner) {
         final SyncRunnable sr = new SyncRunnable(runner, TIMEOUT_SERVICE_PERFORM_SYNC);
         mHandler.post(sr);
-        assertTrue("Timed out waiting for runOnServiceSync()", sr.waitForComplete());
+        assertWithMessage("Timed out waiting for runOnServiceSync()")
+                .that(sr.waitForComplete())
+                .isTrue();
     }
 
     public <T extends Object> T getOnService(Callable<T> callable) {
@@ -192,49 +194,40 @@ public class InstrumentedAccessibilityService extends AccessibilityService {
      * @return {@code true} if the service is installed, {@code false} otherwise.
      */
     public static boolean isServiceInstalled(Class clazz) {
-        final String serviceName = clazz.getSimpleName();
+        final String serviceName = clazz.getName();
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         final AccessibilityManager manager =
-                (AccessibilityManager)
-                        instrumentation
-                                .getContext()
-                                .getSystemService(Context.ACCESSIBILITY_SERVICE);
-        final List<AccessibilityServiceInfo> serviceInfos =
-                manager.getInstalledAccessibilityServiceList();
-        for (AccessibilityServiceInfo serviceInfo : serviceInfos) {
-            final String serviceId = serviceInfo.getId();
-            if (serviceId.endsWith(serviceName)) {
-                return true;
-            }
-        }
-        return false;
+                instrumentation.getContext().getSystemService(AccessibilityManager.class);
+        return manager.getInstalledAccessibilityServiceList().stream()
+                .anyMatch(info -> info.getComponentName().getClassName().equals(serviceName));
     }
 
     /**
      * Enables the service.
      *
-     * <p> This behaves like {@link #enableService(Class)} except it simply runs the shell command
-     * to enable the service and does not wait for {@link AccessibilityService#onServiceConnected()}
-     * to be called.
+     * <p>This behaves like {@link #enableService(Class)} except it simply runs the shell command to
+     * enable the service and does not wait for {@link AccessibilityService#onServiceConnected()} to
+     * be called.
      */
-    public static void enableServiceWithoutWait(Class clazz, Instrumentation instrumentation,
-            String enabledServices) {
-        final String serviceName = clazz.getSimpleName();
-        if (enabledServices != null) {
-            assertFalse("Service is already enabled", enabledServices.contains(serviceName));
-        }
+    public static void enableServiceWithoutWait(Class clazz, Instrumentation instrumentation) {
+        final String serviceName = clazz.getName();
+        assertWithMessage("Service is already enabled: " + serviceName)
+                .that(isAccessibilityServiceEnabled(serviceName))
+                .isFalse();
         final AccessibilityManager manager =
-                (AccessibilityManager) instrumentation.getContext()
-                        .getSystemService(Context.ACCESSIBILITY_SERVICE);
+                instrumentation.getContext().getSystemService(AccessibilityManager.class);
         final List<AccessibilityServiceInfo> serviceInfos =
                 manager.getInstalledAccessibilityServiceList();
         for (AccessibilityServiceInfo serviceInfo : serviceInfos) {
-            final String serviceId = serviceInfo.getId();
-            if (serviceId.endsWith(serviceName)) {
+            final ComponentName componentName = serviceInfo.getComponentName();
+            if (componentName.getClassName().equals(serviceName)) {
+                final String newEnabledServices =
+                        getEnabledAccessibilityServicesString()
+                                + COMPONENT_NAME_SEPARATOR
+                                + componentName.flattenToShortString();
                 ShellCommandBuilder.create(instrumentation)
                         .putSecureSetting(
-                                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                                enabledServices + COMPONENT_NAME_SEPARATOR + serviceId)
+                                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, newEnabledServices)
                         .putSecureSetting(Settings.Secure.ACCESSIBILITY_ENABLED, "1")
                         .run();
                 return;
@@ -249,19 +242,19 @@ public class InstrumentedAccessibilityService extends AccessibilityService {
     public static <T extends InstrumentedAccessibilityService> T enableService(
             Class<T> clazz) {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        final String enabledServices = getEnabledAccessibilityServices();
+        final String previousEnabledServices = getEnabledAccessibilityServicesString();
 
-        enableServiceWithoutWait(clazz, instrumentation, enabledServices);
+        enableServiceWithoutWait(clazz, instrumentation);
 
         final T instance = getInstanceForClass(clazz, TIMEOUT_SERVICE_ENABLE);
         if (instance == null) {
             ShellCommandBuilder.create(instrumentation)
                     .putSecureSetting(
-                            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, enabledServices)
+                            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, previousEnabledServices)
                     .run();
             throw new RuntimeException(
                     "Starting accessibility service "
-                            + clazz.getSimpleName()
+                            + clazz.getName()
                             + " took longer than "
                             + TIMEOUT_SERVICE_ENABLE
                             + "ms");
@@ -332,12 +325,19 @@ public class InstrumentedAccessibilityService extends AccessibilityService {
     }
 
     private static boolean isAccessibilityServiceEnabled(String serviceName) {
-        final String enabledAccessibilityServices = getEnabledAccessibilityServices();
-        return enabledAccessibilityServices != null
-                && enabledAccessibilityServices.contains(serviceName);
+        return getEnabledAccessibilityServices().stream()
+                .anyMatch(info -> info.getComponentName().getClassName().equals(serviceName));
     }
 
-    private static String getEnabledAccessibilityServices() {
+    private static List<AccessibilityServiceInfo> getEnabledAccessibilityServices() {
+        final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        final AccessibilityManager manager =
+                instrumentation.getContext().getSystemService(AccessibilityManager.class);
+        return manager.getEnabledAccessibilityServiceList(
+                AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
+    }
+
+    private static String getEnabledAccessibilityServicesString() {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         return Settings.Secure.getString(instrumentation.getContext().getContentResolver(),
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);

@@ -17,7 +17,6 @@
 package android.accessibility.cts.common;
 
 import android.app.Instrumentation;
-import android.provider.Settings;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -186,13 +185,8 @@ public class InstrumentedAccessibilityServiceTestRule<T extends InstrumentedAcce
      */
     public void enableServiceWithoutWait() {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        final String enabledServices =
-                Settings.Secure.getString(
-                        instrumentation.getContext().getContentResolver(),
-                        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-
-        InstrumentedAccessibilityService.enableServiceWithoutWait(mAccessibilityServiceClass,
-                instrumentation, enabledServices);
+        InstrumentedAccessibilityService.enableServiceWithoutWait(
+                mAccessibilityServiceClass, instrumentation);
     }
 
     /**
