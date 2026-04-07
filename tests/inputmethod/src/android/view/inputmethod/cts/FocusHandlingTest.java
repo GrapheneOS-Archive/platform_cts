@@ -102,7 +102,6 @@ import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -177,7 +176,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         return editText;
     }
 
-    @FlakyTest(bugId = 149246840)
     @Test
     public void testOnStartInputCalledOnceIme() throws Exception {
         try (MockImeSession imeSession = createTestImeSession()) {
@@ -554,7 +552,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
     }
 
     @ApiTest(apis = {"android.inputmethodservice.InputMethodService#showSoftInput"})
-    @FlakyTest
     @Test
     public void testSoftInputStateAlwaysVisibleFocusEditorAfterLaunch() throws Exception {
         Assume.assumeFalse(isPreventImeStartup());

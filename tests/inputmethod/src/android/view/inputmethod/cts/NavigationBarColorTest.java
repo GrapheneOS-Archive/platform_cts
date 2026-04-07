@@ -304,7 +304,6 @@ public final class NavigationBarColorTest extends EndToEndImeTestBase {
                         DimmingTestMode.NO_DIMMING_DIALOG));
     }
 
-    @FlakyTest(bugId = 148768026)
     @Test
     public void testLightNavigationBar() throws Exception {
         final NavigationBarInfo info = NavigationBarInfo.getInstance();

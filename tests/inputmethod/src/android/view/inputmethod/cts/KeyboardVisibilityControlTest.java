@@ -2460,7 +2460,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * 7. Test step 3-5 again to ensure it passes after exiting split screen mode.
      */
     @Test
-    @FlakyTest
     public void testIMEVisibleInSplitScreenWithWindowInsetsApi() throws Throwable {
         assumeTrue(TestUtils.supportsSplitScreenMultiWindow());
         final var wmState = new WindowManagerStateHelper();

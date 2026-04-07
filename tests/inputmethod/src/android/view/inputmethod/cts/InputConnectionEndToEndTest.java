@@ -95,7 +95,6 @@ import android.widget.LinearLayout;
 import androidx.annotation.AnyThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.test.filters.FlakyTest;
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -2129,7 +2128,6 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
             "android.view.inputmethod.SelectGesture.Builder#setSelectionArea",
             "android.view.inputmethod.SelectGesture.Builder#setGranularity",
             "android.view.inputmethod.InputConnection#previewHandwritingGesture"})
-    @FlakyTest(bugId = 324566416)
     public void testPreviewHandwritingSelectGesture() throws Exception {
         SelectGesture.Builder builder = new SelectGesture.Builder();
         testPreviewHandwritingGesture(
@@ -2143,7 +2141,6 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
             "android.view.inputmethod.SelectGesture.Builder#setSelectionArea",
             "android.view.inputmethod.SelectGesture.Builder#setGranularity",
             "android.view.inputmethod.InputConnection#previewHandwritingGesture"})
-    @FlakyTest(bugId = 338754377)
     public void testPreviewHandwritingSelectGesture_ongoingGestureCancellation()
             throws Exception {
         SelectGesture.Builder builder = new SelectGesture.Builder();
