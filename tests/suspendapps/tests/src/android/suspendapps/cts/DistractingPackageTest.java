@@ -51,6 +51,8 @@ import android.os.Looper;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
@@ -63,8 +65,6 @@ import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 import com.android.internal.util.ArrayUtils;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import com.android.window.flags.Flags;
 
 import org.junit.After;
@@ -134,6 +134,10 @@ public class DistractingPackageTest {
     @RequiresFlagsEnabled(Flags.FLAG_ACTIVITY_START_INTERCEPTOR_SPEEDBUMPS)
     @ApiTest(apis = {"android.content.pm.PackageManager#RESTRICTION_CONFIRM_WITH_SPEEDBUMP"})
     public void testShouldConfirmWithSpeedbump() throws Exception {
+        assumeTrue(
+                "Wellbeing app is required for this test",
+                mPackageManager.getWellbeingPackageName() != null);
+
         setDistractionFlagsAndAssertResult(TEST_PACKAGE_ARRAY, RESTRICTION_CONFIRM_WITH_SPEEDBUMP,
                 ArrayUtils.emptyArray(String.class));
 
