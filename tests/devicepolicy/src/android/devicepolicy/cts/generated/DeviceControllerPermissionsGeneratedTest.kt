@@ -26,6 +26,7 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_INSTALL_UNKNOWN_SOURCES
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_NETWORK_LOGGING
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_MEDIA
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_SIM
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SAFE_BOOT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
@@ -141,6 +142,11 @@ class DeviceControllerPermissionsGeneratedTest {
             MANAGE_DEVICE_POLICY_NETWORK_LOGGING,
             "NETWORK_LOGGING",
         )
+        assertPermissionIsGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_PHYSICAL_MEDIA,
+            "PHYSICAL_MEDIA_ACCESS",
+        )
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_PHYSICAL_SIM, "PHYSICAL_SIM")
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_SAFE_BOOT, "SAFE_BOOT")
         assertPermissionIsNotGranted(
@@ -155,6 +161,11 @@ class DeviceControllerPermissionsGeneratedTest {
         )
         assertPermissionIsGranted(
             packageName,
+            MANAGE_DEVICE_POLICY_INSTALL_UNKNOWN_SOURCES,
+            "UNTRUSTED_APPS",
+        )
+        assertPermissionIsGranted(
+            packageName,
             MANAGE_DEVICE_POLICY_USB_DATA_SIGNALLING,
             "USB_DATA_SIGNALING",
         )
@@ -164,7 +175,6 @@ class DeviceControllerPermissionsGeneratedTest {
             "USB_FILE_TRANSFER",
         )
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_VPN, "USER_CONFIGURED_VPN")
-        assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_WIFI, "WIFI_NETWORK_SELECTION")
         assertPermissionIsGranted(
             packageName,
             MANAGE_DEVICE_POLICY_INSTALL_UNKNOWN_SOURCES,
@@ -182,8 +192,7 @@ class DeviceControllerPermissionsGeneratedTest {
         val result = packageManager.checkPermission(permission, packageName)
 
         assertWithMessage(
-                "Device Controller should hold permission '$permission' for policy" +
-                    " '$policyName', " +
+                "Device Controller should hold permission '$permission' for policy '$policyName', " +
                     "since its PolicyDefinition.allowedRoles field contains 'deviceController'"
             )
             .that(result)
@@ -199,9 +208,8 @@ class DeviceControllerPermissionsGeneratedTest {
         val result = packageManager.checkPermission(permission, packageName)
 
         assertWithMessage(
-                "Device Controller should NOT hold permission '$permission' for policy" +
-                    " '$policyName', since its PolicyDefinition.allowedRoles field" +
-                    " does NOT contain 'deviceController'"
+                "Device Controller should NOT hold permission '$permission' for policy '$policyName', " +
+                    "since its PolicyDefinition.allowedRoles field does NOT contain 'deviceController'"
             )
             .that(result)
             .isNotEqualTo(PERMISSION_GRANTED)
