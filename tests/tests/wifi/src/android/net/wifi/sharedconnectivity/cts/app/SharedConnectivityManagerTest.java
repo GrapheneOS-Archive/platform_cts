@@ -733,7 +733,14 @@ public class SharedConnectivityManagerTest {
 
     /** Waits for the background handler to be idle by posting a latch to it. */
     private void waitForBackgroundHandlerIdle(SharedConnectivityManager manager) {
-        final Handler handler = manager.getBackgroundHandler();
+        final Handler handler;
+        try {
+            handler = manager.getBackgroundHandler();
+        } catch (NoSuchMethodError e) {
+            // getBackgroundHandler() is a TestApi added in newer versions.
+            // Catch NoSuchMethodError for compatibility with older versions.
+            return;
+        }
         if (handler == null) {
             return;
         }
