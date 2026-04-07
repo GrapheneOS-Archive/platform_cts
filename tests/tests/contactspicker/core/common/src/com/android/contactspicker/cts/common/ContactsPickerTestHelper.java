@@ -244,6 +244,21 @@ public class ContactsPickerTestHelper {
         contactItem =
                 uiDevice.wait(Until.findObject(By.desc(displayName)), ELEMENT_DISPLAY_TIMEOUT_MS);
 
+        if (contactItem != null) {
+            // Check if the item is obscured by the navigation bar at the bottom.
+            // If it's in the bottom 10% of the screen, we consider it risky to click and fallback
+            // to search, which will place the item at the top of the search results.
+            if (contactItem.getVisibleCenter().y > uiDevice.getDisplayHeight() * 0.9) {
+                Log.i(
+                        TAG,
+                        "Contact '"
+                                + displayName
+                                + "' found but likely obscured by "
+                                + "navigation bar. Using search instead.");
+                contactItem = null;
+            }
+        }
+
         if (contactItem == null) {
             // Try to find via search
             contactItem = getContactWithSearch(uiDevice, displayName, true);
@@ -299,7 +314,7 @@ public class ContactsPickerTestHelper {
     /** Verifies if a contact is found using the search bar, then returns the same. */
     private static UiObject2 getContactWithSearch(
             UiDevice uiDevice, String name, boolean shouldBeFound) {
-        UiObject2 contactItem;
+        UiObject2 contactItem = null;
         UiObject2 searchInput =
                 uiDevice.wait(
                         Until.findObject(By.clazz(EditText.class)), ELEMENT_DISPLAY_TIMEOUT_MS);
@@ -326,7 +341,30 @@ public class ContactsPickerTestHelper {
         Log.i(TAG, "Search set to: " + name);
 
         long timeout = shouldBeFound ? ELEMENT_DISPLAY_TIMEOUT_MS : ELEMENT_NOT_DISPLAY_TIMEOUT_MS;
-        contactItem = uiDevice.wait(Until.findObject(By.desc(name)), timeout);
+
+        if (shouldBeFound) {
+            long startTime = SystemClock.elapsedRealtime();
+            // Polling loop to wait for search results to repopulate.
+            while (SystemClock.elapsedRealtime() - startTime < timeout) {
+                contactItem = uiDevice.findObject(By.desc(name));
+                // If we expect to find it, wait until it's in a "safe" clickable area (top 90%).
+                // This ensures we're not just seeing the old, potentially obscured item.
+                if (contactItem != null
+                        && contactItem.getVisibleCenter().y < uiDevice.getDisplayHeight() * 0.9) {
+                    break;
+                }
+                SystemClock.sleep(POLL_INTERVAL_MS);
+            }
+            if (contactItem != null
+                    && contactItem.getVisibleCenter().y >= uiDevice.getDisplayHeight() * 0.9) {
+                Log.w(TAG, "Contact found but remained in unsafe area after timeout.");
+                contactItem = null;
+            }
+        } else {
+            // For negative assertions, wait the full timeout to ensure the item doesn't appear.
+            contactItem = uiDevice.wait(Until.findObject(By.desc(name)), timeout);
+        }
+
         boolean found = contactItem != null;
         Log.i(TAG, "Search found: " + found);
 
