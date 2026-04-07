@@ -77,9 +77,15 @@ public class TelecomEventStatsTests extends BaseTelecomMetricsTest {
         List<AtomsProto.Atom> data = ReportUtils.getGaugeMetricAtoms(getDevice(), registry, true);
         assertThat(data).isNotEmpty();
 
-        TelecomEventStats stats = data.get(0).getExtension(TelecomExtensionAtom.telecomEventStats);
-        assertTrue(stats.hasEvent());
-        assertThat(stats.getEvent()).isEqualTo(EventEnum.EVENT_ADD_CALL);
+        // Find the specific EVENT_ADD_CALL stat among the returned atoms
+        TelecomEventStats stats =
+                data.stream()
+                        .map(atom -> atom.getExtension(TelecomExtensionAtom.telecomEventStats))
+                        .filter(s -> s.hasEvent() && s.getEvent() == EventEnum.EVENT_ADD_CALL)
+                        .findFirst()
+                        .orElse(null);
+
+        assertThat(stats).isNotNull();
         assertTrue(stats.hasUid());
         assertThat(stats.getUid()).isEqualTo(uid);
         assertTrue(stats.hasEventCause());
