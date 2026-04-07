@@ -23,6 +23,7 @@ import android.app.NotificationRule.Condition
 import android.app.NotificationRule.Condition.CONDITION_TYPE_LOCATION
 import android.app.NotificationRule.Condition.CONDITION_TYPE_ONE_TIME
 import android.app.NotificationRule.Condition.CONDITION_TYPE_TIME
+import android.app.NotificationRule.Filter.MESSAGE_TYPE_GROUP
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
@@ -74,6 +75,7 @@ class NotificationRuleTest {
     val lat = 5.0
     val long = 20.0
     val radius = 10f
+    val messageType = MESSAGE_TYPE_GROUP;
     val oneTimeStart: LocalDateTime = LocalDateTime.now()
     val oneTimeEnd: LocalDateTime = oneTimeStart.plusHours(2)
 
@@ -119,6 +121,7 @@ class NotificationRuleTest {
                         .setShortcutIds(shortcutIds)
                         .setStaticBundleTypes(staticBundleTypes)
                         .setUsers(userHandles)
+                        .setMessageType(messageType)
                         .build(),
                     NotificationRule.Filter.Builder().build(),
                 )
@@ -158,6 +161,7 @@ class NotificationRuleTest {
         assertThat(actualFilter.shortcutIds).isEqualTo(shortcutIds)
         assertThat(actualFilter.staticBundleTypes).isEqualTo(staticBundleTypes)
         assertThat(actualFilter.users).isEqualTo(userHandles)
+        assertThat(actualFilter.messageType).isEqualTo(messageType)
 
         val timeCondition = rule.conditions.get(0)
         assertThat(timeCondition.conditionType).isEqualTo(CONDITION_TYPE_TIME)
