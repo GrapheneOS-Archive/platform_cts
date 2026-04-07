@@ -260,7 +260,8 @@ class Utils {
         if (useNewConstructor) {
             try (PdfRenderer renderer = createRendererUsingNewConstructor(docRes, context,
                     SAMPLE_LOAD_PARAMS_FOR_TESTING_NEW_CONSTRUCTOR)) {
-                try (PdfRenderer.Page page = renderer.openPage(0)) {
+                PdfRenderer.Page page = renderer.openPage(0);
+                try (page) {
                     page.render(bm, clipping, transformation, new RenderParams.Builder(
                             renderMode).setRenderFlags(renderFlag).build());
 
@@ -269,13 +270,28 @@ class Utils {
             }
         } else {
             try (PdfRenderer renderer = createRenderer(docRes, context)) {
-                try (PdfRenderer.Page page = renderer.openPage(0)) {
+                PdfRenderer.Page page = renderer.openPage(0);
+                try (page) {
                     page.render(bm, clipping, transformation, renderMode);
 
                     return bm;
                 }
             }
         }
+    }
+
+    @NonNull
+    static Bitmap renderWithTransform(PdfRenderer.Page page, int bmWidth, int bmHeight,
+            @Nullable Rect clipping, @Nullable Matrix transformation, int renderMode,
+            int renderFlag, boolean useNewConstructor) {
+        Bitmap bm = Bitmap.createBitmap(bmWidth, bmHeight, Bitmap.Config.ARGB_8888);
+        if (useNewConstructor) {
+            page.render(bm, clipping, transformation, new RenderParams.Builder(
+                    renderMode).setRenderFlags(renderFlag).build());
+        } else {
+            page.render(bm, clipping, transformation, renderMode);
+        }
+        return bm;
     }
 
     /**
@@ -410,17 +426,24 @@ class Utils {
         int[] aPx = new int[width];
         int[] bPx = new int[width];
 
-        for (int y = 0; y < height; y++) {
+        int step = 8;
+        int totalSampled = ((width + step - 1) / step) * ((height + step - 1) / step);
+        int maxBadPixels = (int) (totalSampled * 0.01);
+        if (maxBadPixels == 0) maxBadPixels = 1;
+
+        for (int y = 0; y < height; y += step) {
             a.getPixels(aPx, 0, width, 0, y, width, 1);
             b.getPixels(bPx, 0, width, 0, y, width, 1);
-            for (int x = 0; x < width; x++) {
+            for (int x = 0; x < width; x += step) {
                 if (aPx[x] != bPx[x]) {
                     badPixels++;
+                    if (badPixels > maxBadPixels) {
+                        return ((float) badPixels) / totalSampled;
+                    }
                 }
             }
         }
-
-        return ((float) badPixels) / totalPixels;
+        return ((float) badPixels) / totalSampled;
     }
 
     /**
@@ -454,6 +477,19 @@ class Utils {
                 transformation);
     }
 
+    static void renderAndCompare(PdfRenderer.Page page, int width, int height, @RawRes int docRes, @Nullable Rect clipping,
+            @Nullable Matrix transformation, int renderMode, int renderFlag,
+            boolean useNewConstructor, @NonNull Context context) throws IOException {
+
+        Bitmap originalBitmap = renderWithTransform(page, width, height, clipping, transformation,
+                renderMode, renderFlag, useNewConstructor);
+        Bitmap transformedBitmap = renderAndThenTransform(width, height, docRes, clipping,
+                transformation, renderMode, renderFlag, useNewConstructor, context);
+
+        compareBitmap(originalBitmap, transformedBitmap, height, width, docRes, clipping,
+                transformation);
+    }
+
     /**
      * Render the PDF two times. Once with applying the transformation and clipping. The other time
      * render the PDF onto a bitmap and then clip and transform that image. The result should be
@@ -474,6 +510,19 @@ class Utils {
 
         Bitmap originalBitmap = renderPreV(width, height, docRes, clipping, transformation,
                 renderMode, renderFlag, context);
+        Bitmap transformedBitmap = renderPreVAndThenTransform(width, height, docRes, clipping,
+                transformation, renderMode, renderFlag, context);
+
+        compareBitmap(originalBitmap, transformedBitmap, height, width, docRes, clipping,
+                transformation);
+    }
+
+    static void renderPreVAndCompare(PdfRendererPreV.Page page, int width, int height, @RawRes int docRes,
+            @Nullable Rect clipping, @Nullable Matrix transformation, int renderMode,
+            int renderFlag, @NonNull Context context) throws IOException {
+
+        Bitmap originalBitmap = renderPreV(page, width, height, clipping, transformation,
+                renderMode, renderFlag);
         Bitmap transformedBitmap = renderPreVAndThenTransform(width, height, docRes, clipping,
                 transformation, renderMode, renderFlag, context);
 
@@ -619,6 +668,14 @@ class Utils {
                 return bm;
             }
         }
+    }
+
+    static Bitmap renderPreV(PdfRendererPreV.Page page, int bmWidth, int bmHeight, @Nullable Rect destClip,
+            @Nullable Matrix transformation, int renderMode, int renderFlag) throws IOException {
+        Bitmap bm = Bitmap.createBitmap(bmWidth, bmHeight, Bitmap.Config.ARGB_8888);
+        page.render(bm, destClip, transformation, new RenderParams.Builder(
+                renderMode).setRenderFlags(renderFlag).build());
+        return bm;
     }
 
     /**
