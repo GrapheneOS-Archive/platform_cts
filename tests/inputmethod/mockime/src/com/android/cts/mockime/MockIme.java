@@ -216,6 +216,12 @@ public final class MockIme extends InputMethodService {
                         mSuspendCreateSession = false;
                         return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                     }
+                    case "canControlTouchMode": {
+                        if (com.android.window.flags.Flags.canControlTouchModeApi()) {
+                            return getWindow().getWindow().getAttributes().canControlTouchMode();
+                        }
+                        return true;
+                    }
                     case "memorizeCurrentInputConnection": {
                         if (!Looper.getMainLooper().isCurrentThread()) {
                             return new UnsupportedOperationException(
@@ -863,6 +869,12 @@ public final class MockIme extends InputMethodService {
 
             if (mSettings.hasNavigationBarColor()) {
                 getWindow().getWindow().setNavigationBarColor(mSettings.getNavigationBarColor());
+            }
+
+            if (com.android.window.flags.Flags.canControlTouchModeApi()) {
+                WindowManager.LayoutParams lp = getWindow().getWindow().getAttributes();
+                lp.setCanControlTouchMode(mSettings.getCanControlTouchMode(true));
+                getWindow().getWindow().setAttributes(lp);
             }
 
             // Initialize to current Configuration to prevent unexpected configDiff value dispatched

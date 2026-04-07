@@ -1,0 +1,432 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package android.server.wm.ime
+
+import android.Manifest
+import android.app.Activity
+import android.app.ActivityOptions
+import android.app.UiAutomation
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Bundle
+import android.os.SystemClock
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.server.wm.ActivityManagerTestBase
+import android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER
+import android.server.wm.CtsWindowInfoUtils
+import android.view.Display.DEFAULT_DISPLAY
+import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import androidx.test.core.app.ActivityScenario
+import androidx.test.filters.MediumTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.PollingCheck
+import com.android.compatibility.common.util.SystemUtil
+import com.android.cts.input.UinputTouchScreen
+import com.android.cts.mockime.ImeEventStream
+import com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher
+import com.android.cts.mockime.ImeEventStreamTestUtils.expectCommand
+import com.android.cts.mockime.ImeEventStreamTestUtils.expectEvent
+import com.android.cts.mockime.ImeEventStreamTestUtils.expectEventWithKeyValue
+import com.android.cts.mockime.ImeSettings
+import com.android.cts.mockime.MockImeSession
+import com.android.window.flags.Flags
+import java.time.Duration
+import org.junit.After
+import org.junit.Assert
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+@MediumTest
+@ApiTest(
+    apis = ["android.view.WindowManager.LayoutParams#setCanControlTouchMode",
+    "android.view.WindowManager.LayoutParams#canControlTouchMode"]
+)
+@RequiresFlagsEnabled(Flags.FLAG_CAN_CONTROL_TOUCH_MODE_API)
+class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
+    @get:Rule
+    val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+
+    private lateinit var touchScreen: UinputTouchScreen
+
+    @Before
+    fun setup() {
+        val displayManager =
+            context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val display = displayManager.getDisplay(DEFAULT_DISPLAY)!!
+        touchScreen = UinputTouchScreen(instrumentation, display)
+    }
+
+    @After
+    fun tearDown() {
+        instrumentation.resetInTouchMode()
+        if (this::touchScreen.isInitialized) {
+            touchScreen.close()
+        }
+    }
+
+    @Test
+    fun canControlTouchModeFalse_touchModeInitiallyDisabled_ImeDoesNotChangeTouchMode() {
+        launchActivityWithMockImeControllingTouchMode(false, uiAutomation) {
+            activity ->
+                // Set touch mode to false.
+                setInitialTouchModeState(activity, false)
+
+                touchActivityCenterOfDisplay(activity)
+
+                // Expect no state change while polling.
+                assertConditionStays{!activity.window.decorView.isInTouchMode}
+        }
+    }
+
+    @Test
+    fun canControlTouchModeFalse_touchModeInitiallyEnabled_ImeDoesNotChangeTouchMode() {
+        launchActivityWithMockImeControllingTouchMode(false, uiAutomation) {
+            activity ->
+                setInitialTouchModeState(activity, true)
+
+                touchActivityCenterOfDisplay(activity)
+
+                // Expect no state change while polling.
+                assertConditionStays{activity.window.decorView.isInTouchMode}
+            }
+    }
+
+    @Test
+    fun canControlTouchModeTrue_touchModeInitiallyDisabled_ImeChangesTouchMode() {
+        launchActivityWithMockImeControllingTouchMode(true, uiAutomation) {
+            activity ->
+                setInitialTouchModeState(activity, false)
+
+                touchActivityCenterOfDisplay(activity)
+
+                // Verify that the activity is in touch mode.
+                PollingCheck.waitFor(
+                    { activity.window.decorView.isInTouchMode },
+                    "Activity should be in touch mode after IME touch"
+                )
+        }
+    }
+
+    @Test
+    fun canControlTouchModeTrue_touchModeInitiallyEnabled_staysInTouchMode() {
+        launchActivityWithMockImeControllingTouchMode(true, uiAutomation) {
+            activity ->
+                setInitialTouchModeState(activity, true)
+
+                touchActivityCenterOfDisplay(activity)
+
+                assertConditionStays{activity.window.decorView.isInTouchMode}
+        }
+    }
+
+    @Test
+    fun nonImeWindow_canControlTouchModeFalse_alwaysControlsTouchMode() {
+        val bundle = ActivityOptions.makeBasic().setLaunchDisplayId(mainDisplayId).toBundle()
+        SystemUtil.runWithShellPermissionIdentity({
+            ActivityScenario.launch(Activity::class.java, bundle).use { activityScenario ->
+                instrumentation.waitForIdleSync()
+                setInitialTouchModeStateDisabledWithActivityScenario(activityScenario)
+
+                activityScenario.onActivity {
+                    Assert.assertFalse(
+                        "Activity should be in non-touch mode",
+                        it.window.decorView.isInTouchMode
+                    )
+                    var layoutParams: WindowManager.LayoutParams = it.window.attributes
+                    // For non-ime windows, this will no-op and touch mode will still be modified.
+                    layoutParams.setCanControlTouchMode(false)
+                    it.window.attributes = layoutParams
+                    // Should return true since the window type is not INPUT_METHOD.
+                    Assert.assertTrue(it.window.attributes.canControlTouchMode())
+                    touchActivityCenterOfDisplay(it)
+                }
+
+                // Wait for the activity to update and verify its touch mode state after touching it.
+                PollingCheck.waitFor {
+                    var result = false
+                    activityScenario.onActivity {
+                        result = it.window.decorView.isInTouchMode
+                    }
+                    result
+                }
+            }
+        }, Manifest.permission.INTERNAL_SYSTEM_WINDOW, Manifest.permission.ACCESS_SURFACE_FLINGER)
+    }
+
+    @Test
+    fun nonImeWindow_canControlTouchModeTrue_alwaysControlsTouchMode() {
+        val bundle = ActivityOptions.makeBasic().setLaunchDisplayId(mainDisplayId).toBundle()
+        SystemUtil.runWithShellPermissionIdentity({
+            ActivityScenario.launch(Activity::class.java, bundle).use { activityScenario ->
+                instrumentation.waitForIdleSync()
+                setInitialTouchModeStateDisabledWithActivityScenario(activityScenario)
+
+                activityScenario.onActivity {
+                    Assert.assertFalse(
+                        "Activity should be in non-touch mode",
+                        it.window.decorView.isInTouchMode
+                    )
+                    var layoutParams: WindowManager.LayoutParams = it.window.attributes
+                    // For non-ime windows, this will no-op and touch mode will still be modified.
+                    layoutParams.setCanControlTouchMode(true)
+                    it.window.attributes = layoutParams
+                    // Should return true since the window type is not INPUT_METHOD.
+                    Assert.assertTrue(it.window.attributes.canControlTouchMode())
+                    touchActivityCenterOfDisplay(it)
+                }
+
+                // Wait for the activity to update and verify its touch mode state after touching it.
+                PollingCheck.waitFor {
+                    var result = false
+                    activityScenario.onActivity {
+                        result = it.window.decorView.isInTouchMode
+                    }
+                    result
+                }
+            }
+        }, Manifest.permission.INTERNAL_SYSTEM_WINDOW, Manifest.permission.ACCESS_SURFACE_FLINGER)
+    }
+
+    // The MockIme used is configured with FullscreenModePolicy.FORCE_FULLSCREEN and therefore
+    // touching the center of the activity will also touch the MockIme if opened.
+    private fun touchActivityCenterOfDisplay(
+        activity: Activity
+    ) {
+        val bounds = activity.windowManager.currentWindowMetrics.bounds
+        val x = bounds.centerX()
+        val y = bounds.centerY()
+
+        val pointer = touchScreen.touchDown(x, y)
+        pointer.close()
+    }
+
+    private fun launchActivityWithMockImeControllingTouchMode(
+        canControlTouchMode: Boolean,
+        uiAutomation: UiAutomation,
+        action: (
+            activity: ImeTestActivity,
+        ) -> Unit
+    ) {
+        MockImeSession.create(
+            context,
+            uiAutomation,
+            ImeSettings.Builder().setCanControlTouchMode(canControlTouchMode)
+                .setFullscreenModePolicy(ImeSettings.FullscreenModePolicy.FORCE_FULLSCREEN)
+        ).use { imeSession ->
+            createManagedTestActivitySession<ImeTestActivity>().use { activitySession ->
+                // Launch the activity that contains an EditText.
+                activitySession.launchTestActivityOnDisplaySync(
+                    ImeTestActivity::class.java,
+                    mainDisplayId
+                )
+                val activity = activitySession.activity as ImeTestActivity
+                Assert.assertTrue(
+                    CtsWindowInfoUtils.waitForStableWindowGeometry(TIMEOUT)
+                )
+                Assert.assertTrue(
+                    CtsWindowInfoUtils.waitForWindowVisible(activity.getWindow().decorView)
+                )
+
+                val stream = imeSession.openEventStream()
+                expectEvent(
+                    stream,
+                    editorMatcher(
+                        "onStartInput",
+                        activity.editText.getPrivateImeOptions()
+                    ),
+                    TIMEOUT
+                )
+
+                // Show the IME
+                showSoftInputAndAssertImeShownOnDisplay(mainDisplayId, activitySession, stream)
+                instrumentation.waitForIdleSync()
+
+                // Verify that the IME can control touch mode state matches the expected state.
+                val canControlTouchModeEvent =
+                    expectCommand(stream, imeSession.callCanControlTouchMode(), TIMEOUT)
+                Assert.assertEquals(
+                    "MockIme canControlTouchMode should match the requested value",
+                    canControlTouchMode,
+                    canControlTouchModeEvent.returnBooleanValue
+                )
+                action(activity)
+            }
+        }
+    }
+
+    @Throws(Exception::class)
+    private fun showSoftInputAndAssertImeShownOnDisplay(
+        displayId: Int,
+        activitySession: TestActivitySession<out ImeTestActivity>,
+        stream: ImeEventStream
+    ) {
+        val activity: ImeTestActivity = activitySession.getActivity()
+        activitySession.runOnMainSyncAndWait(Runnable { activity.showSoftInput() })
+        expectEvent(
+            stream,
+            editorMatcher(
+                "onStartInputView",
+                activity.editText.getPrivateImeOptions()
+            ),
+            TIMEOUT
+        )
+
+        // Wait until the IME window visibility changes to VISIBLE.
+        expectEventWithKeyValue(
+            stream,
+            "onWindowVisibilityChanged",
+            "visible",
+            View.VISIBLE,
+            TIMEOUT
+        )
+
+        // Assert the IME is shown on the expected display.
+        mWmState.waitAndAssertImeWindowShownOnDisplay(displayId)
+    }
+
+    // The activity may be launched with either TouchMode enabled or disabled by default, so this
+    // handles the case when the tests initially sets the TouchMode state.
+    private fun setInitialTouchModeState(activity: Activity, enableTouchMode: Boolean) {
+        instrumentation.setInTouchMode(enableTouchMode)
+        if (enableTouchMode) {
+            // If TouchMode is enabled by default, there should be no state change so poll to
+            // confirm.
+            if (DEFAULT_IN_TOUCHMODE) {
+                assertConditionStays{activity.window.decorView.isInTouchMode}
+                Assert.assertTrue(
+                    "Activity should be in touch mode",
+                    activity.window.decorView.isInTouchMode
+                )
+            } else {
+                // We expect a state change, so poll until the state is changed.
+                PollingCheck.waitFor(
+                    { activity.window.decorView.isInTouchMode },
+                    "Activity should be in touch mode"
+                )
+            }
+        } else {
+            // If TouchMode is enabled by default, poll until the state change.
+            if (DEFAULT_IN_TOUCHMODE) {
+                PollingCheck.waitFor(
+                    { !activity.window.decorView.isInTouchMode },
+                    "Activity should not be in touch mode"
+                )
+            } else {
+                // No state change to be expected, so poll to confirm.
+                assertConditionStays{!activity.window.decorView.isInTouchMode}
+                Assert.assertTrue(
+                    "Activity should not be in touch mode",
+                    !activity.window.decorView.isInTouchMode
+                )
+            }
+        }
+    }
+
+    // The activity may be launched with either TouchMode enabled or disabled by default, so this
+    // handles the case when the tests initially sets the TouchMode state to be disabled.
+    private fun setInitialTouchModeStateDisabledWithActivityScenario(
+        scenario: ActivityScenario<Activity>
+    ) {
+        instrumentation.setInTouchMode(false)
+        if (DEFAULT_IN_TOUCHMODE) {
+            PollingCheck.waitFor{
+                var result = false
+                scenario.onActivity {
+                    result = !it.window.decorView.isInTouchMode
+                }
+                result
+            }
+        } else {
+            assertConditionStays{
+                var result = false
+                scenario.onActivity {
+                    result = !it.window.decorView.isInTouchMode
+                }
+                result
+            }
+        }
+    }
+
+    private fun assertConditionStays(condition: () -> Boolean) {
+        var remaining: Duration = TIMEOUT
+        try {
+            while (true) {
+                if (remaining.isNegative()) {
+                    return
+                }
+                Assert.assertTrue(condition())
+                Thread.sleep(TIME_SLICE)
+                remaining = remaining.minus(TIME_SLICE)
+            }
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw RuntimeException("assertConditionStays failed", e)
+        }
+    }
+
+    class ImeTestActivity : Activity() {
+        private lateinit var localEditText: EditText
+
+        protected override fun onCreate(icicle: Bundle?) {
+            super.onCreate(icicle)
+            localEditText = EditText(this)
+            localEditText.setHint("Enter text here")
+            // Set private IME option for editorMatcher to identify which TextView received
+            // onStartInput event.
+            resetPrivateImeOptionsIdentifier()
+            val layout = LinearLayout(this)
+            layout.addView(localEditText)
+            localEditText.requestFocus()
+            setContentView(layout)
+        }
+
+        fun showSoftInput() {
+            val imm: InputMethodManager =
+                getSystemService(InputMethodManager::class.java)!!
+            imm.showSoftInput(localEditText, 0)
+        }
+
+        fun resetPrivateImeOptionsIdentifier() {
+            localEditText.setPrivateImeOptions(
+                javaClass.getName() + "/" + SystemClock.elapsedRealtimeNanos()
+            )
+        }
+
+        val editText: EditText
+            get() = localEditText
+    }
+
+    companion object {
+        private val instrumentation = InstrumentationRegistry.getInstrumentation()
+        private val uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation()
+
+        private val context: Context = instrumentation.targetContext
+        private val DEFAULT_IN_TOUCHMODE: Boolean =
+            context.resources.getBoolean(
+                context.resources.getIdentifier("config_defaultInTouchMode", "bool", "android")
+            )
+        private val TIMEOUT = Duration.ofSeconds(5L * HW_TIMEOUT_MULTIPLIER)
+        private val TIME_SLICE = Duration.ofMillis(50)
+    }
+}

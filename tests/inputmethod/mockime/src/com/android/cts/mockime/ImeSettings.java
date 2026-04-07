@@ -82,6 +82,7 @@ public class ImeSettings {
     private static final String USE_CUSTOM_EXTRACT_TEXT_VIEW = "useCustomExtractTextView";
 
     private static final String ZERO_INSETS = "zeroInsets";
+    private static final String CAN_CONTROL_TOUCH_MODE = "canControlTouchMode";
 
     @NonNull
     private final PersistableBundle mBundle;
@@ -259,6 +260,11 @@ public class ImeSettings {
     /** Whether the IME should provide zero insets when shown. */
     public boolean isZeroInsetsEnabled() {
         return mBundle.getBoolean(ZERO_INSETS, false);
+    }
+
+    /** Whether the IME window can control touch mode. */
+    public boolean getCanControlTouchMode(boolean defaultValue) {
+        return mBundle.getBoolean(CAN_CONTROL_TOUCH_MODE, defaultValue);
     }
 
     /**
@@ -629,6 +635,12 @@ public class ImeSettings {
          */
         public Builder setZeroInsets(boolean enabled) {
             mBundle.putBoolean(ZERO_INSETS, enabled);
+            return this;
+        }
+
+        /** Sets whether the IME window can control touch mode. */
+        public Builder setCanControlTouchMode(boolean canControlTouchMode) {
+            mBundle.putBoolean(CAN_CONTROL_TOUCH_MODE, canControlTouchMode);
             return this;
         }
 
