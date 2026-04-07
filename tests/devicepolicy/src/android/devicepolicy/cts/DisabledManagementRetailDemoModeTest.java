@@ -307,6 +307,44 @@ public final class DisabledManagementRetailDemoModeTest {
         }
     }
 
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasPermission({
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_DEVICE_ADMINS,
+        INTERACT_ACROSS_USERS,
+        QUERY_USERS
+    })
+    @RequiresFlagsEnabled({
+        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
+    })
+    @Test
+    @ApiTest(
+            apis =
+                    "android.app.admin.DisabledDeviceManagementTest"
+                            + "#getDeviceOwnerComponentOnCallingUser")
+    public void testGetDeviceOwnerComponentOnUser_success() throws Exception {
+        try {
+            // Set the Retail demo app component as the device owner.
+            setOwner(OwnerType.DEVICE);
+
+            assertTrue(
+                    "Device Owner should not be a null",
+                    TestApis.devicePolicy().getDeviceOwner() != null);
+
+            // Verify that the device owner set on the calling user is actually the retail demo.
+            assertEquals(
+                    sDevicePolicyManager.getDeviceOwnerComponentOnCallingUser(), mAdminComponent);
+        } finally {
+            DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
+            if (deviceOwner != null) {
+                deviceOwner.remove();
+            }
+        }
+    }
+
     /**
      * Sets the instrumented application as either a Profile Owner or a Device Owner on the current
      * instrumented user.
