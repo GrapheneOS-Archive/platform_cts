@@ -90,6 +90,7 @@ public class TelecomApiStatsTests extends BaseTelecomMetricsTest {
             assertTrue(stats.hasUid());
             assertTrue(stats.hasApiResult());
             assertTrue(stats.hasCount());
+            assertTrue(stats.hasIsGoogleModule());
             if (apiSet.contains(stats.getApiName())
                     && stats.getUid() == mTestAppUid
                     && stats.getApiResult() == ApiResultEnum.RESULT_SUCCESS) {

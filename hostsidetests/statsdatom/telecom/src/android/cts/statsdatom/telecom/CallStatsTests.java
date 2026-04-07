@@ -87,6 +87,7 @@ public class CallStatsTests extends BaseTelecomMetricsTest {
         assertTrue(stats.hasAccountType());
         assertTrue(stats.hasSimultaneousType());
         assertTrue(stats.hasAverageDurationMs());
+        assertTrue(stats.hasIsGoogleModule());
 
         assertThat(stats.getCallDirection()).isEqualTo(CallDirectionEnum.DIR_OUTGOING);
         assertThat(stats.getEmergencyCall()).isEqualTo(false);

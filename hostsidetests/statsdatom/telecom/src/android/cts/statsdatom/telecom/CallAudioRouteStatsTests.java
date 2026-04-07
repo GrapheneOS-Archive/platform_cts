@@ -85,6 +85,7 @@ public class CallAudioRouteStatsTests extends BaseTelecomMetricsTest {
             assertTrue(stats.hasRevert());
             assertTrue(stats.hasCount());
             assertTrue(stats.hasAverageLatencyMs());
+            assertTrue(stats.hasIsGoogleModule());
         }
     }
 

@@ -92,6 +92,7 @@ public class TelecomEventStatsTests extends BaseTelecomMetricsTest {
         assertThat(stats.getEventCause()).isEqualTo(EventCauseEnum.CALL_TRANSACTION_SUCCESS);
         assertTrue(stats.hasCount());
         assertThat(stats.getCount()).isEqualTo(1);
+        assertTrue(stats.hasIsGoogleModule());
     }
 
     @Override
