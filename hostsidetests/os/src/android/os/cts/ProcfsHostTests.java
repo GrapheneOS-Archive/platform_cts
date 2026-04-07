@@ -17,27 +17,22 @@
 package android.os.cts;
 
 import com.android.tradefed.util.RunUtil;
-import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
-import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.testtype.DeviceTestCase;
-import com.android.tradefed.testtype.IBuildReceiver;
 
-import java.io.File;
 import java.util.Scanner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import junit.framework.AssertionFailedError;
 
-public class ProcfsHostTests extends DeviceTestCase implements IBuildReceiver {
+public class ProcfsHostTests extends DeviceTestCase {
   // We need a running test app to test /proc/[PID]/* files.
   private static final String TEST_APP_PACKAGE = "android.os.procfs";
   private static final String TEST_APP_CLASS = "ProcfsTest";
-  private static final String APK_NAME = "CtsHostProcfsTestApp.apk";
   private static final String START_TEST_APP_COMMAND =
       String.format(
-          "am start -W -a android.intent.action.MAIN -n %s/%s.%s",
+          "am start -S -W -a android.intent.action.MAIN -n %s/%s.%s",
           TEST_APP_PACKAGE, TEST_APP_PACKAGE, TEST_APP_CLASS);
   private static final String TEST_APP_LOG_REGEXP = "PID is (\\d+)";
   private static final Pattern TEST_APP_LOG_PATTERN = Pattern.compile(TEST_APP_LOG_REGEXP);
@@ -67,13 +62,6 @@ public class ProcfsHostTests extends DeviceTestCase implements IBuildReceiver {
   private ITestDevice mDevice;
 
   private int mTestAppPid = -1;
-
-  private IBuildInfo mBuild;
-
-  @Override
-  public void setBuild(IBuildInfo buildInfo) {
-      mBuild = buildInfo;
-  }
 
   @Override
   protected synchronized void setUp() throws Exception {
@@ -161,13 +149,6 @@ public class ProcfsHostTests extends DeviceTestCase implements IBuildReceiver {
    * @throws Exception
    */
   private int startTestApp() throws Exception {
-
-    // Uninstall+install the app
-    mDevice.uninstallPackage(TEST_APP_PACKAGE);
-    CompatibilityBuildHelper buildHelper = new CompatibilityBuildHelper(mBuild);
-    File app = buildHelper.getTestFile(APK_NAME);
-    String[] options = {};
-    mDevice.installPackage(app, false, options);
 
     // Clear logcat.
     mDevice.executeAdbCommand("logcat", "-c");
