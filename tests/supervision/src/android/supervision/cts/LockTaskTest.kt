@@ -49,6 +49,9 @@ import org.junit.runner.RunWith
     FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
 )
 class LockTaskTest : BaseSupervisionTest() {
+
+    val devicePolicyManager by lazy { context.getSystemService(DevicePolicyManager::class.java)!! }
+
     @Test
     @ApiTest(
         apis =
@@ -148,6 +151,5 @@ class LockTaskTest : BaseSupervisionTest() {
                 LOCK_TASK_FEATURE_KEYGUARD,
                 LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK,
             )
-        val devicePolicyManager = context.getSystemService(DevicePolicyManager::class.java)
     }
 }
