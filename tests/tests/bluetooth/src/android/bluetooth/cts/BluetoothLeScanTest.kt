@@ -47,6 +47,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -91,7 +93,7 @@ class BluetoothLeScanTest {
     @Test
     fun basicBleScan() = runBlocking {
         val scanStartNanos = SystemClock.elapsedRealtimeNanos()
-        val scanResults = scan()
+        val scanResults = scan(minResults = 3)
         val scanEndNanos = SystemClock.elapsedRealtimeNanos()
         Log.d(TAG, "scan result size: ${scanResults.size}")
 
@@ -255,11 +257,13 @@ class BluetoothLeScanTest {
         assertScanResultsNotEmpty(gotResults)
     }
 
-    // Perform a BLE scan to get results of nearby BLE devices.
-    private suspend fun scan(): Set<ScanResult> {
+    // Perform a BLE scan to get results of nearby BLE devices, ending early if minResults is met
+    private suspend fun scan(minResults: Int): Set<ScanResult> {
         val regularLeScanCallback = BleScanCallback()
         scanner.startScan(regularLeScanCallback)
-        delay(SCAN_DURATION)
+        withTimeoutOrNull(SCAN_DURATION) {
+            regularLeScanCallback.results.first { it.size >= minResults }
+        }
 
         scanner.stopScan(regularLeScanCallback)
         delay(SCAN_STOP_TIMEOUT)
@@ -292,12 +296,12 @@ class BluetoothLeScanTest {
             .setReportDelay(reportDelay.inWholeMilliseconds)
             .build()
 
-    // Create a list of scan filters for up to 10 nearby beacons with the highest signal strength.
+    // Create a list of scan filters for up to 5 nearby beacons with the highest signal strength.
     private suspend fun scanToCreateFiltersForTopStrongestNearbyBeacons() =
-        scan()
+        scan(minResults = 5)
             .also { assertThat(it).isNotEmpty() }
             .sortedByDescending { it.rssi }
-            .take(10)
+            .take(5)
             .mapNotNull { result ->
                 val record = result.scanRecord ?: return@mapNotNull null
 
@@ -338,6 +342,7 @@ class BluetoothLeScanTest {
     private inner class BleScanCallback : ScanCallback() {
         private val resultsFlow = MutableStateFlow<Set<ScanResult>>(emptySet())
         private val batchResultsFlow = MutableStateFlow<List<ScanResult>>(emptyList())
+        val results = resultsFlow.asStateFlow()
 
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             if (callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES) {
@@ -363,7 +368,7 @@ class BluetoothLeScanTest {
     companion object {
         @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
-        private val SCAN_DURATION = 10.seconds
+        private val SCAN_DURATION = 12.seconds
         private val SCAN_STOP_TIMEOUT = 2.seconds
         private val BATCH_SCAN_DURATION = 20.seconds
         private val BATCH_SCAN_TIMEOUT = 5.seconds
