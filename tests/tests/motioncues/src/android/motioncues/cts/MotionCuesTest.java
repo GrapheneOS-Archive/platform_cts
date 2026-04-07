@@ -327,7 +327,6 @@ public class MotionCuesTest {
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testServiceDisabled_cleansUpState() throws Exception {
         startSessionAndAwait();
-        PollingCheck.waitFor(TIMEOUT_MS, () -> getMotionCuesState().isStarted);
         assertThat(getMotionCuesState().isStarted).isTrue();
 
         try {
@@ -352,7 +351,6 @@ public class MotionCuesTest {
     public void testSessionEnds_onUserSwitchFromPrimary() throws Exception {
         // Start a session as the primary user
         startSessionAndAwait();
-        PollingCheck.waitFor(TIMEOUT_MS, () -> getMotionCuesState().isStarted);
         assertThat(getMotionCuesState().isStarted).isTrue();
 
         // Create and switch to a secondary user
@@ -404,12 +402,14 @@ public class MotionCuesTest {
                 DEFAULT_MOTION_CUES_SETTINGS);
         TestMotionCuesService service = TestMotionCuesService.awaitInstance();
         assertThat(service).isNotNull();
+        PollingCheck.waitFor(TIMEOUT_MS, () -> getMotionCuesState().isStarted);
         return service;
     }
 
     private void endSessionAndAwait() throws Exception {
         mStatusBarManager.endMotionCuesSession();
         TestMotionCuesService.awaitDisconnected();
+        PollingCheck.waitFor(TIMEOUT_MS, () -> !getMotionCuesState().isStarted);
     }
 
     private MotionCueState getMotionCuesState() {
