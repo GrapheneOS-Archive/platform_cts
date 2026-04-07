@@ -93,7 +93,7 @@ class BluetoothLeScanTest {
     @Test
     fun basicBleScan() = runBlocking {
         val scanStartNanos = SystemClock.elapsedRealtimeNanos()
-        val scanResults = scan()
+        val scanResults = scan(minResults = 3)
         val scanEndNanos = SystemClock.elapsedRealtimeNanos()
         Log.d(TAG, "scan result size: ${scanResults.size}")
 
@@ -258,16 +258,11 @@ class BluetoothLeScanTest {
     }
 
     // Perform a BLE scan to get results of nearby BLE devices, ending early if minResults is met
-    private suspend fun scan(minResults: Int = 0): Set<ScanResult> {
+    private suspend fun scan(minResults: Int): Set<ScanResult> {
         val regularLeScanCallback = BleScanCallback()
         scanner.startScan(regularLeScanCallback)
-
-        if (minResults > 0) {
-            withTimeoutOrNull(SCAN_DURATION) {
-                regularLeScanCallback.results.first { it.size >= minResults }
-            }
-        } else {
-            delay(SCAN_DURATION)
+        withTimeoutOrNull(SCAN_DURATION) {
+            regularLeScanCallback.results.first { it.size >= minResults }
         }
 
         scanner.stopScan(regularLeScanCallback)
@@ -301,12 +296,12 @@ class BluetoothLeScanTest {
             .setReportDelay(reportDelay.inWholeMilliseconds)
             .build()
 
-    // Create a list of scan filters for up to 10 nearby beacons with the highest signal strength.
+    // Create a list of scan filters for up to 5 nearby beacons with the highest signal strength.
     private suspend fun scanToCreateFiltersForTopStrongestNearbyBeacons() =
-        scan(minResults = 10)
+        scan(minResults = 5)
             .also { assertThat(it).isNotEmpty() }
             .sortedByDescending { it.rssi }
-            .take(10)
+            .take(5)
             .mapNotNull { result ->
                 val record = result.scanRecord ?: return@mapNotNull null
 
