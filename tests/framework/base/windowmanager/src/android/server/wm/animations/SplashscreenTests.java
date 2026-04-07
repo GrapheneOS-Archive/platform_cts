@@ -82,9 +82,6 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.CommandSession;
 import android.server.wm.Condition;
@@ -124,9 +121,6 @@ public class SplashscreenTests extends ActivityManagerTestBase {
 
     @Rule
     public final DumpOnFailure dumpOnFailure = new DumpOnFailure();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -490,7 +484,6 @@ public class SplashscreenTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_FORCE_INVERT_COLOR)
     public void testSplashscreenBackgroundColor_forceInvertedOff() throws Exception {
         // TODO(b/192431448): Allow Automotive to skip this test until Splash Screen is properly
         // applied insets by system bars in AAOS.
@@ -517,7 +510,6 @@ public class SplashscreenTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_FORCE_INVERT_COLOR)
     public void testSplashscreenBackgroundColor_forceInvertedOn() throws Exception {
         // TODO(b/192431448): Allow Automotive to skip this test until Splash Screen is properly
         // applied insets by system bars in AAOS.
