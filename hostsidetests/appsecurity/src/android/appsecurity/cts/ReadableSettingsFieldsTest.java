@@ -209,4 +209,10 @@ public class ReadableSettingsFieldsTest extends BaseAppSecurityTest {
         runDeviceTests(TEST_PACKAGE, TEST_CLASS,
                 "testSecureBiometricAppOrKeyguardEnabledWithoutPermission");
     }
+
+    @Test
+    public void testGlobalSettingsWithRedactedValue() throws DeviceNotAvailableException {
+        runDeviceTests(TEST_PACKAGE, TEST_CLASS, "testGlobalSettingsWithRedactedValue");
+    }
 }
+
