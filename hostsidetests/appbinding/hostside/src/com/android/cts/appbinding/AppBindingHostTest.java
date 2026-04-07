@@ -133,9 +133,24 @@ public class AppBindingHostTest extends BaseHostJUnit4Test implements IBuildRece
         return output;
     }
 
-    private String runCommandAndExtract(String command,
-            String startPattern, boolean startInclusive,
-            String endPattern, boolean endInclusive) throws Exception {
+    /**
+     * Runs a shell command and extracts the lines between a start pattern and an end pattern.
+     *
+     * @param command The shell command to execute.
+     * @param startPattern Regex pattern to start extraction.
+     * @param startInclusive Whether to include the line matching startPattern.
+     * @param endPattern Regex pattern to end extraction.
+     * @param endInclusive Whether to include the line matching endPattern.
+     * @return The extracted lines as a single string.
+     * @throws Exception if command execution fails.
+     */
+    private String runCommandAndExtract(
+            final String command,
+            final String startPattern,
+            final boolean startInclusive,
+            final String endPattern,
+            final boolean endInclusive)
+            throws Exception {
         final String[] output = runCommand(command).split("\\n");
         final StringBuilder sb = new StringBuilder();
 
@@ -160,9 +175,8 @@ public class AppBindingHostTest extends BaseHostJUnit4Test implements IBuildRece
                         sb.append(s);
                         sb.append("\n");
                     }
-                    continue;
+                    in = true;
                 }
-                in = true;
             }
         }
 
@@ -349,10 +363,10 @@ ACTIVITY MANAGER RUNNING PROCESSES (dumpsys activity processes)
     Proc #10: prcp  F/ /BFGS trm: 0 29993:com.android.cts.appbinding.app:persistent/u0a196 (service)
         com.android.cts.appbinding.app/.MyService<=Proc{1332:system/1000}
          */
-        final Pattern pat = Pattern.compile("\\soom:\\s.* set=(\\d+)$", Pattern.MULTILINE);
+        final Pattern pat = Pattern.compile("^\\s*oom:.*\\bset=(\\d+)\\b", Pattern.MULTILINE);
         final Matcher m = pat.matcher(output);
         if (!m.find()) {
-            fail("Unable to fild the oom: line for process " + processName);
+            fail("Unable to find the oom: line for process " + processName);
         }
         final String oom = m.group(1);
         assertEquals("Unexpected oom adjustment:", String.valueOf(oomAdj), oom);
@@ -753,14 +767,14 @@ ACTIVITY MANAGER RUNNING PROCESSES (dumpsys activity processes)
         });
     }
 
-@Test
-public void testOomAdjustment() throws Throwable {
-    if (!isSmsCapable()) {
-        // device not supporting sms. cannot run the test.
-        return;
-    }
+    @Test
+    public void testOomAdjustment() throws Throwable {
+        if (!isSmsCapable()) {
+            // device not supporting sms. cannot run the test.
+            return;
+        }
 
-    installAndCheckBound(APK_1, PACKAGE_A, SERVICE_1, mCurrentUserId);
-    assertOomAdjustment(PACKAGE_A, PACKAGE_A_PROC, 201);
-}
+        installAndCheckBound(APK_1, PACKAGE_A, SERVICE_1, mCurrentUserId);
+        assertOomAdjustment(PACKAGE_A, PACKAGE_A_PROC, 201);
+    }
 }
