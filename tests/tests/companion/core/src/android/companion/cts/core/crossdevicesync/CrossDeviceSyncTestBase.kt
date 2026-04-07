@@ -32,12 +32,12 @@ import kotlin.time.Duration.Companion.seconds
 open class CrossDeviceSyncTestBase : CoreTestBase() {
     var associationId: Int = -1
     lateinit var testLib: CrossDeviceSyncTestLib
-    var remoteDeviceProfile: String = "null"
+    var remoteDeviceProfile: String? = null
 
     override fun setUp() {
         super.setUp()
         with(targetApp) {
-            associateSelfManaged(null)
+            associateSelfManaged(remoteDeviceProfile)
             Thread.sleep(500)
             associationId = cdm.myAssociations[0].id
         }
