@@ -554,14 +554,23 @@ public class OutputSwitcherTest {
         mService.removeAllRoutesExcept(List.of(ROUTE_ID1, ROUTE_ID4_TO_SELECT_AND_DESELECT));
         registerRouteCallback(List.of(FEATURE_SAMPLE));
         SettableFuture<RoutingController> controllerFuture = SettableFuture.create();
+        List<String> debugInfoList = java.util.Collections.synchronizedList(new ArrayList<>());
         mRouter2.registerControllerCallback(
                 mExecutor,
                 new MediaRouter2.ControllerCallback() {
                     @Override
                     public void onControllerUpdated(@NonNull RoutingController controller) {
-                        if (selectedRoutes(controller).containsKey(ROUTE_ID1)
-                                && selectableRoutes(controller)
-                                        .containsKey(ROUTE_ID4_TO_SELECT_AND_DESELECT)) {
+                        boolean isRoute1Selected =
+                                selectedRoutes(controller).containsKey(ROUTE_ID1);
+                        boolean isRoute4Selectable =
+                                selectableRoutes(controller)
+                                        .containsKey(ROUTE_ID4_TO_SELECT_AND_DESELECT);
+                        debugInfoList.add(
+                                String.format(
+                                        "onControllerUpdated fired -> route1Selected: %b,"
+                                                + " route4Selectable: %b",
+                                        isRoute1Selected, isRoute4Selectable));
+                        if (isRoute1Selected && isRoute4Selectable) {
                             controllerFuture.set(controller);
                         }
                     }
@@ -569,7 +578,16 @@ public class OutputSwitcherTest {
         assertThat(mRouter2.showSystemOutputSwitcher()).isTrue();
 
         clickRouteInDialog(ROUTE_NAME1);
-        RoutingController controller = controllerFuture.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertDialogShowsConnectionTo(ROUTE_NAME1);
+        RoutingController controller = null;
+        try {
+            controller = controllerFuture.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            String debugSummary =
+                    "Timed out waiting for controller. Debug info:\n"
+                            + String.join("\n", debugInfoList);
+            org.junit.Assert.fail(debugSummary);
+        }
         controller.selectRoute(selectableRoutes(controller).get(ROUTE_ID4_TO_SELECT_AND_DESELECT));
 
         assertDialogShowsConnectionTo(ROUTE_NAME4);
