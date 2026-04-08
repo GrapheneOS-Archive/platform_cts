@@ -16,11 +16,13 @@
 
 package android.os.cts;
 
+import static android.os.vibrator.Flags.FLAG_COMPOSITION_API;
 import static android.os.vibrator.Flags.FLAG_NORMALIZED_PWLE_EFFECTS;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 
@@ -30,6 +32,7 @@ import android.os.VibrationEffect;
 import android.os.vibrator.BasicPwleSegment;
 import android.os.vibrator.Flags;
 import android.os.vibrator.PrebakedSegment;
+import android.os.vibrator.PresetSegment;
 import android.os.vibrator.PrimitiveSegment;
 import android.os.vibrator.PwleSegment;
 import android.os.vibrator.StepSegment;
@@ -50,6 +53,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.Arrays;
+import java.util.List;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
@@ -435,6 +439,264 @@ public class VibrationEffectTest {
         VibrationEffect.Composition first = VibrationEffect.startComposition();
         VibrationEffect.Composition other = VibrationEffect.startComposition();
         assertThat(first).isNotEqualTo(other);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect#getEvents"})
+    public void testGetEvents() throws Exception {
+        VibrationEffect primitiveEffect = VibrationEffect.startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 10)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f, 20)
+                .compose();
+
+        List<VibrationEffect.Event> primitiveEvents = primitiveEffect.getEvents();
+        assertThat(primitiveEvents).hasSize(2);
+
+        assertThat(primitiveEvents.get(0).getStartTimeMillis()).isEqualTo(0);
+        assertPresetId(
+                VibrationEffect.Composition.PRIMITIVE_CLICK, primitiveEvents.get(0).getEffect(), 0);
+
+        // Click estimate is 12ms + 20ms delay = 32ms
+        assertThat(primitiveEvents.get(1).getStartTimeMillis()).isEqualTo(32);
+        assertPresetId(
+                VibrationEffect.Composition.PRIMITIVE_TICK, primitiveEvents.get(1).getEffect(), 0);
+
+        // Mixed types using Builder
+        VibrationEffect oneShot = VibrationEffect.createOneShot(100, 255);
+        VibrationEffect waveform = VibrationEffect.createWaveform(
+                new long[]{10, 20}, new int[]{100, 200}, -1);
+        VibrationEffect predefined = VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
+        VibrationEffect.Envelope envelope = VibrationEffect.Envelope.create(
+                new VibrationEffect.WaveformEnvelopeBuilder()
+                        .addControlPoint(0.5f, 100f, 50)
+                        .addControlPoint(0.0f, 100f, 50));
+
+        VibrationEffect mixedEffect = new VibrationEffect.Builder()
+                .addEvents(0, oneShot.getEvents())
+                .addEvents(200, waveform.getEvents())
+                .addEvents(400, predefined.getEvents())
+                .addEnvelope(600, envelope)
+                .build();
+
+        List<VibrationEffect.Event> mixedEvents = mixedEffect.getEvents();
+        assertThat(mixedEvents).hasSize(4);
+
+        assertThat(mixedEvents.get(0).getStartTimeMillis()).isEqualTo(0);
+        assertAmplitude(1.0f, mixedEvents.get(0).getEffect(), 0);
+
+        assertThat(mixedEvents.get(1).getStartTimeMillis()).isEqualTo(200);
+        assertAmplitude(100f / 255f, mixedEvents.get(1).getEffect(), 0);
+        assertAmplitude(200f / 255f, mixedEvents.get(1).getEffect(), 1);
+
+        assertThat(mixedEvents.get(2).getStartTimeMillis()).isEqualTo(400);
+        assertPrebakedEffectId(VibrationEffect.EFFECT_CLICK, mixedEvents.get(2).getEffect(), 0);
+
+        assertThat(mixedEvents.get(3).getStartTimeMillis()).isEqualTo(600);
+        assertThat(mixedEvents.get(3).getEffect().getDuration()).isEqualTo(100);
+        assertPwleSegment(mixedEvents.get(3).getEffect(), 0);
+        assertPwleSegment(mixedEvents.get(3).getEffect(), 1);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#addPreset",
+            "android.os.VibrationEffect.Builder#build"})
+    public void testBuilderAddPreset() throws Exception {
+        VibrationEffect.Preset preset = VibrationEffect.Preset.create(
+                VibrationEffect.Preset.PRESET_CLICK, 0.8f);
+        VibrationEffect effect = new VibrationEffect.Builder()
+                .addPreset(100, preset)
+                .build();
+
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(composed.getSegments()).hasSize(1);
+        VibrationEffectSegment segment = composed.getSegments().get(0);
+        assertThat(segment).isInstanceOf(PresetSegment.class);
+        PresetSegment presetSegment = (PresetSegment) segment;
+        assertThat(presetSegment.getPresetId())
+                .isEqualTo(VibrationEffect.Composition.PRIMITIVE_CLICK);
+        assertThat(presetSegment.getScale()).isEqualTo(0.8f);
+        assertThat(presetSegment.getStartTimeMillis()).isEqualTo(100);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#addEnvelope",
+            "android.os.VibrationEffect.Builder#build",
+            "android.os.VibrationEffect.Envelope#create"})
+    public void testBuilderAddEnvelope() throws Exception {
+        VibrationEffect.Envelope envelope = VibrationEffect.Envelope.create(
+                new VibrationEffect.WaveformEnvelopeBuilder()
+                        .addControlPoint(0.5f, 100f, 50)
+                        .addControlPoint(0.0f, 100f, 50));
+        VibrationEffect effect = new VibrationEffect.Builder()
+                .addEnvelope(200, envelope)
+                .build();
+
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(composed.getSegments()).hasSize(2);
+        assertThat(composed.getSegments().get(0).getStartTimeMillis()).isEqualTo(200);
+        assertThat(composed.getSegments().get(1).getStartTimeMillis()).isEqualTo(-1);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#addEvents",
+            "android.os.VibrationEffect.Builder#build"})
+    public void testBuilderAddEvents() throws Exception {
+        VibrationEffect effect1 = VibrationEffect.startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK)
+                .compose();
+        List<VibrationEffect.Event> events = effect1.getEvents();
+
+        VibrationEffect effect2 = new VibrationEffect.Builder()
+                .addEvents(500, events)
+                .build();
+
+        assertThat(effect2).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect2;
+        assertThat(composed.getSegments()).hasSize(1);
+        assertThat(composed.getSegments().get(0).getStartTimeMillis()).isEqualTo(500);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#build"})
+    public void testBuilderWithEffectConstructor() throws Exception {
+        VibrationEffect baseEffect = VibrationEffect.createOneShot(100, 100);
+        VibrationEffect effect = new VibrationEffect.Builder(baseEffect)
+                .addPreset(200, VibrationEffect.Preset.create(VibrationEffect.Preset.PRESET_TICK))
+                .build();
+
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(composed.getSegments()).hasSize(2);
+        assertThat(composed.getSegments().get(0).getStartTimeMillis()).isEqualTo(0);
+        assertThat(composed.getSegments().get(1).getStartTimeMillis()).isEqualTo(200);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#setRepeatingEffect",
+            "android.os.VibrationEffect.Composed#getRepeatingDurationMillis"})
+    public void testBuilderSetRepeatingEffect() throws Exception {
+        VibrationEffect repeatingEffect = VibrationEffect.createWaveform(
+                new long[]{10, 20}, new int[]{100, 200}, -1);
+        VibrationEffect builtEffect = new VibrationEffect.Builder()
+                .addPreset(100, VibrationEffect.Preset.create(VibrationEffect.Preset.PRESET_CLICK))
+                .setRepeatingEffect(200, repeatingEffect, 1000)
+                .build();
+
+        assertThat(builtEffect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) builtEffect;
+        assertThat(composed.getSegments()).hasSize(3); // 1 preset + 2 from repeatingEffect
+        assertThat(composed.getRepeatIndex()).isEqualTo(1);
+        assertThat(composed.getRepeatingDurationMillis()).isEqualTo(1000);
+        assertThat(composed.getDuration()).isEqualTo(Long.MAX_VALUE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#setRepeatingEffect"})
+    public void testBuilderSetRepeatingEffectValidationFails() throws Exception {
+        VibrationEffect effect = VibrationEffect.createWaveform(
+                new long[]{10}, new int[]{100}, -1);
+        VibrationEffect.Builder builder = new VibrationEffect.Builder()
+                .setRepeatingEffect(100, effect, 1000);
+
+        // Cannot add more elements after setRepeatingEffect
+        assertThrows(IllegalStateException.class,
+                () -> builder.addPreset(200,
+                        VibrationEffect.Preset.create(VibrationEffect.Preset.PRESET_CLICK)));
+        assertThrows(IllegalStateException.class,
+                () -> builder.addEnvelope(200, VibrationEffect.Envelope.create(
+                        new VibrationEffect.WaveformEnvelopeBuilder()
+                                .addControlPoint(1f, 100f, 100))));
+        assertThrows(IllegalStateException.class,
+                () -> builder.addEvents(200, effect.getEvents()));
+        assertThrows(IllegalStateException.class,
+                () -> builder.setRepeatingEffect(200, effect, 1000));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    public void testBuilderOverlapFails() {
+        VibrationEffect.Envelope envelope = VibrationEffect.Envelope.create(
+                new VibrationEffect.WaveformEnvelopeBuilder()
+                        .addControlPoint(1.0f, 100f, 100)); // Ends at 100ms
+
+        VibrationEffect.Builder builder = new VibrationEffect.Builder()
+                .addEnvelope(0, envelope);
+
+        // Starts at 50ms, overlaps with envelope [0, 100]
+        assertThrows(IllegalArgumentException.class,
+                () -> builder.addPreset(50, VibrationEffect.Preset.create(
+                        VibrationEffect.Preset.PRESET_CLICK)));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    public void testBuilderEmptyFails() {
+        assertThrows(IllegalStateException.class, () -> new VibrationEffect.Builder().build());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    public void testBuilderNonIncreasingStartTimesFails() {
+        VibrationEffect.Builder builder = new VibrationEffect.Builder()
+                .addPreset(100, VibrationEffect.Preset.create(VibrationEffect.Preset.PRESET_CLICK));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> builder.addPreset(50, VibrationEffect.Preset.create(
+                        VibrationEffect.Preset.PRESET_TICK)));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#addEvents",
+            "android.os.VibrationEffect.Builder#addPreset",
+            "android.os.VibrationEffect.Builder#addEnvelope",
+            "android.os.VibrationEffect.Builder#setRepeatingEffect"})
+    public void testBuilderValidationFails() {
+        VibrationEffect.Builder builder = new VibrationEffect.Builder();
+        VibrationEffect effect = VibrationEffect.createOneShot(100, 100);
+
+        // Builder(effect) null check
+        assertThrows(NullPointerException.class, () -> new VibrationEffect.Builder(null));
+
+        // addEvents validation
+        assertThrows(NullPointerException.class, () -> builder.addEvents(0, null));
+        assertThrows(
+                IllegalArgumentException.class, () -> builder.addEvents(-1, effect.getEvents()));
+
+        // addPreset validation
+        assertThrows(NullPointerException.class, () -> builder.addPreset(0, null));
+
+        // addEnvelope validation
+        assertThrows(NullPointerException.class, () -> builder.addEnvelope(0, null));
+
+        // setRepeatingEffect validation
+        assertThrows(NullPointerException.class,
+                () -> builder.setRepeatingEffect(0, null, 1000));
+        assertThrows(IllegalArgumentException.class,
+                () -> builder.setRepeatingEffect(-1, effect, 1000));
+        assertThrows(IllegalArgumentException.class,
+                () -> builder.setRepeatingEffect(0, effect, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> builder.setRepeatingEffect(0, effect, -1));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Preset#create"})
+    public void testPresetCreateValidationFails() {
+        assertThrows(IllegalArgumentException.class,
+                () -> VibrationEffect.Preset.create(VibrationEffect.Preset.PRESET_CLICK, -0.1f));
+        assertThrows(IllegalArgumentException.class,
+                () -> VibrationEffect.Preset.create(VibrationEffect.Preset.PRESET_CLICK, 1.1f));
     }
 
     @Test
@@ -1452,6 +1714,15 @@ public class VibrationEffectTest {
         assertThat(index).isLessThan(composed.getSegments().size());
         assertThat(composed.getSegments().get(index)).isInstanceOf(PrebakedSegment.class);
         assertThat(((PrebakedSegment) composed.getSegments().get(index)).shouldFallback())
+                .isEqualTo(expected);
+    }
+
+    private void assertPresetId(int expected, VibrationEffect effect, int index) {
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(index).isLessThan(composed.getSegments().size());
+        assertThat(composed.getSegments().get(index)).isInstanceOf(PresetSegment.class);
+        assertThat(((PresetSegment) composed.getSegments().get(index)).getPresetId())
                 .isEqualTo(expected);
     }
 
