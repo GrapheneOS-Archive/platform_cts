@@ -512,9 +512,11 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                 "Landroid/ranging/oob/TransportHandle;",
 
                 // /system/framework/framework.jar
+                "Landroid/app/appfunctions/AppFunctionService;",
                 "Landroid/service/credentials/CredentialProviderService;",
-                "Landroid/window/OnBackAnimationCallback;",
                 "Landroid/text/SegmentFinder;",
+                "Landroid/window/OnBackAnimationCallback;",
+
 
                 // /apex/com.android.tethering/javalib/framework-connectivity.jar
                 "Landroid/net/http/UploadDataProvider;",
