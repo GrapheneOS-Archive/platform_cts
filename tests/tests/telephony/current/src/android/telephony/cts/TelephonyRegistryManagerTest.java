@@ -342,8 +342,9 @@ public class TelephonyRegistryManagerTest {
         Context context = InstrumentationRegistry.getContext();
 
         LinkedBlockingQueue<Pair<Set<String>, Set<Integer>>> carrierPrivilegesQueue =
-                new LinkedBlockingQueue(2);
-        LinkedBlockingQueue<Pair<String, Integer>> carrierServiceQueue = new LinkedBlockingQueue(2);
+                new LinkedBlockingQueue(10);
+        LinkedBlockingQueue<Pair<String, Integer>> carrierServiceQueue =
+                new LinkedBlockingQueue(10);
 
         CarrierPrivilegesCallback cpc = new TestCarrierPrivilegesCallback(carrierPrivilegesQueue,
                 carrierServiceQueue);
@@ -497,7 +498,7 @@ public class TelephonyRegistryManagerTest {
 
     @Test
     public void testSimultaneousCellularCallingNotifications() throws Exception {
-        LinkedBlockingQueue<Set<Integer>> queue = new LinkedBlockingQueue<>(2);
+        LinkedBlockingQueue<Set<Integer>> queue = new LinkedBlockingQueue<>(10);
         SimultaneousCallingListener listener = new SimultaneousCallingListener(queue);
         Context context = InstrumentationRegistry.getContext();
         TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
@@ -566,7 +567,7 @@ public class TelephonyRegistryManagerTest {
 
     @Test
     public void testNotifyCallbackModeStarted() throws Exception {
-        LinkedBlockingQueue<Pair<Integer, Long>> queue = new LinkedBlockingQueue<>(2);
+        LinkedBlockingQueue<Pair<Integer, Long>> queue = new LinkedBlockingQueue<>(10);
         TestEmergencyCallbackModeListener listener = new TestEmergencyCallbackModeListener(
                 queue, null, null);
 
@@ -606,7 +607,7 @@ public class TelephonyRegistryManagerTest {
 
     @Test
     public void testNotifyCallbackModeRestarted() throws Exception {
-        LinkedBlockingQueue<Pair<Integer, Long>> queue = new LinkedBlockingQueue<>(2);
+        LinkedBlockingQueue<Pair<Integer, Long>> queue = new LinkedBlockingQueue<>(10);
         TestEmergencyCallbackModeListener listener = new TestEmergencyCallbackModeListener(
                 null, queue, null);
 
@@ -646,7 +647,7 @@ public class TelephonyRegistryManagerTest {
 
     @Test
     public void testNotifyCallbackModeStopped() throws Exception {
-        LinkedBlockingQueue<Pair<Integer, Integer>> queue = new LinkedBlockingQueue<>(2);
+        LinkedBlockingQueue<Pair<Integer, Integer>> queue = new LinkedBlockingQueue<>(10);
         TestEmergencyCallbackModeListener listener = new TestEmergencyCallbackModeListener(
                 null, null, queue);
 
@@ -1133,7 +1134,7 @@ public class TelephonyRegistryManagerTest {
         final LinkedBlockingQueue<Pair<Integer, Boolean>> mEmergencyModeQueue;
 
         DomainSelectionEmergencyModeListener() {
-            mEmergencyModeQueue = new LinkedBlockingQueue<>(2);
+            mEmergencyModeQueue = new LinkedBlockingQueue<>(10);
         }
 
         @Override
