@@ -59,8 +59,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -84,6 +82,7 @@ import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.cts.InCallServiceStateValidator;
+import android.telephony.cts.ServiceStateRadioStateListener;
 import android.telephony.cts.util.TelephonyUtils;
 import android.telephony.emergency.EmergencyNumber;
 import android.telephony.ims.ImsManager;
@@ -98,6 +97,8 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.util.SparseArray;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -124,6 +125,12 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
     private static final String LOG_TAG = "CtsEmergencyCallDomainSelectionTestOnMockModem";
     private static final boolean VDBG = false;
+    private static final long BITMASK_2G =
+            TelephonyManager.NETWORK_TYPE_BITMASK_GSM
+                    | TelephonyManager.NETWORK_TYPE_BITMASK_GPRS
+                    | TelephonyManager.NETWORK_TYPE_BITMASK_EDGE
+                    | TelephonyManager.NETWORK_TYPE_BITMASK_CDMA
+                    | TelephonyManager.NETWORK_TYPE_BITMASK_1xRTT;
 
     private static final String TEST_DOMAIN_SELECTION_PROPERTY =
             "persist.radio.test_domain_selection";
@@ -1164,6 +1171,125 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
                 telephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
     }
 
+    /**
+     * Enables the 2G network for emergency calls based on the regional configuration defined in the
+     * 'config_enable_2g_for_emergency_call_countries' list within config_telephony.xml. In cases
+     * where the network is unavailable and the region cannot be determined, the system validates
+     * the 'KEY_ENABLE_2G_FOR_EMERGENCY_CALL' carrier config flag.
+     *
+     * <p>Limitation: The 'config_enable_2g_for_emergency_call_countries' list cannot be modified
+     * during runtime, this specific scenario cannot be verified via CTS.
+     *
+     * <p>Test Coverage: Verification is limited to use cases where the radio is off and
+     * 'KEY_ENABLE_2G_FOR_EMERGENCY_CALL' is enabled; in these cases, the 2G network will be enabled
+     * upon initiating an emergency call.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_KEY_2G_TOGGLE_EMERGENCY)
+    public void testOutGoingEmergencyCall_radioOff_with2gNetworkDisable() throws Exception {
+        // Setup pre-condition
+        PersistableBundle bundle = getDefaultPersistableBundle();
+        bundle.putBoolean(
+                CarrierConfigManager.KEY_CARRIER_DEFAULT_2G_PROTECTION_ENABLED_BOOL, false);
+        bundle.putBoolean(CarrierConfigManager.KEY_ENABLE_2G_FOR_EMERGENCY_CALL, true);
+        overrideCarrierConfig(bundle);
+
+        TelephonyManager telephonyManager =
+                getContext()
+                        .getSystemService(TelephonyManager.class)
+                        .createForSubscriptionId(sTestSub);
+        long currentlyAllowedNetworkTypes =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        telephonyManager,
+                        (tm) ->
+                                tm.getAllowedNetworkTypesForReason(
+                                        tm.ALLOWED_NETWORK_TYPES_REASON_ENABLE_2G));
+        boolean network2gEnable = (currentlyAllowedNetworkTypes & BITMASK_2G) != 0;
+        if (network2gEnable) {
+            // Disabling the 2G network
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    telephonyManager,
+                    (tm) ->
+                            tm.setAllowedNetworkTypesForReason(
+                                    tm.ALLOWED_NETWORK_TYPES_REASON_ENABLE_2G,
+                                    currentlyAllowedNetworkTypes & ~BITMASK_2G));
+            Log.i(LOG_TAG, "Disabling 2G network.");
+        }
+
+        if (telephonyManager.getRadioPowerState() == TelephonyManager.RADIO_POWER_ON) {
+            turnRadioOff(TelephonyManager.RADIO_POWER_REASON_USER, telephonyManager);
+        }
+
+        MockEmergencyRegResult regResult =
+                getEmergencyRegResult(
+                        EUTRAN,
+                        REGISTRATION_STATE_HOME,
+                        NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                        true,
+                        true,
+                        0,
+                        0,
+                        "",
+                        "");
+        sMockModemManager.setEmergencyRegResult(sTestSlot, regResult);
+
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange();
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        // Place outgoing emergency call
+        placeOutgoingCall(TEST_EMERGENCY_NUMBER);
+        TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
+
+        assertTrue(
+                "Timed out waiting for call added",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        Call call = getCall(mCurrentCallId);
+        assertTrue(
+                "Timed out waiting for call dialing",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+        assertTrue(
+                "Failed to verify outgoing emergency call",
+                testCb.waitForOutgoingEmergencyCall(TEST_EMERGENCY_NUMBER));
+        assertTrue("Timed out waiting for active call state", testCb.waitForCallActive());
+
+        TestImsCallSessionImpl callSession =
+                sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+        isCallActive(call, callSession);
+
+        call.disconnect();
+        assertTrue(
+                "Timed out waiting for call disconnecting",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        isCallDisconnected(call, callSession);
+        assertTrue(
+                "Timed out waiting for call removed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        // Verifying 2G is enabled after call completed.
+        long updatedAllowedNetworkTypes =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        telephonyManager,
+                        (tm) ->
+                                tm.getAllowedNetworkTypesForReason(
+                                        tm.ALLOWED_NETWORK_TYPES_REASON_ENABLE_2G));
+        boolean updatedNetwork2gEnable = (updatedAllowedNetworkTypes & BITMASK_2G) != 0;
+
+        assertTrue("2G network needs to be enabled", updatedNetwork2gEnable);
+
+        waitForUnboundService();
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+    }
+
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_IGNORE_INCALL_MMI_FOR_EMERGENCY)
     public void testOutGoingEmergencyCall_InCallMmiCode() throws Exception {
@@ -1571,6 +1697,21 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
                     "Failed to update barring info",
                     sMockModemManager.unsolBarringInfoChanged(sTestSlot, serviceInfos));
         }
+    }
+
+    private void turnRadioOff(int reason, TelephonyManager telephonyManager) {
+        ServiceStateRadioStateListener callback =
+                new ServiceStateRadioStateListener(
+                        telephonyManager.getServiceState(), telephonyManager.getRadioPowerState());
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, tm -> tm.registerTelephonyCallback(Runnable::run, callback));
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager,
+                tm -> tm.requestRadioPowerOffForReason(reason),
+                android.Manifest.permission.MODIFY_PHONE_STATE);
+        callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, tm -> tm.unregisterTelephonyCallback(callback));
     }
 
     public boolean waitForNetworkLatchCountdown(int latchIndex) {
