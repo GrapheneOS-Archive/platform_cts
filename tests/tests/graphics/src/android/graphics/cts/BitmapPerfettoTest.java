@@ -18,7 +18,6 @@ package android.graphics.cts;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -60,6 +59,8 @@ import perfetto.protos.TrackEventOuterClass.EventName;
 import perfetto.protos.TrackEventOuterClass.TrackEvent;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.lang.reflect.Method;
@@ -75,6 +76,8 @@ import java.util.concurrent.TimeUnit;
 @RunWith(AndroidJUnit4.class)
 public class BitmapPerfettoTest {
     private static final String TAG = "BitmapPerfettoTest";
+    private static final String TRACE_FILE = "/data/local/tmp/bitmap_trace.pb";
+    private static final String CONFIG_FILE = "/data/local/tmp/bitmap_trace_config.pb";
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -83,6 +86,7 @@ public class BitmapPerfettoTest {
     private IBitmapService mService;
     private CountDownLatch mConnectedSignal;
     private boolean mIsBound = false;
+    private boolean mTraceStarted = false;
 
     private final ServiceConnection mConnection =
             new ServiceConnection() {
@@ -100,23 +104,6 @@ public class BitmapPerfettoTest {
 
     @Before
     public void setUp() throws Exception {
-        // Ensure hidden API policy allows the remote service process to register with Perfetto.
-        SystemUtil.runShellCommand("settings put global hidden_api_policy 1");
-
-        // Stop any existing tracing to ensure we start from a clean state.
-        SystemUtil.runShellCommand("atrace --async_stop");
-
-        // Register with Perfetto and trigger connection by emitting a dummy event.
-        try {
-            Class<?> traceClass = Trace.class;
-            Method registerMethod = traceClass.getMethod("registerWithPerfetto");
-            registerMethod.invoke(null);
-            Trace.beginSection("PerfettoWarmup");
-            Trace.endSection();
-        } catch (Exception e) {
-            fail("Failed to initialize Perfetto: " + e);
-        }
-
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
         mConnectedSignal = new CountDownLatch(1);
         Intent intent = new Intent(mContext, BitmapService.class);
@@ -142,59 +129,16 @@ public class BitmapPerfettoTest {
         Bitmap created = null;
         Bitmap copied = null;
         Bitmap unparceled = null;
-        Object session = null;
 
         try {
             source = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
             assertNotNull(source);
 
-            byte[] configBytes = getTraceConfig();
-
-            // Register with Perfetto using the internal SDK.
-            // This is required to initialize the track event data source in the process.
-            try {
-                Class<?> traceClass = Class.forName("android.os.Trace");
-                Method registerMethod = traceClass.getMethod("registerWithPerfetto");
-                registerMethod.invoke(null);
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to call Trace.registerWithPerfetto()", e);
-            }
-
-            try {
-                Class<?> perfettoTraceClass =
-                        Class.forName("com.android.internal.dev.perfetto.sdk.PerfettoTrace");
-                Method registerMethod =
-                        perfettoTraceClass.getDeclaredMethod("register", boolean.class);
-                registerMethod.invoke(null, true /* isBackendInProcess */);
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to call PerfettoTrace.register()", e);
-            }
-
-            // Start Perfetto session using the internal SDK.
-            // This blocks on connecting to Perfetto, so it serves as a reliable synchronization
-            // point.
-            session = startTraceSession(true /* isBackendInProcess */, configBytes);
-
-            // Give some time for the data source to be fully enabled in all processes.
-            // Hermetically wait for the bitmap category to be enabled.
-            long startTimeMillis = System.currentTimeMillis();
-            boolean isEnabled = false;
-            while (System.currentTimeMillis() - startTimeMillis < 5_000) {
-                try {
-                    Class<?> categoriesClass = Class.forName("android.os.PerfettoCategories");
-                    Object bitmapCategory = categoriesClass.getField("BITMAP_CATEGORY").get(null);
-                    Method isEnabledMethod = bitmapCategory.getClass().getMethod("isEnabled");
-                    if ((Boolean) isEnabledMethod.invoke(bitmapCategory)) {
-                        isEnabled = true;
-                        break;
-                    }
-                } catch (Exception e) {
-                    // Fallback or wait
-                }
-                Thread.yield();
-            }
-
-            assertTrue("Bitmap category was not enabled within timeout", isEnabled);
+            // Start Perfetto session using the perfetto binary.
+            // Using --background-wait ensures that the session has actually started
+            // and all data sources are enabled before the command returns.
+            startTraceSession();
+            mTraceStarted = true;
 
             // Perform tracked operations
             created = Bitmap.createBitmap(source, 0, 0, 100, 100);
@@ -218,13 +162,21 @@ public class BitmapPerfettoTest {
             }
 
             assertTrue(mService.sendBitmap(source));
-        } finally {
-            // Stop session and get trace bytes.
-            if (session != null) {
-                byte[] traceBytes = stopTraceSession(session);
-                verifyTrace(traceBytes);
-            }
 
+            // Stop session and get trace bytes.
+            byte[] traceBytes = stopTraceSession();
+            mTraceStarted = false;
+            Log.i(TAG, "Read trace bytes: " + traceBytes.length);
+            verifyTrace(traceBytes);
+
+        } finally {
+            if (mTraceStarted) {
+                try {
+                    stopTraceSession();
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed to stop trace session in finally", e);
+                }
+            }
             // Recycle bitmaps to prevent OOM.
             if (source != null) source.recycle();
             if (created != null) created.recycle();
@@ -233,27 +185,39 @@ public class BitmapPerfettoTest {
         }
     }
 
-    private Object startTraceSession(boolean isBackendInProcess, byte[] configBytes) {
-        try {
-            Class<?> sessionClass =
-                    Class.forName("com.android.internal.dev.perfetto.sdk.PerfettoTrace$Session");
-            return sessionClass
-                    .getConstructor(boolean.class, byte[].class)
-                    .newInstance(isBackendInProcess, configBytes);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to start Perfetto session", e);
-        }
+    private void startTraceSession() throws Exception {
+        byte[] configBytes = getTraceConfig();
+        String base64Config = android.util.Base64.encodeToString(configBytes, android.util.Base64.NO_WRAP);
+        Log.i(TAG, "Base64 config length: " + base64Config.length());
+        String writeResult = SystemUtil.runShellCommand("sh -c 'echo " + base64Config + " | base64 -d > " + CONFIG_FILE + "'");
+        Log.i(TAG, "Write config result: " + writeResult);
+
+        // --background-wait ensures that tracing has started before we proceed.
+        String output = SystemUtil.runShellCommand("perfetto --background-wait -c " + CONFIG_FILE + " -o " + TRACE_FILE);
+        Log.i(TAG, "Perfetto start output: " + output);
     }
 
-    private byte[] stopTraceSession(Object session) {
-        try {
-            Method closeMethod = session.getClass().getMethod("close");
-            byte[] traceBytes = (byte[]) closeMethod.invoke(session);
+    private byte[] stopTraceSession() throws Exception {
+        // Stop the background perfetto process.
+        SystemUtil.runShellCommand("pkill -SIGINT perfetto");
 
-            assertNotNull("Trace bytes must not be null", traceBytes);
-            return traceBytes;
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to stop Perfetto session", e);
+        // Poll until the perfetto process is no longer running.
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (System.currentTimeMillis() < deadline) {
+            String psOutput = SystemUtil.runShellCommand("ps aux | grep perfetto | grep -v grep");
+            if (psOutput.trim().isEmpty()) {
+                // Perfetto process is no longer running.
+                break;
+            }
+            Thread.yield();
+        }
+        if (System.currentTimeMillis() >= deadline) {
+            throw new RuntimeException("Perfetto process did not terminate within the deadline.");
+        }
+
+        ParcelFileDescriptor pfd = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("cat " + TRACE_FILE);
+        try (InputStream is = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+            return is.readAllBytes();
         }
     }
 
@@ -326,8 +290,8 @@ public class BitmapPerfettoTest {
                     hasReadFlow = true;
                 } else if ("Bitmap_createBitmap".equals(name) && event.getFlowIdsCount() > 0) {
                     hasCreateFlow = true;
-                } else if ("Bitmap.compress".equals(name)) {
-                    sections.add("Bitmap.compress");
+                } else if ("bitmap_copy".equals(name)) {
+                    sections.add("bitmap_copy");
                 }
             }
 

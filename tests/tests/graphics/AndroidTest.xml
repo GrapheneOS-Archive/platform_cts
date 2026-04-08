@@ -40,6 +40,9 @@
         <option name="run-command" value="cmd statusbar collapse" />
         <!-- disable DeprecatedAbi warning -->
         <option name="run-command" value="setprop debug.wm.disable_deprecated_abi_dialog 1" />
+        <!-- Enable Perfetto SDK tracing for all apps during testing -->
+        <option name="run-command" value="device_config put system_performance perfetto_sdk_tracing_disable_app_registration_sharding true" />
+        <option name="teardown-command" value="device_config delete system_performance perfetto_sdk_tracing_disable_app_registration_sharding" />
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
