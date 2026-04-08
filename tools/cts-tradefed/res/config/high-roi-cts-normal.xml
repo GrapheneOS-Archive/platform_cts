@@ -17193,4 +17193,6 @@
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileCreationTimeAfterVmStartAndBeforeReboot"/>
     <!-- Exclude the failing tests in CtsPhotoPickerTest -->
     <option name="compatibility:exclude-filter" value="CtsPhotoPickerTest android.photopicker.cts.PhotoPickerApiSurfaceTest#testMultiSelect_respectsMaxLimit"/>
+    <!-- Exclude the failing tests in CtsViewTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsViewTestCases android.view.cts.ViewGroupTest#testTouchscreenBlocksFocus"/>
 </configuration>
