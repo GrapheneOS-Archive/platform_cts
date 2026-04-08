@@ -568,6 +568,7 @@ public class BlockedNumberContractTest extends TestCaseThatRunsIfTelephonyIsEnab
             // Verify that emergency call notification is not shown.
             assertFalse(blockedNumbersManager.shouldShowEmergencyCallNotification());
         }  finally {
+            blockedNumbersManager.endBlockSuppression();
             restoreBlockedNumberState(blockedNumbersManager, blockedNumbersState);
             InstrumentationRegistry.getInstrumentation().getUiAutomation()
                     .dropShellPermissionIdentity();
