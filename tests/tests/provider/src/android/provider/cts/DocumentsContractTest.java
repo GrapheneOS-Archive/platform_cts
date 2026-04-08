@@ -43,10 +43,12 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.RETURNS_DEFAULTS;
 import static org.mockito.Mockito.doNothing;
@@ -484,6 +486,175 @@ public class DocumentsContractTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testQuerySearchDocuments_byDocument() throws Exception {
+        final Cursor expectedCursor = mock(Cursor.class);
+        final Bundle queryArgs = new Bundle();
+        queryArgs.putString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, "foo");
+
+        final MatrixCursor docRed =
+                new MatrixCursor(new String[] {Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS});
+        docRed.newRow()
+                .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
+                .add(Document.COLUMN_FLAGS, Document.FLAG_SUPPORTS_SUBTREE_SEARCH);
+        doReturn(docRed).when(mProvider).queryDocument(eq(DOC_RED), any());
+
+        doReturn(expectedCursor)
+                .when(mProvider)
+                .querySearchDocuments(DOC_RED, null, queryArgs, null);
+        assertEquals(
+                expectedCursor,
+                mResolver.query(buildSearchDocumentsUri(URI_RED, "foo"), null, queryArgs, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testQuerySearchDocuments_byTreeDocument() throws Exception {
+        final Cursor expectedCursor = mock(Cursor.class);
+        final Uri treeUri = buildTreeDocumentUri(AUTHORITY, DOC_RED);
+        final Uri docUri = buildDocumentUriUsingTree(treeUri, DOC_BLUE);
+        final Bundle queryArgs = new Bundle();
+        queryArgs.putString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, "foo");
+
+        final MatrixCursor docBlue =
+                new MatrixCursor(new String[] {Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS});
+        docBlue.newRow()
+                .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
+                .add(Document.COLUMN_FLAGS, Document.FLAG_SUPPORTS_SUBTREE_SEARCH);
+        doReturn(docBlue).when(mProvider).queryDocument(eq(DOC_BLUE), any());
+
+        doReturn(true).when(mProvider).isChildDocument(DOC_RED, DOC_BLUE);
+        doReturn(expectedCursor)
+                .when(mProvider)
+                .querySearchDocuments(DOC_BLUE, null, queryArgs, null);
+        assertEquals(
+                expectedCursor,
+                mResolver.query(buildSearchDocumentsUri(docUri, "foo"), null, queryArgs, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testQuerySearchDocuments_byDocument_notDirectory() throws Exception {
+        final Bundle queryArgs = new Bundle();
+        queryArgs.putString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, "foo");
+
+        final MatrixCursor docRed =
+                new MatrixCursor(new String[] {Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS});
+        docRed.newRow()
+                .add(Document.COLUMN_MIME_TYPE, "text/plain")
+                .add(Document.COLUMN_FLAGS, Document.FLAG_SUPPORTS_SUBTREE_SEARCH);
+        doReturn(docRed).when(mProvider).queryDocument(eq(DOC_RED), any());
+
+        try {
+            mResolver.query(buildSearchDocumentsUri(URI_RED, "foo"), null, queryArgs, null);
+            fail("Should have thrown IllegalArgumentException because DOC_RED is not a directory");
+        } catch (IllegalArgumentException e) {
+            assertEquals("Parent must be a directory", e.getMessage());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testQuerySearchDocuments_byDocument_noSubtreeSearchDocumentFlag() throws Exception {
+        final Bundle queryArgs = new Bundle();
+        queryArgs.putString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, "foo");
+
+        final MatrixCursor docRed =
+                new MatrixCursor(new String[] {Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS});
+        docRed.newRow()
+                .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
+                .add(Document.COLUMN_FLAGS, 0);
+        doReturn(docRed).when(mProvider).queryDocument(eq(DOC_RED), any());
+
+        try {
+            mResolver.query(buildSearchDocumentsUri(URI_RED, "foo"), null, queryArgs, null);
+            fail(
+                    "Should have thrown IllegalArgumentException because DOC_RED doesn't support"
+                            + " subtree search");
+        } catch (IllegalArgumentException e) {
+            assertEquals("Parent must support subtree search", e.getMessage());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testQuerySearchDocuments_byDocument_notFound() throws Exception {
+        final Bundle queryArgs = new Bundle();
+        queryArgs.putString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, "foo");
+
+        doReturn(null).when(mProvider).queryDocument(eq(DOC_RED), any());
+
+        Cursor cursor =
+                mResolver.query(buildSearchDocumentsUri(URI_RED, "foo"), null, queryArgs, null);
+        assertNull(cursor);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testBuildSearchDocumentsUri_Uri() {
+        final Uri parentUri = buildDocumentUri(AUTHORITY, DOC_RED);
+        final Uri searchUri = buildSearchDocumentsUri(parentUri, "foo");
+
+        assertEquals(AUTHORITY, searchUri.getAuthority());
+        assertEquals(DOC_RED, DocumentsContract.getDocumentId(searchUri));
+        assertEquals("foo", DocumentsContract.getSearchDocumentsQuery(searchUri));
+        assertTrue(searchUri.getPath().contains("search"));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testQuerySearchDocuments_byTreeDocument_notDirectory() throws Exception {
+        final Uri treeUri = buildTreeDocumentUri(AUTHORITY, DOC_RED);
+        final Uri docUri = buildDocumentUriUsingTree(treeUri, DOC_BLUE);
+        final Bundle queryArgs = new Bundle();
+        queryArgs.putString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, "foo");
+
+        final MatrixCursor docBlue =
+                new MatrixCursor(new String[] {Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS});
+        docBlue.newRow()
+                .add(Document.COLUMN_MIME_TYPE, "text/plain")
+                .add(Document.COLUMN_FLAGS, Document.FLAG_SUPPORTS_SUBTREE_SEARCH);
+        doReturn(docBlue).when(mProvider).queryDocument(eq(DOC_BLUE), any());
+
+        doReturn(true).when(mProvider).isChildDocument(DOC_RED, DOC_BLUE);
+
+        try {
+            mResolver.query(buildSearchDocumentsUri(docUri, "foo"), null, queryArgs, null);
+            fail("Should have thrown IllegalArgumentException because DOC_BLUE is not a directory");
+        } catch (IllegalArgumentException e) {
+            assertEquals("Parent must be a directory", e.getMessage());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testQuerySearchDocuments_byTreeDocument_noSubtreeSearchDocumentFlag()
+            throws Exception {
+        final Uri treeUri = buildTreeDocumentUri(AUTHORITY, DOC_RED);
+        final Uri docUri = buildDocumentUriUsingTree(treeUri, DOC_BLUE);
+        final Bundle queryArgs = new Bundle();
+        queryArgs.putString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, "foo");
+
+        final MatrixCursor docBlue =
+                new MatrixCursor(new String[] {Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS});
+        docBlue.newRow()
+                .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
+                .add(Document.COLUMN_FLAGS, 0);
+        doReturn(docBlue).when(mProvider).queryDocument(eq(DOC_BLUE), any());
+
+        doReturn(true).when(mProvider).isChildDocument(DOC_RED, DOC_BLUE);
+
+        try {
+            mResolver.query(buildSearchDocumentsUri(docUri, "foo"), null, queryArgs, null);
+            fail(
+                    "Should have thrown IllegalArgumentException because DOC_BLUE doesn't support"
+                            + " subtree search");
+        } catch (IllegalArgumentException e) {
+            assertEquals("Parent must support subtree search", e.getMessage());
+        }
+    }
+
+    @Test
     public void testGetDocumentThumbnail() throws Exception {
         // create file and image
         final String testImagePath =
@@ -642,6 +813,36 @@ public class DocumentsContractTest {
         assertTrue(index >= 0);
         assertEquals(
                 DocumentsContract.Root.FLAG_LIMITED_FUNCTIONALITY_WHEN_OFFLINE,
+                cursor.getInt(index));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    @ApiTest(
+            apis = {
+                "android.provider.DocumentsContract.Root#FLAG_SUPPORTS_SEARCH_IN_DOCUMENT_SUBTREE",
+            })
+    public void testQueryRoots_supportsScopedSearch() throws Exception {
+        MatrixCursor res = new MatrixCursor(new String[] {DocumentsContract.Root.COLUMN_FLAGS});
+        res.newRow()
+                .add(
+                        DocumentsContract.Root.COLUMN_FLAGS,
+                        DocumentsContract.Root.FLAG_SUPPORTS_SEARCH_IN_DOCUMENT_SUBTREE);
+
+        // Mock queryRoots to return the Root above with the appropriate flag.
+        doReturn(res).when(mProvider).queryRoots(null);
+
+        // Query for the roots.
+        Cursor cursor = mResolver.query(buildRootsUri(AUTHORITY), null, null, null);
+        assertNotNull(cursor);
+
+        assertTrue(cursor.moveToNext());
+
+        // Check the correct root is returned with the appropriate value.
+        int index = cursor.getColumnIndex(DocumentsContract.Root.COLUMN_FLAGS);
+        assertTrue(index >= 0);
+        assertEquals(
+                DocumentsContract.Root.FLAG_SUPPORTS_SEARCH_IN_DOCUMENT_SUBTREE,
                 cursor.getInt(index));
     }
 
