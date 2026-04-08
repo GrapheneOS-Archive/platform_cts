@@ -77,6 +77,7 @@ class BluetoothLeScanTest {
     private val context = instrumentation.context
 
     private var flushBatchScanDeferred: CompletableDeferred<Unit>? = null
+
     private lateinit var scanner: BluetoothLeScanner
 
     @Before
@@ -93,12 +94,12 @@ class BluetoothLeScanTest {
     @Test
     fun basicBleScan() = runBlocking {
         val scanStartNanos = SystemClock.elapsedRealtimeNanos()
-        val scanResults = scan(minResults = 3)
+        val results = scan()
         val scanEndNanos = SystemClock.elapsedRealtimeNanos()
-        Log.d(TAG, "scan result size: ${scanResults.size}")
+        Log.d(TAG, "Scan result size=${results.size}")
 
-        assertScanResultsNotEmpty(scanResults)
-        verifyTimestamp(scanResults, scanStartNanos, scanEndNanos)
+        assertScanResultsNotEmpty(results)
+        verifyTimestamp(results, scanStartNanos, scanEndNanos)
     }
 
     /**
@@ -109,18 +110,11 @@ class BluetoothLeScanTest {
     @MediumTest
     @Test
     fun scanFilter() = runBlocking {
-        val filters = scanToCreateFiltersForTopStrongestNearbyBeacons()
-        assumeTrue(filters.isNotEmpty())
-
-        val filterLeScanCallback = BleScanCallback()
         val settings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
-        scanner.startScan(filters, settings, filterLeScanCallback)
-        delay(SCAN_DURATION)
+        val filters = scanToCreateFiltersForNearbyBeacons()
+        assumeTrue(filters.isNotEmpty())
+        val results = scan(settings = settings, filters = filters)
 
-        scanner.stopScan(filterLeScanCallback)
-        delay(SCAN_STOP_TIMEOUT)
-
-        val results = filterLeScanCallback.getScanResults()
         assertScanResultsNotEmpty(results)
         results.forEach { result ->
             val matchesAnyFilter = filters.any { it.matches(result) }
@@ -133,13 +127,8 @@ class BluetoothLeScanTest {
     @Test
     @EnsureHasPermission(BLUETOOTH_PRIVILEGED, UPDATE_DEVICE_STATS)
     fun scanFromSourceWithoutFilters() = runBlocking {
-        val filterLeScanCallback = BleScanCallback()
-        scanner.startScanFromSource(null, filterLeScanCallback)
-        delay(SCAN_DURATION)
-
-        scanner.stopScan(filterLeScanCallback)
-        delay(SCAN_STOP_TIMEOUT)
-        assertScanResultsNotEmpty(filterLeScanCallback.getScanResults())
+        val results = scanFromSource()
+        assertScanResultsNotEmpty(results)
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
@@ -147,14 +136,9 @@ class BluetoothLeScanTest {
     @Test
     @EnsureHasPermission(BLUETOOTH_PRIVILEGED, UPDATE_DEVICE_STATS)
     fun scanFromSourceWithFilters() = runBlocking {
-        val filterLeScanCallback = BleScanCallback()
         val settings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
-        scanner.startScanFromSource(null, settings, null, filterLeScanCallback)
-        delay(SCAN_DURATION)
-
-        scanner.stopScan(filterLeScanCallback)
-        delay(SCAN_STOP_TIMEOUT)
-        assertScanResultsNotEmpty(filterLeScanCallback.getScanResults())
+        val results = scanFromSource(settings = settings)
+        assertScanResultsNotEmpty(results)
     }
 
     /** Test of opportunistic BLE scans. */
@@ -170,21 +154,17 @@ class BluetoothLeScanTest {
         // (b/70865144) We expect no results to the opportunistic client. However, we are unable to
         // verify empty results due to other clients, such as GMSCore, potentially starting a scan.
 
-        val regularScanCallback = BleScanCallback()
-        val regularScanSettings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
-        val filters = scanToCreateFiltersForTopStrongestNearbyBeacons()
+        // Start a normal scan client
+        val settings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        val filters = scanToCreateFiltersForNearbyBeacons()
         if (filters.isEmpty()) {
             Log.d(TAG, "No appropriate filter can be set")
         }
-
-        // Start a normal scan client
-        scanner.startScan(filters, regularScanSettings, regularScanCallback)
-        delay(SCAN_DURATION)
+        scan(settings = settings, filters = filters)
 
         // With a normal scan, opportunistic client will also get the results.
         assertScanResultsNotEmpty(opportunisticScanCallback.getScanResults())
 
-        scanner.stopScan(regularScanCallback)
         // (b/70865144) Similarly, stopping the normal scan should stop results to the opportunistic
         // client, but we cannot ensure an empty scan result here due to other clients.
     }
@@ -200,7 +180,7 @@ class BluetoothLeScanTest {
             createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, BATCH_SCAN_DURATION)
         val batchScanCallback = BleScanCallback()
         scanner.startScan(emptyList(), batchScanSettings, batchScanCallback)
-        delay(SCAN_DURATION)
+        delay(MAX_SCAN_DURATION)
 
         flushBatchScanDeferred = CompletableDeferred()
         scanner.flushPendingScanResults(batchScanCallback)
@@ -241,7 +221,7 @@ class BluetoothLeScanTest {
         assumeTrue(isBleBatchScanSupported())
 
         val batchScanSettings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
-        val filters = scanToCreateFiltersForTopStrongestNearbyBeacons()
+        val filters = scanToCreateFiltersForNearbyBeacons()
         if (filters.isEmpty()) {
             Log.d(TAG, "No appropriate filter can be set")
         }
@@ -257,18 +237,37 @@ class BluetoothLeScanTest {
         assertScanResultsNotEmpty(gotResults)
     }
 
-    // Perform a BLE scan to get results of nearby BLE devices, ending early if minResults is met
-    private suspend fun scan(minResults: Int): Set<ScanResult> {
-        val regularLeScanCallback = BleScanCallback()
-        scanner.startScan(regularLeScanCallback)
-        withTimeoutOrNull(SCAN_DURATION) {
-            regularLeScanCallback.results.first { it.size >= minResults }
+    private suspend fun scan(settings: ScanSettings? = null, filters: List<ScanFilter>? = null) =
+        performScan { callback ->
+            if (settings != null && filters != null) {
+                scanner.startScan(filters, settings, callback)
+            } else {
+                scanner.startScan(callback)
+            }
         }
 
-        scanner.stopScan(regularLeScanCallback)
+    private suspend fun scanFromSource(settings: ScanSettings? = null) = performScan { callback ->
+        if (settings != null) {
+            scanner.startScanFromSource(null, settings, null, callback)
+        } else {
+            scanner.startScanFromSource(null, callback)
+        }
+    }
+
+    // Start a BLE scan that stops early once reaching EXPECTED_NUMBER_OF_BEACONS results
+    private suspend fun performScan(startScan: (BleScanCallback) -> Unit): Set<ScanResult> {
+        val scanCallback = BleScanCallback()
+        startScan(scanCallback)
+
+        delay(MIN_SCAN_DURATION) // Required so we do not want to hit `isScanningTooFrequently`
+        withTimeoutOrNull(MAX_SCAN_DURATION - MIN_SCAN_DURATION) {
+            scanCallback.results.first { it.size >= EXPECTED_NUMBER_OF_BEACONS }
+        }
+
+        scanner.stopScan(scanCallback)
         delay(SCAN_STOP_TIMEOUT)
 
-        return regularLeScanCallback.getScanResults()
+        return scanCallback.getScanResults()
     }
 
     private fun assertScanResultsNotEmpty(results: Any?) {
@@ -289,19 +288,15 @@ class BluetoothLeScanTest {
             assertThat(result.timestampNanos).isAtMost(endNanos)
         }
 
-    // Merged overloaded function via default parameter
     private fun createScanSettings(scanMode: Int, reportDelay: Duration = Duration.ZERO) =
         ScanSettings.Builder()
             .setScanMode(scanMode)
             .setReportDelay(reportDelay.inWholeMilliseconds)
             .build()
 
-    // Create a list of scan filters for up to 5 nearby beacons with the highest signal strength.
-    private suspend fun scanToCreateFiltersForTopStrongestNearbyBeacons() =
-        scan(minResults = 5)
+    private suspend fun scanToCreateFiltersForNearbyBeacons() =
+        scan()
             .also { assertThat(it).isNotEmpty() }
-            .sortedByDescending { it.rssi }
-            .take(5)
             .mapNotNull { result ->
                 val record = result.scanRecord ?: return@mapNotNull null
 
@@ -368,7 +363,9 @@ class BluetoothLeScanTest {
     companion object {
         @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
-        private val SCAN_DURATION = 15.seconds
+        private const val EXPECTED_NUMBER_OF_BEACONS = 3
+        private val MIN_SCAN_DURATION = 6.seconds
+        private val MAX_SCAN_DURATION = 30.seconds
         private val SCAN_STOP_TIMEOUT = 2.seconds
         private val BATCH_SCAN_DURATION = 20.seconds
         private val BATCH_SCAN_TIMEOUT = 5.seconds
