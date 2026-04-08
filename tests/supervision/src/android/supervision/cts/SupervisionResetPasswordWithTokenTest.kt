@@ -17,6 +17,7 @@
 package android.supervision.cts
 
 import android.Manifest.permission.BYPASS_ROLE_QUALIFICATION
+import android.Manifest.permission.INTERACT_ACROSS_USERS
 import android.Manifest.permission.INTERACT_ACROSS_USERS_FULL
 import android.Manifest.permission.MANAGE_ROLE_HOLDERS
 import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
@@ -24,6 +25,7 @@ import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.app.supervision.flags.Flags.FLAG_ENABLE_REMOVE_DEVICE_ADMIN_CHECKS_FOR_RESET_PASSWORD_TOKEN
 import android.app.supervision.flags.Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS
+import android.content.Context
 import android.permission.flags.Flags.FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
@@ -34,7 +36,6 @@ import com.android.bedstead.testapp.TestAppInstance
 import com.android.bedstead.testapp.TestAppProvider
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
-import com.android.compatibility.common.util.supervision.withSystemSupervisionRoleHeld
 import com.android.compatibility.common.util.supervision.withSystemSupervisionRoleHeldForUser
 import com.android.eventlib.EventLogs
 import com.google.common.truth.Truth.assertThat
@@ -54,7 +55,6 @@ import org.testng.Assert.assertThrows
 class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
 
     val devicePolicyManager by lazy { context.getSystemService(DevicePolicyManager::class.java)!! }
-    val localKeyguardManager by lazy { context.getSystemService(KeyguardManager::class.java)!! }
 
     @Before
     fun setUp() {
@@ -69,12 +69,22 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
                 "android.app.admin.DevicePolicyManager#resetPasswordWithToken",
             ]
     )
-    @EnsureHasPermission(BYPASS_ROLE_QUALIFICATION, MANAGE_ROLE_HOLDERS, OBSERVE_ROLE_HOLDERS)
+    @EnsureHasPermission(
+        BYPASS_ROLE_QUALIFICATION,
+        MANAGE_ROLE_HOLDERS,
+        OBSERVE_ROLE_HOLDERS,
+        INTERACT_ACROSS_USERS,
+        INTERACT_ACROSS_USERS_FULL,
+    )
     fun resetPasswordWithToken_noPassword_deviceIsNotSecure() {
-        withSupervisionRolesHeld {
-            assumeTrue(devicePolicyManager.setResetPasswordToken(null, TOKEN))
-            devicePolicyManager.resetPasswordWithToken(null, null, TOKEN, 0)
-            assertThat(localKeyguardManager.isDeviceSecure).isFalse()
+        withTestAppForUser { user, app ->
+            withSystemSupervisionRoleHeldForUser(user.userHandle(), app.packageName()) {
+                assumeTrue(app.devicePolicyManager().setResetPasswordToken(null, TOKEN))
+                assertThat(app.devicePolicyManager().resetPasswordWithToken(null, null, TOKEN, 0))
+                    .isTrue()
+                val keyguardManager = getKeyguardManagerForUser(user)
+                assertThat(keyguardManager.isDeviceSecure()).isFalse()
+            }
         }
     }
 
@@ -86,13 +96,24 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
                 "android.app.admin.DevicePolicyManager#resetPasswordWithToken",
             ]
     )
-    @EnsureHasPermission(BYPASS_ROLE_QUALIFICATION, MANAGE_ROLE_HOLDERS, OBSERVE_ROLE_HOLDERS)
+    @EnsureHasPermission(
+        BYPASS_ROLE_QUALIFICATION,
+        MANAGE_ROLE_HOLDERS,
+        OBSERVE_ROLE_HOLDERS,
+        INTERACT_ACROSS_USERS,
+        INTERACT_ACROSS_USERS_FULL,
+    )
     fun resetPasswordWithToken_validPassword_deviceIsSecure() {
-        withSupervisionRolesHeld {
-            assumeTrue(devicePolicyManager.setResetPasswordToken(null, TOKEN))
-            assertThat(devicePolicyManager.resetPasswordWithToken(null, VALID_PIN, TOKEN, 0))
-                .isTrue()
-            assertThat(localKeyguardManager.isDeviceSecure).isTrue()
+        withTestAppForUser { user, app ->
+            withSystemSupervisionRoleHeldForUser(user.userHandle(), app.packageName()) {
+                assumeTrue(app.devicePolicyManager().setResetPasswordToken(null, TOKEN))
+                assertThat(
+                        app.devicePolicyManager().resetPasswordWithToken(null, VALID_PIN, TOKEN, 0)
+                    )
+                    .isTrue()
+                val keyguardManager = getKeyguardManagerForUser(user)
+                assertThat(keyguardManager.isDeviceSecure()).isTrue()
+            }
         }
     }
 
@@ -104,12 +125,22 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
                 "android.app.admin.DevicePolicyManager#resetPasswordWithToken",
             ]
     )
-    @EnsureHasPermission(BYPASS_ROLE_QUALIFICATION, MANAGE_ROLE_HOLDERS, OBSERVE_ROLE_HOLDERS)
+    @EnsureHasPermission(
+        BYPASS_ROLE_QUALIFICATION,
+        MANAGE_ROLE_HOLDERS,
+        OBSERVE_ROLE_HOLDERS,
+        INTERACT_ACROSS_USERS_FULL,
+    )
     fun resetPasswordWithToken_badToken_failsToReset() {
-        withSupervisionRolesHeld {
-            assumeTrue(devicePolicyManager.setResetPasswordToken(null, TOKEN))
-            assertThat(devicePolicyManager.resetPasswordWithToken(null, VALID_PIN, BAD_TOKEN, 0))
-                .isFalse()
+        withTestAppForUser { user, app ->
+            withSystemSupervisionRoleHeldForUser(user.userHandle(), app.packageName()) {
+                assumeTrue(app.devicePolicyManager().setResetPasswordToken(null, TOKEN))
+                assertThat(
+                        app.devicePolicyManager()
+                            .resetPasswordWithToken(null, VALID_PIN, BAD_TOKEN, 0)
+                    )
+                    .isFalse()
+            }
         }
     }
 
@@ -187,16 +218,9 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
         }
     }
 
-    fun withSupervisionRolesHeld(action: () -> Unit) {
-        withSystemSupervisionRoleHeld {
-            withSupervisionRoleHeld {
-                try {
-                    action()
-                } finally {
-                    devicePolicyManager.resetPasswordWithToken(null, null, TOKEN, 0)
-                }
-            }
-        }
+    private fun getKeyguardManagerForUser(user: UserReference): KeyguardManager {
+        val userContext: Context = TestApis.context().androidContextAsUser(user)
+        return userContext.getSystemService(KeyguardManager::class.java)
     }
 
     private fun withTestAppForUser(action: (user: UserReference, app: TestAppInstance) -> Unit) {
