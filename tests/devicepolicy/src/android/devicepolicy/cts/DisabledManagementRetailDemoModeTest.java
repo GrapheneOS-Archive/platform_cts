@@ -285,7 +285,7 @@ public final class DisabledManagementRetailDemoModeTest {
         Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
     })
     @Test
-    @ApiTest(apis = "android.app.admin.DisabledDeviceManagementTest#getDeviceOwnerUserId")
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDeviceOwnerUserId")
     public void testGetDeviceOwnerUserId_success() throws Exception {
         try {
             // Set the Retail demo app component as the device owner.
@@ -321,10 +321,7 @@ public final class DisabledManagementRetailDemoModeTest {
         Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
     })
     @Test
-    @ApiTest(
-            apis =
-                    "android.app.admin.DisabledDeviceManagementTest"
-                            + "#getDeviceOwnerComponentOnCallingUser")
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDeviceOwnerComponentOnCallingUser")
     public void testGetDeviceOwnerComponentOnUser_success() throws Exception {
         try {
             // Set the Retail demo app component as the device owner.
@@ -342,6 +339,47 @@ public final class DisabledManagementRetailDemoModeTest {
             if (deviceOwner != null) {
                 deviceOwner.remove();
             }
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasPermission({
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_DEVICE_ADMINS,
+        INTERACT_ACROSS_USERS,
+        QUERY_USERS
+    })
+    @RequiresFlagsEnabled({
+        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
+    })
+    @Test
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#getUserProvisioningState")
+    public void testGetUserProvisioningState_success() throws Exception {
+        // DUT is expected to be in an unmanaged state.
+        assertProvisioningState(DevicePolicyManager.STATE_USER_UNMANAGED);
+
+        try {
+            // Set the Retail demo app component as the device owner.
+            setOwner(OwnerType.DEVICE);
+
+            assertTrue(
+                    "Device Owner should not be a null",
+                    TestApis.devicePolicy().getDeviceOwner() != null);
+
+            // DUT is expected to be in the setup finalized state.
+            assertProvisioningState(DevicePolicyManager.STATE_USER_SETUP_FINALIZED);
+        } finally {
+            // Remove the device owner from retail demo package.
+            DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
+            if (deviceOwner != null) {
+                deviceOwner.remove();
+            }
+
+            // DUT is expected to be in an unmanaged state at the end.
+            assertProvisioningState(DevicePolicyManager.STATE_USER_UNMANAGED);
         }
     }
 
@@ -389,6 +427,20 @@ public final class DisabledManagementRetailDemoModeTest {
             // Restore the initial state.
             user.setSetupComplete(initialSetupState);
         }
+    }
+
+    /**
+     * Asserts that the current user provisioning state matches with the expected state.
+     *
+     * @param expectedState the expected provisioning state.
+     */
+    private void assertProvisioningState(int expectedState) {
+        int provisionState = sDevicePolicyManager.getUserProvisioningState();
+        assertTrue(
+                String.format(
+                        "Provisioning state is expected to be %s, but found %s",
+                        expectedState, provisionState),
+                provisionState == expectedState);
     }
 
     /** Enum representing the type of device policy owner. */
