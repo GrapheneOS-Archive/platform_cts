@@ -291,4 +291,33 @@ public class WifiConfigurationTest extends WifiJUnit4TestBase {
         config.setAutoJoinInAdvancedProtectionModeEnabled(false);
         assertFalse(config.isAutoJoinInAdvancedProtectionModeEnabled());
     }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_MANAGED_WIFI_FOR_MUM)
+    @ApiTest(
+            apis = {
+                "android.net.wifi.WifiConfiguration#isManaged"
+            })
+    public void testIsManaged() {
+        WifiConfiguration config = new WifiConfiguration();
+        // Default should be false
+        assertFalse(config.isManaged());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_MANAGED_WIFI_FOR_MUM)
+    @ApiTest(
+            apis = {
+                "android.net.wifi.WifiConfiguration#setLockedDown",
+                "android.net.wifi.WifiConfiguration#isLockedDown"
+            })
+    public void testSetAndGetLockedDown() {
+        WifiConfiguration config = new WifiConfiguration();
+        // Default should be false
+        assertFalse(config.isLockedDown());
+        config.setLockedDown(true);
+        assertTrue(config.isLockedDown());
+        config.setLockedDown(false);
+        assertFalse(config.isLockedDown());
+    }
 }
