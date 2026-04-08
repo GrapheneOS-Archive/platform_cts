@@ -21,6 +21,7 @@ import android.app.NotificationRule
 import android.app.NotificationRule.Action.PRIMARY_ACTION_HIGHLIGHT
 import android.app.NotificationRule.Condition
 import android.app.NotificationRule.Condition.CONDITION_TYPE_LOCATION
+import android.app.NotificationRule.Condition.CONDITION_TYPE_ONE_TIME
 import android.app.NotificationRule.Condition.CONDITION_TYPE_TIME
 import android.content.Context
 import android.graphics.Color
@@ -34,6 +35,7 @@ import android.service.notification.Adjustment
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import java.time.LocalDateTime
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -64,7 +66,7 @@ class NotificationRuleTest {
     val shortcutIds = listOf("abc")
     val staticBundleTypes = listOf(Adjustment.TYPE_NEWS, Adjustment.TYPE_PROMOTION)
     val userHandles = listOf(UserHandle.SYSTEM)
-    val days = listOf(0,1)
+    val days = listOf(0, 1)
     val startHour = 1
     val startMinute = 30
     val endHour = 3
@@ -72,7 +74,8 @@ class NotificationRuleTest {
     val lat = 5.0
     val long = 20.0
     val radius = 10f
-
+    val oneTimeStart: LocalDateTime = LocalDateTime.now()
+    val oneTimeEnd: LocalDateTime = oneTimeStart.plusHours(2)
 
     @JvmField
     @Rule
@@ -85,17 +88,21 @@ class NotificationRuleTest {
     }
 
     private fun createFullRule(): NotificationRule {
-        return NotificationRule.Builder(ruleId, NotificationRule.Action.Builder(primaryAction)
-            .setDynamicBundleName(bundleName)
-            .setDynamicBundleEmojiIcon(emojiIcon)
-            .setLightColorOverride(lightColor)
-            .setModeBreakthroughIds(modes)
-            .setSoundHapticOverride(soundHaptics)
-            .build())
+        return NotificationRule.Builder(
+                ruleId,
+                NotificationRule.Action.Builder(primaryAction)
+                    .setDynamicBundleName(bundleName)
+                    .setDynamicBundleEmojiIcon(emojiIcon)
+                    .setLightColorOverride(lightColor)
+                    .setModeBreakthroughIds(modes)
+                    .setSoundHapticOverride(soundHaptics)
+                    .build(),
+            )
             .setConditions(
                 listOf(
                     Condition.createTimeCondition(days, startHour, startMinute, endHour, endMinute),
                     Condition.createLocationCondition(lat, long, radius),
+                    Condition.createOneTimeCondition(oneTimeStart, oneTimeEnd),
                 )
             )
             .setFilters(
@@ -165,12 +172,21 @@ class NotificationRuleTest {
         assertThat(locationCondition.latitude).isEqualTo(lat)
         assertThat(locationCondition.longitude).isEqualTo(long)
         assertThat(locationCondition.radiusMeters).isEqualTo(radius)
+
+        val oneTimeCondition = rule.conditions.get(2)
+        assertThat(oneTimeCondition.conditionType).isEqualTo(CONDITION_TYPE_ONE_TIME)
+        assertThat(oneTimeCondition.oneTimeStart).isEqualTo(oneTimeStart)
+        assertThat(oneTimeCondition.oneTimeEnd).isEqualTo(oneTimeEnd)
     }
 
     @Test
     fun testBuilderConstructor_minimal() {
-        val rule = NotificationRule.Builder(ruleId,
-            NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT).build()).build()
+        val rule =
+            NotificationRule.Builder(
+                    ruleId,
+                    NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT).build(),
+                )
+                .build()
         assertThat(rule.getId()).isEqualTo(ruleId)
         assertThat(rule.getEditIntentAction()).isNull()
         assertThat(rule.isEnabled()).isTrue()
@@ -180,8 +196,12 @@ class NotificationRuleTest {
     @Test
     fun testDescribeContents() {
         val expected = 0
-        val rule = NotificationRule.Builder(ruleId,
-            NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT).build()).build()
+        val rule =
+            NotificationRule.Builder(
+                    ruleId,
+                    NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT).build(),
+                )
+                .build()
         assertThat(expected).isEqualTo(rule.describeContents())
     }
 
@@ -198,4 +218,3 @@ class NotificationRuleTest {
         assertThat(actual).isEqualTo(rule)
     }
 }
-
