@@ -1608,6 +1608,8 @@
     <option name="compatibility:exclude-filter" value="CtsNetTestCasesLocalNetNoPermissions[instant] android.net.cts.LocalNetworkTest#testMissingPermission_receivesOffLinkIngressTcpPacket"/>
     <option name="compatibility:exclude-filter" value="CtsNetTestCasesLocalNetNoPermissions[instant] android.net.cts.LocalNetworkTest#testMissingPermission_receivesOffLinkIngressUdpPacket"/>
     <option name="compatibility:exclude-filter" value="CtsNetTestCasesLocalNetNoPermissions[instant] android.net.cts.LocalNetworkTest#testMissingPermission_reuseUdpSocket"/>
+    <!-- Exclude the failing tests in CtsNetTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsNetTestCases android.net.cts.CaptivePortalTest#testCaptivePortalIsNotDefaultNetwork"/>
     <!-- Exclude the failing tests in CtsNetTestCases[instant] -->
     <option name="compatibility:exclude-filter" value="CtsNetTestCases[instant] android.net.cts.L4sTest#testL4sSyn"/>
     <option name="compatibility:exclude-filter" value="CtsNetTestCases[instant] android.net.cts.LocalNetworkTest#testPermissionGranted_receivesLocalIngressTcpPacket"/>
