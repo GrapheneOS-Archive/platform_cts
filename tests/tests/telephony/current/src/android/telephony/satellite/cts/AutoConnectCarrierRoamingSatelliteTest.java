@@ -969,6 +969,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         overrideCarrierConfig(subId, rootBundle);
 
         NtnStateCallback lteDtcCallback = null;
+        NtnStateCallback fallbackCallback = null;
         NtnStateCallback nbIotCallback = null;
 
         try {
@@ -979,16 +980,29 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                     getContext().getMainExecutor(), lteDtcCallback);
             assertTrue("NRI should be LTE_DTC", lteDtcCallback.awaitStateChange(TIMEOUT));
 
-            lteDtcCallback.resetLatch(1);
+            sTelephonyManager.unregisterTelephonyCallback(lteDtcCallback);
+            lteDtcCallback = null;
+
             sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
             sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
 
-            assertFalse(
-                    "NRI should be LTE_DTC so service state shouldn't be changed",
-                    lteDtcCallback.awaitStateChange(TIMEOUT));
+            logd(TAG, "Modem reports NONE, Verify fallback eventually resolves to LTE_DTC");
+            fallbackCallback =
+                    new NtnStateCallback(true, SatelliteManager.NT_RADIO_TECHNOLOGY_LTE_DTC);
+            sTelephonyManager.registerTelephonyCallback(
+                    getContext().getMainExecutor(), fallbackCallback);
 
-            sTelephonyManager.unregisterTelephonyCallback(lteDtcCallback);
-            lteDtcCallback = null;
+            assertTrue(
+                    "Service state should eventually resolve to LTE_DTC via CarrierConfig",
+                    fallbackCallback.awaitStateChange(TIMEOUT));
+
+            assertEquals(
+                    "Fallback failed! System changed tech to unexpected value.",
+                    SatelliteManager.NT_RADIO_TECHNOLOGY_LTE_DTC,
+                    fallbackCallback.getLastSatelliteTech());
+
+            sTelephonyManager.unregisterTelephonyCallback(fallbackCallback);
+            fallbackCallback = null;
 
             logd(TAG, "Modem reports SAT_TECH_NB_IOT_NTN, Verify nbIotCallback with NB_IOT_NTN");
             nbIotCallback =
@@ -1003,11 +1017,15 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(
                     "NRI should preserve modem-reported technology and NOT overwritten",
                     nbIotCallback.awaitStateChange(TIMEOUT));
+
             sTelephonyManager.unregisterTelephonyCallback(nbIotCallback);
             nbIotCallback = null;
         } finally {
             if (lteDtcCallback != null) {
                 sTelephonyManager.unregisterTelephonyCallback(lteDtcCallback);
+            }
+            if (fallbackCallback != null) {
+                sTelephonyManager.unregisterTelephonyCallback(fallbackCallback);
             }
             if (nbIotCallback != null) {
                 sTelephonyManager.unregisterTelephonyCallback(nbIotCallback);
@@ -1185,6 +1203,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         private final boolean mExpectedNtnState;
         private final int mExpectedSatelliteTech;
         private volatile CountDownLatch mLatch = new CountDownLatch(1);
+        private int mLastSatelliteTech = -1;
+        private Boolean mLastNtnState = null;
 
         /**
          * Constructs a new NtnStateCallback with the expected NTN state and satellite technology.
@@ -1215,6 +1235,17 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                 int sateTechFromNetwork = nri.getSatelliteTechnology();
                 boolean isNtn = nri.isNonTerrestrialNetwork();
                 String registeredPlmn = nri.getRegisteredPlmn();
+
+                if (mLastNtnState != null
+                        && mLastNtnState == isNtn
+                        && mLastSatelliteTech == sateTechFromNetwork) {
+                    logd(TAG, "NtnStateCallback: NTN state unchanged, ignoring broadcast.");
+                    return;
+                }
+
+                mLastNtnState = isNtn;
+                mLastSatelliteTech = sateTechFromNetwork;
+
                 logd(
                         TAG,
                         "NtnStateCallback: isNonTerrestrialNetwork: "
@@ -1235,6 +1266,10 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             } else {
                 logd(TAG, "NtnStateCallback: NetworkRegistrationInfo is null");
             }
+        }
+
+        public int getLastSatelliteTech() {
+            return mLastSatelliteTech;
         }
 
         public boolean awaitStateChange(long timeoutMillis) throws InterruptedException {
