@@ -18,6 +18,8 @@ package org.hyphonate.megaaudio.player;
 import android.media.AudioAttributes;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.StreamState;
 
@@ -70,10 +72,10 @@ public class PlayerBuilder extends BuilderBase {
 
     /**
      * Specifies the AudioAttributes for the stream.
-     * @param audioAttributes AudioAttributes for the stream.
+     * @param audioAttributes AudioAttributes for the stream, or null to use default attributes.
      * @return this PlayerBuilder (for cascaded calls)
      */
-    public PlayerBuilder setAudioAttributes(AudioAttributes audioAttributes) {
+    public PlayerBuilder setAudioAttributes(@Nullable AudioAttributes audioAttributes) {
         mAudioAttributes = audioAttributes;
         return this;
     }

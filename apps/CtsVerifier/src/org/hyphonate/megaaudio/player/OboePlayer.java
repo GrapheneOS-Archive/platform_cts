@@ -19,6 +19,8 @@ import android.media.AudioAttributes;
 import android.media.AudioTimestamp;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+
 import org.hyphonate.megaaudio.common.BuilderBase;
 
 public class OboePlayer extends Player {
@@ -32,16 +34,13 @@ public class OboePlayer extends Player {
     private long mNativePlayer;
 
     public OboePlayer(AudioSourceProvider sourceProvider, int playerSubtype) {
-        this(
-                sourceProvider,
-                playerSubtype,
-                new AudioAttributes.Builder().build());
+        this(sourceProvider, playerSubtype, null);
     }
 
     public OboePlayer(
             AudioSourceProvider sourceProvider,
             int playerSubtype,
-            AudioAttributes audioAttributes) {
+            @Nullable AudioAttributes audioAttributes) {
         super(sourceProvider, audioAttributes);
         mPlayerSubtype = playerSubtype;
         mAudioSource = mSourceProvider.getNativeSource();
@@ -70,8 +69,14 @@ public class OboePlayer extends Player {
         mSharingMode = builder.getSharingMode();
         int encoding = builder.getEncoding();
         int routeDeviceId = builder.getRouteDeviceId();
-        int contentType = mAudioAttributes.getContentType();
-        int usage = mAudioAttributes.getUsage();
+        int contentType =
+                mAudioAttributes == null
+                        ? AudioAttributes.CONTENT_TYPE_UNKNOWN
+                        : mAudioAttributes.getContentType();
+        int usage =
+                mAudioAttributes == null
+                        ? AudioAttributes.USAGE_UNKNOWN
+                        : mAudioAttributes.getUsage();
         if (LOG) {
             Log.d(TAG, "build()");
             Log.d(TAG, "  chans:" + mChannelCount);
@@ -124,6 +129,10 @@ public class OboePlayer extends Player {
             Log.d(TAG, "stop()");
         }
         mPlaying = false;
+
+        if (mAudioSource != null) {
+            mAudioSource.stop();
+        }
 
         return trackStop(stopStreamN(mNativePlayer));
     }
