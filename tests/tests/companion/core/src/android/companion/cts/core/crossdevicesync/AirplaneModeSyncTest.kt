@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -111,8 +112,9 @@ class AirplaneModeSyncTest : CrossDeviceSyncTestBase() {
         super.tearDown()
     }
 
-    @CddTest(requirement = "3.21/C-1-4,C-1-5")
     @Test
+    @Ignore("b/414622391") // Wait until feature is fully rolled out to Next
+    @CddTest(requirement = "3.21/C-1-4,C-1-5")
     fun testOutboundAirplaneModeSync() {
         val waiter: CallbackWaiter<Boolean> = CallbackWaiter()
         doc.addOnRemoteAirplaneModeChangedListener(SIMPLE_EXECUTOR, waiter)
@@ -130,8 +132,9 @@ class AirplaneModeSyncTest : CrossDeviceSyncTestBase() {
         assertFalse(doc.isAirplaneModeEnabled())
     }
 
-    @CddTest(requirement = "3.21/C-1-4,C-1-5")
     @Test
+    @Ignore("b/414622391") // Wait until feature is fully rolled out to Next
+    @CddTest(requirement = "3.21/C-1-4,C-1-5")
     fun testInboundAirplaneModeSync() {
         // Remote device enables Airplane Mode.
         apmWaiter.reset()
@@ -148,8 +151,9 @@ class AirplaneModeSyncTest : CrossDeviceSyncTestBase() {
         assertFalse(isAirplaneModeEnabled())
     }
 
-    @CddTest(requirement = "3.21/C-1-4,C-1-5")
     @Test
+    @Ignore("b/414622391") // Wait until feature is fully rolled out to Next
+    @CddTest(requirement = "3.21/C-1-4,C-1-5")
     fun testAirplaneModeSyncControlledBySyncSetting() {
         val outboundSyncWaiter: CallbackWaiter<Boolean> = CallbackWaiter()
         doc.addOnRemoteAirplaneModeChangedListener(SIMPLE_EXECUTOR, outboundSyncWaiter)
