@@ -1,4 +1,4 @@
-/*
+    /*
  * Copyright (C) 2019 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -461,6 +461,17 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         }
     }
 
+    private void waitForEmbeddedWindowInfo(String timeoutMessage, Predicate<WindowInfo> predicate)
+            throws InterruptedException {
+        assertTrue(
+                timeoutMessage,
+                waitForWindowInfo(
+                        predicate,
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        mEmbeddedView::getWindowToken,
+                        mDisplayId));
+    }
+
     private void waitUntilViewDrawn(View view) throws Throwable {
         // We use frameCommitCallback because we need to ensure HWUI
         // has actually queued the frame.
@@ -478,7 +489,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     }
 
     private void waitForEmbeddedWindowComposited(boolean onTop, boolean remote) throws Throwable {
-        Duration timeout = Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * 5L);
+        Duration timeout = Duration.ofSeconds(WAIT_TIMEOUT_S);
 
         Supplier<IBinder> windowTokenSupplier;
         if (remote) {
@@ -712,7 +723,11 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mActivityRule.runOnUiThread(() -> {
             mVr.relayout(bigEdgeLength, bigEdgeLength);
         });
-        mInstrumentation.waitForIdleSync();
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to resize",
+                windowInfo ->
+                        windowInfo.bounds.width() == bigEdgeLength
+                                && windowInfo.bounds.height() == bigEdgeLength);
         waitUntilEmbeddedViewDrawn();
 
         // But after the click should hit.
@@ -762,7 +777,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                     embeddedLayoutParams.flags |= FLAG_NOT_TOUCHABLE;
                     mVr.relayout(embeddedLayoutParams);
                 });
-        mInstrumentation.waitForIdleSync();
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become non-touchable",
+                windowInfo -> !windowInfo.isTouchable);
 
         globalTapOnViewCenter(mSurfaceView);
         ((ClickableButton) mEmbeddedView).assertNotClicked();
@@ -772,7 +789,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                     embeddedLayoutParams.flags &= ~FLAG_NOT_TOUCHABLE;
                     mVr.relayout(embeddedLayoutParams);
                 });
-        mInstrumentation.waitForIdleSync();
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become touchable",
+                windowInfo -> windowInfo.isTouchable);
 
         globalTapOnViewCenter(mSurfaceView);
         ((ClickableButton) mEmbeddedView).assertClicked();
@@ -895,7 +914,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         assertTrue(
                 "Failed to wait for the embedded child window to be composited",
                 waitForWindowOnTop(
-                        Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * 5L),
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
                         embeddedViewChild::getWindowToken));
 
         globalTapOnWindowCenter(embeddedViewChild::getWindowToken);
@@ -1155,7 +1174,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                     embeddedLayoutParams.flags |= FLAG_NOT_FOCUSABLE;
                     mVr.relayout(embeddedLayoutParams);
                 });
-        mInstrumentation.waitForIdleSync();
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become non-focusable",
+                windowInfo -> !windowInfo.isFocusable);
         waitUntilEmbeddedViewDrawn();
 
         // When surface view is focused, nothing should happen since the embedded view is not
@@ -1769,7 +1790,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 });
         assertTrue(
                 waitForWindowOnTop(
-                        Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * 5L),
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
                         popupButton[0]::getWindowToken));
         mInstrumentation.waitForIdleSync();
 
@@ -2313,7 +2334,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                                     /* focusable= */ false);
                     mVr.relayout(lp);
                 });
-        mInstrumentation.waitForIdleSync();
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become non-focusable",
+                windowInfo -> !windowInfo.isFocusable);
 
         // The embedded view should not be focusable.
         requestSurfaceViewFocus();
@@ -2328,7 +2351,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                                     mEmbeddedViewWidth, mEmbeddedViewHeight, /* focusable= */ true);
                     mVr.relayout(lp);
                 });
-        mInstrumentation.waitForIdleSync();
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become focusable",
+                windowInfo -> windowInfo.isFocusable);
 
         // The embedded view should be focusable.
         requestSurfaceViewFocus();
