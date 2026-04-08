@@ -17,16 +17,25 @@
 id: "7.5/H-1-2"
 group: GROUP_CAMERA
 name: "Primary Front Camera Resolution and Frame Rate"
+abbreviated_spec: "≥{{.primary_camera_resolution_mp}}MP; video: 1080p@30"
 description: "Primary front camera resolution and frame rate"
+specification:
+  "MUST have a primary front-facing camera with a resolution of at least "
+  "{{.primary_camera_resolution_mp}} megapixels and support video "
+  "capture at {{.video_resolution}}@{{.primary_camera_video_fps}}fps. "
+  "The primary front-facing camera is the front-facing camera with the lowest "
+  "camera ID."
 specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
     specification:
       "IF a front facing camera is present, the primary front facing camera "
-      "MUST have a resolution of at least 2 megapixels supporting video "
-      "capture at 720p@30fps. The primary front-facing camera is the "
-      "front-facing camera with the lowest camera ID."
+      "MUST have a resolution of at least {{.primary_camera_resolution_mp}} " 
+      "megapixels supporting video capture at "
+      "{{.video_resolution}}@{{.primary_camera_video_fps}}fps. "
+      "The primary front-facing camera is the front-facing camera with the "
+      "lowest camera ID."
     required_values {
       key: "primary_camera_available"
       value {
@@ -51,6 +60,28 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 30
+      }
+    }
+    spec_values {
+      key: "video_resolution"
+      value {
+        string_value: "720p"
+      }
+    }
+    value_diff_explanation:
+      "primary_camera_video_fps: 30 fps instead of the test value of 29.9 fps. "
+      "video_resolution: Is used in the specification to indicate the video size requirement. "
+      "primary_camera_resolution_mp: Is primary_camera_resolution in megapixels."
     variant_specs {
       key: "no_front_camera"
       value {
@@ -71,9 +102,11 @@ specs {
     mpc: MEDIA_PERFORMANCE_CLASS_20
     specification:
       "IF a front facing camera is present, the primary front facing camera "
-      "MUST have a resolution of at least 2 megapixels supporting video "
-      "capture at 720p@30fps. The primary front-facing camera is the "
-      "front-facing camera with the lowest camera ID."
+      "MUST have a resolution of at least {{.primary_camera_resolution_mp}} " 
+      "megapixels supporting video capture at "
+      "{{.video_resolution}}@{{.primary_camera_video_fps}}fps. "
+      "The primary front-facing camera is the front-facing camera with the "
+      "lowest camera ID."
     required_values {
       key: "primary_camera_available"
       value {
@@ -98,6 +131,28 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 30
+      }
+    }
+    spec_values {
+      key: "video_resolution"
+      value {
+        string_value: "720p"
+      }
+    }
+    value_diff_explanation:
+      "primary_camera_video_fps: 30 fps instead of the test value of 29.9 fps. "
+      "video_resolution: Is used in the specification to indicate the video size requirement. "
+      "primary_camera_resolution_mp: Is primary_camera_resolution in megapixels."
     variant_specs {
       key: "no_front_camera"
       value {
@@ -116,11 +171,6 @@ specs {
   key: 30
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_30
-    specification:
-      "MUST have a primary front facing camera with a resolution of at least 4 "
-      "megapixels supporting video capture at 1080p@30fps. The primary "
-      "front-facing camera is the front-facing camera with the lowest camera "
-      "ID."
     required_values {
       key: "primary_camera_available"
       value {
@@ -145,17 +195,34 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 4
+      }
+    }
+    spec_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 30
+      }
+    }
+    spec_values {
+      key: "video_resolution"
+      value {
+        string_value: "1080p"
+      }
+    }
+    value_diff_explanation:
+      "primary_camera_video_fps: 30 fps instead of the test value of 29.9 fps. "
+      "video_resolution: Is used in the specification to indicate the video size requirement. "
+      "primary_camera_resolution_mp: Is primary_camera_resolution in megapixels."
   }
 }
 specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification:
-      "MUST have a primary front facing camera with a resolution of at least 5 "
-      "megapixels and support video capture at 1080p@30fps. The primary "
-      "front-facing camera is the front-facing camera with the lowest camera "
-      "ID."
     required_values {
       key: "primary_camera_available"
       value {
@@ -180,17 +247,34 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 5
+      }
+    }
+    spec_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 30
+      }
+    }
+    spec_values {
+      key: "video_resolution"
+      value {
+        string_value: "1080p"
+      }
+    }
+    value_diff_explanation:
+      "primary_camera_video_fps: 30 fps instead of the test value of 29.9 fps. "
+      "video_resolution: Is used in the specification to indicate the video size requirement. "
+      "primary_camera_resolution_mp: Is primary_camera_resolution in megapixels."
   }
 }
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST have a primary front facing camera with a resolution of at least 5 "
-      "megapixels and support video capture at 1080p@30fps. The primary "
-      "front-facing camera is the front-facing camera with the lowest camera "
-      "ID."
     required_values {
       key: "primary_camera_available"
       value {
@@ -215,17 +299,35 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 5
+      }
+    }
+    spec_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 30
+      }
+    }
+    spec_values {
+      key: "video_resolution"
+      value {
+        string_value: "1080p"
+      }
+    }
+    value_diff_explanation:
+      "primary_camera_video_fps: 30 fps instead of the test value of 29.9 fps. "
+      "video_resolution: Is used in the specification to indicate the video size requirement. "
+      "primary_camera_resolution_mp: Is primary_camera_resolution in megapixels."
   }
 }
 specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST have a primary front-facing camera with a resolution of at least 6 "
-      "megapixels and support video capture at 1080p@30fps. The primary "
-      "front-facing camera is the front-facing camera with the lowest camera "
-      "ID."
+
     required_values {
       key: "primary_camera_available"
       value {
@@ -250,17 +352,34 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 30
+      }
+    }
+    spec_values {
+      key: "video_resolution"
+      value {
+        string_value: "1080p"
+      }
+    }
+    value_diff_explanation:
+      "primary_camera_video_fps: 30 fps instead of the test value of 29.9 fps. "
+      "video_resolution: Is used in the specification to indicate the video size requirement. "
+      "primary_camera_resolution_mp: Is primary_camera_resolution in megapixels."
   }
 }
 specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST have a primary front-facing camera with a resolution of at least 6 "
-      "megapixels and support video capture at 1080p@30fps. The primary "
-      "front-facing camera is the front-facing camera with the lowest camera "
-      "ID."
     required_values {
       key: "primary_camera_available"
       value {
@@ -285,17 +404,34 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 30
+      }
+    }
+    spec_values {
+      key: "video_resolution"
+      value {
+        string_value: "1080p"
+      }
+    }
+    value_diff_explanation:
+      "primary_camera_video_fps: 30 fps instead of the test value of 29.9 fps. "
+      "video_resolution: Is used in the specification to indicate the video size requirement. "
+      "primary_camera_resolution_mp: Is primary_camera_resolution in megapixels."
   }
 }
 specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST have a primary front-facing camera with a resolution of at least "
-      "7.99 megapixels and support video capture at 1080p@30fps. The primary "
-      "front-facing camera is the front-facing camera with the lowest camera "
-      "ID."
     required_values {
       key: "primary_camera_available"
       value {
@@ -320,6 +456,28 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        double_value: 7.99
+      }
+    }
+    spec_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 30
+      }
+    }
+    spec_values {
+      key: "video_resolution"
+      value {
+        string_value: "1080p"
+      }
+    }
+    value_diff_explanation:
+      "primary_camera_video_fps: 30 fps instead of the test value of 29.9 fps. "
+      "video_resolution: Is used in the specification to indicate the video size requirement. "
+      "primary_camera_resolution_mp: Is primary_camera_resolution in megapixels."
   }
 }
 measurements {
