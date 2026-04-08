@@ -39,7 +39,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
-import androidx.annotation.NonNull;
 import android.content.Context;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -73,6 +72,7 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.util.Pair;
 
+import androidx.annotation.NonNull;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -1478,7 +1478,6 @@ public class ImsCallingTest extends ImsCallingBase {
         waitForUnboundService();
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_CONFERENCE_HOLD_UNHOLD_CHANGED_TO_SEND_MESSAGE)
     @Test
     public void testCallJoinExistingConferenceCallAfterCallSwap() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
@@ -1539,7 +1538,6 @@ public class ImsCallingTest extends ImsCallingBase {
         waitForUnboundService();
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_CONFERENCE_HOLD_UNHOLD_CHANGED_TO_SEND_MESSAGE)
     @Test
     public void testCallJoinExistingConferenceCallAfterCallSwapFail() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
