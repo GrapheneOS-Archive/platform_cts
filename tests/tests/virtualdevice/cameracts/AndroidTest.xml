@@ -21,6 +21,8 @@
         <option name="forbidden-feature" value="android.hardware.type.automotive"/>
         <option name="forbidden-feature" value="android.hardware.type.watch"/>
         <option name="forbidden-feature" value="android.hardware.type.leanback_only"/>
+        <!-- Skip tests if DUT does not have any camera modules -->
+        <option name="required-feature" value="android.hardware.camera.any"/>
     </object>
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.CommandSuccessModuleController" >
         <option name="command-timeout" value="10000" />
