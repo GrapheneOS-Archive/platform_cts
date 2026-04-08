@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts;
+package android.service.personalcontext.cts.hint;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -25,7 +25,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.hint.CapturedText;
-import android.service.personalcontext.hint.ContextHint;
 import android.service.personalcontext.hint.RecentViewHint;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -48,15 +47,17 @@ public class RecentViewHintTest {
     @ApiTest(
             apis = {
                 "android.service.personalcontext.hint.RecentViewHint.Builder#build",
-                "android.service.personalcontext.hint.RecentViewHint.Builder#setSourceAppActivityComponentName",
+                "android.service.personalcontext.hint.RecentViewHint.Builder"
+                        + "#setSourceAppActivityComponentName",
                 "android.service.personalcontext.hint.RecentViewHint#getCapturedTexts",
                 "android.service.personalcontext.hint.RecentViewHint#getLocusId",
-                "android.service.personalcontext.hint.RecentViewHint#getSourceAppActivityComponentName",
+                "android.service.personalcontext.hint.RecentViewHint"
+                        + "#getSourceAppActivityComponentName",
                 "android.service.personalcontext.hint.ContextHint#createHintFromBundle",
                 "android.service.personalcontext.hint.RecentViewHint#toBundle"
             })
     @Test
-    public void testRecentViewHint_bundleUnbundle() {
+    public void testRecentViewHint_parcelUnparcel() {
         final CapturedText capturedText =
                 new CapturedText.Builder()
                         .setViewNodeText("text")
@@ -74,12 +75,11 @@ public class RecentViewHintTest {
                         .setSourceAppActivityComponentName(componentName)
                         .build();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(RecentViewHint.class);
-        final RecentViewHint outputRecentViewHint = (RecentViewHint) outputHint;
+        final RecentViewHint outputRecentViewHint = ContextHintTestUtils.assertParcelUnparcel(hint);
         assertThat(outputRecentViewHint.getCapturedTexts()).containsExactly(capturedText);
         assertThat(outputRecentViewHint.getLocusId()).isEqualTo("locusId");
-        assertThat(outputRecentViewHint.getSourceAppActivityComponentName()).isEqualTo(componentName);
+        assertThat(outputRecentViewHint.getSourceAppActivityComponentName())
+                .isEqualTo(componentName);
         assertThat(outputRecentViewHint.getCapturedTexts().get(0).getViewNodeLastSeen()).isNull();
         assertThat(outputRecentViewHint).isEqualTo(hint);
     }
@@ -137,10 +137,6 @@ public class RecentViewHintTest {
         assertThat(capturedText2.getViewNodeLastSeen()).isNull();
     }
 
-    private ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
-    }
-
     @ApiTest(
             apis = {
                 "android.service.personalcontext.hint.RecentViewHint#equals",
@@ -166,7 +162,7 @@ public class RecentViewHintTest {
                         .setSourceAppActivityComponentName(componentName)
                         .build();
 
-        final RecentViewHint unbundledHint = (RecentViewHint) bundleUnbundle(hint);
+        final RecentViewHint unbundledHint = ContextHintTestUtils.assertParcelUnparcel(hint);
         assertThat(unbundledHint).isEqualTo(hint);
         assertThat(unbundledHint.hashCode()).isEqualTo(hint.hashCode());
         assertThat(hint.toString()).isNotNull();

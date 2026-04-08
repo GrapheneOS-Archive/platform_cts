@@ -22,6 +22,7 @@ import android.personalcontext.cts.testapp.TestAppController;
 import android.service.personalcontext.RenderToken;
 import android.service.personalcontext.insight.InsightFilter;
 import android.service.personalcontext.insight.PublishedContextInsight;
+import android.service.personalcontext.insight.PublishedContextInsightWrapper;
 import android.service.personalcontext.renderer.InsightRendererService;
 import android.util.Log;
 
@@ -75,7 +76,7 @@ public abstract class BaseInsightRendererService extends InsightRendererService 
             Log.w(TAG, "  Insight: " + insight.getInsight());
             Log.w(TAG, "  Render Token: " + renderToken);
             TestAppController.getListener(getComponentName())
-                    .onRendererRender(insight.toBundle(), renderToken);
+                    .onRendererRender(new PublishedContextInsightWrapper(insight), renderToken);
         } catch (Exception e) {
             Log.w(TAG, getClass().getSimpleName() + ".onRender() error", e);
         } finally {

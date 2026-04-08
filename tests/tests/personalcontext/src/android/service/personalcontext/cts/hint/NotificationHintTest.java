@@ -40,7 +40,6 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.cts.Util;
-import android.service.personalcontext.hint.ContextHint;
 import android.service.personalcontext.hint.NotificationEvent;
 import android.service.personalcontext.hint.NotificationHint;
 
@@ -122,7 +121,7 @@ public class NotificationHintTest {
                         + "#getRankingMap",
             })
     @Test
-    public void testNotificationHintBundleUnbundle() throws Exception {
+    public void testNotificationHintParcelUnparcel() throws Exception {
         mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
         assertNotNull(mListener);
 
@@ -138,10 +137,8 @@ public class NotificationHintTest {
                         notification, NOTIFICATION_CHANNEL, rankingMap);
         final NotificationHint hint = new NotificationHint.Builder(enqueuedEvent).build();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(NotificationHint.class);
-        final NotificationEvent outputEvent =
-                ((NotificationHint) outputHint).getNotificationEvent();
+        final NotificationHint outputHint = ContextHintTestUtils.assertParcelUnparcel(hint);
+        final NotificationEvent outputEvent = outputHint.getNotificationEvent();
         assertThat(outputEvent).isInstanceOf(NotificationEvent.NotificationEnqueuedEvent.class);
 
         final NotificationEvent.NotificationEnqueuedEvent outputEnqueuedEvent =
@@ -186,10 +183,5 @@ public class NotificationHintTest {
         assertNotNull(
                 mNotificationHelper.findPostedNotification(
                         null, id, NotificationHelper.SEARCH_TYPE.APP));
-    }
-
-    /** Bundles then unbundles the given {@link ContextHint}. */
-    public ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
     }
 }

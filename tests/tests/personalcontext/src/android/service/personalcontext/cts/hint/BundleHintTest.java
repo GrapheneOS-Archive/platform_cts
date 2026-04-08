@@ -24,7 +24,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.hint.BundleHint;
-import android.service.personalcontext.hint.ContextHint;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -43,7 +42,7 @@ public class BundleHintTest {
 
     @ApiTest(apis = {"android.service.personalcontext.hint.BundleHint#getDataBundle"})
     @Test
-    public void testBundleHintBundleUnbundle() {
+    public void testBundleHintParcelUnparcel() {
         final int inputValue = 1234;
         final String dataKey = "test-key";
         final Bundle data = new Bundle();
@@ -52,15 +51,9 @@ public class BundleHintTest {
         final BundleHint hint = new BundleHint.Builder().build();
         hint.getDataBundle().putAll(data);
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(BundleHint.class);
-        final int outputValue = ((BundleHint) outputHint).getDataBundle().getInt(dataKey);
+        final BundleHint outputHint = ContextHintTestUtils.assertParcelUnparcel(hint);
+        final int outputValue = outputHint.getDataBundle().getInt(dataKey);
 
         assertThat(outputValue).isEqualTo(inputValue);
-    }
-
-    /** Bundles then unbundles the given {@link ContextHint}. */
-    public ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
     }
 }

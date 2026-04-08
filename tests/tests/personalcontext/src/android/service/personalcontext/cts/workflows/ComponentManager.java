@@ -20,16 +20,18 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.annotation.CallSuper;
 import android.content.ComponentName;
-import android.os.Bundle;
 import android.personalcontext.cts.testapp.ITestAppComponentListener;
 import android.service.personalcontext.RenderToken;
 import android.service.personalcontext.hint.ContextHint;
+import android.service.personalcontext.hint.ContextHintWrapper;
 import android.service.personalcontext.hint.HintFilter;
 import android.service.personalcontext.hint.PublishedContextHint;
 import android.service.personalcontext.hint.PublishedContextHintWrapper;
 import android.service.personalcontext.insight.ContextInsight;
+import android.service.personalcontext.insight.ContextInsightWrapper;
 import android.service.personalcontext.insight.InsightFilter;
 import android.service.personalcontext.insight.PublishedContextInsight;
+import android.service.personalcontext.insight.PublishedContextInsightWrapper;
 import android.service.personalcontext.insight.interaction.InsightEvent;
 
 import java.util.List;
@@ -90,7 +92,7 @@ public abstract class ComponentManager {
         }
 
         @Override
-        public List<Bundle> onRefinerRefine(List<Bundle> hints) {
+        public List<ContextHintWrapper> onRefinerRefine(List<ContextHintWrapper> hints) {
             throw new IllegalStateException();
         }
 
@@ -106,7 +108,8 @@ public abstract class ComponentManager {
         }
 
         @Override
-        public List<Bundle> onUnderstanderUnderstand(List<PublishedContextHintWrapper> hints) {
+        public List<ContextInsightWrapper> onUnderstanderUnderstand(
+                List<PublishedContextHintWrapper> hints) {
             throw new IllegalStateException();
         }
 
@@ -127,7 +130,8 @@ public abstract class ComponentManager {
         }
 
         @Override
-        public void onRendererRender(Bundle insight, RenderToken renderToken) {
+        public void onRendererRender(
+                PublishedContextInsightWrapper insight, RenderToken renderToken) {
             throw new IllegalStateException();
         }
     }
@@ -164,10 +168,9 @@ public abstract class ComponentManager {
                 }
 
                 @Override
-                public List<Bundle> onRefinerRefine(List<Bundle> hintBundles) {
-                    List<ContextHint> hints =
-                            hintBundles.stream().map(ContextHint::createHintFromBundle).toList();
-                    return mCallback.onRefine(hints).stream().map(ContextHint::toBundle).toList();
+                public List<ContextHintWrapper> onRefinerRefine(List<ContextHintWrapper> hints) {
+                    return ContextHintWrapper.wrapList(
+                            mCallback.onRefine(ContextHintWrapper.unwrapList(hints)));
                 }
             };
         }
@@ -207,15 +210,10 @@ public abstract class ComponentManager {
                 }
 
                 @Override
-                public List<Bundle> onUnderstanderUnderstand(
-                        List<PublishedContextHintWrapper> hintWrappers) {
-                    List<PublishedContextHint> hints =
-                            hintWrappers.stream()
-                                    .map(PublishedContextHintWrapper::getPublishedContextHint)
-                                    .toList();
-                    return mCallback.onUnderstand(hints).stream()
-                            .map(ContextInsight::toBundle)
-                            .toList();
+                public List<ContextInsightWrapper> onUnderstanderUnderstand(
+                        List<PublishedContextHintWrapper> hints) {
+                    return ContextInsightWrapper.wrapList(
+                            mCallback.onUnderstand(PublishedContextHintWrapper.unwrapList(hints)));
                 }
 
                 @Override
@@ -272,10 +270,9 @@ public abstract class ComponentManager {
                 }
 
                 @Override
-                public void onRendererRender(Bundle insightBundle, RenderToken renderToken) {
-                    PublishedContextInsight insight =
-                            PublishedContextInsight.createPublishedInsightFromBundle(insightBundle);
-                    mCallback.onRender(insight, renderToken);
+                public void onRendererRender(
+                        PublishedContextInsightWrapper insight, RenderToken renderToken) {
+                    mCallback.onRender(insight.getPublishedContextInsight(), renderToken);
                 }
             };
         }

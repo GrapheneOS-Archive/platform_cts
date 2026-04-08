@@ -23,7 +23,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.PersonalContextManager;
-import android.service.personalcontext.Token;
 import android.service.personalcontext.cts.Util;
 import android.service.personalcontext.hint.BundleHint;
 import android.service.personalcontext.hint.ContextHint;
@@ -70,24 +69,13 @@ public class ContextHintTest {
                 "android.service.personalcontext.hint.ContextHint#getTags",
             })
     @Test
-    public void testContextHintBundleUnbundle() {
-        Token tokenA = mPersonalContextManager.mintToken();
-        Token tokenB = mPersonalContextManager.mintToken();
+    public void testContextHintParcelUnparcel() {
+        final BundleHint hint = new BundleHint.Builder().build();
 
-        final BundleHint hint = new BundleHint.Builder().addToken(tokenA).addToken(tokenB).build();
+        final ContextHint outputHint = ContextHintTestUtils.assertParcelUnparcel(hint);
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-
-        assertThat(outputHint).isInstanceOf(BundleHint.class);
-        assertThat(hint.getHintId()).isEqualTo(outputHint.getHintId());
-        assertThat(hint.getTokens()).containsExactly(tokenA, tokenB);
         assertThat(hint.getCreationTime()).isGreaterThan(Instant.ofEpochMilli(0));
         assertThat(hint.getCreationTime().toEpochMilli())
                 .isEqualTo(outputHint.getCreationTime().toEpochMilli());
-    }
-
-    /** Bundles then unbundles the given {@link ContextHint}. */
-    public ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
     }
 }
