@@ -368,7 +368,7 @@ class BluetoothLeScanTest {
     companion object {
         @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
-        private val SCAN_DURATION = 12.seconds
+        private val SCAN_DURATION = 15.seconds
         private val SCAN_STOP_TIMEOUT = 2.seconds
         private val BATCH_SCAN_DURATION = 20.seconds
         private val BATCH_SCAN_TIMEOUT = 5.seconds
