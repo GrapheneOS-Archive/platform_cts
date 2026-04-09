@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,109 +14,104 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.bluetooth.BluetoothLeAudioContentMetadata
+import android.bluetooth.BluetoothLeBroadcastSubgroupSettings
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SmallTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static com.google.common.truth.Truth.assertThat;
-
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothLeAudioContentMetadata;
-import android.bluetooth.BluetoothLeBroadcastSubgroupSettings;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.content.Context;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.SmallTest;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.After;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-@RunWith(AndroidJUnit4.class)
+@RunWith(AndroidJUnit4::class)
 @SmallTest
-public class BluetoothLeBroadcastSubgroupSettingsTest {
-    // For BluetoothLeAudioContentMetadata
-    private static final String TEST_PROGRAM_INFO = "Test";
-    // German language code in ISO 639-3
-    private static final String TEST_LANGUAGE = "deu";
-    private static final int TEST_QUALITY = BluetoothLeBroadcastSubgroupSettings.QUALITY_STANDARD;
+class BluetoothLeBroadcastSubgroupSettingsTest {
 
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val context = InstrumentationRegistry.getInstrumentation().context
 
-    private boolean mIsBroadcastSourceSupported;
-    private boolean mIsBroadcastAssistantSupported;
+    private var isBroadcastSourceSupported = false
+    private var isBroadcastAssistantSupported = false
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+    fun setUp() {
+        Assume.assumeTrue(TestUtils.isBleSupported(context))
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
-        mIsBroadcastAssistantSupported =
-                mAdapter.isLeAudioBroadcastAssistantSupported() == FEATURE_SUPPORTED;
-        if (mIsBroadcastAssistantSupported) {
+        isBroadcastAssistantSupported =
+            adapter.isLeAudioBroadcastAssistantSupported == FEATURE_SUPPORTED
+        if (isBroadcastAssistantSupported) {
             assertThat(TestUtils.isProfileEnabled(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT))
-                    .isTrue();
+                .isTrue()
         }
 
-        mIsBroadcastSourceSupported =
-                mAdapter.isLeAudioBroadcastSourceSupported() == FEATURE_SUPPORTED;
-        if (mIsBroadcastSourceSupported) {
-            assertThat(TestUtils.isProfileEnabled(BluetoothProfile.LE_AUDIO_BROADCAST)).isTrue();
+        isBroadcastSourceSupported = adapter.isLeAudioBroadcastSourceSupported == FEATURE_SUPPORTED
+        if (isBroadcastSourceSupported) {
+            assertThat(TestUtils.isProfileEnabled(BluetoothProfile.LE_AUDIO_BROADCAST)).isTrue()
         }
 
-        Assume.assumeTrue(mIsBroadcastAssistantSupported || mIsBroadcastSourceSupported);
+        Assume.assumeTrue(isBroadcastAssistantSupported || isBroadcastSourceSupported)
     }
 
     @After
-    public void tearDown() {
-        TestUtils.dropPermissionAsShellUid();
+    fun tearDown() {
+        TestUtils.dropPermissionAsShellUid()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void createBroadcastSubgroupSettingsFromBuilder() {
-        BluetoothLeAudioContentMetadata contentMetadata =
-                new BluetoothLeAudioContentMetadata.Builder()
-                        .setProgramInfo(TEST_PROGRAM_INFO)
-                        .setLanguage(TEST_LANGUAGE)
-                        .build();
-        BluetoothLeBroadcastSubgroupSettings.Builder builder =
-                new BluetoothLeBroadcastSubgroupSettings.Builder()
-                        .setPreferredQuality(TEST_QUALITY)
-                        .setContentMetadata(contentMetadata);
+    fun createBroadcastSubgroupSettingsFromBuilder() {
+        val contentMetadata =
+            BluetoothLeAudioContentMetadata.Builder()
+                .setProgramInfo(TEST_PROGRAM_INFO)
+                .setLanguage(TEST_LANGUAGE)
+                .build()
+        val builder =
+            BluetoothLeBroadcastSubgroupSettings.Builder()
+                .setPreferredQuality(TEST_QUALITY)
+                .setContentMetadata(contentMetadata)
 
-        BluetoothLeBroadcastSubgroupSettings settings = builder.build();
-        assertThat(settings.getPreferredQuality()).isEqualTo(TEST_QUALITY);
-        assertThat(settings.getContentMetadata()).isEqualTo(contentMetadata);
+        val settings = builder.build()
+        assertThat(settings.preferredQuality).isEqualTo(TEST_QUALITY)
+        assertThat(settings.contentMetadata).isEqualTo(contentMetadata)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void createBroadcastSubgroupFromCopy() {
-        BluetoothLeAudioContentMetadata contentMetadata =
-                new BluetoothLeAudioContentMetadata.Builder()
-                        .setProgramInfo(TEST_PROGRAM_INFO)
-                        .setLanguage(TEST_LANGUAGE)
-                        .build();
-        BluetoothLeBroadcastSubgroupSettings.Builder builder =
-                new BluetoothLeBroadcastSubgroupSettings.Builder()
-                        .setPreferredQuality(TEST_QUALITY)
-                        .setContentMetadata(contentMetadata);
-        BluetoothLeBroadcastSubgroupSettings settings = builder.build();
-        BluetoothLeBroadcastSubgroupSettings settingsCopy =
-                new BluetoothLeBroadcastSubgroupSettings.Builder(settings).build();
-        assertThat(settingsCopy.getPreferredQuality()).isEqualTo(TEST_QUALITY);
-        assertThat(settingsCopy.getContentMetadata()).isEqualTo(contentMetadata);
+    fun createBroadcastSubgroupFromCopy() {
+        val contentMetadata =
+            BluetoothLeAudioContentMetadata.Builder()
+                .setProgramInfo(TEST_PROGRAM_INFO)
+                .setLanguage(TEST_LANGUAGE)
+                .build()
+        val builder =
+            BluetoothLeBroadcastSubgroupSettings.Builder()
+                .setPreferredQuality(TEST_QUALITY)
+                .setContentMetadata(contentMetadata)
+        val settings = builder.build()
+        val settingsCopy = BluetoothLeBroadcastSubgroupSettings.Builder(settings).build()
+        assertThat(settingsCopy.preferredQuality).isEqualTo(TEST_QUALITY)
+        assertThat(settingsCopy.contentMetadata).isEqualTo(contentMetadata)
+    }
+
+    companion object {
+        // For BluetoothLeAudioContentMetadata
+        private const val TEST_PROGRAM_INFO = "Test"
+
+        // German language code in ISO 639-3
+        private const val TEST_LANGUAGE = "deu"
+        private const val TEST_QUALITY = BluetoothLeBroadcastSubgroupSettings.QUALITY_STANDARD
     }
 }
