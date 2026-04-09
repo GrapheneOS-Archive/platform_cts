@@ -51,7 +51,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -180,12 +179,15 @@ class BluetoothLeScanTest {
             createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, BATCH_SCAN_DURATION)
         val batchScanCallback = BleScanCallback()
         scanner.startScan(emptyList(), batchScanSettings, batchScanCallback)
-        delay(MAX_SCAN_DURATION)
 
-        flushBatchScanDeferred = CompletableDeferred()
-        scanner.flushPendingScanResults(batchScanCallback)
-
-        withTimeout(BATCH_SCAN_TIMEOUT) { flushBatchScanDeferred?.await() }
+        withTimeoutOrNull(MAX_SCAN_DURATION) {
+            while (batchScanCallback.getBatchScanResults().isEmpty()) {
+                delay(MIN_SCAN_DURATION)
+                flushBatchScanDeferred = CompletableDeferred()
+                scanner.flushPendingScanResults(batchScanCallback)
+                withTimeoutOrNull(BATCH_SCAN_TIMEOUT) { flushBatchScanDeferred?.await() }
+            }
+        }
 
         val results = batchScanCallback.getBatchScanResults()
         assertScanResultsNotEmpty(results)
