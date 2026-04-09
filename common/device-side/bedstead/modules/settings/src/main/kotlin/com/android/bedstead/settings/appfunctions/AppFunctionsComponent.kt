@@ -86,6 +86,16 @@ class AppFunctionsComponent {
         }
     }
 
+    internal fun handleDeviceStateMetadataParameter(
+        annotation: DeviceStateMetadataParameter,
+        frameworkMethod: FrameworkMethod
+    ): List<FrameworkMethod> {
+        val client = AppFunctionsBlockingClient(annotation.packageName)
+        return client.getDeviceStateMetadata().applyItemizationFilter(annotation.itemization).map {
+            FrameworkMethodWithParameter(frameworkMethod, it)
+        }
+    }
+
     private fun List<DeviceStateItemMetadata>.applyIsWritableFilter(
         isWritable: OptionalBoolean
     ): List<DeviceStateItemMetadata> {
@@ -120,6 +130,19 @@ class AppFunctionsComponent {
             }
         } else {
             this
+        }
+    }
+
+    private fun List<PerScreenMetadata>.applyItemizationFilter(
+        itemization: OptionalBoolean
+    ): List<PerScreenMetadata> {
+        return if (itemization == OptionalBoolean.ANY) {
+            this
+        } else {
+            filter {
+                val hasItemization = it.intentUri?.contains("S.itemization=%24itemization") == true
+                hasItemization == itemization.toBoolean()
+            }
         }
     }
 }
