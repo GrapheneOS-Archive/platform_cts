@@ -40,6 +40,7 @@ import android.app.Instrumentation;
 import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
@@ -234,6 +235,30 @@ public class MediaSessionTest {
             if (anotherSession != null) {
                 anotherSession.release();
             }
+        }
+    }
+
+    /** Tests that a session with a different package name resolves to the real package name. */
+    @Test
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    public void testCreateSessionWithDifferentPackageName_resolvesToRealPackageName() {
+        Context fakeContext = new ContextWrapper(getContext()) {
+            @Override
+            public String getPackageName() {
+                return DIFFERENT_PACKAGE_NAME;
+            }
+            @Override
+            public String getOpPackageName() {
+                return DIFFERENT_PACKAGE_NAME;
+            }
+        };
+
+        MediaSession session = new MediaSession(fakeContext, TEST_SESSION_TAG);
+        try {
+            MediaController controller = session.getController();
+            assertThat(controller.getPackageName()).isEqualTo(getContext().getPackageName());
+        } finally {
+            session.release();
         }
     }
 
