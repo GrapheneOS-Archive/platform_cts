@@ -137,7 +137,8 @@ class BluetoothLeScanTest {
     @EnsureHasPermission(BLUETOOTH_PRIVILEGED, UPDATE_DEVICE_STATS)
     fun scanFromSourceWithFilters() = runBlocking {
         val settings = createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY)
-        val results = scanFromSource(settings = settings)
+        val filters = scanToCreateFiltersForNearbyBeacons()
+        val results = scanFromSource(settings = settings, filters = filters)
         assertScanResultsNotEmpty(results)
     }
 
@@ -246,9 +247,12 @@ class BluetoothLeScanTest {
             }
         }
 
-    private suspend fun scanFromSource(settings: ScanSettings? = null) = performScan { callback ->
-        if (settings != null) {
-            scanner.startScanFromSource(null, settings, null, callback)
+    private suspend fun scanFromSource(
+        settings: ScanSettings? = null,
+        filters: List<ScanFilter>? = null,
+    ) = performScan { callback ->
+        if (settings != null && filters != null) {
+            scanner.startScanFromSource(filters, settings, null, callback)
         } else {
             scanner.startScanFromSource(null, callback)
         }
