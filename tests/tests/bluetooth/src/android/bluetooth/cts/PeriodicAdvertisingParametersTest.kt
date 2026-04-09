@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,110 +14,98 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static com.google.common.truth.Truth.assertThat;
+import android.bluetooth.le.PeriodicAdvertisingParameters
+import android.os.Parcel
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static org.junit.Assert.assertThrows;
-
-import android.bluetooth.le.PeriodicAdvertisingParameters;
-import android.os.Parcel;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-@RunWith(AndroidJUnit4.class)
-public class PeriodicAdvertisingParametersTest {
-
-    // Values copied over from PeriodicAdvertisingParameters class.
-    private static final int INTERVAL_MIN = 80;
-    private static final int INTERVAL_MAX = 65519;
+@RunWith(AndroidJUnit4::class)
+class PeriodicAdvertisingParametersTest {
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(
-                TestUtils.isBleSupported(
-                        InstrumentationRegistry.getInstrumentation().getContext()));
+    fun setUp() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        Assume.assumeTrue(TestUtils.isBleSupported(context))
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void createFromParcel() {
-        final Parcel parcel = Parcel.obtain();
+    fun createFromParcel() {
+        val parcel = Parcel.obtain()
         try {
-            PeriodicAdvertisingParameters params =
-                    new PeriodicAdvertisingParameters.Builder().build();
-            params.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
-            PeriodicAdvertisingParameters paramsFromParcel =
-                    PeriodicAdvertisingParameters.CREATOR.createFromParcel(parcel);
-            assertParamsEquals(params, paramsFromParcel);
+            val params = PeriodicAdvertisingParameters.Builder().build()
+            params.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val paramsFromParcel = PeriodicAdvertisingParameters.CREATOR.createFromParcel(parcel)
+            assertParamsEquals(params, paramsFromParcel)
         } finally {
-            parcel.recycle();
+            parcel.recycle()
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void defaultParameters() {
-        PeriodicAdvertisingParameters params = new PeriodicAdvertisingParameters.Builder().build();
-        assertThat(params.getIncludeTxPower()).isFalse();
-        assertThat(params.getInterval()).isEqualTo(INTERVAL_MAX);
+    fun defaultParameters() {
+        val params = PeriodicAdvertisingParameters.Builder().build()
+        assertThat(params.includeTxPower).isFalse()
+        assertThat(params.interval).isEqualTo(INTERVAL_MAX)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void includeTxPower() {
-        PeriodicAdvertisingParameters params =
-                new PeriodicAdvertisingParameters.Builder().setIncludeTxPower(true).build();
-        assertThat(params.getIncludeTxPower()).isTrue();
+    fun includeTxPower() {
+        val params = PeriodicAdvertisingParameters.Builder().setIncludeTxPower(true).build()
+        assertThat(params.includeTxPower).isTrue()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void intervalWithInvalidValues() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new PeriodicAdvertisingParameters.Builder()
-                                .setInterval(INTERVAL_MIN - 1)
-                                .build());
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new PeriodicAdvertisingParameters.Builder()
-                                .setInterval(INTERVAL_MAX + 1)
-                                .build());
+    fun intervalWithInvalidValues() {
+        assertThrows(IllegalArgumentException::class.java) {
+            PeriodicAdvertisingParameters.Builder().setInterval(INTERVAL_MIN - 1).build()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PeriodicAdvertisingParameters.Builder().setInterval(INTERVAL_MAX + 1).build()
+        }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void interval() {
-        PeriodicAdvertisingParameters params =
-                new PeriodicAdvertisingParameters.Builder().setInterval(INTERVAL_MIN).build();
-        assertThat(params.getInterval()).isEqualTo(INTERVAL_MIN);
+    fun interval() {
+        val params = PeriodicAdvertisingParameters.Builder().setInterval(INTERVAL_MIN).build()
+        assertThat(params.interval).isEqualTo(INTERVAL_MIN)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void describeContents() {
-        PeriodicAdvertisingParameters params = new PeriodicAdvertisingParameters.Builder().build();
-        assertThat(params.describeContents()).isEqualTo(0);
+    fun describeContents() {
+        val params = PeriodicAdvertisingParameters.Builder().build()
+        assertThat(params.describeContents()).isEqualTo(0)
     }
 
-    private void assertParamsEquals(
-            PeriodicAdvertisingParameters p, PeriodicAdvertisingParameters other) {
-        assertThat(p).isNotNull();
-        assertThat(other).isNotNull();
+    private fun assertParamsEquals(
+        params: PeriodicAdvertisingParameters,
+        other: PeriodicAdvertisingParameters,
+    ) {
+        assertThat(params).isNotNull()
+        assertThat(other).isNotNull()
 
-        assertThat(other.getIncludeTxPower()).isEqualTo(p.getIncludeTxPower());
-        assertThat(other.getInterval()).isEqualTo(p.getInterval());
+        assertThat(other.includeTxPower).isEqualTo(params.includeTxPower)
+        assertThat(other.interval).isEqualTo(params.interval)
+    }
+
+    companion object {
+        // Values copied over from PeriodicAdvertisingParameters class.
+        private const val INTERVAL_MIN = 80
+        private const val INTERVAL_MAX = 65519
     }
 }
