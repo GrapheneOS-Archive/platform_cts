@@ -36,7 +36,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assert.assertThrows;
 
 import android.Manifest;
-import android.app.Instrumentation;
 import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
@@ -78,6 +77,7 @@ import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.media.mediasession.flags.Flags;
@@ -141,10 +141,6 @@ public class MediaSessionTest {
 
     private Context getContext() {
         return InstrumentationRegistry.getInstrumentation().getContext();
-    }
-
-    private Instrumentation getInstrumentation() {
-        return InstrumentationRegistry.getInstrumentation();
     }
 
     @Before
@@ -241,6 +237,7 @@ public class MediaSessionTest {
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
     @RequiresFlagsEnabled(
             com.android.media.mediasession.flags.Flags.FLAG_OVERRIDE_MEDIA_SESSION_OWNER)
+    @EnsureDoesNotHavePermission(Manifest.permission.OVERRIDE_MEDIA_SESSION_OWNER)
     public void testMediaSessionForPackage_fails() {
         assertThrows(
                 "Expected security exception for unauthorized calls to override owner of session",
@@ -257,10 +254,8 @@ public class MediaSessionTest {
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
     @RequiresFlagsEnabled(
             com.android.media.mediasession.flags.Flags.FLAG_OVERRIDE_MEDIA_SESSION_OWNER)
+    @EnsureHasPermission(Manifest.permission.OVERRIDE_MEDIA_SESSION_OWNER)
     public void testMediaSessionForPackage_withPermissionPasses() {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.OVERRIDE_MEDIA_SESSION_OWNER);
         MediaSession mediaSession =
                 new MediaSession(
                         getContext(),
