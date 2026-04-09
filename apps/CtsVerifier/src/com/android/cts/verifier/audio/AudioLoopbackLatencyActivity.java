@@ -608,18 +608,6 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
             }
         }
 
-        void recordPerformanceClassTestResults() {
-            PerformanceClassEvaluator pce = new PerformanceClassEvaluator(mTestName);
-            RoundTripAudioLatencyRequirement roundTripAudioLatencyRequirement =
-                    Requirements.addR5_6__H_1_2().to(pce);
-            TwentyFourBitAudioRequirement twentyFourBitAudioRequirement =
-                    Requirements.addR5_6__H_1_3().to(pce);
-
-            roundTripAudioLatencyRequirement.setRoundTripAudioLatencyMs(mMeanLatencyMS);
-            twentyFourBitAudioRequirement.setTwentyFourBitAudioSupported(mHas24BitHardwareSupport);
-
-            pce.submitAndVerify();
-        }
     }
 
     @Override
@@ -1077,9 +1065,20 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
             CtsVerifierReportLog reportLog = getReportLog();
             recordGlobalResults(reportLog);
             mTestSpecs[bestRoute].recordTestResults(reportLog);
-            mTestSpecs[bestRoute].recordPerformanceClassTestResults();
             recordAllRoutes(reportLog);
             reportLog.submit();
+
+            PerformanceClassEvaluator pce = new PerformanceClassEvaluator(mTestName);
+            RoundTripAudioLatencyRequirement roundTripAudioLatencyRequirement =
+                    Requirements.addR5_6__H_1_2().to(pce);
+            TwentyFourBitAudioRequirement twentyFourBitAudioRequirement =
+                    Requirements.addR5_6__H_1_3().to(pce);
+
+            roundTripAudioLatencyRequirement.setRoundTripAudioLatencyMs(
+                    mTestSpecs[bestRoute].mMeanLatencyMS);
+            twentyFourBitAudioRequirement.setTwentyFourBitAudioSupported(calc24BitSupportPass());
+
+            pce.submitAndVerify();
         }
     }
 
