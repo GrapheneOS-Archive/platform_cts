@@ -131,8 +131,19 @@ public class BluetoothDeviceTest {
         }
     }
 
+    @RequiresFlagsEnabled(android.companion.Flags.FLAG_CMD_OPTIONS)
     @Test
     public void setAlias_getAlias() {
+        setAlias_getAlias(true);
+    }
+
+    @RequiresFlagsDisabled(android.companion.Flags.FLAG_CMD_OPTIONS)
+    @Test
+    public void setAlias_getAlias_withCmdOptionsDisabled() {
+        setAlias_getAlias(false);
+    }
+
+    private void setAlias_getAlias(boolean cmdOptions) {
         // Skip the test if bluetooth or companion device are not present.
         assumeTrue(mHasBluetooth && mHasCompanionDevice);
 
@@ -156,17 +167,8 @@ public class BluetoothDeviceTest {
                 SecurityException.class,
                 () -> mFakeDevice.setAlias(testDeviceAlias));
 
-        if (android.companion.Flags.cmdOptions()) {
-            runShellCommand(
-                    String.format(
-                            "cmd companiondevice associate %d %s --mac-address %s",
-                            userId, packageName, mFakeDeviceAddress));
-        } else {
-            runShellCommand(
-                    String.format(
-                            "cmd companiondevice associate %d %s %s",
-                            userId, packageName, mFakeDeviceAddress));
-        }
+        associateDevice(cmdOptions);
+
         String output = runShellCommand("dumpsys companiondevice");
         assertThat(output).contains(packageName);
         assertThat(output.toLowerCase()).contains(mFakeDeviceAddress.toLowerCase());
@@ -184,17 +186,8 @@ public class BluetoothDeviceTest {
          */
         assertThat(mFakeDevice.setAlias(testDeviceAlias))
                 .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);
-        if (android.companion.Flags.cmdOptions()) {
-            runShellCommand(
-                    String.format(
-                            "cmd companiondevice disassociate %d %s --mac-address %s",
-                            userId, packageName, mFakeDeviceAddress));
-        } else {
-            runShellCommand(
-                    String.format(
-                            "cmd companiondevice disassociate %d %s %s",
-                            userId, packageName, mFakeDeviceAddress));
-        }
+
+        removeAssociation(cmdOptions);
 
         assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
         assertThat(mFakeDevice.getAlias()).isNull();
@@ -379,26 +372,10 @@ public class BluetoothDeviceTest {
         }
     }
 
-    private void removeAssociation() {
+    private void associateDevice(boolean cmdOptions) {
         int userId = mContext.getUser().getIdentifier();
         String packageName = mContext.getOpPackageName();
-        if (android.companion.Flags.cmdOptions()) {
-            runShellCommand(
-                    String.format(
-                            "cmd companiondevice disassociate %d %s --mac-address %s",
-                            userId, packageName, mFakeDeviceAddress));
-        } else {
-            runShellCommand(
-                    String.format(
-                            "cmd companiondevice disassociate %d %s %s",
-                            userId, packageName, mFakeDeviceAddress));
-        }
-    }
-
-    private void associateDevice() {
-        int userId = mContext.getUser().getIdentifier();
-        String packageName = mContext.getOpPackageName();
-        if (android.companion.Flags.cmdOptions()) {
+        if (cmdOptions) {
             runShellCommand(
                     String.format(
                             "cmd companiondevice associate %d %s --mac-address %s",
@@ -413,9 +390,36 @@ public class BluetoothDeviceTest {
         assertThat(output).contains(packageName);
     }
 
+    private void removeAssociation(boolean cmdOptions) {
+        int userId = mContext.getUser().getIdentifier();
+        String packageName = mContext.getOpPackageName();
+        if (cmdOptions) {
+            runShellCommand(
+                    String.format(
+                            "cmd companiondevice disassociate %d %s --mac-address %s",
+                            userId, packageName, mFakeDeviceAddress));
+        } else {
+            runShellCommand(
+                    String.format(
+                            "cmd companiondevice disassociate %d %s %s",
+                            userId, packageName, mFakeDeviceAddress));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled({android.companion.Flags.FLAG_CMD_OPTIONS, Flags.FLAG_GATT_CONN_SETTINGS})
+    public void connect_disconnect_with_cdm_association() {
+        connect_disconnect_with_cdm_association(true);
+    }
+
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
-    public void connect_disconnect_with_cdm_association() {
+    @RequiresFlagsDisabled(android.companion.Flags.FLAG_CMD_OPTIONS)
+    public void connect_disconnect_with_cdm_association_withCmdOptionsDisabled() {
+        connect_disconnect_with_cdm_association(false);
+    }
+
+    private void connect_disconnect_with_cdm_association(boolean cmdOptions) {
         // Skip the test if bluetooth or companion device are not present.
         assumeTrue(mHasBluetooth && mHasCompanionDevice);
 
@@ -426,7 +430,7 @@ public class BluetoothDeviceTest {
         Permissions.enforce(
                 List.of(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED), () -> mFakeDevice.disconnect());
 
-        associateDevice();
+        associateDevice(cmdOptions);
         Permissions.enforce(BLUETOOTH_CONNECT, () -> mFakeDevice.connect());
         Permissions.enforce(BLUETOOTH_CONNECT, () -> mFakeDevice.disconnect());
 
@@ -436,7 +440,7 @@ public class BluetoothDeviceTest {
             assertThat(mFakeDevice.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS);
         }
 
-        removeAssociation();
+        removeAssociation(cmdOptions);
     }
 
     @Test
