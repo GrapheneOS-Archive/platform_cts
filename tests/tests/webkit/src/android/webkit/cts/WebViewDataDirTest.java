@@ -109,13 +109,23 @@ public class WebViewDataDirTest {
     static class TestDefaultDirDisallowed extends TestProcessClient.TestRunnable {
         @Override
         public void run(Context ctx) {
-            assertThrows(RuntimeException.class, () -> new WebView(ctx));
+            assertThrows(
+                    RuntimeException.class,
+                    () -> {
+                       WebView wv = new WebView(ctx);
+                       // Load a blank page to ensure that the WebView is started up.
+                       wv.loadUrl("about:blank");
+                    });
         }
     }
 
     @Test
     public void testSameDirTwoProcesses() throws Throwable {
         assertNotNull(mActivity.getWebView());
+        // Load a blank page to ensure that the WebView is started up.
+        WebkitUtils.onMainThread(() -> {
+            mActivity.getWebView().loadUrl("about:blank");
+        });
 
         try (TestProcessClient processA = TestProcessClient.createProcessA(mActivity)) {
             processA.run(TestDefaultDirDisallowed.class);
