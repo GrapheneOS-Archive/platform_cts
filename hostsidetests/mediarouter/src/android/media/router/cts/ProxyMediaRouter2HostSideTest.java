@@ -33,7 +33,6 @@ import static android.media.cts.MediaRouterTestConstants.PROXY_MEDIA_ROUTER_WITH
 import static android.media.cts.MediaRouterTestConstants.TARGET_USER_ID_KEY;
 
 import static com.android.media.flags.Flags.FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL;
-import static com.android.media.flags.Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -424,7 +423,6 @@ public class ProxyMediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest 
     @Test
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void getInstance_withMediaRoutingControl_canSeePrivilegeAllowedRoute()
             throws DeviceNotAvailableException {
         runDeviceTests(

@@ -31,7 +31,6 @@ import static android.media.cts.app.common.MediaRouter2TestUtils.fetchRoutes;
 import static android.media.cts.app.common.MediaRouter2TestUtils.waitForAndGetRoutes;
 
 import static com.android.media.flags.Flags.FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL;
-import static com.android.media.flags.Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -602,7 +601,6 @@ public class MediaRouter2DeviceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void getProxyInstance_withMediaRoutingControl_canSeeVisibilityRestrictedRoute()
             throws TimeoutException {
         mInstrumentation
@@ -628,7 +626,6 @@ public class MediaRouter2DeviceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void getInstance_withMediaRoutingControl_canSeePrivilegeAllowedRoute()
             throws TimeoutException {
         mInstrumentation

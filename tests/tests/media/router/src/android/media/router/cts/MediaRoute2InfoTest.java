@@ -402,7 +402,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetRequiredPermissionsWithOnePermissionSet() {
         MediaRoute2Info routeInfo =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -415,7 +414,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetRequiredPermissionsWithMultiplePermissionSets() {
         MediaRoute2Info routeInfo =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -428,7 +426,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testEqualsAndHashCodeWithSetRequiredPermissions() {
         MediaRoute2Info routeWithRequiredPermissions =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -445,7 +442,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetVisibilityRestricted_allowPrivilegedPackages() {
         MediaRoute2Info route =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -463,7 +459,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetVisibilityRestricted_doNotAllowPrivilegedPackages() {
         MediaRoute2Info route =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -481,7 +476,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetVisibilityRestricted_allowPrivilegedPackages_parcelAndUnparcel() {
         MediaRoute2Info routeToParcel =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -504,7 +498,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testEqualsAndHashCodeWithPrivilegedPackagesVisibility() {
         MediaRoute2Info allowsPrivilegedPackages =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)

@@ -250,7 +250,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @Test
     public void testRequiredPermissions_routeVisibleWhenOnePermissionIsHeld() throws Exception {
         revokeAllPermissions(DEVICE_SIDE_TEST_REQUIRED_PERMISSIONS_PACKAGE);
@@ -267,7 +266,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @Test
     public void testRequiredPermissions_routeNotVisibleWhenOnePermissionNotHeld()
             throws Exception {
@@ -280,7 +278,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @Test
     public void testRequiredPermissions_routeNotVisibleWhenNoEntryInAnySetIsHeld()
             throws Exception {
@@ -293,7 +290,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @Test
     public void testRequiredPermissions_routeVisibleWhenFirstSetInListIsHeld() throws Exception {
         revokeAllPermissions(DEVICE_SIDE_TEST_REQUIRED_PERMISSIONS_PACKAGE);
@@ -310,7 +306,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @Test
     public void testRequiredPermissions_routeVisibleWhenSecondSetInListIsHeld() throws Exception {
         revokeAllPermissions(DEVICE_SIDE_TEST_REQUIRED_PERMISSIONS_PACKAGE);
@@ -332,7 +327,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @Test
     public void testRequiredPermissions_routeNotVisibleWhenSecondOfThirdSetIsNotHeld()
             throws Exception {
@@ -355,7 +349,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @Test
     public void testPerAppPreferences_providerWithoutPermissionDoesNotSeePerAppPrefs()
             throws Throwable {
@@ -432,7 +425,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     @Test
     public void testPerAppPreferences_providerWithPermissionSeesPerAppPrefs() throws Throwable {
         waitForPackageRunningStatus(PER_APP_DISCOVERY_PROVIDER_PACKAGE, false);
