@@ -18,9 +18,7 @@ package android.supervision.cts
 
 import android.app.supervision.PackageUsagePolicy
 import android.app.supervision.flags.Flags
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
@@ -29,12 +27,11 @@ import com.android.bedstead.testapp.TestApp
 import com.android.bedstead.testapp.TestAppInstance
 import com.android.bedstead.testapp.TestAppProvider
 import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
 import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
@@ -180,6 +177,35 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         }
     }
 
+    @Test
+    fun disableSupervision_clearsPoliciesAndUnblocksApps() {
+        withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
+            withSupervisionApps(count = 1) { (supervisionApp) ->
+                setSupervisionEnabled(true)
+                assertThat(supervisionApp.events().supervisionEnabled()).eventOccurred()
+
+                val policy =
+                    PackageUsagePolicy.Builder(
+                            testApp.packageName(),
+                            PackageUsagePolicy.TYPE_BLOCKED,
+                        )
+                        .build()
+                setAndVerifyPackageUsagePolicy(policy, supervisionApp)
+                assertThat(getApplicationEnabledState(testApp.packageName())).isFalse()
+
+                waitForBroadcast(testApp.packageName(), Intent.ACTION_PACKAGE_ADDED) {
+                    setSupervisionEnabled(false)
+                }
+                assertThat(getApplicationEnabledState(testApp.packageName())).isTrue()
+
+                // Re-add the supervision role, which was lost when supervision was disabled.
+                withSupervisionRoleHeld(listOf(supervisionApp.packageName())) {
+                    assertThat(supervisionApp.supervisionManager().getPolicies()).isEmpty()
+                }
+            }
+        }
+    }
+
     private fun verifySetPackageUsagePolicy(type: Int) {
         withTestApp(MULTIPLE_ACTIVITIES_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 1) { (supervisionApp) ->
@@ -206,30 +232,14 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         val expectedPolicy =
             PackageUsagePolicy.Builder(policy).setVersion(policy.version + 1).build()
 
-        // Set up a broadcast receiver to wait for the broadcast.
-        val latch = CountDownLatch(1)
-        val broadcastReceiver = TestBroadcastReceiver(policy.packageName, latch)
-        val filter = IntentFilter(Intent.ACTION_PACKAGE_ADDED)
-        filter.addAction(Intent.ACTION_PACKAGE_REMOVED)
-        filter.addDataScheme("package")
-
-        context.registerReceiver(broadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-
-        try {
+        maybeWaitForPackageBroadcast(expectBroadcast, expectedEnabledState, policy.packageName) {
             supervisionApp.supervisionManager().setPolicy(policy)
-            // Verify that the onPolicyChanged event is logged with the correct policy.
-            val onPolicyChangedEvent =
-                supervisionApp.events().policyChanged().wherePolicy().isEqualTo(expectedPolicy)
-            assertThat(onPolicyChangedEvent).eventOccurredWithin(Duration.ofSeconds(TIMEOUT))
-            assertThat(supervisionApp.supervisionManager().getPolicies())
-                .contains(expectedPolicy)
-            if (expectBroadcast) {
-                assertThat(latch.await(TIMEOUT, TimeUnit.SECONDS)).isEqualTo(true)
-            }
-        } finally {
-            context.unregisterReceiver(broadcastReceiver)
         }
 
+        val onPolicyChangedEvent =
+            supervisionApp.events().policyChanged().wherePolicy().isEqualTo(expectedPolicy)
+        assertThat(onPolicyChangedEvent).eventOccurredWithin(Duration.ofSeconds(TIMEOUT))
+        assertThat(supervisionApp.supervisionManager().getPolicies()).contains(expectedPolicy)
         assertThat(getApplicationEnabledState(policy.packageName)).isEqualTo(expectedEnabledState)
     }
 
@@ -244,6 +254,21 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         } finally {
             uninstallAndWaitForBroadcast(appInstance)
         }
+    }
+
+    private fun maybeWaitForPackageBroadcast(
+        shouldWait: Boolean,
+        packageAdded: Boolean,
+        packageName: String,
+        action: () -> Unit,
+    ) {
+        if (!shouldWait) {
+            action()
+            return
+        }
+        val intentAction =
+            if (packageAdded) Intent.ACTION_PACKAGE_ADDED else Intent.ACTION_PACKAGE_REMOVED
+        waitForBroadcast(packageName, intentAction, action)
     }
 
     private fun getApplicationEnabledState(packageName: String): Boolean {
