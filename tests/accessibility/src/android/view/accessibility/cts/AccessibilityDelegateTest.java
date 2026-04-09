@@ -24,14 +24,12 @@ import static org.mockito.Mockito.verify;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.os.Bundle;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.View;
 import android.view.View.AccessibilityDelegate;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.accessibility.Flags;
 import android.widget.LinearLayout;
 
 import androidx.lifecycle.Lifecycle;
@@ -130,7 +128,6 @@ public class AccessibilityDelegateTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_FIX_ADD_EXTRA_DATA_TO_ACCESSIBILITY_NODE_INFO_DELEGATION)
     public void testAddExtraDataToAccessibilityNodeInfo_delegatesToAccessibilityDelegate() {
         AccessibilityDelegate mockDelegate = mock(AccessibilityDelegate.class);
         mParentView.setAccessibilityDelegate(mockDelegate);
