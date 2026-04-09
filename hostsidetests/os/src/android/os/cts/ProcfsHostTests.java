@@ -16,16 +16,19 @@
 
 package android.os.cts;
 
-import com.android.tradefed.util.RunUtil;
+import android.platform.test.annotations.AppModeFull;
+
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.testtype.DeviceTestCase;
+import com.android.tradefed.util.RunUtil;
+
+import junit.framework.AssertionFailedError;
 
 import java.util.Scanner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import junit.framework.AssertionFailedError;
-
+@AppModeFull
 public class ProcfsHostTests extends DeviceTestCase {
   // We need a running test app to test /proc/[PID]/* files.
   private static final String TEST_APP_PACKAGE = "android.os.procfs";
