@@ -28,8 +28,13 @@ import android.content.IntentFilter;
 import android.database.Cursor;
 import android.net.Uri;
 import android.net.http.AndroidHttpClient;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.format.DateUtils;
+
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.compatibility.common.util.DynamicConfigDeviceSide;
 
 import org.apache.http.HttpResponse;
 import org.apache.http.client.methods.HttpGet;
@@ -71,6 +76,8 @@ public final class TestUtils {
 
     private TestUtils() {
     }
+
+    private static final String TEST_MODULE_NAME_OPTION = "test-module-name";
 
     /** Asserts that TLS connections on port 443 to {@code host} succeed */
     public static void assertTlsConnectionSucceeds(String host) throws Exception {
@@ -147,6 +154,13 @@ public final class TestUtils {
             result.add((X509Certificate) c);
         }
         return result;
+    }
+
+    public static String getDynamicConfigValue(String key) throws Exception {
+        Bundle instrumentationArgs = InstrumentationRegistry.getArguments();
+        String moduleName = instrumentationArgs.getString(TEST_MODULE_NAME_OPTION);
+        DynamicConfigDeviceSide config = new DynamicConfigDeviceSide(moduleName);
+        return config.getValue(key);
     }
 
     private static final String HTTP_RESPONSE =

@@ -20,7 +20,7 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
-    <option name="config-descriptor:metadata" key="parameter" value="instant_app" />
+    <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
@@ -30,8 +30,16 @@
         <option name="run-command" value="svc data enable" />
         <option name="run-command" value="svc wifi enable" />
     </target_preparer>
+    <target_preparer class="com.android.compatibility.common.tradefed.targetprep.DynamicConfigPusher">
+        <option name="target" value="device" />
+        <option name="has-server-side-config" value="false" />
+        <option name="config-filename" value="CtsNetSecConfigCleartextTrafficTestCases" />
+        <option name="version" value="1.0"/>
+    </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.security.net.config.cts.CtsNetSecConfigCleartextTrafficTestCases" />
         <option name="runtime-hint" value="8m10s" />
+        <option name="isolated-storage" value="false" />
+        <option name="instrumentation-arg" key="test-module-name" value="CtsNetSecConfigCleartextTrafficTestCases" />
     </test>
 </configuration>
