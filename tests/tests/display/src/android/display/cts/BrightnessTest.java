@@ -40,6 +40,8 @@ import android.content.pm.PackageManager;
 import android.hardware.display.BrightnessChangeEvent;
 import android.hardware.display.BrightnessConfiguration;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
+import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -552,6 +554,26 @@ public class BrightnessTest extends TestBase {
         return Integer.parseInt(runShellCommand("settings get system " + setting));
     }
 
+    /** Converts between the int brightness system and the float brightness system. */
+    private static float brightnessIntToFloat(int brightnessInt) {
+        assertThat(brightnessInt).isIn(Range.closed(1, 255));
+        return (float) (brightnessInt - 1) / 254f;
+    }
+
+    private float getCurrentBrightness() {
+        // New devices need to support the [1, 255] range
+        String vendorFirstApiLevel = SystemProperties.get("ro.vendor.first_api_level");
+        String productFirstApiLevel = SystemProperties.get("ro.product.first_api_level");
+        if ((!vendorFirstApiLevel.isEmpty()
+                        && Integer.parseInt(vendorFirstApiLevel) >= Build.VERSION_CODES.BAKLAVA)
+                || (!productFirstApiLevel.isEmpty()
+                        && Integer.parseInt(productFirstApiLevel) >= Build.VERSION_CODES.BAKLAVA)) {
+            return brightnessIntToFloat(getSystemSetting(Settings.System.SCREEN_BRIGHTNESS));
+        } else {
+            return Float.parseFloat(runShellCommand("cmd display get-brightness 0"));
+        }
+    }
+
     private List<BrightnessChangeEvent> setDisplayBrightness(float value,
             Predicate<BrightnessChangeEvent> pred) {
         runShellCommand("cmd display set-brightness " + value);
@@ -627,10 +649,7 @@ public class BrightnessTest extends TestBase {
                         TestApis.permissions().withPermission(Manifest.permission.WRITE_SETTINGS);
                 addCleanup(mWriteSettingsPermission::close);
 
-                mCurrBrightness =
-                        mPrevBrightness =
-                                brightnessIntToFloat(
-                                        getSystemSetting(Settings.System.SCREEN_BRIGHTNESS));
+                mCurrBrightness = mPrevBrightness = getCurrentBrightness();
                 addCleanup(() -> changeBrightness(mPrevBrightness));
 
                 mCurrBrightnessMode =
@@ -643,12 +662,10 @@ public class BrightnessTest extends TestBase {
 
                 // Enforce min brightness to get the system absolute min brightness
                 changeBrightness(0f);
-                mMinBrightness =
-                        brightnessIntToFloat(getSystemSetting(Settings.System.SCREEN_BRIGHTNESS));
+                mMinBrightness = getCurrentBrightness();
                 // Enforce max brightness to get the system absolute max brightness
                 changeBrightness(1.0f);
-                mMaxBrightness =
-                        brightnessIntToFloat(getSystemSetting(Settings.System.SCREEN_BRIGHTNESS));
+                mMaxBrightness = getCurrentBrightness();
                 recordSliderEvents();
             } catch (Throwable e) {
                 close();
@@ -720,12 +737,6 @@ public class BrightnessTest extends TestBase {
             }
 
             return res;
-        }
-
-        /** Converts between the int brightness system and the float brightness system. */
-        private static float brightnessIntToFloat(int brightnessInt) {
-            assertThat(brightnessInt).isIn(Range.closed(1, 255));
-            return (float) (brightnessInt - 1) / 254f;
         }
     }
 
