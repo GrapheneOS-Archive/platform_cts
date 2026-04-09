@@ -1,4 +1,6 @@
 per-file BitmapColorSpaceTest.java = file:platform/frameworks/native:/libs/shaders/OWNERS
+per-file BitmapPerfettoTest.java = shayba@google.com
+per-file BitmapService.java = shayba@google.com
 per-file ColorSpaceTest.java = file:platform/frameworks/native:/libs/shaders/OWNERS
 per-file FrameRateOverrideTest.java = adyabr@google.com, rnlee@google.com
 per-file SetFrameRateTest.java = adyabr@google.com, rnlee@google.com
