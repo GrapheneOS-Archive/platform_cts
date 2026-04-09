@@ -59,6 +59,15 @@ compatibility_test_suite_package {
     }),
 }
 
+compatibility_test_suite_package {
+    name: "cts-sdv",
+    tradefed: "cts-tradefed",
+    dynamic_config: "DynamicConfig.xml",
+    readme: "README",
+    build_test_list: true,
+    build_metadata: true,
+}
+
 phony_rule {
     name: "cts_v2",
     phony_deps: [
