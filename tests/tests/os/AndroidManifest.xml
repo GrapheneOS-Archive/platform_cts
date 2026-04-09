@@ -63,9 +63,9 @@
     <uses-permission android:name="android.permission.INTERNAL_SYSTEM_WINDOW"/>
     <uses-permission android:name="android.os.cts.permission.TEST_GRANTED"/>
 
-    <application
+    <application android:usesCleartextTraffic="true"
                  android:requestLegacyExternalStorage="true"
-                 android:manageSpaceActivity="android.os.cts.SimpleTestActivity" android:networkSecurityConfig="@xml/network_security_config">
+                 android:manageSpaceActivity="android.os.cts.SimpleTestActivity">
         <activity android:name="android.os.cts.LaunchpadActivity"
              android:configChanges="keyboardHidden|orientation|screenSize"
              android:multiprocess="true">
