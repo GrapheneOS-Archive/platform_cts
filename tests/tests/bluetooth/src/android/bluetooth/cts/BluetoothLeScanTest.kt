@@ -176,7 +176,7 @@ class BluetoothLeScanTest {
         assumeTrue(isBleBatchScanSupported())
 
         val batchScanSettings =
-            createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, BATCH_SCAN_DURATION)
+            createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, BATCH_SCAN_REPORT_DELAY)
         val batchScanCallback = BleScanCallback()
         scanner.startScan(emptyList(), batchScanSettings, batchScanCallback)
 
@@ -366,11 +366,14 @@ class BluetoothLeScanTest {
         @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
         private const val EXPECTED_NUMBER_OF_BEACONS = 3
+
         private val MIN_SCAN_DURATION = 6.seconds
         private val MAX_SCAN_DURATION = 30.seconds
         private val SCAN_STOP_TIMEOUT = 2.seconds
-        private val BATCH_SCAN_DURATION = 20.seconds
+
+        private val BATCH_SCAN_REPORT_DELAY = 20.seconds
         private val BATCH_SCAN_TIMEOUT = 5.seconds
+
         private val PENDING_INTENT_SCAN_DURATION = 20.seconds
     }
 }
