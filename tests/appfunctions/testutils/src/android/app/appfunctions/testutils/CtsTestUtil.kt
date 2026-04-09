@@ -31,6 +31,8 @@ import org.junit.Assert.fail
 
 /** Contains testing utilities related to AppFunction's Sidecar library. */
 object CtsTestUtil {
+    private const val TAG = "CtsTestUtil"
+
     /** Runs a block with shell permissions. */
     suspend fun runWithShellPermission(vararg permissions: String, block: suspend () -> Unit) {
         permissions().withPermission(*permissions).use { block() }
@@ -141,6 +143,28 @@ object CtsTestUtil {
                 } else {
                     "$packageName:$processName"
                 }
+
+            // Wait for the freeze debounce timeout to allow pending binder transactions
+            // to settle. This ensures the app is idle and eligible to be safely frozen.
+            // Defaults to the AOSP value if the system resource is not found.
+            var debounceTimeout = 10000L
+            val resId =
+                context.resources.getIdentifier(
+                    "config_defaultFreezerDebounceTimeout",
+                    "integer",
+                    "android",
+                )
+            if (resId != 0) {
+                debounceTimeout = context.resources.getInteger(resId).toLong()
+            } else {
+                Log.w(
+                    TAG,
+                    "config_defaultFreezerDebounceTimeout not found. Falling back to default $debounceTimeout ms.",
+                )
+            }
+
+            // Add a 500ms buffer to prevent racing with system state changes
+            delay(debounceTimeout + 500L)
 
             retryAssert {
                 ShellCommand.builder("am freeze $targetProcess").execute()
