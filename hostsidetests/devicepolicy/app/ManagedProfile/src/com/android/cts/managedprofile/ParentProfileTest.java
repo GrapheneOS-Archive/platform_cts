@@ -110,6 +110,8 @@ public class ParentProfileTest extends BaseManagedProfileTest {
         SUPPORTED_APIS.add("isMtePolicyEnforced");
         SUPPORTED_APIS.add("setSystemSetting");
         SUPPORTED_APIS.add("setApplicationRestrictions");
+        SUPPORTED_APIS.add("setNearbyAppStreamingPolicy");
+        SUPPORTED_APIS.add("getNearbyAppStreamingPolicy");
     }
 
     private static final String LOG_TAG = "ParentProfileTest";
