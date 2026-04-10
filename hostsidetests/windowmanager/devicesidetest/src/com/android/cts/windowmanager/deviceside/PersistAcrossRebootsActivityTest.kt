@@ -42,6 +42,11 @@ class PersistAcrossRebootsActivityTest {
 
     @Before
     fun setUp() {
+        // Explicitly go to the home screen before waiting for it to be visible.
+        // This ensures any previously open apps or setup wizards don't steal
+        // focus and cause the test activity launch to fail or be obscured.
+        UiDeviceUtils.pressHomeButton()
+        mWmState.waitForHomeActivityVisible()
         ShellCommandHelper.executeShellCommand(LAUNCH_ACTIVITY_COMMAND)
         mWmState.waitForActivityState(
             PERSIST_ACROSS_REBOOTS_COMPONENT,
