@@ -61,4 +61,5 @@ android_test {
     ],
     min_sdk_version: "Tiramisu",
     sdk_version: "module_current",
+    enable_static_aconfig_pb: true,
 }

@@ -31,6 +31,8 @@ import android.content.AttributionSource
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
+import android.platform.test.annotations.RequiresFlagsDisabled
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -108,7 +110,8 @@ class BasicBluetoothGattTest {
         bluetoothGatt?.disconnect()
         InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
 
-        removeAssociation()
+        removeAssociation(cmdOptions = false)
+        removeAssociation(cmdOptions = true)
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
@@ -176,13 +179,24 @@ class BasicBluetoothGattTest {
         }
     }
 
+    @RequiresFlagsEnabled(android.companion.Flags.FLAG_CMD_OPTIONS)
     @Test
     fun requestSubrateMode_withDisabledAdapter() {
+        requestSubrateMode_withDisabledAdapter(true)
+    }
+
+    @RequiresFlagsDisabled(android.companion.Flags.FLAG_CMD_OPTIONS)
+    @Test
+    fun requestSubrateMode_withDisabledAdapter_withCmdOptionsDisabled() {
+        requestSubrateMode_withDisabledAdapter(false)
+    }
+
+    private fun requestSubrateMode_withDisabledAdapter(cmdOptions: Boolean) {
         // Skip the test if bluetooth or companion device are not present.
         assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Remove Associated
-        removeAssociation()
+        removeAssociation(cmdOptions)
 
         val userId = context.user.identifier
         val packageName = context.opPackageName
@@ -211,13 +225,24 @@ class BasicBluetoothGattTest {
         }
     }
 
+    @RequiresFlagsEnabled(android.companion.Flags.FLAG_CMD_OPTIONS)
     @Test
     fun requestSubrateMode_verifyPermissionsAndParameters() {
+        requestSubrateMode_verifyPermissionsAndParameters(true)
+    }
+
+    @RequiresFlagsDisabled(android.companion.Flags.FLAG_CMD_OPTIONS)
+    @Test
+    fun requestSubrateMode_verifyPermissionsAndParameters_withCmdOptionsDisabled() {
+        requestSubrateMode_verifyPermissionsAndParameters(false)
+    }
+
+    private fun requestSubrateMode_verifyPermissionsAndParameters(cmdOptions: Boolean) {
         // Skip the test if bluetooth or companion device are not present.
         assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Remove Associated
-        removeAssociation()
+        removeAssociation(cmdOptions)
 
         val userId = context.user.identifier
         val source = AttributionSource.myAttributionSource()
@@ -233,7 +258,7 @@ class BasicBluetoothGattTest {
             }
         }
 
-        associateDevice()
+        associateDevice(cmdOptions)
 
         // Check API return values under difference parameters
         // It might be with SUCCESS & FEATURE_NOT_SUPPORTED (Remote not support BLE subrating)
@@ -258,7 +283,7 @@ class BasicBluetoothGattTest {
         }
 
         // Remove Associated
-        removeAssociation()
+        removeAssociation(cmdOptions)
 
         // This should throw a SecurityException because there is no CDM association
         Permissions.withPermissions(BLUETOOTH_PRIVILEGED).use {
@@ -272,10 +297,10 @@ class BasicBluetoothGattTest {
         }
     }
 
-    private fun associateDevice() {
+    private fun associateDevice(cmdOptions: Boolean) {
         val userId = context.user.identifier
         val packageName = context.opPackageName
-        if (android.companion.Flags.cmdOptions()) {
+        if (cmdOptions) {
             runShellCommand(
                 "cmd companiondevice associate $userId $packageName --mac-address" +
                     " $TEST_DEVICE_ADDRESS"
@@ -290,10 +315,10 @@ class BasicBluetoothGattTest {
         assertThat(output).ignoringCase().contains(TEST_DEVICE_ADDRESS)
     }
 
-    private fun removeAssociation() {
+    private fun removeAssociation(cmdOptions: Boolean) {
         val userId = context.user.identifier
         val packageName = context.opPackageName
-        if (android.companion.Flags.cmdOptions()) {
+        if (cmdOptions) {
             runShellCommand(
                 "cmd companiondevice disassociate $userId $packageName --mac-address" +
                     " $TEST_DEVICE_ADDRESS"
