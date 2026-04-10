@@ -181,9 +181,10 @@ public class MediaRouter2Test {
 
     @After
     public void tearDown() {
-        mRouter2.unregisterRouteCallback(mRouterDummyCallback);
         // Clearing RouteListingPreference.
         mRouter2.setRouteListingPreference(null);
+        mRouter2.clearDeviceSuggestions();
+        mRouter2.unregisterRouteCallback(mRouterDummyCallback);
     }
 
     @Test
@@ -1564,28 +1565,76 @@ public class MediaRouter2Test {
         }
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
-    public void proxyRouterSetSuggestedDeviceInfo_callbackNotified() throws InterruptedException {
-        testRouterSetsSuggestedDeviceInfoAndCallbackNotified(getProxyRouter());
+    public void
+            setRouteListingPreference_withSamePreference_doesNotCallOnRouteListingPreferenceChanged()
+                    throws InterruptedException {
+        RouteListingPreference testPreference = new RouteListingPreference.Builder().build();
+        CountDownLatch preferenceChangedLatch = new CountDownLatch(2);
+        Consumer<RouteListingPreference> callback =
+                (preference) -> {
+                    if (Objects.equals(preference, testPreference)) {
+                        preferenceChangedLatch.countDown();
+                    }
+                };
+        mResourceReleaser.add(
+                () -> mRouter2.unregisterRouteListingPreferenceUpdatedCallback(callback));
+        mRouter2.registerRouteListingPreferenceUpdatedCallback(mExecutor, callback);
+
+        mRouter2.setRouteListingPreference(testPreference);
+        mRouter2.setRouteListingPreference(testPreference);
+
+        assertThat(preferenceChangedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isFalse();
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
-    public void localRouterSetSuggestedDeviceInfo_callbackNotified() throws InterruptedException {
-        testRouterSetsSuggestedDeviceInfoAndCallbackNotified(mRouter2);
+    public void proxyRouterSetSuggestedDeviceInfo_notifiesCallback() throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                getProxyRouter(), getProxyRouter(), /* registerRouteCallback= */ true);
+    }
+
+    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
+    @Test
+    public void localRouterSetSuggestedDeviceInfo_notifiesCallback() throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                mRouter2, mRouter2, /* registerRouteCallback= */ true);
+    }
+
+    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
+    @Test
+    public void proxyRouterSetSuggestedDeviceInfo_notifiesCallback_inLocalRouter()
+            throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                getProxyRouter(), mRouter2, /* registerRouteCallback= */ true);
+    }
+
+    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
+    @Test
+    public void localRouterSetSuggestedDeviceInfo_notifiesCallback_inProxyRouter()
+            throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                mRouter2, getProxyRouter(), /* registerRouteCallback= */ true);
+    }
+
+    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
+    @Test
+    public void localRouterSetSuggestions_withoutSettingRouteCallback_notifiesCallback()
+            throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                mRouter2, mRouter2, /* registerRouteCallback= */ false);
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void proxyRouterClearsSuggestions_callbackNotified() throws InterruptedException {
-        testRouterClearsSuggestionAndCallbackNotified(getProxyRouter());
+        testRouterClearsSuggestionAndNotifiesCallback(getProxyRouter());
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void localRouterClearsSuggestions_callbackNotified() throws InterruptedException {
-        testRouterClearsSuggestionAndCallbackNotified(mRouter2);
+        testRouterClearsSuggestionAndNotifiesCallback(mRouter2);
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
@@ -1633,58 +1682,57 @@ public class MediaRouter2Test {
         }
     }
 
-    private void testRouterSetsSuggestedDeviceInfoAndCallbackNotified(MediaRouter2 router)
+    private void testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+            MediaRouter2 suggestingRouter,
+            MediaRouter2 suggestedRouter,
+            boolean registerRouteCallback)
             throws InterruptedException {
-        mRouter2.registerRouteCallback(mExecutor, mRouterDummyCallback, EMPTY_DISCOVERY_PREFERENCE);
+        if (registerRouteCallback) {
+            mRouter2.registerRouteCallback(
+                    mExecutor, mRouterDummyCallback, EMPTY_DISCOVERY_PREFERENCE);
+        }
         SuggestedDeviceInfo.Builder builder =
                 new SuggestedDeviceInfo.Builder("DEVICE_DISPLAY_NAME", "ROUTE_ID", 0);
         Bundle extras = new Bundle();
         extras.putString(TEST_KEY, TEST_VALUE);
         List<SuggestedDeviceInfo> suggestedDeviceInfo = List.of(builder.setExtras(extras).build());
         TestDeviceSuggestionsUpdatesCallback callback = new TestDeviceSuggestionsUpdatesCallback();
+        mResourceReleaser.add(() -> mRouter2.unregisterDeviceSuggestionsUpdatesCallback(callback));
+        mResourceReleaser.add(suggestingRouter::clearDeviceSuggestions);
 
-        try {
-            router.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
-            router.setDeviceSuggestions(suggestedDeviceInfo);
+        suggestedRouter.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
+        suggestingRouter.setDeviceSuggestions(suggestedDeviceInfo);
 
-            assertThat(callback.mSuggestionChangedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
-                    .isTrue();
-            assertThat(callback.mLastSuggestingPackage).isEqualTo(mContext.getPackageName());
-            assertThat(callback.mLastSuggestedDeviceInfo).isEqualTo(suggestedDeviceInfo);
-            assertThat(callback.mLastSuggestedDeviceInfo.get(0).getExtras().getString(TEST_KEY))
-                    .isEqualTo(TEST_VALUE);
-
-            Map<String, List<SuggestedDeviceInfo>> suggestions = router.getDeviceSuggestions();
-            assertThat(suggestions).hasSize(1);
-            List<SuggestedDeviceInfo> selfSuggestion = suggestions.get(mContext.getPackageName());
-            assertThat(selfSuggestion).isEqualTo(suggestedDeviceInfo);
-            assertThat(selfSuggestion.get(0).getExtras().getString(TEST_KEY)).isEqualTo(TEST_VALUE);
-        } finally {
-            router.unregisterDeviceSuggestionsUpdatesCallback(callback);
-        }
+        assertThat(callback.mSuggestionChangedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                .isTrue();
+        assertThat(callback.mLastSuggestingPackage).isEqualTo(mContext.getPackageName());
+        assertThat(callback.mLastSuggestedDeviceInfo).isEqualTo(suggestedDeviceInfo);
+        assertThat(callback.mLastSuggestedDeviceInfo.get(0).getExtras().getString(TEST_KEY))
+                .isEqualTo(TEST_VALUE);
+        Map<String, List<SuggestedDeviceInfo>> suggestions = suggestedRouter.getDeviceSuggestions();
+        assertThat(suggestions).hasSize(1);
+        List<SuggestedDeviceInfo> selfSuggestion = suggestions.get(mContext.getPackageName());
+        assertThat(selfSuggestion).isEqualTo(suggestedDeviceInfo);
+        assertThat(selfSuggestion.get(0).getExtras().getString(TEST_KEY)).isEqualTo(TEST_VALUE);
     }
 
-    private void testRouterClearsSuggestionAndCallbackNotified(MediaRouter2 router)
+    private void testRouterClearsSuggestionAndNotifiesCallback(MediaRouter2 router)
             throws InterruptedException {
         mRouter2.registerRouteCallback(mExecutor, mRouterDummyCallback, EMPTY_DISCOVERY_PREFERENCE);
         SuggestedDeviceInfo.Builder builder =
                 new SuggestedDeviceInfo.Builder("DEVICE_DISPLAY_NAME", "ROUTE_ID", 0);
         List<SuggestedDeviceInfo> suggestedDeviceInfo = List.of(builder.build());
         TestDeviceSuggestionsUpdatesCallback callback = new TestDeviceSuggestionsUpdatesCallback();
+        router.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
+        mResourceReleaser.add(() -> router.unregisterDeviceSuggestionsUpdatesCallback(callback));
 
-        try {
-            router.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
+        router.setDeviceSuggestions(suggestedDeviceInfo);
+        router.clearDeviceSuggestions();
 
-            router.setDeviceSuggestions(suggestedDeviceInfo);
-            router.clearDeviceSuggestions();
-
-            assertThat(callback.mSuggestionClearedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
-                    .isTrue();
-            assertThat(callback.mLastSuggestingPackage).isEqualTo(mContext.getPackageName());
-            assertThat(callback.mLastSuggestedDeviceInfo).isNull();
-        } finally {
-            router.unregisterDeviceSuggestionsUpdatesCallback(callback);
-        }
+        assertThat(callback.mSuggestionClearedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                .isTrue();
+        assertThat(callback.mLastSuggestingPackage).isEqualTo(mContext.getPackageName());
+        assertThat(callback.mLastSuggestedDeviceInfo).isNull();
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
@@ -1709,6 +1757,8 @@ public class MediaRouter2Test {
 
         Map<String, List<SuggestedDeviceInfo>> suggestions = router.getDeviceSuggestions();
         assertThat(suggestions.get(mContext.getPackageName())).isEqualTo(suggestedDeviceInfo);
+
+        router.clearDeviceSuggestions();
     }
 
     private static class TestDeviceSuggestionsUpdatesCallback
