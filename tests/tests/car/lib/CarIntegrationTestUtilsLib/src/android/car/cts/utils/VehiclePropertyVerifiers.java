@@ -90,6 +90,8 @@ import com.google.common.collect.Sets;
 import java.time.Year;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -1040,12 +1042,10 @@ public class VehiclePropertyVerifiers {
     public static VehiclePropertyVerifier.Builder<Float> getInfoFuelCapacityVerifierBuilder() {
         return VehiclePropertyVerifier.<Float>newDefaultBuilder(
                         VehiclePropertyIds.INFO_FUEL_CAPACITY)
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, config) -> {
-                            assertFuelPropertyNotImplementedOnEv(
-                                    verifierContext.getCarPropertyManager(),
-                                    VehiclePropertyIds.INFO_FUEL_CAPACITY);
-                        })
+                .setPropertyImplementedIf(
+                        hasCombustionFuelType(),
+                        "FUEL_CAPACITY must only be implemented on vehicles with a combustion fuel"
+                                + " type")
                 .setCarPropertyValueVerifier(
                         (verifierContext,
                                 carPropertyConfig,
@@ -1110,12 +1110,10 @@ public class VehiclePropertyVerifiers {
             getInfoFuelDoorLocationVerifierBuilder() {
         return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
                         VehiclePropertyIds.INFO_FUEL_DOOR_LOCATION)
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, config) -> {
-                            assertFuelPropertyNotImplementedOnEv(
-                                    verifierContext.getCarPropertyManager(),
-                                    VehiclePropertyIds.INFO_FUEL_DOOR_LOCATION);
-                        })
+                .setPropertyImplementedIf(
+                        hasCombustionFuelType(),
+                        "FUEL_DOOR_LOCATION must only be implemented on vehicles with a combustion"
+                                + " fuel type")
                 .setAllPossibleEnumValues(PORT_LOCATION_TYPES);
     }
 
@@ -1127,6 +1125,9 @@ public class VehiclePropertyVerifiers {
             getInfoMultiEvPortLocationsVerifierBuilder() {
         return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
                         VehiclePropertyIds.INFO_MULTI_EV_PORT_LOCATIONS)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(),
+                        "MULTI_EV_PORT_LOCATIONS must only be implemented on EV vehicles")
                 .setCarPropertyValueVerifier(
                         (verifierContext,
                                 carPropertyConfig,
@@ -1540,6 +1541,8 @@ public class VehiclePropertyVerifiers {
     public static VehiclePropertyVerifier.Builder<Integer> getEvStoppingModeVerifierBuilder() {
         return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
                         VehiclePropertyIds.EV_STOPPING_MODE)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(), "EV_STOPPING_MODE must only be implemented on EV vehicles")
                 .setAllPossibleEnumValues(EV_STOPPING_MODES)
                 .setAllPossibleUnwritableValues(EV_STOPPING_MODE_UNWRITABLE_STATES);
     }
@@ -1852,6 +1855,9 @@ public class VehiclePropertyVerifiers {
             getEvCurrentBatteryCapacityVerifierBuilder() {
         return VehiclePropertyVerifier.<Float>newDefaultBuilder(
                         VehiclePropertyIds.EV_CURRENT_BATTERY_CAPACITY)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(),
+                        "EV_CURRENT_BATTERY_CAPACITY must only be implemented on EV vehicles")
                 .setCarPropertyValueVerifier(
                         (verifierContext,
                                 carPropertyConfig,
@@ -1897,6 +1903,9 @@ public class VehiclePropertyVerifiers {
             getEvChargeCurrentDrawLimitVerifierBuilder() {
         return VehiclePropertyVerifier.<Float>newDefaultBuilder(
                         VehiclePropertyIds.EV_CHARGE_CURRENT_DRAW_LIMIT)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(),
+                        "EV_CHARGE_CURRENT_DRAW_LIMIT must only be implemented on EV vehicles")
                 .setConfigArrayVerifier(
                         (verifierContext, configArray) -> {
                             assertWithMessage(
@@ -1952,6 +1961,9 @@ public class VehiclePropertyVerifiers {
     public static VehiclePropertyVerifier.Builder<Float> getEvChargePercentLimitVerifierBuilder() {
         return VehiclePropertyVerifier.<Float>newDefaultBuilder(
                         VehiclePropertyIds.EV_CHARGE_PERCENT_LIMIT)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(),
+                        "EV_CHARGE_PERCENT_LIMIT must only be implemented on EV vehicles")
                 .setConfigArrayVerifier(
                         (verifierContext, configArray) -> {
                             for (int i = 0; i < configArray.size(); i++) {
@@ -2026,6 +2038,8 @@ public class VehiclePropertyVerifiers {
     public static VehiclePropertyVerifier.Builder<Integer> getEvChargeStateVerifierBuilder() {
         return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
                         VehiclePropertyIds.EV_CHARGE_STATE)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(), "EV_CHARGE_STATE must only be implemented on EV vehicles")
                 .setAllPossibleEnumValues(
                         ImmutableSet.of(
                                 EvChargeState.STATE_UNKNOWN,
@@ -2043,6 +2057,9 @@ public class VehiclePropertyVerifiers {
             getEvChargeTimeRemainingVerifierBuilder() {
         return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
                         VehiclePropertyIds.EV_CHARGE_TIME_REMAINING)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(),
+                        "EV_CHARGE_TIME_REMAINING must only be implemented on EV vehicles")
                 .setCarPropertyValueVerifier(
                         (verifierContext,
                                 carPropertyConfig,
@@ -2065,6 +2082,9 @@ public class VehiclePropertyVerifiers {
             getEvRegenerativeBrakingStateVerifierBuilder() {
         return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
                         VehiclePropertyIds.EV_REGENERATIVE_BRAKING_STATE)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(),
+                        "EV_REGENERATIVE_BRAKING_STATE must only be implemented on EV vehicles")
                 .setAllPossibleEnumValues(
                         ImmutableSet.of(
                                 EvRegenerativeBrakingState.STATE_UNKNOWN,
@@ -4173,6 +4193,9 @@ public class VehiclePropertyVerifiers {
             getInfoEvConnectorTypeVerifierBuilder() {
         return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
                         VehiclePropertyIds.INFO_EV_CONNECTOR_TYPE)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(),
+                        "INFO_EV_CONNECTOR_TYPE must only be implemented on EV vehicles")
                 .setCarPropertyValueVerifier(
                         (verifierContext,
                                 carPropertyConfig,
@@ -4224,6 +4247,9 @@ public class VehiclePropertyVerifiers {
     public static VehiclePropertyVerifier.Builder<Integer> getInfoEvPortLocationVerifierBuilder() {
         return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
                         VehiclePropertyIds.INFO_EV_PORT_LOCATION)
+                .setPropertyImplementedIf(
+                        hasEvFuelType(),
+                        "INFO_EV_PORT_LOCATION must only be implemented on EV vehicles")
                 .setAllPossibleEnumValues(PORT_LOCATION_TYPES);
     }
 
@@ -4375,12 +4401,10 @@ public class VehiclePropertyVerifiers {
     /** Gets the verifier builder for {@link VehiclePropertyIds#FUEL_LEVEL}. */
     public static VehiclePropertyVerifier.Builder<Float> getFuelLevelVerifierBuilder() {
         return VehiclePropertyVerifier.<Float>newDefaultBuilder(VehiclePropertyIds.FUEL_LEVEL)
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, carPropertyConfig) -> {
-                            assertFuelPropertyNotImplementedOnEv(
-                                    verifierContext.getCarPropertyManager(),
-                                    VehiclePropertyIds.FUEL_LEVEL);
-                        })
+                .setPropertyImplementedIf(
+                        hasCombustionFuelType(),
+                        "FUEL_LEVEL must only be implemented on vehicles with a combustion fuel"
+                                + " type")
                 .setCarPropertyValueVerifier(
                         (verifierContext,
                                 carPropertyConfig,
@@ -4420,17 +4444,14 @@ public class VehiclePropertyVerifiers {
     /** Gets the verifier builder for {@link VehiclePropertyIds#FUEL_DOOR_OPEN}. */
     public static VehiclePropertyVerifier.Builder<Boolean> getFuelDoorOpenVerifierBuilder() {
         return VehiclePropertyVerifier.<Boolean>newDefaultBuilder(VehiclePropertyIds.FUEL_DOOR_OPEN)
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, config) -> {
-                            assertFuelPropertyNotImplementedOnEv(
-                                    verifierContext.getCarPropertyManager(),
-                                    VehiclePropertyIds.FUEL_DOOR_OPEN);
-                        });
+                .setPropertyImplementedIf(
+                        hasCombustionFuelType(),
+                        "FUEL_DOOR_OPEN must only be implemented on vehicles with a combustion fuel"
+                                + " type");
     }
 
-    /** Assert fuel property is not implement on an EV vehicle. */
-    public static void assertFuelPropertyNotImplementedOnEv(
-            CarPropertyManager mgr, int propertyId) {
+    private static Integer[] getFuelTypes(CarPropertyManager mgr) {
+        AtomicReference<Integer[]> result = new AtomicReference<>(null);
         runWithShellPermissionIdentity(
                 () -> {
                     if (mgr.getCarPropertyConfig(VehiclePropertyIds.INFO_FUEL_TYPE) == null) {
@@ -4441,15 +4462,46 @@ public class VehiclePropertyVerifiers {
                     if (infoFuelTypeValue.getStatus() != CarPropertyValue.STATUS_AVAILABLE) {
                         return;
                     }
-                    Integer[] fuelTypes = (Integer[]) infoFuelTypeValue.getValue();
-                    assertWithMessage(
-                                    "If fuelTypes only contains FuelType.ELECTRIC, "
-                                            + VehiclePropertyIds.toString(propertyId)
-                                            + " property must not be implemented")
-                            .that(fuelTypes)
-                            .isNotEqualTo(new Integer[] {FuelType.ELECTRIC});
+                    result.set((Integer[]) infoFuelTypeValue.getValue());
                 },
                 Car.PERMISSION_CAR_INFO);
+        return result.get();
+    }
+
+    /**
+     * Returns a predicate that checks if the vehicle has an EV fuel type (FuelType.ELECTRIC or
+     * FuelType.HYDROGEN).
+     */
+    private static Predicate<VehiclePropertyVerifier.VerifierContext> hasEvFuelType() {
+        return (verifierContext) -> {
+            CarPropertyManager mgr = verifierContext.getCarPropertyManager();
+            Integer[] fuelTypes = getFuelTypes(mgr);
+            if (fuelTypes == null) {
+                // If INFO_FUEL_TYPE is not available, we don't assume anything about the
+                // vehicle
+                // and return true to avoid skipping EV-related tests.
+                return true;
+            }
+            List<Integer> fuelTypesList = Arrays.asList(fuelTypes);
+            return fuelTypesList.contains(FuelType.ELECTRIC)
+                    || fuelTypesList.contains(FuelType.HYDROGEN);
+        };
+    }
+
+    /** Returns a predicate that checks if the vehicle has a combustion fuel type. */
+    private static Predicate<VehiclePropertyVerifier.VerifierContext> hasCombustionFuelType() {
+        return (verifierContext) -> {
+            CarPropertyManager mgr = verifierContext.getCarPropertyManager();
+            Integer[] fuelTypes = getFuelTypes(mgr);
+            if (fuelTypes == null) {
+                // If INFO_FUEL_TYPE is not available, we assume it has combustion fuel types
+                // to avoid skipping combustion-related tests.
+                return true;
+            }
+            List<Integer> fuelTypesList = Arrays.asList(fuelTypes);
+            return !fuelTypesList.equals(List.of(FuelType.ELECTRIC))
+                    && !fuelTypesList.equals(List.of(FuelType.HYDROGEN));
+        };
     }
 
     /**
