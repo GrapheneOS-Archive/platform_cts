@@ -119,7 +119,8 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
       self.dut.ui(text=test_name).click.wait()
       return
 
-    scrollable_view = self.dut.ui(scrollable=True)
+    scrollable_view = self.dut.ui(
+        pkg='com.android.cts.verifier', scrollable=True)
     if scrollable_view.wait.exists(timeout=_UI_WAIT_TIMEOUT):
       click_success = scrollable_view.scroll.down.click(text=test_name)
       if not click_success:
