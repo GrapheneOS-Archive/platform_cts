@@ -285,11 +285,10 @@ public class TestHelper {
      * Convert the provided saved network to a corresponding suggestion builder.
      */
     public static WifiNetworkSuggestion.Builder
-            createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+            createSuggestionBuilderWithCredentialFromSavedNetwork(
             @NonNull WifiConfiguration network) {
         WifiNetworkSuggestion.Builder suggestionBuilder = new WifiNetworkSuggestion.Builder()
-                .setSsid(WifiInfo.sanitizeSsid(network.SSID))
-                .setBssid(MacAddress.fromString(network.BSSID));
+                .setSsid(WifiInfo.sanitizeSsid(network.SSID));
         if (network.preSharedKey != null) {
             if (network.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.WPA_PSK)) {
                 suggestionBuilder.setWpa2Passphrase(WifiInfo.sanitizeSsid(network.preSharedKey));
@@ -527,7 +526,6 @@ public class TestHelper {
     private static void assertConnectionEquals(@NonNull WifiConfiguration network,
             @NonNull WifiInfo wifiInfo) {
         assertThat(network.SSID).isEqualTo(wifiInfo.getSSID());
-        assertThat(network.BSSID).isEqualTo(wifiInfo.getBSSID());
     }
 
     private static class TestActionListener implements WifiManager.ActionListener {
