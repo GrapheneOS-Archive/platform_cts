@@ -80,6 +80,15 @@ sealed interface Action : Parcelable {
                     "uncommittedText=$uncommittedText)"
         }
     }
+
+    @Parcelize
+    data class TextFieldCommit(
+        val textFieldId: String,
+    ) : Action {
+        override fun toString(): String {
+            return "TextFieldCommit(id=$textFieldId)"
+        }
+    }
 }
 
 @Parcelize

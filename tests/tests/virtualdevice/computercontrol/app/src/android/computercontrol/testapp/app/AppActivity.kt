@@ -28,6 +28,8 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.Text
 import androidx.compose.material.TextField
 import androidx.compose.runtime.Composable
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 
 class AppActivity : ComponentActivity() {
@@ -130,6 +133,14 @@ fun AppView(
                     )
                 )
             },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    sendInteractionResult(
+                        Interaction(Action.TextFieldCommit(Constants.TEXT_FIELD_1))
+                    )
+                }
+            ),
             label = { Text("Text Field 1") },
             modifier = Modifier.focusRequester(focusRequesters.getValue(Constants.TEXT_FIELD_1)),
         )
@@ -147,6 +158,14 @@ fun AppView(
                     )
                 )
             },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    sendInteractionResult(
+                        Interaction(Action.TextFieldCommit(Constants.TEXT_FIELD_2))
+                    )
+                }
+            ),
             label = { Text("Text Field 2") },
             modifier = Modifier.focusRequester(focusRequesters.getValue(Constants.TEXT_FIELD_2)),
         )

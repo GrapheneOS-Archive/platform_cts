@@ -282,12 +282,16 @@ class ComputerControlInteractionTest {
             var insertText1 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
             assertThat(insertText1.textFieldId).isEqualTo(Constants.TEXT_FIELD_1)
             assertThat(insertText1.text).isEqualTo(text1)
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(Constants.TEXT_FIELD_1)
 
             // Insert text2 to text field 1 again.
             testAppAgent.insertText(text2)
             insertText1 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
             assertThat(insertText1.textFieldId).isEqualTo(Constants.TEXT_FIELD_1)
             assertThat(insertText1.text).isEqualTo(text2)
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(Constants.TEXT_FIELD_1)
 
             // Insert text2 to text field 2.
             focusRequester.requestFocus(Constants.TEXT_FIELD_2)
@@ -295,6 +299,8 @@ class ComputerControlInteractionTest {
             val insertText2 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
             assertThat(insertText2.textFieldId).isEqualTo(Constants.TEXT_FIELD_2)
             assertThat(insertText2.text).isEqualTo(text2)
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(Constants.TEXT_FIELD_2)
         }
 
     @Test
@@ -318,10 +324,14 @@ class ComputerControlInteractionTest {
             // Insert "text1", don't replace, commit.
             testAppAgent.insertText("text1", replaceExisting = false, commitText = true)
             assertText("text1", "")
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(textFieldId)
 
             // Insert "text2" to append, don't replace, commit.
             testAppAgent.insertText(" text2", replaceExisting = false, commitText = true)
             assertText("text1 text2", "")
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(textFieldId)
 
             // Insert " text3" as composing text, don't replace, don't commit.
             testAppAgent.insertText(
@@ -343,13 +353,18 @@ class ComputerControlInteractionTest {
 
             // Commit the composing text by inserting an empty string, then append.
             testAppAgent.insertText("", replaceExisting = false, commitText = true)
-            assertText("text1 text2 text3 text4", "")
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(textFieldId)
             testAppAgent.insertText(" text5", replaceExisting = false, commitText = true)
             assertText("text1 text2 text3 text4 text5", "")
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(textFieldId)
 
             // Replace all text and commit.
             testAppAgent.insertText("replaced", replaceExisting = true, commitText = true)
             assertText("replaced", "")
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(textFieldId)
 
             // Replace text with composing text, don't commit.
             testAppAgent.insertText(
@@ -371,13 +386,18 @@ class ComputerControlInteractionTest {
 
             // Commit the current composing text, then append.
             testAppAgent.insertText("", replaceExisting = false, commitText = true)
-            assertText("new composing more", "")
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(textFieldId)
             testAppAgent.insertText(" final", replaceExisting = false, commitText = true)
             assertText("new composing more final", "")
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(textFieldId)
 
             // Replace with empty string and commit to clear the text field.
             testAppAgent.insertText("", replaceExisting = true, commitText = true)
             assertText("", "")
+            assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                .isEqualTo(textFieldId)
         }
 
     @Test
@@ -394,6 +414,7 @@ class ComputerControlInteractionTest {
 
             // Expect no text field value change action to be received.
             testAppInteractions.assertNoAction<Action.TextFieldValueChange>()
+            testAppInteractions.assertNoAction<Action.TextFieldCommit>()
         }
 
     @Test
