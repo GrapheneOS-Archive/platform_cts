@@ -307,20 +307,31 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         // Now delete the remove overrides flag and the override should be applied again
         deleteFlagValue(FLAG_REMOVE_OVERRIDES);
 
-        ctsChange = getChange(CTS_CHANGE_ID);
+        ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
-        assertThat(ctsChange.rawOverrideStr).isEqualTo(
-                String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
+        assertThat(ctsChange.rawOverrideStr)
+                .isEqualTo(String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
         assertThat(ctsChange.hasOverrides).isTrue();
-        assertThat(ctsChange.overridesStr).isEqualTo(
-                String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
+        assertThat(ctsChange.overridesStr)
+                .isEqualTo(String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
     }
 
     private Change getChange(long changeId) throws Exception {
-        // Data put by device_config app_compat_overrides need some time to update the data
-        // for dumpsys platform_compat so adding some sleep time
-        Thread.sleep(WAIT_TIME_MS);
-        Change ctsChange = getOnDeviceChangeIdConfig(changeId);
+        return getChange(changeId, false);
+    }
+
+    private Change getChange(long changeId, Boolean expectedHasRawOverrides) throws Exception {
+        Change ctsChange = null;
+        int maxTries = 5;
+        for (int i = 0; i < maxTries; i++) {
+            Thread.sleep(WAIT_TIME_MS);
+            ctsChange = getOnDeviceChangeIdConfig(changeId);
+            if (ctsChange != null
+                    && (expectedHasRawOverrides == null
+                            || ctsChange.hasRawOverrides == expectedHasRawOverrides)) {
+                break;
+            }
+        }
         assertWithMessage("CTS specific change %s not found on device", changeId)
                 .that(ctsChange).isNotNull();
         return ctsChange;
