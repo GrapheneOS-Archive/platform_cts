@@ -22,6 +22,8 @@ import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.StreamBase;
 import org.hyphonate.megaaudio.common.StreamState;
@@ -64,10 +66,11 @@ public class JavaPlayer extends Player {
      * @param sourceProvider The AudioSource object providing audio data to play.
      */
     public JavaPlayer(AudioSourceProvider sourceProvider) {
-        this(sourceProvider, new AudioAttributes.Builder().build());
+        this(sourceProvider, null);
     }
 
-    public JavaPlayer(AudioSourceProvider sourceProvider, AudioAttributes audioAttributes) {
+    public JavaPlayer(
+            AudioSourceProvider sourceProvider, @Nullable AudioAttributes audioAttributes) {
         super(sourceProvider, audioAttributes);
         if (LOG) {
             Log.d(TAG, "JavaPlayer()");
@@ -121,7 +124,9 @@ public class JavaPlayer extends Player {
             AudioTrack.Builder audioTrackBuilder = new AudioTrack.Builder();
             audioTrackBuilder.setAudioFormat(formatBuilder.build())
                     .setPerformanceMode(mPerformanceMode);
-            audioTrackBuilder.setAudioAttributes(mAudioAttributes);
+            if (mAudioAttributes != null) {
+                audioTrackBuilder.setAudioAttributes(mAudioAttributes);
+            }
 
             if (mEncoding != AudioFormat.ENCODING_PCM_FLOAT) {
                 int sampleSizeInBytes = StreamBase.sampleSizeInBytes(mEncoding);
@@ -189,6 +194,9 @@ public class JavaPlayer extends Player {
             Log.d(TAG, "stop()");
         }
         mPlaying = false;
+        if (mAudioSource != null) {
+            mAudioSource.stop();
+        }
         return trackStop(OK);
     }
 

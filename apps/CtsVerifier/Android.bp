@@ -142,6 +142,7 @@ android_library {
     ],
     libs: [
         "guava",
+        "androidx.annotation_annotation",
     ],
     platform_apis: true,
     manifest: "AndroidManifestAudioLib.xml",

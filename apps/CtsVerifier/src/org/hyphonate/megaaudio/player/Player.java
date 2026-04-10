@@ -20,6 +20,8 @@ import android.media.AudioFormat;
 import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 
+import androidx.annotation.Nullable;
+
 import org.hyphonate.megaaudio.common.StreamBase;
 
 import java.util.ArrayList;
@@ -37,10 +39,10 @@ public abstract class Player extends StreamBase {
     private ArrayList<BufferCallback> mCallbacks = new ArrayList<BufferCallback>();
 
     public Player(AudioSourceProvider sourceProvider) {
-        this(sourceProvider, new AudioAttributes.Builder().build());
+        this(sourceProvider, null);
     }
 
-    public Player(AudioSourceProvider sourceProvider, AudioAttributes audioAttributes) {
+    public Player(AudioSourceProvider sourceProvider, @Nullable AudioAttributes audioAttributes) {
         mSourceProvider = sourceProvider;
         mAudioAttributes = audioAttributes;
     }
