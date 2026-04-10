@@ -104,6 +104,10 @@ public class AudioPlaybackParametersActivity
     private final float MIN_RMS_VAL = (float)Math.pow(10,(MIN_RMS_DB/20));
     private static final float MAX_VAL = (float)(1 << 15);
 
+    // Roughly 1/128th of max
+    private static final short kMinimumThreshold = (short) (MAX_VAL / 128.0f);
+    private static final int MIN_SAMPLES_AFTER_STRIPPING = 16;
+
     private static final int PLAYBACK_WAIT_BUFFER_MS = 2000;
     private static final int CODEC_TIMEOUT_US = 5000;
     private static final int RAW_BUFFER_SIZE = 1024 * 64;
@@ -829,16 +833,49 @@ public class AudioPlaybackParametersActivity
         out.write(header);
     }
 
+    private short[] stripSilence(short[] samples) {
+        if (samples == null || samples.length == 0) {
+            return samples;
+        }
+        int start = 0;
+        int end = samples.length - 1;
+
+        while (start < samples.length && Math.abs((int) samples[start]) < kMinimumThreshold) {
+            start++;
+        }
+        while (end >= start && Math.abs((int) samples[end]) < kMinimumThreshold) {
+            end--;
+        }
+        if (end - start + 1 < MIN_SAMPLES_AFTER_STRIPPING) {
+            return new short[0];
+        }
+        return Arrays.copyOfRange(samples, start, end + 1);
+    }
+
     private void analyzeRecordings(boolean isOffload) {
         try {
             // Read original and final recordings as shorts
             AudioDataSource originalData = getAudioData(mControlRecordingFile);
-            short[] originalShorts = byteToShort(originalData.data);
+            short[] originalShorts = stripSilence(byteToShort(originalData.data));
             AudioDataSource finalData = getAudioData(mRecording2File);
-            short[] finalShorts = byteToShort(finalData.data);
+            short[] finalShorts = stripSilence(byteToShort(finalData.data));
 
             Log.d(TAG, "Original audio length (samples): " + originalShorts.length);
             Log.d(TAG, "Final audio length (samples): " + finalShorts.length);
+
+            if (originalShorts.length == 0 || finalShorts.length == 0) {
+                Log.w(TAG, "Audio is completely silent after stripping.");
+                runOnUiThread(() -> {
+                    mAnalysisResultText.setText("Recorded volume is too low or zero.\n" +
+                            "Make sure the device volume is turned up.");
+                });
+                if (isOffload) {
+                    mCorrelationOffload = 0.0;
+                } else {
+                    mCorrelation = 0.0;
+                }
+                return;
+            }
 
             // Calculate RMS snapshots for both
             int originalShotCount = (int)Math.ceil(
