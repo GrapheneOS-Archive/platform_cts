@@ -101,6 +101,7 @@ public final class CompatChangesValidConfigTest extends CompatChangeGatingTestCa
                     "OVERRIDE_CAMERA_COMPAT_ENABLE_FREEFORM_WINDOWING_TREATMENT",
                     "OVERRIDE_CAMERA_COMPAT_ENABLE_REFRESH_VIA_PAUSE",
                     "OVERRIDE_CAMERA_LANDSCAPE_TO_PORTRAIT",
+                    "OVERRIDE_CAMERA_LENS_FACING_FRONT",
                     "OVERRIDE_CAMERA_RESIZABLE_AND_SDK_CHECK",
                     "OVERRIDE_CAMERA_ROTATE_AND_CROP",
                     "OVERRIDE_CAMERA_ROTATE_AND_CROP_DEFAULTS",
