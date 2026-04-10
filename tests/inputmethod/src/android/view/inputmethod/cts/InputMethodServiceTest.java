@@ -70,7 +70,10 @@ import android.os.UserHandle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.Settings;
 import android.server.wm.DisplayMetricsSession;
+import android.server.wm.WindowManagerStateHelper;
+import android.server.wm.settings.SettingsSession;
 import android.text.TextUtils;
 import android.view.Display;
 import android.view.KeyCharacterMap;
@@ -184,6 +187,8 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
             return event.getReturnBooleanValue() == expectedReturnValue;
         });
     }
+
+    private final WindowManagerStateHelper mWmStateHelper = new WindowManagerStateHelper();
 
     @Before
     public void setup() {
@@ -392,39 +397,50 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         }
     }
 
-    @FlakyTest(bugId = 210680326)
+    @RequiresFlagsEnabled(Flags.FLAG_PARSING_IME_CONFIG_CHANGES_FROM_XML_BUGFIX)
     @Test
     public void testHandlesConfigChanges() throws Exception {
         assumeNotHideNavBarForKeyboardOrAutomotive();
 
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
+        try (MockImeSession imeSession =
+                        MockImeSession.create(
+                                InstrumentationRegistry.getInstrumentation().getContext(),
+                                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                                new ImeSettings.Builder());
+                AnimatorDurationSettingSession animatorDurationSettingSession =
+                        new AnimatorDurationSettingSession()) {
             final ImeEventStream stream = imeSession.openEventStream();
+
+            // TODO(501257593): remove this.
+            // A temporary measure to increase the animation duration scale so that a race condition
+            // that's being investigated in bug 500982238 doesn't make this test fail on low-end
+            // devices.
+            animatorDurationSettingSession.set(10);
 
             // Case 1: Activity handles configChanges="fontScale"
             createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
-            // MockIme handles fontScale. Make sure changing fontScale doesn't restart IME.
-            enableFontScale();
             expectImeVisible(TIMEOUT);
-            // Make sure IME was not restarted.
-            notExpectEvent(stream, eventMatcher("onCreate"),
-                    EXPECTED_TIMEOUT);
+
+            enableFontScale();
+            expectEvent(stream, eventMatcher("onConfigurationChanged"), TIMEOUT);
+
+            expectImeVisible(TIMEOUT);
+            notExpectEvent(stream, eventMatcher("onCreateInputView"), EXPECTED_TIMEOUT);
 
             eraseFontScale();
 
             // Case 2: Activity *doesn't* handle configChanges="fontScale" and restarts.
             createTestActivity2(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
-            // MockIme handles fontScale. Make sure changing fontScale doesn't restart IME.
-            enableFontScale();
             expectImeVisible(TIMEOUT);
-            // Make sure IME was not restarted.
-            notExpectEvent(stream, eventMatcher("onCreate"),
-                    EXPECTED_TIMEOUT);
+
+            enableFontScale();
+            expectEvent(stream, eventMatcher("onConfigurationChanged"), TIMEOUT);
+
+            expectImeVisible(TIMEOUT);
+            notExpectEvent(stream, eventMatcher("onCreateInputView"), EXPECTED_TIMEOUT);
         } finally {
             eraseFontScale();
         }
@@ -438,6 +454,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         final String command = String.format(PUT_FONT_SCALE_CMD, mUserHelper.getUserId());
         SystemUtil.runShellCommandOrThrow(command);
         mInstrumentation.waitForIdleSync();
+        mWmStateHelper.waitForAppTransitionIdleOnDisplay(mUserHelper.getMainDisplayId());
     }
 
     /**
@@ -448,6 +465,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         final String command = String.format(ERASE_FONT_SCALE_CMD, mUserHelper.getUserId());
         SystemUtil.runShellCommandOrThrow(command);
         mInstrumentation.waitForIdleSync();
+        mWmStateHelper.waitForAppTransitionIdleOnDisplay(mUserHelper.getMainDisplayId());
     }
 
     private static void assertSynthesizedSoftwareKeyEvent(KeyEvent keyEvent, int expectedAction,
@@ -1930,5 +1948,14 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                     .append(actual);
         }
         return isCorrect;
+    }
+
+    private static final class AnimatorDurationSettingSession extends SettingsSession<Integer> {
+        AnimatorDurationSettingSession() {
+            super(
+                    Settings.Global.getUriFor("animator_duration_scale"),
+                    Settings.Global::getInt,
+                    Settings.Global::putInt);
+        }
     }
 }
