@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,134 +14,129 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
-import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
-import static android.content.pm.PackageManager.FEATURE_BLUETOOTH;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothPbap
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.content.pm.PackageManager.FEATURE_BLUETOOTH
+import android.sysprop.BluetoothProperties
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.common.truth.Truth.assertThat
+import kotlin.time.Duration.Companion.milliseconds
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.ArgumentCaptor
+import org.mockito.Mock
+import org.mockito.Mockito.timeout
+import org.mockito.Mockito.verify
+import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 
-import static com.google.common.truth.Truth.assertThat;
-
-import static org.junit.Assume.assumeTrue;
-import static org.mockito.Mockito.eq;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-
-import android.app.UiAutomation;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothPbap;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.content.Context;
-import android.sysprop.BluetoothProperties;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.LargeTest;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
-
-import java.time.Duration;
-
-@RunWith(AndroidJUnit4.class)
+@RunWith(AndroidJUnit4::class)
 @LargeTest
-public class BluetoothPbapTest {
-    private static final String TAG = BluetoothPbapTest.class.getSimpleName();
+class BluetoothPbapTest {
+    @get:Rule val mockitoRule = MockitoJUnit.rule()
+    @Mock private lateinit var listener: BluetoothProfile.ServiceListener
 
-    @Rule public final MockitoRule mockito = MockitoJUnit.rule();
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val device = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    private val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
-    @Mock private BluetoothProfile.ServiceListener mListener;
-
-    private static final Duration PROXY_CONNECTION_TIMEOUT = Duration.ofMillis(500);
-
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final BluetoothDevice mDevice = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-    private final UiAutomation mUiAutomation =
-            InstrumentationRegistry.getInstrumentation().getUiAutomation();
-
-    private BluetoothPbap mService;
+    private lateinit var service: BluetoothPbap
 
     @Before
-    public void setUp() {
-        assumeTrue(mContext.getPackageManager().hasSystemFeature(FEATURE_BLUETOOTH));
-        assumeTrue(BluetoothProperties.isProfilePbapServerEnabled().orElse(false));
+    fun setUp() {
+        assumeTrue(context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH))
+        assumeTrue(BluetoothProperties.isProfilePbapServerEnabled().orElse(false))
 
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
-        assertThat(mAdapter.getProfileProxy(mContext, mListener, BluetoothProfile.PBAP)).isTrue();
+        assertThat(adapter.getProfileProxy(context, listener, BluetoothProfile.PBAP)).isTrue()
 
-        ArgumentCaptor<BluetoothProfile> captor = ArgumentCaptor.forClass(BluetoothProfile.class);
-        verify(mListener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
-                .onServiceConnected(eq(BluetoothProfile.PBAP), captor.capture());
-        mService = (BluetoothPbap) captor.getValue();
-        assertThat(mService).isNotNull();
+        val captor = ArgumentCaptor.forClass(BluetoothProfile::class.java)
+        verify(listener, timeout(PROXY_CONNECTION_TIMEOUT.inWholeMilliseconds))
+            .onServiceConnected(eq(BluetoothProfile.PBAP), captor.capture())
+        service = captor.value as BluetoothPbap
+        if (::service.isInitialized) {
+            assertThat(service).isNotNull()
+        }
 
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
     }
 
     @After
-    public void tearDown() {
-        mAdapter.closeProfileProxy(BluetoothProfile.PBAP, mService);
-        mUiAutomation.dropShellPermissionIdentity();
+    fun tearDown() {
+        if (::service.isInitialized) {
+            adapter.closeProfileProxy(BluetoothProfile.PBAP, service)
+        }
+        uiAutomation.dropShellPermissionIdentity()
     }
 
     @Test
-    public void closeProfileProxy() {
-        mAdapter.closeProfileProxy(BluetoothProfile.PBAP, mService);
-        verify(mListener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
-                .onServiceDisconnected(eq(BluetoothProfile.PBAP));
+    fun closeProfileProxy() {
+        adapter.closeProfileProxy(BluetoothProfile.PBAP, service)
+        verify(listener, timeout(PROXY_CONNECTION_TIMEOUT.inWholeMilliseconds))
+            .onServiceDisconnected(eq(BluetoothProfile.PBAP))
     }
 
     @Test
-    public void getConnectedDevices() {
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+    fun getConnectedDevices() {
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify returns empty list if bluetooth is not enabled
-        assertThat(mService.getConnectedDevices()).isEmpty();
+        assertThat(service.connectedDevices).isEmpty()
     }
 
     @Test
-    public void getConnectionState() {
+    fun getConnectionState() {
         // Verify returns false when invalid input is given
-        assertThat(mService.getConnectionState(null)).isEqualTo(STATE_DISCONNECTED);
+        assertThat(service.getConnectionState(mock<BluetoothDevice>()))
+            .isEqualTo(STATE_DISCONNECTED)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify returns false if bluetooth is not enabled
-        assertThat(mService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
+        assertThat(service.getConnectionState(device)).isEqualTo(STATE_DISCONNECTED)
     }
 
     @Test
-    public void getDevicesMatchingConnectionStates() {
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+    fun getDevicesMatchingConnectionStates() {
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify returns empty list if bluetooth is not enabled
-        assertThat(mService.getDevicesMatchingConnectionStates(new int[] {})).isEmpty();
+        assertThat(service.getDevicesMatchingConnectionStates(intArrayOf())).isEmpty()
     }
 
     @Test
-    public void setConnectionPolicy() {
+    fun setConnectionPolicy() {
         // Verify returns false when invalid input is given
-        assertThat(mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_UNKNOWN)).isFalse();
-        assertThat(mService.setConnectionPolicy(null, CONNECTION_POLICY_ALLOWED)).isFalse();
+        assertThat(service.setConnectionPolicy(device, CONNECTION_POLICY_UNKNOWN)).isFalse()
+        assertThat(service.setConnectionPolicy(mock<BluetoothDevice>(), CONNECTION_POLICY_ALLOWED))
+            .isFalse()
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify returns false if bluetooth is not enabled
-        assertThat(mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_FORBIDDEN)).isFalse();
+        assertThat(service.setConnectionPolicy(device, CONNECTION_POLICY_FORBIDDEN)).isFalse()
+    }
+
+    companion object {
+        private val PROXY_CONNECTION_TIMEOUT = 500.milliseconds
     }
 }
