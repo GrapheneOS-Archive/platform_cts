@@ -36,7 +36,7 @@ import android.view.Surface;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
 
@@ -65,7 +65,7 @@ public class DisplayTest {
      */
     @Test
     @ApiTest(apis = {"android.content.Context#getDisplay"})
-    @RequireNotVisibleBackgroundUsers(
+    @RequireRunNotOnVisibleBackgroundNonProfileUser(
             reason = "UiAutomation.setRotation() doesn't support visible background users")
     public void testRotation() throws Throwable {
         if (!supportsAutoRotation()) {
