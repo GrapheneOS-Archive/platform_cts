@@ -51,7 +51,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -178,15 +177,18 @@ class BluetoothLeScanTest {
         assumeTrue(isBleBatchScanSupported())
 
         val batchScanSettings =
-            createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, BATCH_SCAN_DURATION)
+            createScanSettings(ScanSettings.SCAN_MODE_LOW_LATENCY, BATCH_SCAN_REPORT_DELAY)
         val batchScanCallback = BleScanCallback()
         scanner.startScan(emptyList(), batchScanSettings, batchScanCallback)
-        delay(MAX_SCAN_DURATION)
 
-        flushBatchScanDeferred = CompletableDeferred()
-        scanner.flushPendingScanResults(batchScanCallback)
-
-        withTimeout(BATCH_SCAN_TIMEOUT) { flushBatchScanDeferred?.await() }
+        withTimeoutOrNull(MAX_SCAN_DURATION) {
+            while (batchScanCallback.getBatchScanResults().isEmpty()) {
+                delay(MIN_SCAN_DURATION)
+                flushBatchScanDeferred = CompletableDeferred()
+                scanner.flushPendingScanResults(batchScanCallback)
+                withTimeoutOrNull(BATCH_SCAN_TIMEOUT) { flushBatchScanDeferred?.await() }
+            }
+        }
 
         val results = batchScanCallback.getBatchScanResults()
         assertScanResultsNotEmpty(results)
@@ -368,11 +370,14 @@ class BluetoothLeScanTest {
         @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
         private const val EXPECTED_NUMBER_OF_BEACONS = 3
+
         private val MIN_SCAN_DURATION = 6.seconds
         private val MAX_SCAN_DURATION = 30.seconds
         private val SCAN_STOP_TIMEOUT = 2.seconds
-        private val BATCH_SCAN_DURATION = 20.seconds
+
+        private val BATCH_SCAN_REPORT_DELAY = 20.seconds
         private val BATCH_SCAN_TIMEOUT = 5.seconds
+
         private val PENDING_INTENT_SCAN_DURATION = 20.seconds
     }
 }
