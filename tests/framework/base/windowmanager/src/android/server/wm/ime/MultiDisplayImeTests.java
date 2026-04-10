@@ -591,6 +591,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                             .allowMultipleInstances(false)
                             .setDisplayId(defDisplayId)
                             .execute();
+                    mWmState.waitForAppTransitionIdleOnDisplay(defDisplayId);
                     waitAndAssertResumedAndFocusedActivityOnDisplay(
                             componentName,
                             defDisplayId,
@@ -602,10 +603,13 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                             .isFalse();
 
                     final ImeEventStream stream = imeSession.openEventStream();
-                    touch2.tapOnViewCenter(activity.getWindow().getDecorView());
-                    mWmState.waitForWithAmState(
-                            state -> state.getFocusedDisplayId() == defDisplayId,
-                            "Default display should be focused");
+                    touch1.tapOnViewCenter(activity.getWindow().getDecorView());
+                    waitAndAssertResumedAndFocusedActivityOnDisplay(
+                            componentName,
+                            defDisplayId,
+                            "Test activity should still be top-resumed on displayId: "
+                                    + defDisplayId);
+
                     expectEvent(
                             stream,
                             editorMatcher(
