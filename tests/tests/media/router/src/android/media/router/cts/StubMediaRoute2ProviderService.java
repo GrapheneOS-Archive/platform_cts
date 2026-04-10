@@ -106,6 +106,12 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
 
     public static final String VOLUME_ACCESSIBILITY_LABEL = "Volume";
 
+    public static final String ROUTE_ID_SPEAKER = "route_speaker";
+    public static final String ROUTE_NAME_SPEAKER = "Sample Route - Speaker";
+
+    public static final String ROUTE_ID_TV = "route_tv";
+    public static final String ROUTE_NAME_TV = "Sample Route - TV";
+
     public static final List<String> FEATURES_ALL = new ArrayList();
     public static final List<String> FEATURES_SPECIAL = new ArrayList();
     public static final List<String> STATIC_GROUP_SELECTED_ROUTES_IDS = new ArrayList<>();
@@ -214,6 +220,18 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
                         .setRequiredPermissions(Set.of(android.Manifest.permission.INTERNET))
                         .build();
 
+        MediaRoute2Info routeSpeaker =
+                new MediaRoute2Info.Builder(ROUTE_ID_SPEAKER, ROUTE_NAME_SPEAKER)
+                        .addFeature(FEATURE_SAMPLE)
+                        .setType(MediaRoute2Info.TYPE_REMOTE_SPEAKER)
+                        .build();
+
+        MediaRoute2Info routeTv =
+                new MediaRoute2Info.Builder(ROUTE_ID_TV, ROUTE_NAME_TV)
+                        .addFeature(FEATURE_SAMPLE)
+                        .setType(MediaRoute2Info.TYPE_REMOTE_TV)
+                        .build();
+
         mRoutes.put(route1.getId(), route1);
         mRoutes.put(route2.getId(), route2);
         mRoutes.put(route3.getId(), route3);
@@ -229,6 +247,8 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
         mRoutes.put(routeReqNearby.getId(), routeReqNearby);
         mRoutes.put(routeReqUndeclared.getId(), routeReqUndeclared);
         mRoutes.put(routeReqInternet.getId(), routeReqInternet);
+        mRoutes.put(routeSpeaker.getId(), routeSpeaker);
+        mRoutes.put(routeTv.getId(), routeTv);
     }
 
     public static StubMediaRoute2ProviderService getInstance() {

@@ -34,7 +34,9 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_F
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_REQ_INTERNET_PERM;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_REQ_NEARBY_PERM;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_REQ_UNDECLARED_PERM;
+import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_SPEAKER;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_SPECIAL_FEATURE;
+import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_TV;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_VARIABLE_VOLUME;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME1;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME2;
@@ -42,7 +44,9 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME5;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME9;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_FIXED_VOLUME;
+import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_SPEAKER;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_SPECIAL_FEATURE;
+import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_TV;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_VARIABLE_VOLUME;
 import static android.media.router.cts.StubMediaRoute2ProviderService.VOLUME_ACCESSIBILITY_LABEL;
 import static android.permission.flags.Flags.FLAG_ACCESS_LOCAL_NETWORK_PERMISSION_ENABLED;
@@ -1053,6 +1057,24 @@ public class OutputSwitcherTest {
         assertRoutesInOrderInUi(ROUTE_NAME2, ROUTE_NAME1);
     }
 
+    @Test
+    public void showSystemOutputSwitcher_deviceTypes_routesRenderWithAppropriateIcons()
+            throws Exception {
+        mService.removeAllRoutesExcept(List.of(ROUTE_ID_SPEAKER, ROUTE_ID_TV));
+        registerRouteCallback(List.of(FEATURE_SAMPLE));
+
+        mRouter2.showSystemOutputSwitcher();
+
+        UiObject2 speakerNameObject =
+                UiAutomatorUtils2.waitFindObject(
+                        By.text(ROUTE_NAME_SPEAKER).pkg(SYSTEM_UI_PACKAGE), TIMEOUT_MS);
+        waitForVisibleIcon(speakerNameObject);
+        UiObject2 tvNameObject =
+                UiAutomatorUtils2.waitFindObject(
+                        By.text(ROUTE_NAME_TV).pkg(SYSTEM_UI_PACKAGE), TIMEOUT_MS);
+        waitForVisibleIcon(tvNameObject);
+    }
+
     /** Returns a Pattern that matches any non-empty string EXCEPT the exact text provided. */
     private static Pattern not(String exactText) {
         return Pattern.compile("^(?!" + Pattern.quote(exactText) + "$).+$");
@@ -1133,6 +1155,28 @@ public class OutputSwitcherTest {
                     return currentVolume == expectedVolume;
                 },
                 "Timed out waiting for STREAM_MUSIC volume to reach " + expectedVolume);
+    }
+
+    /** Waits for a visible icon matching the given selector to appear within the container. */
+    private void waitForVisibleIcon(UiObject2 nameObject) {
+        Pattern imageClassNamePattern = Pattern.compile(".*Image.*");
+        BySelector deviceIconSelector = By.clazz(imageClassNamePattern);
+        UiObject2 container = nameObject.getParent().getParent();
+        PollingCheck.waitFor(
+                TIMEOUT_MS,
+                () -> {
+                    List<UiObject2> icons = container.findObjects(deviceIconSelector);
+                    return icons.stream()
+                            .anyMatch(
+                                    icon -> {
+                                        AccessibilityNodeInfo node =
+                                                icon.getAccessibilityNodeInfo();
+                                        return node != null && node.isVisibleToUser();
+                                    });
+                },
+                "Timed out waiting for at least one visible icon in the "
+                        + nameObject.getText()
+                        + " route container");
     }
 
     /** Get a route unique ID, which includes the provider ID. */
