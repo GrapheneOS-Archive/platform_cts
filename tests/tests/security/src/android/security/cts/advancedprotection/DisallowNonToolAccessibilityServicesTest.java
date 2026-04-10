@@ -24,14 +24,11 @@ import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.os.UserManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.security.Flags;
 
 import com.android.compatibility.common.util.PollingCheck;
 
 import org.junit.Before;
 
-@RequiresFlagsEnabled(Flags.FLAG_EXTEND_AAPM_TO_A11Y_SERVICES)
 public class DisallowNonToolAccessibilityServicesTest extends BaseAdvancedProtectionFeatureTest {
     private UserManager mUserManager;
 
