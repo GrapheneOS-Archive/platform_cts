@@ -86,13 +86,37 @@ object ValuesGenerator {
     }
 
     private fun generateValidIntegers(metadata: IntegerPolicyMetadata): List<String> {
-        return listOf("-1", "0", "1", "12345")
+        val min = if (metadata.hasMinValue()) metadata.minValue else Int.MIN_VALUE
+        val max = if (metadata.hasMaxValue()) metadata.maxValue else Int.MAX_VALUE
+
+        return listOf(
+            min.toString(),
+            max.toString(),
+            ((min.toLong() + max.toLong()) / 2).toString()
+        ).distinct()
     }
 
     private fun generateInvalidIntegers(
         metadata: IntegerPolicyMetadata
     ): List<InvalidValueTestCase> {
-        return listOf()
+        val cases = mutableListOf<InvalidValueTestCase>()
+        if (metadata.hasMinValue() && metadata.minValue > Int.MIN_VALUE) {
+            cases.add(
+                InvalidValueTestCase(
+                    (metadata.minValue - 1).toString(),
+                    "Value is less than minimum allowed value",
+                )
+            )
+        }
+        if (metadata.hasMaxValue() && metadata.maxValue < Int.MAX_VALUE) {
+            cases.add(
+                InvalidValueTestCase(
+                    (metadata.maxValue + 1).toString(),
+                    "Value is greater than maximum allowed value",
+                )
+            )
+        }
+        return cases
     }
 
     private fun generateValidLongs(metadata: LongPolicyMetadata): List<String> {
@@ -147,19 +171,19 @@ object ValuesGenerator {
     private fun generateValidLists(metadata: ListPolicyMetadata): List<String> {
         val validElementValues = generateValidListElementValues(metadata)
         if (metadata.emptyListAllowed) {
-            return listOf("[]", "[${validElementValues .joinToString(", ")}]")
+            return listOf("listOf()", "listOf(${validElementValues .joinToString(", ")})")
         }
-        return listOf("[${validElementValues .joinToString(", ")}]")
+        return listOf("listOf(${validElementValues .joinToString(", ")})")
     }
 
     private fun generateInvalidLists(metadata: ListPolicyMetadata): List<InvalidValueTestCase> {
         val cases = mutableListOf<InvalidValueTestCase>()
         cases.addAll(
-            generateInvalidListElementValues(metadata).map { it.copy(value = "[${it.value}]") }
+            generateInvalidListElementValues(metadata).map { it.copy(value = "listOf(${it.value})") }
         )
 
         if (!metadata.emptyListAllowed) {
-            cases.add(InvalidValueTestCase("[]", "Empty list is not allowed"))
+            cases.add(InvalidValueTestCase("listOf()", "Empty list is not allowed"))
         }
         return cases
     }
