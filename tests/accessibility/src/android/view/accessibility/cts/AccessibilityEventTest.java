@@ -316,7 +316,6 @@ public class AccessibilityEventTest {
     @ApiTest(apis = {
             "android.view.accessibility.AccessibilityEvent#CONTENT_CHANGE_TYPE_CHECKED"
     })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_TRI_STATE_CHECKED)
     public void testContentChangeTypeCheckedEvent() throws Throwable {
         final AccessibilityEvent awaitedEvent = sUiAutomation.executeAndWaitForEvent(
                 () -> {

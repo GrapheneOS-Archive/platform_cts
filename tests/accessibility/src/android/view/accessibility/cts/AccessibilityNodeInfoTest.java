@@ -471,7 +471,6 @@ public class AccessibilityNodeInfoTest {
     @ApiTest(apis = {
             "android.view.accessibility.AccessibilityNodeInfo#getChecked"
     })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_TRI_STATE_CHECKED)
     public void testDefaultCheckedState() {
         final AccessibilityNodeInfo info = new AccessibilityNodeInfo();
         assertThat(info.getChecked()).isEqualTo(AccessibilityNodeInfo.CHECKED_STATE_FALSE);
@@ -484,7 +483,6 @@ public class AccessibilityNodeInfoTest {
             "android.view.accessibility.AccessibilityNodeInfo#setChecked",
             "android.view.accessibility.AccessibilityNodeInfo#isChecked"
     })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_TRI_STATE_CHECKED)
     public void testCheckedState_setUsingTriStateAPI() {
         final AccessibilityNodeInfo info = new AccessibilityNodeInfo();
 
@@ -509,7 +507,6 @@ public class AccessibilityNodeInfoTest {
             "android.view.accessibility.AccessibilityNodeInfo#setChecked(int)",
             "android.view.accessibility.AccessibilityNodeInfo#isChecked"
     })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_TRI_STATE_CHECKED)
     public void testCheckedState_setUsingBooleanAPI() {
         final AccessibilityNodeInfo info = new AccessibilityNodeInfo();
 
@@ -800,9 +797,7 @@ public class AccessibilityNodeInfoTest {
         populateTouchDelegateTargetMap(info);
 
         // Populate 1 int field
-        if (Flags.triStateChecked()) {
-            info.setChecked(AccessibilityNodeInfo.CHECKED_STATE_PARTIAL);
-        }
+        info.setChecked(AccessibilityNodeInfo.CHECKED_STATE_PARTIAL);
 
         // And Boolean properties are another field. Total is 38
 
@@ -1124,10 +1119,8 @@ public class AccessibilityNodeInfoTest {
                 receivedInfo.getTouchDelegateInfo());
 
         // Check 1 int field
-        if (Flags.triStateChecked()) {
-            assertEquals("Checked state has incorrect value",
-                    expectedInfo.getChecked(), receivedInfo.getChecked());
-        }
+        assertEquals("Checked state has incorrect value",
+                expectedInfo.getChecked(), receivedInfo.getChecked());
 
         // And the boolean properties are another field, for a total of 28
         // Missing parent: Tested end-to-end in AccessibilityWindowTraversalTest#testObjectContract
