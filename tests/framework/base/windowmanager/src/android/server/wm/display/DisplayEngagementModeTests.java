@@ -242,7 +242,10 @@ public class DisplayEngagementModeTests extends WindowContextTestBase {
     public void testRequestEngagementControlState_dispatchesToConsumer()
             throws InterruptedException {
         final WindowManagerState.DisplayContent display =
-                createManagedVirtualDisplaySession().setSimulateDisplay(true).createDisplay();
+                createManagedVirtualDisplaySession()
+                        .setSimulateDisplay(true)
+                        .setOwnContentOnly(true)
+                        .createDisplay();
 
         // Launch a real Activity on the virtual display to generate a valid Task ID
         final Intent intent = new Intent(mContext, WindowContextTestActivity.class);
