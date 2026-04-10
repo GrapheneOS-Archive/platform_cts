@@ -1598,6 +1598,8 @@
     <option name="compatibility:include-filter" value="CtsVcnTestCases android.net.vcn.cts.VcnManagerTest#testVcnSafeModeOnTestNetwork_overrideTimeout"/>
     <!-- CtsVoiceInteractionAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsVoiceInteractionAtomHostTestCases android.cts.statsdatom.voiceinteraction.HotwordDetectionServiceRestartedStatsTests#testLogHotwordDetectionServiceRestartedDspScheduleRestartService"/>
+    <!-- Exclude the failing tests in CtsNetTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsNetTestCases android.net.cts.CaptivePortalTest#testCaptivePortalIsNotDefaultNetwork"/>
     <!-- Exclude the failing tests in CtsNetTestCasesLocalNetNoPermissions[instant] -->
     <option name="compatibility:exclude-filter" value="CtsNetTestCasesLocalNetNoPermissions[instant] android.net.cts.LocalNetworkTest#testMissingPermission_allowsOffLinkEgressTcpPacket"/>
     <option name="compatibility:exclude-filter" value="CtsNetTestCasesLocalNetNoPermissions[instant] android.net.cts.LocalNetworkTest#testMissingPermission_allowsOffLinkEgressUdpPacket"/>
@@ -1608,8 +1610,6 @@
     <option name="compatibility:exclude-filter" value="CtsNetTestCasesLocalNetNoPermissions[instant] android.net.cts.LocalNetworkTest#testMissingPermission_receivesOffLinkIngressTcpPacket"/>
     <option name="compatibility:exclude-filter" value="CtsNetTestCasesLocalNetNoPermissions[instant] android.net.cts.LocalNetworkTest#testMissingPermission_receivesOffLinkIngressUdpPacket"/>
     <option name="compatibility:exclude-filter" value="CtsNetTestCasesLocalNetNoPermissions[instant] android.net.cts.LocalNetworkTest#testMissingPermission_reuseUdpSocket"/>
-    <!-- Exclude the failing tests in CtsNetTestCases -->
-    <option name="compatibility:exclude-filter" value="CtsNetTestCases android.net.cts.CaptivePortalTest#testCaptivePortalIsNotDefaultNetwork"/>
     <!-- Exclude the failing tests in CtsNetTestCases[instant] -->
     <option name="compatibility:exclude-filter" value="CtsNetTestCases[instant] android.net.cts.L4sTest#testL4sSyn"/>
     <option name="compatibility:exclude-filter" value="CtsNetTestCases[instant] android.net.cts.LocalNetworkTest#testPermissionGranted_receivesLocalIngressTcpPacket"/>
