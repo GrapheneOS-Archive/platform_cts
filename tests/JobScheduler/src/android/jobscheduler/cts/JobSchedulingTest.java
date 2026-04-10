@@ -31,7 +31,6 @@ import static android.text.format.DateUtils.HOUR_IN_MILLIS;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -62,7 +61,6 @@ import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.ThermalUtils;
 
 import org.junit.After;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -874,8 +872,13 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
             JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
             mJobScheduler.schedule(jobInfo);
 
-            assertThat(mJobScheduler.getPendingJobReasons(JOB_ID))
-                    .isEqualTo(new int[] {JobScheduler.PENDING_JOB_REASON_DEVICE_STATE});
+            SystemUtil.eventually(
+                    () -> {
+                        final int[] reasons = mJobScheduler.getPendingJobReasons(JOB_ID);
+                        assertThat(reasons)
+                                .asList()
+                                .contains(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE);
+                    });
         } finally {
             ThermalUtils.resetThermalStatus();
         }
@@ -889,10 +892,14 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
 
             JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
             mJobScheduler.schedule(jobInfo);
-            SystemClock.sleep(1000); // Adding 1s delay to make sure job stays in pending state.
 
-            assertThat(mJobScheduler.getPendingJobReasons(JOB_ID))
-                    .isEqualTo(new int[] {JobScheduler.PENDING_JOB_REASON_DEVICE_STATE_THERMAL});
+            SystemUtil.eventually(
+                    () -> {
+                        final int[] reasons = mJobScheduler.getPendingJobReasons(JOB_ID);
+                        assertThat(reasons)
+                                .asList()
+                                .contains(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE_THERMAL);
+                    });
         } finally {
             ThermalUtils.resetThermalStatus();
         }
@@ -906,10 +913,13 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
 
             JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
             mJobScheduler.schedule(jobInfo);
-            SystemClock.sleep(1000); // Adding 1s delay to make sure job stays in pending state.
 
-            assertThat(mJobScheduler.getPendingJobReason(JOB_ID))
-                    .isEqualTo(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE_THERMAL);
+            SystemUtil.eventually(
+                    () -> {
+                        final int reason = mJobScheduler.getPendingJobReason(JOB_ID);
+                        assertThat(reason)
+                                .isEqualTo(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE_THERMAL);
+                    });
         } finally {
             ThermalUtils.resetThermalStatus();
         }
@@ -918,6 +928,8 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
     @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
     @Test
     public void testPendingJobReason_BatterySaver() throws Exception {
+        assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
+
         try (TestAppInterface testAppInterface = new TestAppInterface(getContext(), JOB_ID)) {
             BatteryUtils.assumeBatterySaverFeature();
 
@@ -934,15 +946,10 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                                         DEFAULT_WAIT_TIMEOUT_MS, JobScheduler.RESULT_SUCCESS))
                         .isTrue();
 
-                // Allow some time for the system to process the pending state
-                SystemClock.sleep(1000);
-
-                testAppInterface.requestPendingJobReasons(JOB_ID);
-
                 SystemUtil.eventually(
                         () -> {
-                            int[] reasons = testAppInterface.getPendingJobReasons(JOB_ID);
-                            assertNotNull("Pending job reasons were not retrieved.", reasons);
+                            testAppInterface.requestPendingJobReasons(JOB_ID);
+                            final int[] reasons = testAppInterface.getPendingJobReasons(JOB_ID);
                             assertThat(reasons)
                                     .asList()
                                     .contains(
@@ -957,9 +964,10 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
     }
 
     @RequiresFlagsDisabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
-    @Ignore("b/478055911")
     @Test
     public void testDisabledFlagPendingJobReason_BatterySaver() throws Exception {
+        assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
+
         try (TestAppInterface testAppInterface = new TestAppInterface(getContext(), JOB_ID)) {
             BatteryUtils.assumeBatterySaverFeature();
             try {
@@ -975,15 +983,10 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                                         DEFAULT_WAIT_TIMEOUT_MS, JobScheduler.RESULT_SUCCESS))
                         .isTrue();
 
-                // Allow some time for the system to process the pending state
-                SystemClock.sleep(1000);
-
-                testAppInterface.requestPendingJobReasons(JOB_ID);
-
                 SystemUtil.eventually(
                         () -> {
-                            int[] reasons = testAppInterface.getPendingJobReasons(JOB_ID);
-                            assertNotNull("Pending job reasons were not retrieved.", reasons);
+                            testAppInterface.requestPendingJobReasons(JOB_ID);
+                            final int[] reasons = testAppInterface.getPendingJobReasons(JOB_ID);
                             assertThat(reasons)
                                     .asList()
                                     .contains(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE);

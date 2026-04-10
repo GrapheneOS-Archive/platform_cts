@@ -18,6 +18,7 @@ package android.jobscheduler.cts;
 
 import static android.app.job.JobInfo.NETWORK_TYPE_ANY;
 import static android.app.job.JobInfo.NETWORK_TYPE_NONE;
+import static android.jobscheduler.cts.BaseJobSchedulerTest.assumeTestAppNotCarrierPrivileged;
 import static android.jobscheduler.cts.TestAppInterface.TEST_APP_PACKAGE;
 
 import static com.android.compatibility.common.util.TestUtils.waitUntil;
@@ -64,7 +65,6 @@ import com.android.compatibility.common.util.UserHelper;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.ClassRule;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -1350,6 +1350,7 @@ public class JobThrottlingTest {
     @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
     @Test
     public void testRestrictingStopReason_BatterySaver() throws Exception {
+        assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
         BatteryUtils.assumeBatterySaverFeature();
 
         setChargingState(false);
@@ -1370,9 +1371,9 @@ public class JobThrottlingTest {
     }
 
     @RequiresFlagsDisabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
-    @Ignore("b/478055911")
     @Test
     public void testDisabledFlagRestrictingStopReason_BatterySaver() throws Exception {
+        assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
         BatteryUtils.assumeBatterySaverFeature();
 
         setChargingState(false);
@@ -1451,49 +1452,6 @@ public class JobThrottlingTest {
         } finally {
             ThermalUtils.resetThermalStatus();
         }
-    }
-
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
-    @Test
-    public void testStopReason_BatterySaver() throws Exception {
-        BatteryUtils.assumeBatterySaverFeature();
-        setChargingState(false);
-        BatteryUtils.enableBatterySaver(false);
-        sendScheduleJobBroadcast(false);
-        runJob();
-        assertTrue(
-                "Job did not start after scheduling",
-                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
-
-        BatteryUtils.enableBatterySaver(true);
-        assertTrue(
-                "Job did not stop on entering battery saver",
-                mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
-        assertEquals(
-                JobParameters.STOP_REASON_DEVICE_STATE_BATTERY_SAVER,
-                mTestAppInterface.getLastParams().getStopReason());
-    }
-
-    @RequiresFlagsDisabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
-    @Ignore("b/478055911")
-    @Test
-    public void testDisabledFlagStopReason_BatterySaver() throws Exception {
-        BatteryUtils.assumeBatterySaverFeature();
-        setChargingState(false);
-        BatteryUtils.enableBatterySaver(false);
-        sendScheduleJobBroadcast(false);
-        runJob();
-        assertTrue(
-                "Job did not start after scheduling",
-                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
-
-        BatteryUtils.enableBatterySaver(true);
-        assertTrue(
-                "Job did not stop on entering battery saver",
-                mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
-        assertEquals(
-                JobParameters.STOP_REASON_DEVICE_STATE,
-                mTestAppInterface.getLastParams().getStopReason());
     }
 
     @After

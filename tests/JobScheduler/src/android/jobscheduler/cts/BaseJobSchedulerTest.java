@@ -21,12 +21,15 @@ import static com.android.compatibility.common.util.TestUtils.waitUntil;
 
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assume.assumeFalse;
+
 import android.annotation.TargetApi;
 import android.app.Instrumentation;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.jobscheduler.MockJobService;
 import android.jobscheduler.TestActivity;
 import android.jobscheduler.TriggerContentJobService;
@@ -376,5 +379,39 @@ public abstract class BaseJobSchedulerTest {
                 + (namespace == null ? "" : " -n " + namespace)
                 + " " + kJobServiceComponent.getPackageName()
                 + " " + jobId);
+    }
+
+    /**
+     * Returns whether the specified app package has carrier privileges on the device.
+     *
+     * <p>Carrier-privileged apps are often hard-locked into the {@code EXEMPTED} standby bucket,
+     * which makes them immune to system restrictions such as Battery Saver.
+     *
+     * @param packageName The name of the package to check.
+     * @return {@code true} if the package has carrier privileges; {@code false} otherwise (or if
+     *     the device does not support telephony).
+     */
+    private static boolean isPrivilegedApp(String packageName) throws IOException {
+        final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        final PackageManager pm = instrumentation.getContext().getPackageManager();
+        if (!pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return false;
+        }
+
+        final String output =
+                SystemUtil.runShellCommand(
+                                instrumentation, "cmd phone has-carrier-privileges " + packageName)
+                        .trim();
+        return "true".equalsIgnoreCase(output);
+    }
+
+    /**
+     * Skips the test if the test app is carrier privileged, as privileged apps are hard-locked in
+     * the EXEMPTED standby bucket and cannot be throttled.
+     */
+    static void assumeTestAppNotCarrierPrivileged(String packageName) throws IOException {
+        assumeFalse(
+                "Test app is carrier privileged and cannot be throttled for this test",
+                isPrivilegedApp(packageName));
     }
 }
