@@ -35,8 +35,9 @@ import android.os.Message;
 import android.os.RemoteException;
 import android.util.Log;
 
-import java.util.LinkedList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -49,7 +50,7 @@ public class IRadioDataImpl extends IRadioData.Stub {
     private static final int LATCH_MAX = 3;
 
     private final CountDownLatch[] mLatches = new CountDownLatch[LATCH_MAX];
-    private final LinkedList<DataProfileInfo> mSetupDataCallHistory = new LinkedList<>();
+    private final List<DataProfileInfo> mSetupDataCallHistory = new CopyOnWriteArrayList<>();
 
     private final MockModemService mService;
     private final MockDataService mMockDataService;
@@ -99,7 +100,7 @@ public class IRadioDataImpl extends IRadioData.Stub {
     }
 
     public List<DataProfileInfo> getSetupDataCallHistory() {
-        return mSetupDataCallHistory;
+        return Collections.unmodifiableList(mSetupDataCallHistory);
     }
 
     /**
@@ -114,9 +115,7 @@ public class IRadioDataImpl extends IRadioData.Stub {
 
     /** Clears setup data call history. */
     public void clearSetupDataCallHistory() {
-        synchronized (mSetupDataCallHistory) {
-            mSetupDataCallHistory.clear();
-        }
+        mSetupDataCallHistory.clear();
     }
 
     // Implementation of IRadioData functions
@@ -294,9 +293,7 @@ public class IRadioDataImpl extends IRadioData.Stub {
         Log.d(mTag, "setupDataCall");
 
         if (mHistoryEnabled) {
-            synchronized (mSetupDataCallHistory) {
-                mSetupDataCallHistory.add(dataProfileInfo);
-            }
+            mSetupDataCallHistory.add(dataProfileInfo);
         }
 
         RadioResponseInfo rsp;

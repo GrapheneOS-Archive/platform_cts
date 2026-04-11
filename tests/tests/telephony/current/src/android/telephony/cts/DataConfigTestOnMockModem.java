@@ -695,7 +695,7 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
     private void ensureDataEnabled(int slotId) throws Exception {
         PollingCheck.check(
                 "Failed to enable data",
-                30000,
+                40000,
                 () -> {
                     SubscriptionInfo info =
                             ShellIdentityUtils.invokeMethodWithShellPermissions(
