@@ -69,7 +69,7 @@ public class BluetoothConfigTest {
     }
 
     private int checkIsProfileEnabledInList(int profile, List<Integer> supportedProfiles) {
-        final boolean isEnabled = TestUtils.isProfileEnabled(profile);
+        final boolean isEnabled = isProfileEnabled(profile);
         final boolean isSupported = supportedProfiles.contains(profile);
 
         // isEnabled => isSupported
@@ -125,7 +125,7 @@ public class BluetoothConfigTest {
     }
 
     private int checkIsProfileEnabled(int profile, int adapterSupport) {
-        final boolean isEnabled = TestUtils.isProfileEnabled(profile);
+        final boolean isEnabled = isProfileEnabled(profile);
         final boolean isSupported = BluetoothStatusCodes.FEATURE_SUPPORTED == adapterSupport;
 
         // isEnabled => isSupported
@@ -137,7 +137,7 @@ public class BluetoothConfigTest {
                 "Profile config does not match for profile: "
                         + BluetoothProfile.getProfileName(profile)
                         + ". Config currently return: "
-                        + TestUtils.isProfileEnabled(profile)
+                        + isProfileEnabled(profile)
                         + ". Adapter support return: "
                         + adapterSupport);
         return 1;
@@ -193,6 +193,112 @@ public class BluetoothConfigTest {
                     .isTrue();
             assertThat(BluetoothProperties.isProfileBapBroadcastAssistEnabled().orElse(false))
                     .isTrue();
+        }
+    }
+
+    /**
+     * Get the current enabled status of a given profile.
+     *
+     * <p>This method also adds default value to profile enable state based on the designed logic of
+     * the Android framework. For example: <br>
+     * {@link BluetoothProfile#GATT} is always enabled by default <br>
+     * {@link BluetoothProfile#HEARING_AID} should be enabled by default except for Watch,
+     * Automotive, and TV
+     *
+     * @param profile a Bluetooth profile from {@link BluetoothProfile}
+     * @return true if the profile should be enabled
+     */
+    private static boolean isProfileEnabled(int profile) {
+        switch (profile) {
+            case BluetoothProfile.A2DP -> {
+                return BluetoothProperties.isProfileA2dpSourceEnabled().orElse(false);
+            }
+            case BluetoothProfile.A2DP_SINK -> {
+                return BluetoothProperties.isProfileA2dpSinkEnabled().orElse(false);
+            }
+            // Hidden profile
+            // case BluetoothProfile.AVRCP:
+            //     return BluetoothProperties.isProfileAvrcpTargetEnabled().orElse(false);
+            case BluetoothProfile.AVRCP_CONTROLLER -> {
+                return BluetoothProperties.isProfileAvrcpControllerEnabled().orElse(false);
+            }
+            case BluetoothProfile.CSIP_SET_COORDINATOR -> {
+                return BluetoothProperties.isProfileCsipSetCoordinatorEnabled().orElse(false);
+            }
+            case BluetoothProfile.GATT -> {
+                return BluetoothProperties.isProfileGattEnabled().orElse(true);
+            }
+            case BluetoothProfile.HAP_CLIENT -> {
+                return BluetoothProperties.isProfileHapClientEnabled().orElse(false);
+            }
+            case BluetoothProfile.HEADSET -> {
+                return BluetoothProperties.isProfileHfpAgEnabled().orElse(false);
+            }
+            case BluetoothProfile.HEADSET_CLIENT -> {
+                return BluetoothProperties.isProfileHfpHfEnabled().orElse(false);
+            }
+            case BluetoothProfile.HEARING_AID -> {
+                var context = InstrumentationRegistry.getInstrumentation().getContext();
+                if (!TestUtils.isBleSupported(context)) {
+                    return false;
+                }
+                boolean default_value = true;
+                if (TestUtils.isAutomotive(context)
+                        || TestUtils.isWatch(context)
+                        || TestUtils.isTv(context)) {
+                    default_value = false;
+                }
+                return BluetoothProperties.isProfileAshaCentralEnabled().orElse(default_value);
+            }
+            case BluetoothProfile.HID_DEVICE -> {
+                return BluetoothProperties.isProfileHidDeviceEnabled().orElse(false);
+            }
+            case BluetoothProfile.HID_HOST -> {
+                return BluetoothProperties.isProfileHidHostEnabled().orElse(false);
+            }
+            case BluetoothProfile.LE_AUDIO -> {
+                return BluetoothProperties.isProfileBapUnicastClientEnabled().orElse(false);
+            }
+            case BluetoothProfile.LE_AUDIO_BROADCAST -> {
+                return BluetoothProperties.isProfileBapBroadcastSourceEnabled().orElse(false);
+            }
+            case BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT -> {
+                return BluetoothProperties.isProfileBapBroadcastAssistEnabled().orElse(false);
+            }
+            // Hidden profile
+            // case BluetoothProfile.LE_CALL_CONTROL:
+            //     return BluetoothProperties.isProfileCcpServerEnabled().orElse(false);
+            case BluetoothProfile.MAP -> {
+                return BluetoothProperties.isProfileMapServerEnabled().orElse(false);
+            }
+            case BluetoothProfile.MAP_CLIENT -> {
+                return BluetoothProperties.isProfileMapClientEnabled().orElse(false);
+            }
+            // Hidden profile
+            // case BluetoothProfile.MCP_SERVER:
+            //     return BluetoothProperties.isProfileMcpServerEnabled().orElse(false);
+            case BluetoothProfile.OPP -> {
+                return BluetoothProperties.isProfileOppEnabled().orElse(false);
+            }
+            case BluetoothProfile.PAN -> {
+                return BluetoothProperties.isProfilePanNapEnabled().orElse(false)
+                        || BluetoothProperties.isProfilePanPanuEnabled().orElse(false);
+            }
+            case BluetoothProfile.PBAP -> {
+                return BluetoothProperties.isProfilePbapServerEnabled().orElse(false);
+            }
+            case BluetoothProfile.PBAP_CLIENT -> {
+                return BluetoothProperties.isProfilePbapClientEnabled().orElse(false);
+            }
+            case BluetoothProfile.SAP -> {
+                return BluetoothProperties.isProfileSapServerEnabled().orElse(false);
+            }
+            case BluetoothProfile.VOLUME_CONTROL -> {
+                return BluetoothProperties.isProfileVcpControllerEnabled().orElse(false);
+            }
+            default -> {
+                return false;
+            }
         }
     }
 }
