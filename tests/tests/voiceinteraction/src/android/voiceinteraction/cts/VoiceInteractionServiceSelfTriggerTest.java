@@ -31,10 +31,12 @@ import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.test
 import static com.android.queryable.queries.ActivityQuery.activity;
 
 import static com.google.common.truth.Truth.assertThat;
+import static org.junit.Assume.assumeTrue;
 
 import android.compat.testing.PlatformCompatChangeRule;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.hardware.SensorPrivacyManager;
 import android.media.cts.MediaProjectionRule;
 import android.os.Bundle;
@@ -227,6 +229,8 @@ public class VoiceInteractionServiceSelfTriggerTest {
             com.android.server.voiceinteraction.flags.Flags.FLAG_ENABLE_RESTRICT_VIS_SELF_TRIGGER)
     @DisableCompatChanges({VoiceInteractionCompat.RESTRICT_VIS_SELF_TRIGGER_COMPAT_ID})
     public void testSelfTrigger_background_recentHotword_assistAllowed() throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
+
         // 1. Create detector
         mService.createAlwaysOnHotwordDetector();
         mService.waitSandboxedDetectionServiceInitializedCalledOrException();

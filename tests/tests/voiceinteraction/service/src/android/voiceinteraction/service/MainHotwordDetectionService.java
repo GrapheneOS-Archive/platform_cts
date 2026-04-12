@@ -563,8 +563,9 @@ public class MainHotwordDetectionService extends HotwordDetectionService {
         int bytesPerSample = 2; // for ENCODING_PCM_16BIT
         int sampleRate = 16000;
         int bytesPerSecond = bytesPerSample * sampleRate; // for single channel
-        AudioRecord record =
-                new AudioRecord.Builder()
+        AudioRecord record = null;
+        try {
+            record = new AudioRecord.Builder()
                         .setAudioAttributes(
                                 new AudioAttributes.Builder()
                                         .setInternalCapturePreset(MediaRecorder.AudioSource.HOTWORD)
@@ -577,6 +578,10 @@ public class MainHotwordDetectionService extends HotwordDetectionService {
                                         .build())
                         .setBufferSizeInBytes(bytesPerSecond)
                         .build();
+        } catch (IllegalArgumentException | UnsupportedOperationException e) {
+            Log.e(TAG, "Failed to create AudioRecord", e);
+            return false;
+        }
         if (record.getState() != AudioRecord.STATE_INITIALIZED) {
             Log.e(TAG, "Failed to initialize AudioRecord");
             record.release();
