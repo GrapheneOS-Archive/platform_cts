@@ -29,6 +29,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
@@ -56,7 +57,7 @@ public class BluetoothConfigTest {
 
     @Before
     public void setUp() throws Exception {
-        mHasBluetooth = TestUtils.hasBluetooth();
+        mHasBluetooth = TestUtil.hasBluetooth();
         if (!mHasBluetooth) return;
         mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
@@ -239,13 +240,13 @@ public class BluetoothConfigTest {
             }
             case BluetoothProfile.HEARING_AID -> {
                 var context = InstrumentationRegistry.getInstrumentation().getContext();
-                if (!TestUtils.isBleSupported(context)) {
+                if (!TestUtil.isBleSupported(context)) {
                     return false;
                 }
                 boolean default_value = true;
-                if (TestUtils.isAutomotive(context)
-                        || TestUtils.isWatch(context)
-                        || TestUtils.isTv(context)) {
+                if (TestUtil.isAutomotive(context)
+                        || TestUtil.isWatch(context)
+                        || TestUtil.isTv(context)) {
                     default_value = false;
                 }
                 return BluetoothProperties.isProfileAshaCentralEnabled().orElse(default_value);

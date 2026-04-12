@@ -32,6 +32,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.bluetooth.le.AdvertisingSetParameters;
+import android.bluetooth.test_utils.TestUtil;
 import android.os.Parcel;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -56,7 +57,7 @@ public class AdvertisingSetParametersTest {
     @Before
     public void setUp() {
         Assume.assumeTrue(
-                TestUtils.isBleSupported(
+                TestUtil.isBleSupported(
                         InstrumentationRegistry.getInstrumentation().getTargetContext()));
     }
 

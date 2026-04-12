@@ -17,6 +17,7 @@
 package android.bluetooth.cts
 
 import android.bluetooth.le.PeriodicAdvertisingParameters
+import android.bluetooth.test_utils.TestUtil
 import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,7 +35,7 @@ class PeriodicAdvertisingParametersTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().context
-        Assume.assumeTrue(TestUtils.isBleSupported(context))
+        Assume.assumeTrue(TestUtil.isBleSupported(context))
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])

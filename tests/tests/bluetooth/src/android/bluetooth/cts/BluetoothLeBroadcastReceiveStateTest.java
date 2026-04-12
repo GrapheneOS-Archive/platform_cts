@@ -26,6 +26,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeAudioContentMetadata;
 import android.bluetooth.BluetoothLeBroadcastReceiveState;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.os.Build;
 import android.os.Parcel;
@@ -70,9 +71,9 @@ public class BluetoothLeBroadcastReceiveStateTest {
     @Before
     public void setUp() {
         Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU));
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
 
         mIsBroadcastAssistantSupported =
@@ -94,7 +95,7 @@ public class BluetoothLeBroadcastReceiveStateTest {
 
     @After
     public void tearDown() {
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2", "7.4.3/C-9-1"})

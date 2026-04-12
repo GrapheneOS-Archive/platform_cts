@@ -37,6 +37,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothPan;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.sysprop.BluetoothProperties;
 
@@ -90,13 +91,13 @@ public class BluetoothPanTest {
         mService = (BluetoothPan) captor.getValue();
         assertThat(mService).isNotNull();
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
     }
 
     @After
     public void tearDown() {
         mAdapter.closeProfileProxy(BluetoothProfile.PAN, mService);
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @Test
@@ -147,7 +148,7 @@ public class BluetoothPanTest {
 
     @Test
     public void setAndCheckBluetoothTethering() {
-        TestUtils.adoptPermissionAsShellUid(
+        TestUtil.adoptPermissionAsShellUid(
                 BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, TETHER_PRIVILEGED);
 
         assertThat(mService.isTetheringOn()).isFalse();

@@ -16,6 +16,7 @@
 
 package android.bluetooth.cts
 
+import android.bluetooth.test_utils.TestUtil
 import android.os.BluetoothServiceManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
@@ -31,7 +32,7 @@ import org.mockito.Mockito.mock
 class BluetoothServiceManagerTest {
     @Test
     fun fakeCoverage() {
-        assumeTrue(TestUtils.hasBluetooth())
+        assumeTrue(TestUtil.hasBluetooth())
 
         val serviceManager = mock(BluetoothServiceManager::class.java)
         serviceManager.getBluetoothManagerServiceRegisterer()

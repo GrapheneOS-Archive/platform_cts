@@ -38,6 +38,7 @@ import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BluetoothUuid;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
 import android.bluetooth.test_utils.Permissions;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.sysprop.BluetoothProperties;
 
@@ -104,13 +105,13 @@ public class BluetoothCsipSetCoordinatorTest {
         mService = (BluetoothCsipSetCoordinator) captor.getValue();
         assertThat(mService).isNotNull();
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
     }
 
     @After
     public void tearDown() {
         mAdapter.closeProfileProxy(BluetoothProfile.CSIP_SET_COORDINATOR, mService);
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
@@ -148,11 +149,11 @@ public class BluetoothCsipSetCoordinatorTest {
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void getGroupUuidMapByDevice() {
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(SecurityException.class, () -> mService.getGroupUuidMapByDevice(mDevice));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
 
         assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
 
@@ -169,12 +170,12 @@ public class BluetoothCsipSetCoordinatorTest {
         assertThrows(
                 NullPointerException.class, () -> mService.lockGroup(groupId, mExecutor, null));
 
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(
                 SecurityException.class, () -> mService.lockGroup(groupId, mExecutor, mCallback));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
 
         // Lock group
         boolean isLocked = false;
@@ -193,10 +194,10 @@ public class BluetoothCsipSetCoordinatorTest {
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void getAllGroupIds() {
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
         assertThrows(SecurityException.class, () -> mService.getAllGroupIds(BluetoothUuid.CAP));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
 
         assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
         assertThat(mService.getAllGroupIds(null)).isEmpty();

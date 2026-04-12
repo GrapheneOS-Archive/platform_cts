@@ -39,6 +39,7 @@ import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
 import android.bluetooth.test_utils.Permissions;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Handler;
@@ -99,7 +100,7 @@ public class BluetoothGattOffloadTest {
 
     @Before
     public void setUp() {
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
 
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
         mBluetoothDevice = mAdapter.getRemoteDevice(TEST_DEVICE_ADDRESS);

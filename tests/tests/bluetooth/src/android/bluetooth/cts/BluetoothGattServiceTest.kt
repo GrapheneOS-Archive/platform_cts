@@ -17,6 +17,7 @@
 package android.bluetooth.cts
 
 import android.bluetooth.BluetoothGattService
+import android.bluetooth.test_utils.TestUtil
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.CddTest
@@ -37,7 +38,7 @@ class BluetoothGattServiceTest {
     @Before
     fun setUp() {
         Assume.assumeTrue(
-            TestUtils.isBleSupported(InstrumentationRegistry.getInstrumentation().targetContext)
+            TestUtil.isBleSupported(InstrumentationRegistry.getInstrumentation().targetContext)
         )
 
         bluetoothGattService =

@@ -30,6 +30,7 @@ import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.TransportBlockFilter;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.pm.PackageManager;
 import android.os.Parcel;
 import android.os.ParcelUuid;
@@ -69,7 +70,7 @@ public class ScanFilterTest {
     @Before
     public void setUp() {
         final var context = InstrumentationRegistry.getInstrumentation().getContext();
-        Assume.assumeTrue(TestUtils.isBleSupported(context));
+        Assume.assumeTrue(TestUtil.isBleSupported(context));
 
         byte[] scanRecord =
                 new byte[] {
@@ -137,9 +138,9 @@ public class ScanFilterTest {
             BluetoothDevice device = mBluetoothAdapter.getRemoteDevice(DEVICE_MAC);
             mScanResult =
                     new ScanResult(
-                            device, TestUtils.parseScanRecord(scanRecord), -10, 1397545200000000L);
+                            device, TestUtil.parseScanRecord(scanRecord), -10, 1397545200000000L);
             mFilterBuilder = new ScanFilter.Builder();
-            TestUtils.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED);
+            TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED);
             assertThat(BlockingBluetoothAdapter.enable()).isTrue();
         }
     }
@@ -147,7 +148,7 @@ public class ScanFilterTest {
     @After
     public void tearDown() {
         if (mFilterBuilder != null) {
-            TestUtils.dropPermissionAsShellUid();
+            TestUtil.dropPermissionAsShellUid();
         }
     }
 

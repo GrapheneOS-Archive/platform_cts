@@ -34,6 +34,7 @@ import android.bluetooth.le.DistanceMeasurementParams;
 import android.bluetooth.le.DistanceMeasurementResult;
 import android.bluetooth.le.DistanceMeasurementSession;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.os.Build;
 import android.os.CancellationSignal;
@@ -87,8 +88,8 @@ public class DistanceMeasurementManagerTest {
     @Before
     public void setUp() {
         Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU));
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
         Assume.assumeTrue(mAdapter.isDistanceMeasurementSupported() == FEATURE_SUPPORTED);
         mDistanceMeasurementManager = mAdapter.getDistanceMeasurementManager();
@@ -97,7 +98,7 @@ public class DistanceMeasurementManagerTest {
 
     @After
     public void tearDown() {
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1"})

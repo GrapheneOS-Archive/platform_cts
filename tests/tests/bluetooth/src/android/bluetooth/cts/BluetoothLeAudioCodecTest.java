@@ -21,6 +21,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.bluetooth.BluetoothLeAudioCodecConfig;
+import android.bluetooth.test_utils.TestUtil;
 import android.os.Parcel;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -92,8 +93,7 @@ public class BluetoothLeAudioCodecTest {
     @Before
     public void setUp() {
         Assume.assumeTrue(
-                TestUtils.isBleSupported(
-                        InstrumentationRegistry.getInstrumentation().getContext()));
+                TestUtil.isBleSupported(InstrumentationRegistry.getInstrumentation().getContext()));
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1"})

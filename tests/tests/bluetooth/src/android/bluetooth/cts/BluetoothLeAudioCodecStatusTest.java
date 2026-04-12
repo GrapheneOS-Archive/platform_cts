@@ -20,6 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.bluetooth.BluetoothLeAudioCodecConfig;
 import android.bluetooth.BluetoothLeAudioCodecStatus;
+import android.bluetooth.test_utils.TestUtil;
 import android.os.Parcel;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -78,8 +79,7 @@ public class BluetoothLeAudioCodecStatusTest {
     @Before
     public void setUp() {
         Assume.assumeTrue(
-                TestUtils.isBleSupported(
-                        InstrumentationRegistry.getInstrumentation().getContext()));
+                TestUtil.isBleSupported(InstrumentationRegistry.getInstrumentation().getContext()));
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1"})

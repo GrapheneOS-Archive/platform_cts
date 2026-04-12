@@ -32,6 +32,7 @@ import android.bluetooth.BluetoothGattServerCallback;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -66,7 +67,7 @@ public class BluetoothGattServerTest {
 
     @Before
     public void setUp() throws Exception {
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
         mUIAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
         mLatch = new CountDownLatch(1);

@@ -21,6 +21,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.bluetooth.le.ScanSettings;
+import android.bluetooth.test_utils.TestUtil;
 import android.os.Parcel;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -47,7 +48,7 @@ public class ScanSettingsTest {
     @Before
     public void setUp() {
         var context = InstrumentationRegistry.getInstrumentation().getContext();
-        Assume.assumeTrue(TestUtils.isBleSupported(context));
+        Assume.assumeTrue(TestUtil.isBleSupported(context));
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1"})

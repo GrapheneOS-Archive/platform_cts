@@ -54,6 +54,7 @@ import android.bluetooth.EncryptionStatus;
 import android.bluetooth.OobData;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
 import android.bluetooth.test_utils.Permissions;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.AttributionSource;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -754,7 +755,7 @@ public class BluetoothDeviceTest {
                 SecurityException.class,
                 () -> mFakeDevice.setMessageAccessPermission(ACCESS_REJECTED));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
 
         // Should be able to set permissions after adopting the BLUETOOTH_PRIVILEGED permission
         assertThat(mFakeDevice.setMessageAccessPermission(ACCESS_UNKNOWN)).isTrue();
@@ -785,7 +786,7 @@ public class BluetoothDeviceTest {
                 SecurityException.class,
                 () -> mFakeDevice.setPhonebookAccessPermission(ACCESS_REJECTED));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
 
         // Should be able to set permissions after adopting the BLUETOOTH_PRIVILEGED permission
         assertThat(mFakeDevice.setPhonebookAccessPermission(ACCESS_UNKNOWN)).isTrue();
@@ -813,7 +814,7 @@ public class BluetoothDeviceTest {
         assertThrows(
                 SecurityException.class, () -> mFakeDevice.setSimAccessPermission(ACCESS_REJECTED));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
 
         // Should be able to set permissions after adopting the BLUETOOTH_PRIVILEGED permission
         assertThat(mFakeDevice.setSimAccessPermission(ACCESS_UNKNOWN)).isTrue();
@@ -832,7 +833,7 @@ public class BluetoothDeviceTest {
         assertThrows(
                 SecurityException.class, () -> mFakeDevice.isRequestAudioPolicyAsSinkSupported());
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
 
         assertThat(mFakeDevice.isRequestAudioPolicyAsSinkSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_CONFIGURED);
@@ -851,7 +852,7 @@ public class BluetoothDeviceTest {
                 () -> mFakeDevice.requestAudioPolicyAsSink(demoAudioPolicy));
         assertThrows(SecurityException.class, () -> mFakeDevice.getRequestedAudioPolicyAsSink());
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
 
         assertThat(mFakeDevice.requestAudioPolicyAsSink(demoAudioPolicy))
                 .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);

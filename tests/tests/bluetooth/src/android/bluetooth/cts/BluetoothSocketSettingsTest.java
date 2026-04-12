@@ -32,6 +32,7 @@ import android.bluetooth.BluetoothSocketException;
 import android.bluetooth.BluetoothSocketSettings;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
 import android.bluetooth.test_utils.Permissions;
+import android.bluetooth.test_utils.TestUtil;
 import android.os.Build;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -78,11 +79,10 @@ public class BluetoothSocketSettingsTest {
 
     @Before
     public void setUp() {
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
         assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.VANILLA_ICE_CREAM));
         assumeTrue(
-                TestUtils.isBleSupported(
-                        InstrumentationRegistry.getInstrumentation().getContext()));
+                TestUtil.isBleSupported(InstrumentationRegistry.getInstrumentation().getContext()));
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
 
         mFakeDevice = sAdapter.getRemoteDevice(FAKE_DEVICE_ADDRESS);

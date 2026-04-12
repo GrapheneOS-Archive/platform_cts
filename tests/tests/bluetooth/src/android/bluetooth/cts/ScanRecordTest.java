@@ -19,6 +19,7 @@ package android.bluetooth.cts;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.bluetooth.le.ScanRecord;
+import android.bluetooth.test_utils.TestUtil;
 import android.os.ParcelUuid;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -40,8 +41,7 @@ public class ScanRecordTest {
     @Test
     public void parser() {
         Assume.assumeTrue(
-                TestUtils.isBleSupported(
-                        InstrumentationRegistry.getInstrumentation().getContext()));
+                TestUtil.isBleSupported(InstrumentationRegistry.getInstrumentation().getContext()));
 
         byte[] partialScanRecord =
                 new byte[] {
@@ -99,7 +99,7 @@ public class ScanRecordTest {
 
         byte[] scanRecord = concat(partialScanRecord, tdsDataLength, tdsData);
 
-        ScanRecord data = TestUtils.parseScanRecord(scanRecord);
+        ScanRecord data = TestUtil.parseScanRecord(scanRecord);
         assertThat(data.getAdvertiseFlags()).isEqualTo(0x1a);
         ParcelUuid uuid1 = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB");
         ParcelUuid uuid2 = ParcelUuid.fromString("0000110B-0000-1000-8000-00805F9B34FB");

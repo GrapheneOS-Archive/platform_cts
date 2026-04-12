@@ -19,6 +19,7 @@ package android.bluetooth.cts
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
+import android.bluetooth.test_utils.TestUtil
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,7 +42,7 @@ class GattOffloadCapabilitiesTest {
 
     @Before
     fun setUp() {
-        Assume.assumeTrue(TestUtils.isBleSupported(context))
+        Assume.assumeTrue(TestUtil.isBleSupported(context))
         assertThat(adapter.enable()).isTrue()
     }
 

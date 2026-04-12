@@ -21,6 +21,7 @@ import android.bluetooth.BluetoothLeAudioCodecConfigMetadata
 import android.bluetooth.BluetoothLeBroadcastChannel
 import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil
 import android.os.Build
 import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -48,9 +49,9 @@ class BluetoothLeBroadcastChannelTest {
     @Before
     fun setUp() {
         Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU))
-        Assume.assumeTrue(TestUtils.isBleSupported(context))
+        Assume.assumeTrue(TestUtil.isBleSupported(context))
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
         isBroadcastAssistantSupported =
@@ -71,7 +72,7 @@ class BluetoothLeBroadcastChannelTest {
 
     @After
     fun tearDown() {
-        TestUtils.dropPermissionAsShellUid()
+        TestUtil.dropPermissionAsShellUid()
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
