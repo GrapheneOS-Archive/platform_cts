@@ -27,9 +27,8 @@ import java.util.regex.Pattern
 @AutomationFor("com.android.interactive.steps.sysui.IsPowerMenuVisible")
 class IsPowerMenuVisibleAutomation : Automation<Boolean> {
     override fun automate(): Boolean {
-        val found = waitForNullableObj(
-            POWER_PANEL_SELECTOR,
-        ) != null
+        val found = waitForNullableObj(POWER_PANEL_SELECTOR) != null ||
+                waitForNullableObj(LEGACY_POWER_PANEL_SELECTOR) != null
         Log.d("InteractiveAutomation", "Power menu found? $found",)
         return found
     }
@@ -46,6 +45,10 @@ class IsPowerMenuVisibleAutomation : Automation<Boolean> {
 
         val POWER_PANEL_SELECTOR = sysuiResSelector("global_actions_view")
             .hasDescendant(sysuiResSelector("list_flow"))
+            .hasDescendant(POWER_OFF_BUTTON_SELECTOR)
+
+        val LEGACY_POWER_PANEL_SELECTOR = By.pkg("android")
+            .res("android", "parentPanel")
             .hasDescendant(POWER_OFF_BUTTON_SELECTOR)
     }
 }
