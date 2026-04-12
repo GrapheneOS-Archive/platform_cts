@@ -19,10 +19,10 @@ package android.bluetooth.cts
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.bluetooth.BluetoothLeAudioCodecConfigMetadata
 import android.bluetooth.BluetoothLeBroadcastChannel
-import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.os.Build
+import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -56,13 +56,14 @@ class BluetoothLeBroadcastChannelTest {
         isBroadcastAssistantSupported =
             adapter.isLeAudioBroadcastAssistantSupported == FEATURE_SUPPORTED
         if (isBroadcastAssistantSupported) {
-            assertThat(TestUtils.isProfileEnabled(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT))
+            assertThat(BluetoothProperties.isProfileBapBroadcastAssistEnabled().orElse(false))
                 .isTrue()
         }
 
         isBroadcastSourceSupported = adapter.isLeAudioBroadcastSourceSupported == FEATURE_SUPPORTED
         if (isBroadcastSourceSupported) {
-            assertThat(TestUtils.isProfileEnabled(BluetoothProfile.LE_AUDIO_BROADCAST)).isTrue()
+            assertThat(BluetoothProperties.isProfileBapBroadcastSourceEnabled().orElse(false))
+                .isTrue()
         }
 
         Assume.assumeTrue(isBroadcastAssistantSupported || isBroadcastSourceSupported)

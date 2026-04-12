@@ -47,7 +47,6 @@ import android.bluetooth.BluetoothDevice.BluetoothAddress;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCallback;
 import android.bluetooth.BluetoothGattConnectionSettings;
-import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BondStatus;
@@ -66,6 +65,7 @@ import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.sysprop.BluetoothProperties;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
@@ -741,7 +741,7 @@ public class BluetoothDeviceTest {
         assumeTrue(
                 mHasBluetooth
                         && mHasCompanionDevice
-                        && TestUtils.isProfileEnabled(BluetoothProfile.MAP));
+                        && BluetoothProperties.isProfileMapServerEnabled().orElse(false));
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
         assertThrows(
@@ -772,7 +772,7 @@ public class BluetoothDeviceTest {
         assumeTrue(
                 mHasBluetooth
                         && mHasCompanionDevice
-                        && TestUtils.isProfileEnabled(BluetoothProfile.PBAP));
+                        && BluetoothProperties.isProfilePbapServerEnabled().orElse(false));
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
         assertThrows(
@@ -803,7 +803,7 @@ public class BluetoothDeviceTest {
         assumeTrue(
                 mHasBluetooth
                         && mHasCompanionDevice
-                        && TestUtils.isProfileEnabled(BluetoothProfile.SAP));
+                        && BluetoothProperties.isProfileSapServerEnabled().orElse(false));
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
         assertThrows(
