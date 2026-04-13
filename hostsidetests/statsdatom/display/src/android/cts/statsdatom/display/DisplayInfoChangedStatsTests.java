@@ -186,6 +186,8 @@ public class DisplayInfoChangedStatsTests extends BaseHostJUnit4Test implements 
         int rotationPortrait = 0; // Surface.ROTATION_0
         int rotationLandscape = 1; // Surface.ROTATION_90
 
+        long eventPollingTimeoutMs = TIMEOUT_MS * 2;
+
         try (AutoCloseable ignored =
                 DeviceUtils.withActivity(
                         getDevice(),
@@ -203,27 +205,26 @@ public class DisplayInfoChangedStatsTests extends BaseHostJUnit4Test implements 
                     "Rotation did not change.",
                     TIMEOUT_MS,
                     () -> getCurrentUserRotationMode(getDevice()) == newRotation);
-        }
 
-        // Assert that at least one rotation event was logged.
-        long eventPollingTimeoutMs = TIMEOUT_MS * 2;
-        PollingCheck.check(
-                "Display rotation event not logged within timeout.",
-                eventPollingTimeoutMs,
-                () -> {
-                    try {
-                        assertDisplayEvent(
-                                EnumSet.of(
-                                        DisplayInfoGroupForTest.DIMENSIONS_AND_SHAPES,
-                                        DisplayInfoGroupForTest.ORIENTATION_AND_ROTATION),
-                                EventSource.EVENT_SOURCE_WINDOW_MANAGER,
-                                /* expectedEventCount= */ 1,
-                                /* greaterThan= */ true);
-                        return true; // Assertion passed, event found
-                    } catch (AssertionError e) {
-                        return false; // Assertion failed, event not yet found
-                    }
-                });
+            // Assert that at least one rotation event was logged.
+            PollingCheck.check(
+                    "Display rotation event not logged within timeout.",
+                    eventPollingTimeoutMs,
+                    () -> {
+                        try {
+                            assertDisplayEvent(
+                                    EnumSet.of(
+                                            DisplayInfoGroupForTest.DIMENSIONS_AND_SHAPES,
+                                            DisplayInfoGroupForTest.ORIENTATION_AND_ROTATION),
+                                    EventSource.EVENT_SOURCE_WINDOW_MANAGER,
+                                    /* expectedEventCount= */ 1,
+                                    /* greaterThan= */ true);
+                            return true; // Assertion passed, event found
+                        } catch (AssertionError e) {
+                            return false; // Assertion failed, event not yet found
+                        }
+                    });
+        }
 
         // Restore the original rotation setting
         setUserRotationMode(getDevice(), userRotationBeforeTest);
