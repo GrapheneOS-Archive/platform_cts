@@ -31,9 +31,9 @@
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorHeadTrackerTest#testArrayOfSixFloats"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorHeadTrackerTest#testAddSecondSensor"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorParameterRangeTest#testMagnetometerRange"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorTest#testBatchAndFlushUseDefaultHandler"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorTest#testBatchAndFlushWithHandler"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testAccelerometer_1hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGravity_200hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGravity_50hz"/>
