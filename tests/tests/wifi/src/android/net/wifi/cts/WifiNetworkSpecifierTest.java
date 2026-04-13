@@ -23,6 +23,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.annotation.NonNull;
@@ -356,6 +357,14 @@ public class WifiNetworkSpecifierTest extends WifiJUnit4TestBase {
                         () ->
                                 sWifiManager.addLocalOnlyDisconnectionStatusListener(
                                         Executors.newSingleThreadExecutor(), listener));
+
+                // Skip test is network is not connected
+                assumeTrue(
+                        "onAvailable should be called",
+                        ((TestHelper.TestNetworkCallback) mNrNetworkCallback).onAvailableCalled);
+                assumeFalse(
+                        "onLost should not be called",
+                        ((TestHelper.TestNetworkCallback) mNrNetworkCallback).onLostCalled);
                 ShellIdentityUtils.invokeWithShellPermissions(
                         () -> sWifiManager.setWifiEnabled(false));
                 PollingCheck.check(

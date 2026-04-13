@@ -961,6 +961,7 @@ public class TestHelper {
             } else {
                 assertThat(localOnlyListener.await(DURATION_MILLIS)).isFalse();
                 assertThat(testNetworkCallback.onAvailableCalled).isTrue();
+                assertThat(testNetworkCallback.onLostCalled).isFalse();
                 final WifiInfo wifiInfo = getWifiInfo(testNetworkCallback.networkCapabilities);
                 assertConnectionEquals(network, wifiInfo);
                 if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.S)) {
