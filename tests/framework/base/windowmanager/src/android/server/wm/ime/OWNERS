@@ -1,2 +1,3 @@
 # Android > Android OS & Apps > Framework (Java + Native) > Input Method Editors
 # Bug template url: https://b.corp.google.com/issues/new?component=34867&template=195938
+include platform/frameworks/base:/services/core/java/com/android/server/inputmethod/OWNERS
