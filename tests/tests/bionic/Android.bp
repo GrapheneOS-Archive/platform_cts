@@ -9,6 +9,7 @@ cc_test {
 
     test_suites: [
         "cts",
+        "cts-sdv",
     ],
 
 }

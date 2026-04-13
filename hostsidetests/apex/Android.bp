@@ -20,6 +20,15 @@ package {
 java_test_host {
     name: "CtsApexTestCases",
     srcs: ["src/**/*.java"],
-    test_suites: ["cts", "general-tests", "mts"],
-    libs: ["cts-tradefed", "cts-shim-host-lib", "tradefed"],
+    test_suites: [
+        "cts",
+        "general-tests",
+        "mts",
+        "cts-sdv",
+    ],
+    libs: [
+        "cts-tradefed",
+        "cts-shim-host-lib",
+        "tradefed",
+    ],
 }

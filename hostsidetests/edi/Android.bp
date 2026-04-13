@@ -27,6 +27,7 @@ java_test_host {
         "gxrts",
         "general-tests",
         "tvts",
+        "cts-sdv",
     ],
     libs: [
         "compatibility-host-util",
