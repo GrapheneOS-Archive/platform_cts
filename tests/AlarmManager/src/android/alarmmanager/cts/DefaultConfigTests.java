@@ -21,14 +21,18 @@ import static org.junit.Assert.assertEquals;
 import android.alarmmanager.util.AlarmManagerDeviceConfigHelper;
 import android.app.AlarmManager;
 import android.content.Context;
+import android.os.Build;
 import android.platform.test.annotations.AppModeFull;
+
 import androidx.test.InstrumentationRegistry;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
-import java.util.concurrent.TimeUnit;
+
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.concurrent.TimeUnit;
 
 /** Tests for default DeviceConfig values. */
 @AppModeFull
@@ -44,6 +48,7 @@ public class DefaultConfigTests {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public void testPrioritizedAlarmDelayIsOneMinute() {
         final long expectedDelay = TimeUnit.MINUTES.toMillis(1);
         final long delay = mAm.getPrioritizedAlarmDelay();

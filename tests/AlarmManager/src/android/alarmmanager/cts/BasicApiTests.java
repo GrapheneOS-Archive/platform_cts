@@ -29,6 +29,7 @@ import android.alarmmanager.util.AlarmManagerDeviceConfigHelper;
 import android.alarmmanager.util.Utils;
 import android.app.AlarmManager;
 import android.app.AlarmManager.AlarmClockInfo;
+import android.app.Flags;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -39,6 +40,9 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.WorkSource;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.annotation.GuardedBy;
@@ -95,6 +99,9 @@ public class BasicApiTests {
 
     @Rule
     public DumpLoggerRule mFailLoggerRule = new DumpLoggerRule(TAG);
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -286,6 +293,7 @@ public class BasicApiTests {
 
     /** Basic test to ensure permission requirements for setting exact allow while idle alarms. */
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOW_LISTENERS_WHILE_IDLE)
     public void testSetExactAllowWhileIdle() throws Exception {
         final long futurityMs = 1000;
         mMockAlarmReceiver.reset();
