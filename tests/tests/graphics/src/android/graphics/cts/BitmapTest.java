@@ -2533,12 +2533,11 @@ public class BitmapTest {
         if (config == Config.HARDWARE) {
             int expectedFormat = nGetFormat(original);
             assertEquals(expectedFormat, configToFormat(shared.getConfig()));
-
-            // There's no public way to look at the pixels in the HARDWARE Bitmap, but if we
-            // compress each as a lossless PNG, they should look identical.
-            byte[] origBytes = compressToPng(original);
-            byte[] sharedBytes = compressToPng(shared);
-            assertTrue(Arrays.equals(origBytes, sharedBytes));
+            Bitmap softOriginal = original.copy(Config.ARGB_8888, false);
+            Bitmap softShared = shared.copy(Config.ARGB_8888, false);
+            assertTrue(softShared.sameAs(softOriginal));
+            softOriginal.recycle();
+            softShared.recycle();
         } else {
             assertSame(original.getConfig(), shared.getConfig());
             assertTrue(shared.sameAs(original));
