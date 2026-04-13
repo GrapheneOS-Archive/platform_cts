@@ -360,33 +360,6 @@ public final class TestUtils {
         }
     }
 
-    private static String downloadManagerStatusToString(int status) {
-        switch (status) {
-            case DownloadManager.STATUS_PENDING:
-                return "STATUS_PENDING";
-            case DownloadManager.STATUS_RUNNING:
-                return "STATUS_RUNNING";
-            case DownloadManager.STATUS_PAUSED:
-                return "STATUS_PAUSED";
-            case DownloadManager.STATUS_SUCCESSFUL:
-                return "STATUS_SUCCESSFUL";
-            case DownloadManager.STATUS_FAILED:
-                return "STATUS_FAILED";
-            default:
-                return "STATUS_UNKNOWN";
-        }
-    }
-
-    private static void assertStatusEquals(int expected, int actual) throws Exception {
-        assertEquals(
-                "DownloadManager returned a different status: expected:"
-                        + downloadManagerStatusToString(expected)
-                        + " but was:"
-                        + downloadManagerStatusToString(actual),
-                expected,
-                actual);
-    }
-
     private static final int DEFAULT_CONNECTION_TIMEOUT = (int) (20 * DateUtils.SECOND_IN_MILLIS);
     private static final long DOWNLOAD_MANAGER_TIMEOUT = 20 * DateUtils.SECOND_IN_MILLIS;
 
@@ -407,8 +380,8 @@ public final class TestUtils {
     public static void assertDownloadManagerSucceeds(
             Context ctx, String host, int port, boolean https) throws Exception {
         Uri destination = Uri.parse((https ? "https://" : "http://") + host + ":" + port);
-        int result = startDownloadManager(ctx, destination);
-        assertStatusEquals(DownloadManager.STATUS_SUCCESSFUL, result);
+        DownloadManagerResult result = startDownloadManager(ctx, destination);
+        result.assertStatusEquals(DownloadManager.STATUS_SUCCESSFUL);
     }
 
     /**
@@ -438,8 +411,8 @@ public final class TestUtils {
     public static void assertDownloadManagerFails(Context ctx, String host, int port, boolean https)
             throws Exception {
         Uri destination = Uri.parse((https ? "https://" : "http://") + host + ":" + port);
-        int result = startDownloadManager(ctx, destination);
-        assertStatusEquals(DownloadManager.STATUS_FAILED, result);
+        DownloadManagerResult result = startDownloadManager(ctx, destination);
+        result.assertStatusEquals(DownloadManager.STATUS_FAILED);
     }
 
     /**
@@ -453,11 +426,65 @@ public final class TestUtils {
     public static void assertDownloadManagerFailsAsPaused(
             Context ctx, String host, int port, boolean https) throws Exception {
         Uri destination = Uri.parse((https ? "https://" : "http://") + host + ":" + port);
-        int result = startDownloadManager(ctx, destination);
-        assertStatusEquals(DownloadManager.STATUS_PAUSED, result);
+        DownloadManagerResult result = startDownloadManager(ctx, destination);
+        result.assertStatusEquals(DownloadManager.STATUS_PAUSED);
     }
 
-    private static int startDownloadManager(Context ctx, Uri destination) throws Exception {
+    /* Record to capture the result of DownloadManager */
+    record DownloadManagerResult(int status, int reason) {
+
+        private static String statusToString(int status) {
+            return switch (status) {
+                case DownloadManager.STATUS_PENDING -> "STATUS_PENDING";
+                case DownloadManager.STATUS_RUNNING -> "STATUS_RUNNING";
+                case DownloadManager.STATUS_PAUSED -> "STATUS_PAUSED";
+                case DownloadManager.STATUS_SUCCESSFUL -> "STATUS_SUCCESSFUL";
+                case DownloadManager.STATUS_FAILED -> "STATUS_FAILED";
+                default -> "UNKNOWN (" + String.valueOf(status) + ")";
+            };
+        }
+
+        private static String reasonToString(int status, int reason) {
+            if (status == DownloadManager.STATUS_PAUSED) {
+                return switch (reason) {
+                    case DownloadManager.PAUSED_WAITING_FOR_NETWORK -> "PAUSED_WAITING_FOR_NETWORK";
+                    case DownloadManager.PAUSED_WAITING_TO_RETRY -> "PAUSED_WAITING_TO_RETRY";
+                    case DownloadManager.PAUSED_QUEUED_FOR_WIFI -> "PAUSED_QUEUED_FOR_WIFI";
+                    case DownloadManager.PAUSED_UNKNOWN -> "PAUSED_UNKNOWN";
+                    default -> "UNKNOWN (" + String.valueOf(reason) + ")";
+                };
+            } else if (status == DownloadManager.STATUS_FAILED) {
+                return switch (reason) {
+                    case DownloadManager.ERROR_CANNOT_RESUME -> "ERROR_CANNOT_RESUME";
+                    case DownloadManager.ERROR_DEVICE_NOT_FOUND -> "ERROR_DEVICE_NOT_FOUND";
+                    case DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "ERROR_FILE_ALREADY_EXISTS";
+                    case DownloadManager.ERROR_FILE_ERROR -> "ERROR_FILE_ERROR";
+                    case DownloadManager.ERROR_HTTP_DATA_ERROR -> "ERROR_HTTP_DATA_ERROR";
+                    case DownloadManager.ERROR_INSUFFICIENT_SPACE -> "ERROR_INSUFFICIENT_SPACE";
+                    case DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "ERROR_TOO_MANY_REDIRECTS";
+                    case DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "ERROR_UNHANDLED_HTTP_CODE";
+                    case DownloadManager.ERROR_UNKNOWN -> "ERROR_UNKNOWN";
+                    default -> "UNKNOWN (" + String.valueOf(reason) + ")";
+                };
+            }
+            return "UNKNOWN (" + String.valueOf(reason) + ")";
+        }
+
+        public void assertStatusEquals(int expected) throws Exception {
+            assertEquals(
+                    "DownloadManager returned a different status: expected:"
+                            + statusToString(expected)
+                            + " but was:"
+                            + statusToString(this.status)
+                            + " reason:"
+                            + reasonToString(this.status, this.reason),
+                    expected,
+                    this.status);
+        }
+    }
+
+    private static DownloadManagerResult startDownloadManager(Context ctx, Uri destination)
+            throws Exception {
         DownloadCompleteReceiver receiver = new DownloadCompleteReceiver();
         DownloadManager dm = ctx.getSystemService(DownloadManager.class);
         try {
@@ -467,12 +494,12 @@ public final class TestUtils {
             try {
                 // Check that the download was successful.
                 receiver.waitForDownloadComplete(DOWNLOAD_MANAGER_TIMEOUT, id);
-                return readDownloadManagerStatus(dm, id);
+                return readDownloadManagerResult(dm, id);
             } catch (InterruptedException e) {
                 // Wrap InterruptedException since otherwise it gets eaten by AndroidTest
                 throw new RuntimeException(e);
             } catch (TimeoutException e) {
-                return readDownloadManagerStatus(dm, id);
+                return readDownloadManagerResult(dm, id);
             } finally {
                 dm.remove(id);
             }
@@ -481,12 +508,15 @@ public final class TestUtils {
         }
     }
 
-    private static int readDownloadManagerStatus(DownloadManager dm, long id) throws Exception {
+    private static DownloadManagerResult readDownloadManagerResult(DownloadManager dm, long id)
+            throws Exception {
         Cursor cursor = null;
         try {
             cursor = dm.query(new DownloadManager.Query().setFilterById(id));
             assertTrue(cursor.moveToNext());
-            return cursor.getInt(cursor.getColumnIndex(DownloadManager.COLUMN_STATUS));
+            int status = cursor.getInt(cursor.getColumnIndex(DownloadManager.COLUMN_STATUS));
+            int reason = cursor.getInt(cursor.getColumnIndex(DownloadManager.COLUMN_REASON));
+            return new DownloadManagerResult(status, reason);
         } finally {
             if (cursor != null) {
                 cursor.close();
