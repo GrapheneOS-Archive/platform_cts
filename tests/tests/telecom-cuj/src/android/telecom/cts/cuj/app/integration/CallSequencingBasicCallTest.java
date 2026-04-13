@@ -238,18 +238,30 @@ public class CallSequencingBasicCallTest extends BaseAppVerifier {
             secondApp = bindToApp(ManagedConnectionServiceAppClone);
             String call1 = addOutgoingCallAndVerify(firstApp);
             verifyCallIsInState(call1, STATE_DIALING);
-            // Put the first call on hold
-            setCallStateAndVerify(firstApp, call1, STATE_HOLDING);
+            setCallStateAndVerify(firstApp, call1, STATE_ACTIVE);
+
+            // Add a second call and verify the first call is put on hold.
+            String call2 = addOutgoingCallAndVerify(secondApp);
+            verifyCallIsInState(call2, STATE_DIALING);
+            verifyCallIsInState(call1, STATE_HOLDING);
+            // Disconnect the second call.
+            setCallStateAndVerify(secondApp, call2, STATE_DISCONNECTED);
+
             Bundle extras = new Bundle();
-            // Add a second call and specify the disconnect cause (ERROR) to force disconnect the
+            // Add a third call and specify the disconnect cause (ERROR) to force disconnect the
             // connection with.
             extras.putInt(FORCE_DISCONNECT_CAUSE_KEY, DisconnectCause.ERROR);
             addOutgoingCallAndVerifyFailure(secondApp, extras);
             // Verify the held call is set active
             verifyCallIsInState(call1, STATE_ACTIVE);
 
-            // Put the first call back on hold
-            setCallStateAndVerify(firstApp, call1, STATE_HOLDING);
+            // Put the first call on hold again.
+            call2 = addOutgoingCallAndVerify(secondApp);
+            verifyCallIsInState(call2, STATE_DIALING);
+            verifyCallIsInState(call1, STATE_HOLDING);
+            // Disconnect the second call.
+            setCallStateAndVerify(secondApp, call2, STATE_DISCONNECTED);
+
             // Add a third call and specify the disconnect cause (CANCELED)  to force disconnect the
             // connection with.
             extras.putInt(FORCE_DISCONNECT_CAUSE_KEY, DisconnectCause.CANCELED);
