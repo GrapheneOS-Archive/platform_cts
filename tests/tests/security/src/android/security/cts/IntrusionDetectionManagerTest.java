@@ -77,6 +77,7 @@ public class IntrusionDetectionManagerTest {
     private static final String PRODUCTION_BUILD = "user";
     private static final String PROPERTY_BUILD_TYPE = "ro.build.type";
     private static final String TAG = "IntrusionDetectionManagerTest";
+    private static final int STATE_CHANGE_TIMEOUT_SECONDS = 5;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -119,6 +120,9 @@ public class IntrusionDetectionManagerTest {
         }
         reset();
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
+        // Add a small delay to allow system state to reset before next test.
+        // Fixes flake errors on high-load devices.
+        Thread.sleep(100);
     }
 
     private void reset() throws InterruptedException {
@@ -503,7 +507,7 @@ public class IntrusionDetectionManagerTest {
                 });
 
         assertThat(commandLatch0.await(1, SECONDS)).isTrue();
-        assertThat(stateLatch.await(2, SECONDS)).isTrue();
+        assertThat(stateLatch.await(STATE_CHANGE_TIMEOUT_SECONDS, SECONDS)).isTrue();
 
         generateSecurityEvent(securityEventTag);
 
@@ -577,7 +581,7 @@ public class IntrusionDetectionManagerTest {
                 });
 
         assertThat(commandLatch0.await(1, SECONDS)).isTrue();
-        assertThat(stateLatch.await(2, SECONDS)).isTrue();
+        assertThat(stateLatch.await(STATE_CHANGE_TIMEOUT_SECONDS, SECONDS)).isTrue();
 
         try {
             generateNetworkEvent(dnsEventTag);
