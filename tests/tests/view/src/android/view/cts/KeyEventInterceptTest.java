@@ -32,6 +32,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.WindowUtil;
 
 import org.junit.Before;
@@ -85,6 +86,9 @@ public class KeyEventInterceptTest {
     @Test
     public void testKeyCodeHome() {
         testKey(KeyEvent.KEYCODE_HOME);
+        // The HOME shortcut launches the Home app asynchronously. Wait for it to steal
+        // focus to prevent it from interfering with subsequent tests in the suite.
+        PollingCheck.waitFor(() -> !mActivity.hasWindowFocus());
     }
 
     @Test
