@@ -51,6 +51,8 @@ public interface MediaCodecWrapper {
 
     void signalEndOfInputStream();
 
+    int getOutputFormatKeyValueInt(String key);
+
     String getOutputFormatString();
 
     MediaFormat getOutputFormat(int index);

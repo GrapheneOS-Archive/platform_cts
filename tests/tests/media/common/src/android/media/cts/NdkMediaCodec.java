@@ -53,6 +53,8 @@ public class NdkMediaCodec implements MediaCodecWrapper {
 
     private static native String AMediaCodecGetOutputFormatString(long ndkMediaCodec);
 
+    private static native int AMediaCodecGetOutputFormatKeyValInt(long ndkMediaCodec, String key);
+
     private static native int AMediaCodecGetOutputFormatInt(
             long ndkMediaCodec, int index, String key);
 
@@ -253,6 +255,11 @@ public class NdkMediaCodec implements MediaCodecWrapper {
     public void signalEndOfInputStream() {
         AMediaCodecSignalEndOfInputStream(mNdkMediaCodec);
     }
+
+   @Override
+   public int getOutputFormatKeyValueInt(String key) {
+        return AMediaCodecGetOutputFormatKeyValInt(mNdkMediaCodec, key);
+   }
 
     @Override
     public String getOutputFormatString() {

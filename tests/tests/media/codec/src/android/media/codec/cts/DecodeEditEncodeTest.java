@@ -502,6 +502,21 @@ public class DecodeEditEncodeTest {
                     // expected on API 18+
                     MediaFormat newFormat = encoder.getOutputFormat();
                     if (VERBOSE) Log.d(TAG, "encoder output format changed: " + newFormat);
+                    // for encoders, in surface mode, the default behavior is that the surface's
+                    // dataspace overrides encoder setting. The color aspects keys from input format
+                    // to encoder would take effect only if the input surface's dataspace is set to
+                    // UNKNOWN. As the egl window producer's dataspace is not configurable
+                    // explicitly, the bt601 configuration made by the test may be ignored. The
+                    // output format from encoder may contain the actual color aspects values. So
+                    // use these for configuring the decoder.
+                    MediaFormat inputFormat = output.getMediaFormat();
+                    int val = newFormat.getInteger(MediaFormat.KEY_COLOR_RANGE, -1);
+                    if (val >= 0) inputFormat.setInteger(MediaFormat.KEY_COLOR_RANGE, val);
+                    val = newFormat.getInteger(MediaFormat.KEY_COLOR_STANDARD, -1);
+                    if (val >= 0) inputFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD, val);
+                    val = newFormat.getInteger(MediaFormat.KEY_COLOR_TRANSFER, -1);
+                    if (val >= 0) inputFormat.setInteger(MediaFormat.KEY_COLOR_TRANSFER, val);
+                    output.setMediaFormat(inputFormat);
                 } else if (encoderStatus < 0) {
                     fail("unexpected result from encoder.dequeueOutputBuffer: " + encoderStatus);
                 } else { // encoderStatus >= 0
@@ -587,30 +602,7 @@ public class DecodeEditEncodeTest {
 
             // Create an encoder format that matches the input format.  (Might be able to just
             // re-use the format used to generate the video, since we want it to be the same.)
-            MediaFormat outputFormat = MediaFormat.createVideoFormat(mMediaType, mWidth, mHeight);
-            outputFormat.setInteger(MediaFormat.KEY_COLOR_FORMAT,
-                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-            outputFormat.setInteger(MediaFormat.KEY_BIT_RATE,
-                    inputFormat.getInteger(MediaFormat.KEY_BIT_RATE));
-            outputFormat.setInteger(MediaFormat.KEY_FRAME_RATE,
-                    inputFormat.getInteger(MediaFormat.KEY_FRAME_RATE));
-            outputFormat.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,
-                    inputFormat.getInteger(MediaFormat.KEY_I_FRAME_INTERVAL));
-            setProfileLevelKeys(outputFormat);
-            if (mUseHighBitDepth) {
-                outputFormat.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_FULL);
-                outputFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD,
-                        MediaFormat.COLOR_STANDARD_BT2020);
-                outputFormat.setInteger(MediaFormat.KEY_COLOR_TRANSFER,
-                        MediaFormat.COLOR_TRANSFER_ST2084);
-            } else {
-                outputFormat.setInteger(MediaFormat.KEY_COLOR_RANGE,
-                        MediaFormat.COLOR_RANGE_LIMITED);
-                outputFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD,
-                        MediaFormat.COLOR_STANDARD_BT601_PAL);
-                outputFormat.setInteger(MediaFormat.KEY_COLOR_TRANSFER,
-                        MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
-            }
+            MediaFormat outputFormat = new MediaFormat(inputFormat);
             outputData.setMediaFormat(outputFormat);
 
             encoder = MediaCodec.createByCodecName(mEncoderName);
