@@ -27,7 +27,9 @@ import android.app.supervision.flags.Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLIC
 import android.permission.flags.Flags.FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.harrier.annotations.RequireFeature
 import com.android.bedstead.nene.TestApis
+import com.android.bedstead.nene.packages.CommonPackages.FEATURE_SECURE_LOCK_SCREEN
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.bedstead.testapp.TestAppInstance
@@ -51,6 +53,7 @@ import org.testng.Assert.assertThrows
     FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR,
     FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
 )
+@RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
 class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
 
     val devicePolicyManager by lazy { context.getSystemService(DevicePolicyManager::class.java)!! }
