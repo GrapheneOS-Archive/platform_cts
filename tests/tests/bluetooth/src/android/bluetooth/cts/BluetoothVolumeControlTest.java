@@ -40,6 +40,7 @@ import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothVolumeControl;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
 import android.bluetooth.test_utils.Permissions;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -107,13 +108,13 @@ public class BluetoothVolumeControlTest {
         mService = (BluetoothVolumeControl) captor.getValue();
         assertThat(mService).isNotNull();
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
     }
 
     @After
     public void tearDown() {
         mAdapter.closeProfileProxy(BluetoothProfile.VOLUME_CONTROL, mService);
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @Test
@@ -154,7 +155,7 @@ public class BluetoothVolumeControlTest {
         mService.registerCallback(mExecutor, mCallback);
         mService.unregisterCallback(mCallback);
 
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(
                 SecurityException.class, () -> mService.registerCallback(mExecutor, mCallback));
@@ -302,11 +303,11 @@ public class BluetoothVolumeControlTest {
 
     private void enforceConnectAndPrivileged(ThrowingRunnable runnable) {
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
         assertThrows(SecurityException.class, runnable);
 
         // Verify throws SecurityException without permission.BLUETOOTH_CONNECT
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED);
         assertThrows(SecurityException.class, runnable);
     }
 }

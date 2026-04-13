@@ -36,6 +36,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHapClient;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.sysprop.BluetoothProperties;
 
@@ -93,13 +94,13 @@ public class BluetoothHapClientTest {
         mService = (BluetoothHapClient) captor.getValue();
         assertThat(mService).isNotNull();
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
     }
 
     @After
     public void tearDown() throws Exception {
         mAdapter.closeProfileProxy(BluetoothProfile.HAP_CLIENT, mService);
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
@@ -262,13 +263,13 @@ public class BluetoothHapClientTest {
 
         assertThat(mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_FORBIDDEN)).isTrue();
 
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
         assertThrows(
                 SecurityException.class,
                 () -> mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_FORBIDDEN));
         assertThrows(SecurityException.class, () -> mService.getConnectionPolicy(mDevice));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
@@ -288,8 +289,8 @@ public class BluetoothHapClientTest {
         mService.registerCallback(executor, mockCallback);
         mService.unregisterCallback(mockCallback);
 
-        TestUtils.dropPermissionAsShellUid();
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.dropPermissionAsShellUid();
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(
@@ -299,8 +300,8 @@ public class BluetoothHapClientTest {
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void registerCallbackNoPermission() {
-        TestUtils.dropPermissionAsShellUid();
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.dropPermissionAsShellUid();
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         BluetoothHapClient.Callback mockCallback = mock(BluetoothHapClient.Callback.class);
 
@@ -309,7 +310,7 @@ public class BluetoothHapClientTest {
                 SecurityException.class,
                 () -> mService.registerCallback(mContext.getMainExecutor(), mockCallback));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
     }
 
     @Test

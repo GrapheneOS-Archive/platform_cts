@@ -25,6 +25,7 @@ import static org.junit.Assert.assertThrows;
 import android.bluetooth.BluetoothAssignedNumbers.OrganizationId;
 import android.bluetooth.le.TransportBlockFilter;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -54,14 +55,14 @@ public class TransportBlockFilterTest {
 
     @Before
     public void setUp() {
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
     }
 
     @After
     public void tearDown() {
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1"})

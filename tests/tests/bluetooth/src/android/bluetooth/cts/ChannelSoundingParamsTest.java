@@ -33,6 +33,7 @@ import static org.junit.Assert.assertThrows;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.le.ChannelSoundingParams;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.os.Parcel;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -63,16 +64,16 @@ public class ChannelSoundingParamsTest {
     @Before
     public void setUp() {
         Assume.assumeTrue(SdkLevel.isAtLeastV());
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
         enforceConnectAndPrivileged(() -> mAdapter.isDistanceMeasurementSupported());
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
         Assume.assumeTrue(mAdapter.isDistanceMeasurementSupported() == FEATURE_SUPPORTED);
     }
 
     @After
     public void tearDown() {
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1"})
@@ -143,11 +144,11 @@ public class ChannelSoundingParamsTest {
 
     private void enforceConnectAndPrivileged(ThrowingRunnable runnable) {
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
         assertThrows(SecurityException.class, runnable);
 
         // Verify throws SecurityException without permission.BLUETOOTH_CONNECT
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED);
         assertThrows(SecurityException.class, runnable);
     }
 }

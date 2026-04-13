@@ -23,6 +23,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,9 +46,9 @@ class BluetoothCddTest {
 
     @Before
     fun setUp() {
-        hasBluetooth = TestUtils.hasBluetooth()
+        hasBluetooth = TestUtil.hasBluetooth()
         Assume.assumeTrue(hasBluetooth)
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN)
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN)
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
     }
 
@@ -64,13 +65,13 @@ class BluetoothCddTest {
                 Thread.sleep(BLUETOOTH_TOGGLE_DELAY_MS.toLong())
             } catch (ignored: InterruptedException) {}
         }
-        TestUtils.dropPermissionAsShellUid()
+        TestUtil.dropPermissionAsShellUid()
     }
 
     @CddTest(requirements = ["7.4.3/C-3-1", "7.4.3/C-3-2"])
     @Test
     fun C_3_BleRequirements() {
-        Assume.assumeTrue(TestUtils.isBleSupported(context))
+        Assume.assumeTrue(TestUtil.isBleSupported(context))
         assertThat(adapter.supportedProfiles).contains(BluetoothProfile.GATT)
     }
 

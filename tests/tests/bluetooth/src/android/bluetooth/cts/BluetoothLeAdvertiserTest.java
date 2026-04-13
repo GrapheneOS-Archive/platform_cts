@@ -42,6 +42,7 @@ import android.bluetooth.le.AdvertisingSetCallback;
 import android.bluetooth.le.AdvertisingSetParameters;
 import android.bluetooth.le.BluetoothLeAdvertiser;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -87,7 +88,7 @@ public class BluetoothLeAdvertiserTest {
 
     @Before
     public void setUp() throws Exception {
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
         mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_ADVERTISE);
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
         mAdvertiser = mAdapter.getBluetoothLeAdvertiser();

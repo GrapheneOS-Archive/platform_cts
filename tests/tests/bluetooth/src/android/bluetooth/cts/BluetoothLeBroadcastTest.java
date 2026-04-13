@@ -38,6 +38,7 @@ import android.bluetooth.BluetoothLeBroadcastSubgroupSettings;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.sysprop.BluetoothProperties;
 
@@ -104,13 +105,13 @@ public class BluetoothLeBroadcastTest {
         mService = (BluetoothLeBroadcast) captor.getValue();
         assertThat(mService).isNotNull();
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
     }
 
     @After
     public void tearDown() {
         mAdapter.closeProfileProxy(BluetoothProfile.LE_AUDIO_BROADCAST, mService);
-        TestUtils.dropPermissionAsShellUid();
+        TestUtil.dropPermissionAsShellUid();
     }
 
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
@@ -174,7 +175,7 @@ public class BluetoothLeBroadcastTest {
     @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void registerCallbackNoPermission() {
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(
@@ -214,14 +215,14 @@ public class BluetoothLeBroadcastTest {
         byte[] broadcastCode = {1, 2, 3, 4, 5, 6};
         mService.registerCallback(mExecutor, mCallback);
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(
                 SecurityException.class,
                 () -> mService.startBroadcast(contentMetadataBuilder.build(), broadcastCode));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
         mService.unregisterCallback(mCallback);
     }
 
@@ -264,14 +265,14 @@ public class BluetoothLeBroadcastTest {
         }
         mService.registerCallback(mExecutor, mCallback);
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(
                 SecurityException.class,
                 () -> mService.startBroadcast(broadcastSettingsBuilder.build()));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
         mService.unregisterCallback(mCallback);
     }
 
@@ -297,14 +298,14 @@ public class BluetoothLeBroadcastTest {
                 new BluetoothLeAudioContentMetadata.Builder();
         mService.registerCallback(mExecutor, mCallback);
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(
                 SecurityException.class,
                 () -> mService.updateBroadcast(1, contentMetadataBuilder.build()));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
         mService.unregisterCallback(mCallback);
     }
 
@@ -340,14 +341,14 @@ public class BluetoothLeBroadcastTest {
         }
         mService.registerCallback(mExecutor, mCallback);
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(
                 SecurityException.class,
                 () -> mService.updateBroadcast(1, broadcastSettingsBuilder.build()));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
         mService.unregisterCallback(mCallback);
     }
 
@@ -368,12 +369,12 @@ public class BluetoothLeBroadcastTest {
     public void stopBroadcastWithoutPrivilegedPermission() {
         mService.registerCallback(mExecutor, mCallback);
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(SecurityException.class, () -> mService.stopBroadcast(1));
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
         mService.unregisterCallback(mCallback);
     }
 
@@ -386,7 +387,7 @@ public class BluetoothLeBroadcastTest {
     @CddTest(requirements = {"3.5/C-0-9", "7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void isPlayingWithoutPrivilegedPermission() {
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(SecurityException.class, () -> mService.isPlaying(1));
@@ -401,7 +402,7 @@ public class BluetoothLeBroadcastTest {
     @CddTest(requirements = {"3.5/C-0-9", "7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void getAllBroadcastMetadataWithoutPrivilegedPermission() {
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(SecurityException.class, () -> mService.getAllBroadcastMetadata());
@@ -416,7 +417,7 @@ public class BluetoothLeBroadcastTest {
     @CddTest(requirements = {"3.5/C-0-9", "7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void getMaximumNumberOfBroadcastsWithoutPrivilegedPermission() {
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(SecurityException.class, () -> mService.getMaximumNumberOfBroadcasts());
@@ -431,7 +432,7 @@ public class BluetoothLeBroadcastTest {
     @CddTest(requirements = {"3.5/C-0-9", "7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void getMaximumStreamsPerBroadcastWithoutPrivilegedPermission() {
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(SecurityException.class, () -> mService.getMaximumStreamsPerBroadcast());
@@ -446,7 +447,7 @@ public class BluetoothLeBroadcastTest {
     @CddTest(requirements = {"3.5/C-0-9", "7.4.3/C-2-1", "7.4.3/C-3-2"})
     @Test
     public void getMaximumSubgroupsPerBroadcastWithoutPrivilegedPermission() {
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertThrows(SecurityException.class, () -> mService.getMaximumSubgroupsPerBroadcast());

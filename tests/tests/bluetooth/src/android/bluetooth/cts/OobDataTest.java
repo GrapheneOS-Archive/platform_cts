@@ -21,6 +21,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.bluetooth.OobData;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.Context;
 import android.content.pm.PackageManager;
 
@@ -164,7 +165,7 @@ public class OobDataTest {
     @CddTest(requirements = {"7.4.3/C-2-1"})
     @Test
     public void lEBuilder() {
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
 
         byte[] defaultRandomizerHash = new byte[OobData.RANDOMIZER_OCTETS];
         byte[] defaultClassOfDevice = new byte[OobData.CLASS_OF_DEVICE_OCTETS];
@@ -304,7 +305,7 @@ public class OobDataTest {
     @CddTest(requirements = {"7.4.3/C-2-1"})
     @Test
     public void testToString() {
-        Assume.assumeTrue(TestUtils.isBleSupported(mContext));
+        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
 
         byte[] confirmationHash =
                 new byte[] {

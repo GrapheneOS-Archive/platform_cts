@@ -19,9 +19,10 @@ package android.bluetooth.cts
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.bluetooth.BluetoothLeAudioContentMetadata
 import android.bluetooth.BluetoothLeBroadcastSubgroupSettings
-import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil
+import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,21 +46,22 @@ class BluetoothLeBroadcastSubgroupSettingsTest {
 
     @Before
     fun setUp() {
-        Assume.assumeTrue(TestUtils.isBleSupported(context))
+        Assume.assumeTrue(TestUtil.isBleSupported(context))
 
-        TestUtils.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
         isBroadcastAssistantSupported =
             adapter.isLeAudioBroadcastAssistantSupported == FEATURE_SUPPORTED
         if (isBroadcastAssistantSupported) {
-            assertThat(TestUtils.isProfileEnabled(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT))
+            assertThat(BluetoothProperties.isProfileBapBroadcastAssistEnabled().orElse(false))
                 .isTrue()
         }
 
         isBroadcastSourceSupported = adapter.isLeAudioBroadcastSourceSupported == FEATURE_SUPPORTED
         if (isBroadcastSourceSupported) {
-            assertThat(TestUtils.isProfileEnabled(BluetoothProfile.LE_AUDIO_BROADCAST)).isTrue()
+            assertThat(BluetoothProperties.isProfileBapBroadcastSourceEnabled().orElse(false))
+                .isTrue()
         }
 
         Assume.assumeTrue(isBroadcastAssistantSupported || isBroadcastSourceSupported)
@@ -67,7 +69,7 @@ class BluetoothLeBroadcastSubgroupSettingsTest {
 
     @After
     fun tearDown() {
-        TestUtils.dropPermissionAsShellUid()
+        TestUtil.dropPermissionAsShellUid()
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])

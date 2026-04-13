@@ -19,7 +19,7 @@ package android.bluetooth.cts
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
-import android.bluetooth.test_utils.TestUtils.isBleSupported
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest

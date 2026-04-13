@@ -17,6 +17,7 @@
 package android.bluetooth.cts
 
 import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.test_utils.TestUtil
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,7 +46,7 @@ class AdvertiseCallbackTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Assume.assumeTrue(TestUtils.isBleSupported(context))
+        Assume.assumeTrue(TestUtil.isBleSupported(context))
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])

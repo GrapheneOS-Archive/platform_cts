@@ -21,6 +21,7 @@ import static com.google.common.truth.Truth.assertThat;
 import android.bluetooth.le.AdvertiseData;
 import android.bluetooth.le.TransportBlock;
 import android.bluetooth.le.TransportDiscoveryData;
+import android.bluetooth.test_utils.TestUtil;
 import android.os.Parcel;
 import android.os.ParcelUuid;
 
@@ -47,7 +48,7 @@ public class AdvertiseDataTest {
     @Before
     public void setUp() {
         Assume.assumeTrue(
-                TestUtils.isBleSupported(
+                TestUtil.isBleSupported(
                         InstrumentationRegistry.getInstrumentation().getTargetContext()));
         mAdvertiseDataBuilder = new AdvertiseData.Builder();
     }

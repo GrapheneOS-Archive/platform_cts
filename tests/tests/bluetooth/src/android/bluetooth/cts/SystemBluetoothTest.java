@@ -47,6 +47,7 @@ import android.bluetooth.le.AdvertiseSettings;
 import android.bluetooth.le.AdvertisingSetParameters;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
 import android.bluetooth.test_utils.Permissions;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.IntentFilter;
@@ -352,7 +353,7 @@ public class SystemBluetoothTest {
     @Test
     @PlatinumTest(focusArea = "bluetooth")
     public void bleOnlyMode() {
-        assumeTrue(TestUtils.isBleSupported(mContext));
+        assumeTrue(TestUtil.isBleSupported(mContext));
 
         assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
         assertThat(BlockingBluetoothAdapter.enableBLE(false)).isFalse();
@@ -370,7 +371,7 @@ public class SystemBluetoothTest {
     @CddTest(requirements = {"7.4.3/C-2-1"})
     @Test
     public void setGetOwnAddressType() {
-        assumeTrue(TestUtils.isBleSupported(mContext));
+        assumeTrue(TestUtil.isBleSupported(mContext));
 
         AdvertisingSetParameters.Builder paramsBuilder = new AdvertisingSetParameters.Builder();
         assertThat(paramsBuilder.setOwnAddressType(AdvertisingSetParameters.ADDRESS_TYPE_DEFAULT))
