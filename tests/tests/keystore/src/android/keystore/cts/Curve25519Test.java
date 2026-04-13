@@ -166,7 +166,7 @@ public class Curve25519Test {
     public void ed25519KeyGenerationAndSigningTest()
             throws NoSuchAlgorithmException, NoSuchProviderException,
             InvalidAlgorithmParameterException, InvalidKeyException, SignatureException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", "AndroidKeyStore");
         final String alias = "ed25519-alias";
         deleteEntry(alias);
 
@@ -204,7 +204,7 @@ public class Curve25519Test {
                     InvalidKeyException,
                     SignatureException,
                     UnrecoverableEntryException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", "AndroidKeyStore");
         final String alias = "ed25519-alias";
         deleteEntry(alias);
 
@@ -258,7 +258,7 @@ public class Curve25519Test {
     @Test
     public void testEd25519CannotBeUsedForKeyExchange() throws NoSuchAlgorithmException,
             NoSuchProviderException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", "AndroidKeyStore");
         final String alias = "ed25519-baduse-alias";
         deleteEntry(alias);
 
