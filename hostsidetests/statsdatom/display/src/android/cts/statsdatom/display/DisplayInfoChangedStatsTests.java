@@ -99,7 +99,6 @@ public class DisplayInfoChangedStatsTests extends BaseHostJUnit4Test implements 
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LOGGING_FOR_DISPLAY_EVENTS)
     public void testDisplayEventBrightnessReported() throws Exception {
         // Only run if we have a valid ambient light sensor.
         if (!DeviceUtils.checkDeviceFor(getDevice(), "checkValidLightSensor")) {
@@ -157,7 +156,6 @@ public class DisplayInfoChangedStatsTests extends BaseHostJUnit4Test implements 
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LOGGING_FOR_DISPLAY_EVENTS)
     public void testDisplayEventRotationReported() throws Exception {
         if (!DeviceUtils.checkDeviceFor(getDevice(), "checkLandscapeOrientationSupported")) {
             return;
@@ -243,10 +241,7 @@ public class DisplayInfoChangedStatsTests extends BaseHostJUnit4Test implements 
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_LOGGING_FOR_DISPLAY_EVENTS,
-        Flags.FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS)
     public void testDisplayEventStateReported() throws Exception {
         // Upload config to collect DisplayInfoChanged event
         ConfigUtils.uploadConfigForPushedAtom(
