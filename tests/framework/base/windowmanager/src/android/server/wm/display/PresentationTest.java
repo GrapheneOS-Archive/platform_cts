@@ -33,20 +33,15 @@ import android.content.res.Resources;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.MultiDisplayTestBase;
 import android.server.wm.WindowManagerState;
 import android.server.wm.app.Components;
 import android.view.Display;
 
 import com.android.compatibility.common.util.ApiTest;
-import com.android.window.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.List;
@@ -58,8 +53,6 @@ import java.util.List;
 @Presubmit
 public class PresentationTest extends MultiDisplayTestBase {
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private VirtualDisplaySession mVirtualDisplaySession;
 
@@ -98,7 +91,6 @@ public class PresentationTest extends MultiDisplayTestBase {
 
     /** Asserts that a presentation occludes another activity behind it. */
     @ApiTest(apis = {"android.app.Presentation#show"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PRESENTATION_STOPS_TOP_TASK_BUGFIX)
     @Test
     public void testPresentationOccludesOtherActivitiesBehind() {
         final WindowManagerState.DisplayContent displayForActivity = createDisplayForActivity();
