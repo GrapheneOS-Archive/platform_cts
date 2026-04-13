@@ -18,7 +18,7 @@ package {
 
 java_test_host {
     name: "CtsVoiceInteractionAtomHostTestCases",
-    team: "trendy_team_machine_learning",
+    team: "trendy_team_private_compute_core",
     defaults: ["CtsStatsdAtomHostTest_defaults"],
     srcs: ["src/**/*.java"],
     device_common_data: [
