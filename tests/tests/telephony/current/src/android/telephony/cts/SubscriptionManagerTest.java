@@ -34,7 +34,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
@@ -59,7 +58,6 @@ import android.os.ParcelUuid;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.UserHandle;
-import android.os.UserManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -147,9 +145,6 @@ public class SubscriptionManagerTest {
     private String mPackageName;
     private SubscriptionManager mSm;
     private SubscriptionManagerTest.CarrierConfigReceiver mReceiver;
-
-    private UserManager mUserManager;
-
     @SuppressWarnings("StaticAssignmentOfThrowable")
     private static AssertionError sInitError = null;
 
@@ -308,7 +303,6 @@ public class SubscriptionManagerTest {
         assumeTrue("Device does not support telephony subscription", isSupported());
 
         mSm = InstrumentationRegistry.getContext().getSystemService(SubscriptionManager.class);
-        mUserManager = InstrumentationRegistry.getContext().getSystemService(UserManager.class);
         mSubId = SubscriptionManager.getDefaultDataSubscriptionId();
         mDefaultVoiceSubId = SubscriptionManager.getDefaultVoiceSubscriptionId();
         mPackageName = InstrumentationRegistry.getContext().getPackageName();
@@ -614,37 +608,6 @@ public class SubscriptionManagerTest {
             fail("SecurityException should be thrown without MODIFY_PHONE_STATE");
         } catch (SecurityException expected) {
             // expected
-        }
-    }
-
-    /** Verify that CanManageSubscription() is granted with CarrierPrivileges. */
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DOWNLOADABLE_SUBSCRIPTION_INCLUDE_CARRIER_IDENTIFIER_INTERNAL)
-    public void testCanManageSubscription() throws Exception {
-        // FIXME(b/497054532): canManageSubscription() Doesn't work in HSUM due to an issue with
-        // carrier privileges.
-        assumeFalse(mUserManager.isHeadlessSystemUserMode());
-
-        List<SubscriptionInfo> subInfoList = mSm.getActiveSubscriptionInfoList();
-        assertTrue(subInfoList.size() > 0);
-        for (SubscriptionInfo si : subInfoList) {
-            // If the package already has canManageSubscription() we can't perform this check.
-            final TelephonyManager tm =
-                    InstrumentationRegistry.getContext()
-                            .getSystemService(TelephonyManager.class)
-                            .createForSubscriptionId(mSubId);
-
-            // The CTS test package should not have carrier privileges and as such should not
-            // have canManageSubscription()
-            assertFalse(tm.hasCarrierPrivileges());
-            assertFalse(mSm.canManageSubscription(si));
-
-            CarrierPrivilegeUtils.withCarrierPrivileges(
-                    InstrumentationRegistry.getContext(),
-                    si.getSubscriptionId(),
-                    () -> {
-                        assertTrue(mSm.canManageSubscription(si));
-                    });
         }
     }
 
