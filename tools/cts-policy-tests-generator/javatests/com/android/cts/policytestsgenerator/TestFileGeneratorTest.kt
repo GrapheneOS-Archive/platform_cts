@@ -107,10 +107,9 @@ class TestFileGeneratorTest {
 
                     override val validValues =
                         listOf(
-                            -1,
+                            -2147483648,
+                            2147483647,
                             0,
-                            1,
-                            12345,
                         )
 
                     override val invalidValueTestCases = listOf()
@@ -674,13 +673,13 @@ class TestFileGeneratorTest {
 
                     override val validValues =
                         listOf(
-                            [],
-                            ["a-value"],
+                            listOf(),
+                            listOf("a-value"),
                         )
 
                     override val invalidValueTestCases =
                         listOf(
-                            InvalidValueTestCase([""], expectedError="Empty string is not allowed"),
+                            InvalidValueTestCase(listOf(""), expectedError="Empty string is not allowed"),
                         )
 
                     override fun getDeviceState() = deviceState
@@ -718,12 +717,12 @@ class TestFileGeneratorTest {
 
                     override val validValues =
                         listOf(
-                            ["", "a-value"],
+                            listOf("", "a-value"),
                         )
 
                     override val invalidValueTestCases =
                         listOf(
-                            InvalidValueTestCase([], expectedError="Empty list is not allowed"),
+                            InvalidValueTestCase(listOf(), expectedError="Empty list is not allowed"),
                         )
 
                     override fun getDeviceState() = deviceState
@@ -763,14 +762,14 @@ class TestFileGeneratorTest {
 
                     override val validValues =
                         listOf(
-                            [],
-                            [PolicyIdentifier.ENUM_VALUE_4, PolicyIdentifier.ENUM_VALUE_7],
+                            listOf(),
+                            listOf(PolicyIdentifier.ENUM_VALUE_4, PolicyIdentifier.ENUM_VALUE_7),
                         )
 
                     override val invalidValueTestCases =
                         listOf(
-                            InvalidValueTestCase([3]), // Lower than lowest value
-                            InvalidValueTestCase([8]), // Higher than highest value
+                            InvalidValueTestCase(listOf(3)), // Lower than lowest value
+                            InvalidValueTestCase(listOf(8)), // Higher than highest value
                         )
 
                     override fun getDeviceState() = deviceState
@@ -806,13 +805,13 @@ class TestFileGeneratorTest {
 
                     override val validValues =
                         listOf(
-                            [],
-                            [PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app2")],
+                            listOf(),
+                            listOf(PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app2")),
                         )
 
                     override val invalidValueTestCases =
                         listOf(
-                            InvalidValueTestCase([PackageIdentifier("")]), // Package name is empty
+                            InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
                         )
 
                     override fun getDeviceState() = deviceState
@@ -848,13 +847,13 @@ class TestFileGeneratorTest {
 
                     override val validValues =
                         listOf(
-                            [PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app2")],
+                            listOf(PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app2")),
                         )
 
                     override val invalidValueTestCases =
                         listOf(
-                            InvalidValueTestCase([PackageIdentifier("")]), // Package name is empty
-                            InvalidValueTestCase([], expectedError="Empty list is not allowed"),
+                            InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
+                            InvalidValueTestCase(listOf(), expectedError="Empty list is not allowed"),
                         )
 
                     override fun getDeviceState() = deviceState
