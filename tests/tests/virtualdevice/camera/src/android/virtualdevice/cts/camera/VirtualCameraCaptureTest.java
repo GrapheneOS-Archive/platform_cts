@@ -95,6 +95,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -192,6 +193,7 @@ public class VirtualCameraCaptureTest {
 
         Image image = mCaptureHelper.captureImage(config);
         mCaptureHelper.verifyCaptureFailed();
+        assertThat(mCaptureHelper.getCaptureFailures()).hasSize(1);
         ImageSubject.assertThat(image).isNull();
     }
 
@@ -235,7 +237,10 @@ public class VirtualCameraCaptureTest {
 
         mCaptureHelper.captureImage(config);
         mCaptureHelper.verifyCaptureFailed();
+        assertThat(mCaptureHelper.getCaptureFailures()).hasSize(1);
     }
+
+
 
     @Parameters(method = "getOutputPixelFormats")
     @TestCaseName("{method}_{params}")
@@ -479,6 +484,7 @@ public class VirtualCameraCaptureTest {
 
         Image image = mCaptureHelper.captureImage(config);
         mCaptureHelper.verifyCaptureFailed();
+        assertThat(mCaptureHelper.getCaptureFailures()).hasSize(1);
         ImageSubject.assertThat(image).isNull();
     }
 
@@ -676,6 +682,160 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_NOTIFY_ERROR)
+    public void captureImage_notifyRequestError_reportsFailure() throws Exception {
+        int width = 640;
+        int height = 480;
+
+        mCaptureHelper.createVirtualCamera(
+                createBuilderWithDefaults(VirtualCameraCaptureHelper.CAMERA_NAME),
+                new DefaultVirtualCameraCallback() {
+                    public void onProcessCaptureRequest(int streamId, long frameId) {
+                        mCaptureHelper.getVirtualCamera().notifyRequestError(frameId);
+                    }
+                });
+
+        CaptureConfiguration config =
+                new CaptureConfiguration()
+                        .addOutputFormat(width, height, YUV_420_888)
+                        .setImageCount(1)
+                        .setFailOnCaptureError(false)
+                        .setVerifyCaptureComplete(false);
+
+        mCaptureHelper.captureImages(config);
+
+        mCaptureHelper.verifyCaptureFailed();
+        assertThat(mCaptureHelper.getCaptureFailures()).hasSize(1);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_NOTIFY_ERROR)
+    public void captureImage_notifyError_verifiesSpecificFramesAndContent() throws Exception {
+        int width = 640;
+        int height = 480;
+        int imageCount = 5;
+        // Fail frames 1 and 3 (0-indexed: 1, 3)
+        List<Long> framesToFail = List.of(1L, 3L);
+        List<Integer> colors =
+                List.of(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW, Color.MAGENTA);
+
+        mCaptureHelper.createVirtualCamera(
+                createBuilderWithDefaults(VirtualCameraCaptureHelper.CAMERA_NAME),
+                new DefaultVirtualCameraCallback() {
+                    public void onProcessCaptureRequest(int streamId, long frameId) {
+                        if (framesToFail.contains(frameId)) {
+                            mCaptureHelper.getVirtualCamera().notifyRequestError(frameId);
+                        } else {
+                            VirtualCameraUtils.paintSurface(
+                                    mCaptureHelper.getInputSurface(streamId),
+                                    colors.get((int) frameId % colors.size()));
+                        }
+                    }
+                });
+
+        CaptureConfiguration config =
+                new CaptureConfiguration()
+                        .addOutputFormat(width, height, YUV_420_888)
+                        .setImageCount(imageCount)
+                        .setFailOnCaptureError(false)
+                        .setAccumulateImages(true);
+
+        List<Image> images = mCaptureHelper.captureImages(config);
+
+        List<TotalCaptureResult> captureResults = mCaptureHelper.getCaptureResults();
+
+        Set<Long> failedFrameNumbers = mCaptureHelper.getFailedFrameNumbers();
+
+        assertThat(captureResults.size() + failedFrameNumbers.size()).isEqualTo(imageCount);
+        assertThat(captureResults).hasSize(imageCount - framesToFail.size());
+
+        List<Long> successfulFrameNumbers =
+                captureResults.stream().map(TotalCaptureResult::getFrameNumber).toList();
+
+        assertThat(failedFrameNumbers).containsExactlyElementsIn(framesToFail);
+        assertThat(successfulFrameNumbers).containsNoneIn(framesToFail);
+
+        // Received images should match the colors of the successful frames.
+        assertThat(images).hasSize(successfulFrameNumbers.size());
+        for (int j = 0; j < images.size(); j++) {
+            long frameNumber = successfulFrameNumbers.get(j);
+            assertThat(images.get(j)).hasOnlyColor(colors.get((int) frameNumber % colors.size()));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS,
+        Flags.FLAG_VIRTUAL_CAMERA_NOTIFY_ERROR
+    })
+    public void captureImage_multistream_notifyRequestError_reportsFailure() throws Exception {
+        int streamWidth = 1280;
+        int streamHeight = 720;
+        int stream2Width = streamWidth / 2;
+        int stream2Height = streamHeight / 2;
+        int imageCount = 5;
+
+        VirtualCameraConfig.Builder builder =
+                new VirtualCameraConfig.Builder("virtualCamera")
+                        .addStreamConfig(streamWidth, streamHeight, YUV_420_888, 20)
+                        .addStreamConfig(stream2Width, stream2Height, YUV_420_888, 20)
+                        .setConcurrentStreamConfigSupported(true)
+                        .setLensFacing(LENS_FACING_FRONT);
+
+        mCaptureHelper.createVirtualCamera(
+                builder,
+                new DefaultVirtualCameraCallback() {
+                    public void onProcessCaptureRequest(int streamId, long frameId) {
+                        if (frameId == 1 || frameId == 3) {
+                            if ((streamId == 0 && frameId == 1)
+                                    || (streamId == 1 && frameId == 3)) {
+                                mCaptureHelper.getVirtualCamera().notifyRequestError(frameId);
+                            }
+                        } else {
+                            VirtualCameraUtils.paintSurface(
+                                    mCaptureHelper.getInputSurface(streamId),
+                                    streamId == 0 ? Color.RED : Color.BLUE);
+                        }
+                    }
+                });
+
+        CaptureConfiguration config =
+                new CaptureConfiguration()
+                        .setImageCount(imageCount)
+                        .addOutputFormat(streamWidth, streamHeight, YUV_420_888)
+                        .addOutputFormat(stream2Width, stream2Height, YUV_420_888)
+                        .setFailOnCaptureError(false)
+                        .setAccumulateImages(true)
+                        .setCapturePeriod(
+                                Duration.ofNanos(
+                                        SECOND_TO_NANOS
+                                                / VirtualCameraCaptureHelper.CAMERA_MAX_FPS));
+
+        List<Image> images = mCaptureHelper.captureImages(config);
+
+        Set<Long> failedFrameNumbers = mCaptureHelper.getFailedFrameNumbers();
+        assertThat(failedFrameNumbers).containsExactly(1L, 3L);
+
+        // Split images by dimensions to identify stream
+        List<Image> stream0Images =
+                images.stream().filter(img -> img.getWidth() == streamWidth).toList();
+        List<Image> stream1Images =
+                images.stream().filter(img -> img.getWidth() == stream2Width).toList();
+
+        // 5 requests, frame 1 and 3 failed for all streams -> 3 successes
+        assertThat(stream0Images).hasSize(3);
+        for (Image img : stream0Images) {
+            assertThat(img).hasOnlyColor(Color.RED);
+        }
+
+        // 5 requests, frame 1 and 3 failed for all streams -> 3 successes
+        assertThat(stream1Images).hasSize(3);
+        for (Image img : stream1Images) {
+            assertThat(img).hasOnlyColor(Color.BLUE);
+        }
+    }
+
+    @Test
     public void captureImage_fatalTimeout_reportsErrors() throws Exception {
         int width = 640;
         int height = 480;
@@ -707,6 +867,7 @@ public class VirtualCameraCaptureTest {
         // 2. Subsequent captures to fail with ERROR_REQUEST (due to timeout).
         // 3. Eventually a fatal error (DEVICE_ERROR) triggered.
         assertThat(mCaptureHelper.getCaptureResults()).isNotEmpty();
+        assertThat(mCaptureHelper.getCaptureFailures()).isNotEmpty();
 
         // Verify that onError was called on the camera device due to fatal timeout.
         Mockito.verify(mCaptureHelper.getCameraStateCallback(), Mockito.atLeastOnce())
