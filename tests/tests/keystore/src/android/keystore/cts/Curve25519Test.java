@@ -85,7 +85,7 @@ public class Curve25519Test {
     @Test
     public void x25519KeyAgreementTest() throws NoSuchAlgorithmException, NoSuchProviderException,
             InvalidAlgorithmParameterException, InvalidKeySpecException, InvalidKeyException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("XDH", "AndroidKeyStore");
         // Aliases for both keys.
         final String firstKeyAlias = "x25519-alias";
         deleteEntry(firstKeyAlias);
@@ -244,7 +244,7 @@ public class Curve25519Test {
     @Test
     public void testX25519CannotBeUsedForSigning()
             throws NoSuchAlgorithmException, NoSuchProviderException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("XDH", "AndroidKeyStore");
         final String alias = "x25519-baduse-alias";
         deleteEntry(alias);
 

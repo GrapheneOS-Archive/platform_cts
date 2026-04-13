@@ -1112,7 +1112,7 @@ public class KeyPairGeneratorTest {
 
     @Test
     public void testGenerate_X25519_Different_Keys() throws Exception {
-        KeyPairGenerator generator = getEcGenerator();
+        KeyPairGenerator generator = getXdhGenerator();
         generator.initialize(new KeyGenParameterSpec.Builder(
                 TEST_ALIAS_1,
                 KeyProperties.PURPOSE_AGREE_KEY)
@@ -1355,7 +1355,7 @@ public class KeyPairGeneratorTest {
 
     @Test
     public void testGenerate_X25519_ModernSpec_Defaults() throws Exception {
-        KeyPairGenerator generator = getEcGenerator();
+        KeyPairGenerator generator = getXdhGenerator();
         generator.initialize(
                 new KeyGenParameterSpec.Builder(
                                 TEST_ALIAS_1,
@@ -1744,7 +1744,7 @@ public class KeyPairGeneratorTest {
 
     @Test
     public void testGenerate_X25519_ModernSpec_AsCustomAsPossible() throws Exception {
-        KeyPairGenerator generator = getEcGenerator();
+        KeyPairGenerator generator = getXdhGenerator();
         Date keyValidityStart = new Date(System.currentTimeMillis());
         Date keyValidityEndDateForOrigination = new Date(System.currentTimeMillis() + 1000000);
         Date keyValidityEndDateForConsumption = new Date(System.currentTimeMillis() + 10000000);
@@ -2698,16 +2698,19 @@ public class KeyPairGeneratorTest {
     @TestCaseName(value = "{method}_{0}")
     public void testUniquenessOfEcdhKeys(KmType kmType) throws Exception {
         assumeKmSupport(kmType);
-        testUniquenessOfECAgreementKeys("secp256r1", "ECDH", isStrongboxKeyMint(kmType));
+        KeyPairGenerator generator = getEcGenerator();
+        testUniquenessOfECAgreementKeys(generator, "secp256r1", "ECDH", isStrongboxKeyMint(kmType));
     }
 
     @Test
     public void testUniquenessOfX25519Keys() throws Exception {
-        testUniquenessOfECAgreementKeys("x25519", "XDH", false /* useStrongbox */);
+        KeyPairGenerator generator = getXdhGenerator();
+        testUniquenessOfECAgreementKeys(generator,"x25519", "XDH", false /* useStrongbox */);
     }
 
-    private void testUniquenessOfECAgreementKeys(String curve, String agreeAlgo,
-            boolean useStrongbox) throws Exception {
+    private void testUniquenessOfECAgreementKeys(
+            KeyPairGenerator generator, String curve, String agreeAlgo, boolean useStrongbox)
+            throws Exception {
         int numberOfKeysToTest = 10;
         Set results = new HashSet();
         KeyGenParameterSpec spec = getWorkingSpec(KeyProperties.PURPOSE_AGREE_KEY)
@@ -2715,7 +2718,6 @@ public class KeyPairGeneratorTest {
                 .setAlgorithmParameterSpec(new ECGenParameterSpec(curve))
                 .build();
         // Generate a local key pair
-        KeyPairGenerator generator = getGenerator("EC");
         generator.initialize(spec);
         KeyPair keyPairA = generator.generateKeyPair();
 
