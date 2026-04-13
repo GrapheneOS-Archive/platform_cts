@@ -1754,11 +1754,8 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             waitForAccessRestrictionReason(
                     subId, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_ENTITLEMENT);
             waitForSatelliteDisabledForCarrier(slotId);
-
-            sMockModemManager.clearEventOnSetSatellitePlmn();
-            sMockModemManager.clearEventOnSetSatelliteEnabledForCarrier();
-            sMockSatelliteServiceManager.clearEventOnSetSatellitePlmn();
-            sMockSatelliteServiceManager.clearEventOnSetSatelliteEnabledForCarrier();
+            waitForCarrierPlmnListConfigured(slotId, new ArrayList<>());
+            clearCarrierRoamingEventsInMockServiceManagers();
 
             final EntilementStatusResponseGenerator generator =
                     prepareValidEnabledEntitlementStatus(false);
