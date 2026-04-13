@@ -17,14 +17,14 @@
 id: "5.1/H-1-18"
 group: GROUP_MEDIA
 name: "AV1 Encoder"
+abbreviated_spec: "{{.av1_encoder_resolution}}p{{printf \"%.0f\" .av1_encoder_fps}} @ {{.av1_encoder_bitrate}}Mbps"
 description: "AV1 encoder"
+specification: "MUST support AV1 encoder which can encode up to {{.av1_encoder_resolution}}p resolution at "
+      "{{.av1_encoder_fps}}fps and {{.av1_encoder_bitrate}}Mbps."
 specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST support AV1 encoder which can encode up to 480p resolution at "
-      "30fps and 1Mbps."
     required_values {
       key: "av1_encoder_bitrate"
       value {
@@ -49,9 +49,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support AV1 encoder which can encode up to 480p resolution at "
-      "30fps and 1Mbps."
     required_values {
       key: "av1_encoder_bitrate"
       value {
@@ -76,9 +73,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support AV1 encoder which can encode up to 480p resolution at "
-      "30fps and 1Mbps."
     required_values {
       key: "av1_encoder_bitrate"
       value {
