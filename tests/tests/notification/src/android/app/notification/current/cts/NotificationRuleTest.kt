@@ -64,7 +64,13 @@ class NotificationRuleTest {
     val includedPackages = listOf(5678)
     val flagMask: Int = Notification.FLAG_PROMOTED_ONGOING
     val keywords = listOf("keyword")
-    val shortcutIds = listOf("abc")
+    val shortcutIds = listOf(
+        NotificationRule.PerUserPackageIdentifier(
+            UserHandle.of(0),
+            "pkg",
+            "abc"
+        )
+    )
     val staticBundleTypes = listOf(Adjustment.TYPE_NEWS, Adjustment.TYPE_PROMOTION)
     val userHandles = listOf(UserHandle.SYSTEM)
     val days = listOf(0, 1)
