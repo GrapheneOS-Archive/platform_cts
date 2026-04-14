@@ -77,6 +77,9 @@ public class SuspendPackagesAppOpsTest extends StsExtraBusinessLogicTestCase {
 
     @After
     public void tearDown() throws Exception {
+        if (mPackageManager == null) {
+            return;
+        }
         SystemUtil.callWithShellPermissionIdentity(
                 () ->
                         mPackageManager.setPackagesSuspended(
