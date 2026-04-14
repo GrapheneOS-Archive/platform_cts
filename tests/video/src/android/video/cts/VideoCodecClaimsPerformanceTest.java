@@ -290,7 +290,8 @@ public class VideoCodecClaimsPerformanceTest extends VideoCodecClaimsPerformance
             System.arraycopy(arg, 0, argUpdate, 0, argLength);
             boolean isEncoder = (boolean) arg[argLength - 2];
             if ((isEncoder && !requiredMediaTypesListEnc.contains((String) arg[0]))
-                    || (!isEncoder && !requiredMediaTypesListDec.contains((String) arg[0]))) {
+                    || (!isEncoder && !requiredMediaTypesListDec.contains((String) arg[0]))
+                    || sIsRelaxedTimingDevice) {
                 argUpdate[argLength - 1] = CODEC_OPTIONAL;
             }
             argUpdate[argLength] = isEncoder ? "encode" : "decode";

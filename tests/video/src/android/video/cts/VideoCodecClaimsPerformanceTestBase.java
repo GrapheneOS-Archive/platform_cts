@@ -34,7 +34,11 @@ import android.media.MediaCodecInfo;
 import android.media.MediaCodecInfo.VideoCapabilities.PerformancePoint;
 import android.media.MediaFormat;
 import android.mediav2.common.cts.CodecTestBase.SupportClass;
+import android.os.Build;
+import android.util.Log;
 import android.util.Range;
+
+import com.android.compatibility.common.util.MediaUtils;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -48,6 +52,9 @@ import java.util.List;
  * Wrapper class for testing performance requirements of codecs
  */
 public class VideoCodecClaimsPerformanceTestBase {
+    private static final String TAG = "VideoCodecClaimsPerformanceTest";
+    static final boolean sIsRelaxedTimingDevice;
+
     protected final boolean mIsEncoder;
     protected final String mMediaType;
     protected final int mWidth;
@@ -67,6 +74,16 @@ public class VideoCodecClaimsPerformanceTestBase {
         mIsEncoder = isEncoder;
         mSupportRequirements = supportRequirements;
         mTestArgs = allTestParams;
+    }
+
+    static {
+        boolean isRelaxedTimingDevice = false;
+        try {
+            isRelaxedTimingDevice = Build.IS_EMULATOR || MediaUtils.onFrankenDevice();
+        } catch (Exception e) {
+            Log.w(TAG, "Cannot determine if device is RelaxedTimingDevice type. " + e);
+        }
+        sIsRelaxedTimingDevice = isRelaxedTimingDevice;
     }
 
     @Rule
