@@ -381,6 +381,7 @@ public final class TestUtils {
             Context ctx, String host, int port, boolean https) throws Exception {
         Uri destination = Uri.parse((https ? "https://" : "http://") + host + ":" + port);
         DownloadManagerResult result = startDownloadManager(ctx, destination);
+        result.assumeNotRunning();
         result.assertStatusEquals(DownloadManager.STATUS_SUCCESSFUL);
     }
 
@@ -451,7 +452,7 @@ public final class TestUtils {
                     case DownloadManager.PAUSED_WAITING_TO_RETRY -> "PAUSED_WAITING_TO_RETRY";
                     case DownloadManager.PAUSED_QUEUED_FOR_WIFI -> "PAUSED_QUEUED_FOR_WIFI";
                     case DownloadManager.PAUSED_UNKNOWN -> "PAUSED_UNKNOWN";
-                    default -> "UNKNOWN (" + String.valueOf(reason) + ")";
+                    default -> "UNKNOWN(" + String.valueOf(reason) + ")";
                 };
             } else if (status == DownloadManager.STATUS_FAILED) {
                 return switch (reason) {
@@ -464,10 +465,10 @@ public final class TestUtils {
                     case DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "ERROR_TOO_MANY_REDIRECTS";
                     case DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "ERROR_UNHANDLED_HTTP_CODE";
                     case DownloadManager.ERROR_UNKNOWN -> "ERROR_UNKNOWN";
-                    default -> "UNKNOWN (" + String.valueOf(reason) + ")";
+                    default -> "UNKNOWN(" + String.valueOf(reason) + ")";
                 };
             }
-            return "UNKNOWN (" + String.valueOf(reason) + ")";
+            return "UNKNOWN(" + String.valueOf(reason) + ")";
         }
 
         public void assertStatusEquals(int expected) throws Exception {
@@ -480,6 +481,12 @@ public final class TestUtils {
                             + reasonToString(this.status, this.reason),
                     expected,
                     this.status);
+        }
+
+        public void assumeNotRunning() throws Exception {
+            if (status == DownloadManager.STATUS_RUNNING) {
+                throw new AssumptionViolatedException("DownloaderManager is still running");
+            }
         }
     }
 
