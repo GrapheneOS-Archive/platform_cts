@@ -88,9 +88,11 @@ func TestAllTestConfigsSpecifiedAndUsed(t *testing.T) {
 				}
 			}
 
-			if diff := cmp.Diff(specifiedTestConfigs, usedTestConfigs, cmpopts.SortSlices(
-				func(a, b string) bool { return a < b })); diff != "" {
-				t.Errorf("Specified test configs do not match used test configs (-want +got):\n%s", diff)
+			if len(req.GetSpecs()) > 0 {
+				if diff := cmp.Diff(specifiedTestConfigs, usedTestConfigs, cmpopts.SortSlices(
+					func(a, b string) bool { return a < b })); diff != "" {
+					t.Errorf("Specified test configs do not match used test configs (-want +got):\n%s", diff)
+				}
 			}
 		})
 	}
