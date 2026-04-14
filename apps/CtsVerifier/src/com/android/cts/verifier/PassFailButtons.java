@@ -603,8 +603,15 @@ public class PassFailButtons {
         View.OnClickListener clickListener = new View.OnClickListener() {
             @Override
             public void onClick(View target) {
-                setTestResultAndFinish(activity, activity.getTestId(), activity.getTestDetails(),
-                        activity.getReportLog(), activity.getHistoryCollection(), target);
+                boolean passed;
+                if (target.getId() == R.id.pass_button) {
+                    passed = true;
+                } else if (target.getId() == R.id.fail_button) {
+                    passed = false;
+                } else {
+                    throw new IllegalArgumentException("Unknown id: " + target.getId());
+                }
+                activity.setTestResultAndFinish(passed);
             }
         };
 
@@ -754,30 +761,13 @@ public class PassFailButtons {
         }
     }
 
-    /** Set the test result corresponding to the button clicked and finish the activity. */
-    protected static void setTestResultAndFinish(android.app.Activity activity, String testId,
-            String testDetails, ReportLog reportLog, TestResultHistoryCollection historyCollection,
-            View target) {
-
-        boolean passed;
-        if (target.getId() == R.id.pass_button) {
-            passed = true;
-        } else if (target.getId() == R.id.fail_button) {
-            passed = false;
-        } else {
-            throw new IllegalArgumentException("Unknown id: " + target.getId());
-        }
-
-        // Let test classes record their CTSVerifierReportLogs
-        ((PassFailActivity) activity).recordTestResults();
-
-        setTestResultAndFinishHelper(activity, testId, testDetails, passed, reportLog, historyCollection);
-    }
-
     /** Set the test result and finish the activity. */
     protected static void setTestResultAndFinishHelper(android.app.Activity activity, String testId,
             String testDetails, boolean passed, ReportLog reportLog,
             TestResultHistoryCollection historyCollection) {
+        // Let test classes record their CTSVerifierReportLogs
+        ((PassFailActivity) activity).recordTestResults();
+
         if (passed) {
             TestResult.setPassedResult(activity, testId, testDetails, reportLog, historyCollection);
         } else {
