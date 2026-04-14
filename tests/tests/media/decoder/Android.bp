@@ -52,6 +52,7 @@ java_defaults {
     // include both the 32 and 64 bit versions
     compile_multilib: "both",
     static_libs: [
+        "android.media.audio-aconfig-java",
         "android.media.codec-aconfig-java",
         "android.media.extractor.flags-aconfig-java",
         "android.media.swcodec.flags-aconfig-java",
