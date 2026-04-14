@@ -1112,7 +1112,7 @@ public class KeyPairGeneratorTest {
 
     @Test
     public void testGenerate_X25519_Different_Keys() throws Exception {
-        KeyPairGenerator generator = getEcGenerator();
+        KeyPairGenerator generator = getXdhGenerator();
         generator.initialize(new KeyGenParameterSpec.Builder(
                 TEST_ALIAS_1,
                 KeyProperties.PURPOSE_AGREE_KEY)
@@ -1355,7 +1355,7 @@ public class KeyPairGeneratorTest {
 
     @Test
     public void testGenerate_X25519_ModernSpec_Defaults() throws Exception {
-        KeyPairGenerator generator = getEcGenerator();
+        KeyPairGenerator generator = getXdhGenerator();
         generator.initialize(
                 new KeyGenParameterSpec.Builder(
                                 TEST_ALIAS_1,
@@ -1744,7 +1744,7 @@ public class KeyPairGeneratorTest {
 
     @Test
     public void testGenerate_X25519_ModernSpec_AsCustomAsPossible() throws Exception {
-        KeyPairGenerator generator = getEcGenerator();
+        KeyPairGenerator generator = getXdhGenerator();
         Date keyValidityStart = new Date(System.currentTimeMillis());
         Date keyValidityEndDateForOrigination = new Date(System.currentTimeMillis() + 1000000);
         Date keyValidityEndDateForConsumption = new Date(System.currentTimeMillis() + 10000000);
@@ -2575,6 +2575,11 @@ public class KeyPairGeneratorTest {
         return getGenerator("XDH");
     }
 
+    private KeyPairGenerator getEd25519Generator()
+            throws NoSuchAlgorithmException, NoSuchProviderException {
+        return getGenerator("Ed25519");
+    }
+
     private KeyPairGenerator getMlDsaGenerator()
             throws NoSuchAlgorithmException, NoSuchProviderException {
         return getGenerator("ML-DSA");
@@ -2618,8 +2623,9 @@ public class KeyPairGeneratorTest {
         KeyGenParameterSpec.Builder specBuilder = getWorkingSpec(KeyProperties.PURPOSE_SIGN)
                 .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
                 .setDigests(KeyProperties.DIGEST_SHA256);
+        KeyPairGenerator generator = getRsaGenerator();
         testUniquenessOfAsymmetricKeys("RSA", "SHA256WithRSA",
-                specBuilder.build());
+                specBuilder.build(), generator);
     }
 
     @Test
@@ -2629,16 +2635,18 @@ public class KeyPairGeneratorTest {
                 .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
                 .setDigests(KeyProperties.DIGEST_SHA256);
         specBuilder.setIsStrongBoxBacked(true);
+        KeyPairGenerator generator = getRsaGenerator();
         testUniquenessOfAsymmetricKeys("RSA", "SHA256WithRSA",
-                specBuilder.build());
+                specBuilder.build(), generator);
     }
 
     @Test
     public void testUniquenessOfEcKeys() throws Exception {
         KeyGenParameterSpec.Builder specBuilder = getWorkingSpec(KeyProperties.PURPOSE_SIGN)
                 .setDigests(KeyProperties.DIGEST_SHA256);
+        KeyPairGenerator generator = getEcGenerator();
         testUniquenessOfAsymmetricKeys("EC", "SHA256WithECDSA",
-                specBuilder.build());
+                specBuilder.build(), generator);
     }
 
     @Test
@@ -2647,8 +2655,9 @@ public class KeyPairGeneratorTest {
         KeyGenParameterSpec.Builder specBuilder = getWorkingSpec(KeyProperties.PURPOSE_SIGN)
                 .setDigests(KeyProperties.DIGEST_SHA256);
         specBuilder.setIsStrongBoxBacked(true);
+        KeyPairGenerator generator = getEcGenerator();
         testUniquenessOfAsymmetricKeys("EC", "SHA256WithECDSA",
-                specBuilder.build());
+                specBuilder.build(), generator);
     }
 
     @Test
@@ -2656,12 +2665,14 @@ public class KeyPairGeneratorTest {
         KeyGenParameterSpec.Builder specBuilder = getWorkingSpec(KeyProperties.PURPOSE_SIGN)
                 .setAlgorithmParameterSpec(new ECGenParameterSpec("ed25519"))
                 .setDigests(KeyProperties.DIGEST_NONE);
+        KeyPairGenerator generator = getEd25519Generator();
         testUniquenessOfAsymmetricKeys("EC", "Ed25519",
-                specBuilder.build());
+                specBuilder.build(), generator);
     }
 
-    private void testUniquenessOfAsymmetricKeys(String keyAlgo, String signAlgo,
-                                                KeyGenParameterSpec spec) throws Exception {
+    private void testUniquenessOfAsymmetricKeys(
+            String keyAlgo, String signAlgo, KeyGenParameterSpec spec, KeyPairGenerator generator)
+            throws Exception {
         byte []randomMsg = new byte[20];
         SecureRandom.getInstance("SHA1PRNG").nextBytes(randomMsg);
         byte[][] msgArr = new byte[][]{
@@ -2673,7 +2684,6 @@ public class KeyPairGeneratorTest {
             int numberOfKeysToTest = 10;
             Set results = new HashSet();
             for (int i = 0; i < numberOfKeysToTest; i++) {
-                KeyPairGenerator generator = getGenerator(keyAlgo);
                 generator.initialize(spec);
                 KeyPair keyPair = generator.generateKeyPair();
                 Signature signer = Signature.getInstance(signAlgo,
@@ -2698,16 +2708,19 @@ public class KeyPairGeneratorTest {
     @TestCaseName(value = "{method}_{0}")
     public void testUniquenessOfEcdhKeys(KmType kmType) throws Exception {
         assumeKmSupport(kmType);
-        testUniquenessOfECAgreementKeys("secp256r1", "ECDH", isStrongboxKeyMint(kmType));
+        KeyPairGenerator generator = getEcGenerator();
+        testUniquenessOfECAgreementKeys(generator, "secp256r1", "ECDH", isStrongboxKeyMint(kmType));
     }
 
     @Test
     public void testUniquenessOfX25519Keys() throws Exception {
-        testUniquenessOfECAgreementKeys("x25519", "XDH", false /* useStrongbox */);
+        KeyPairGenerator generator = getXdhGenerator();
+        testUniquenessOfECAgreementKeys(generator,"x25519", "XDH", false /* useStrongbox */);
     }
 
-    private void testUniquenessOfECAgreementKeys(String curve, String agreeAlgo,
-            boolean useStrongbox) throws Exception {
+    private void testUniquenessOfECAgreementKeys(
+            KeyPairGenerator generator, String curve, String agreeAlgo, boolean useStrongbox)
+            throws Exception {
         int numberOfKeysToTest = 10;
         Set results = new HashSet();
         KeyGenParameterSpec spec = getWorkingSpec(KeyProperties.PURPOSE_AGREE_KEY)
@@ -2715,7 +2728,6 @@ public class KeyPairGeneratorTest {
                 .setAlgorithmParameterSpec(new ECGenParameterSpec(curve))
                 .build();
         // Generate a local key pair
-        KeyPairGenerator generator = getGenerator("EC");
         generator.initialize(spec);
         KeyPair keyPairA = generator.generateKeyPair();
 

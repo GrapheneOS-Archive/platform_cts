@@ -85,7 +85,7 @@ public class Curve25519Test {
     @Test
     public void x25519KeyAgreementTest() throws NoSuchAlgorithmException, NoSuchProviderException,
             InvalidAlgorithmParameterException, InvalidKeySpecException, InvalidKeyException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("XDH", "AndroidKeyStore");
         // Aliases for both keys.
         final String firstKeyAlias = "x25519-alias";
         deleteEntry(firstKeyAlias);
@@ -166,7 +166,7 @@ public class Curve25519Test {
     public void ed25519KeyGenerationAndSigningTest()
             throws NoSuchAlgorithmException, NoSuchProviderException,
             InvalidAlgorithmParameterException, InvalidKeyException, SignatureException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", "AndroidKeyStore");
         final String alias = "ed25519-alias";
         deleteEntry(alias);
 
@@ -204,7 +204,7 @@ public class Curve25519Test {
                     InvalidKeyException,
                     SignatureException,
                     UnrecoverableEntryException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", "AndroidKeyStore");
         final String alias = "ed25519-alias";
         deleteEntry(alias);
 
@@ -244,7 +244,7 @@ public class Curve25519Test {
     @Test
     public void testX25519CannotBeUsedForSigning()
             throws NoSuchAlgorithmException, NoSuchProviderException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("XDH", "AndroidKeyStore");
         final String alias = "x25519-baduse-alias";
         deleteEntry(alias);
 
@@ -258,7 +258,7 @@ public class Curve25519Test {
     @Test
     public void testEd25519CannotBeUsedForKeyExchange() throws NoSuchAlgorithmException,
             NoSuchProviderException {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", "AndroidKeyStore");
         final String alias = "ed25519-baduse-alias";
         deleteEntry(alias);
 
