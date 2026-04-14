@@ -54,7 +54,7 @@ public class CVE_2025_48537 extends StsExtraBusinessLogicTestCase {
             final String packageName = context.getPackageName();
             final ComponentName componentName =
                     new ComponentName(
-                            "android", "com.android.server.notification.ScheduleConditionProvider");
+                            "android", "com.android.server.modes.ScheduleConditionProvider");
             final Uri conditionProviderId = Uri.fromParts("condition", packageName, null);
 
             // Create 'ZenRule' object which is passed as an argument in constructor of
@@ -81,9 +81,9 @@ public class CVE_2025_48537 extends StsExtraBusinessLogicTestCase {
 
             // Load the desired classes.
             final Class conditionProvidersClass =
-                    classLoader.loadClass("com.android.server.notification.ConditionProviders");
+                    classLoader.loadClass("com.android.server.modes.ConditionProviders");
             final Class zenModeConditionsClass =
-                    classLoader.loadClass("com.android.server.notification.ZenModeConditions");
+                    classLoader.loadClass("com.android.server.modes.ZenModeConditions");
 
             // Create an instance of 'ConditionProviders' which is passed as an argument in
             // 'zenModeConditions'.
@@ -103,7 +103,7 @@ public class CVE_2025_48537 extends StsExtraBusinessLogicTestCase {
             // Create instance of 'zenModeConditions'
             final Constructor zenModeConditionsConstructor =
                     zenModeConditionsClass.getConstructor(
-                            classLoader.loadClass("com.android.server.notification.ZenModeHelper"),
+                            classLoader.loadClass("com.android.server.modes.ZenModeHelper"),
                             conditionProvidersClass);
             zenModeConditionsConstructor.setAccessible(true);
             final Object zenModeConditionsInstance =
