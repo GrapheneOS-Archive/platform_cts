@@ -81,7 +81,8 @@ private fun GenericDocument.asPerScreenMetadata() = PerScreenMetadata(
     intentUri = getPropertyString("intentUri"),
     deviceStateItemsMetadata = getPropertyDocumentArray("deviceStateItemsMetadata")?.map {
         it.asDeviceStateItemMetadata()
-    } ?: listOf()
+    } ?: listOf(),
+    itemizationTypes = getPropertyStringArray("itemizationTypes")?.toList() ?: listOf<String>()
 )
 
 private fun GenericDocument.asDeviceStateItemMetadata() = DeviceStateItemMetadata(

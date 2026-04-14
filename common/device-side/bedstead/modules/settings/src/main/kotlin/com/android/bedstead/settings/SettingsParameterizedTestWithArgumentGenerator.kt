@@ -27,6 +27,7 @@ import com.android.bedstead.settings.SettingsPreferenceMetadataParameter.Compani
 import com.android.bedstead.settings.appfunctions.AppFunctionsComponent
 import com.android.bedstead.settings.appfunctions.DeviceStateItemMetadataParameter
 import com.android.bedstead.settings.appfunctions.DeviceStateItemsParameter
+import com.android.bedstead.settings.appfunctions.DeviceStateMetadataParameter
 import com.android.bedstead.settings.appfunctions.PerScreenDeviceStatesParameter
 import org.junit.runners.model.FrameworkMethod
 
@@ -58,6 +59,11 @@ class SettingsParameterizedTestWithArgumentGenerator(
                 )
             is DeviceStateItemMetadataParameter -> appFunctionsComponent
                 .handleDeviceStateItemMetadataParameter(
+                    annotation,
+                    frameworkMethod
+                )
+            is DeviceStateMetadataParameter -> appFunctionsComponent
+                .handleDeviceStateMetadataParameter(
                     annotation,
                     frameworkMethod
                 )

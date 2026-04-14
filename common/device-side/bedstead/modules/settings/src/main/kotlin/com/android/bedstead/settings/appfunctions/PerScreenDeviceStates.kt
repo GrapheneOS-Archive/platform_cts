@@ -69,8 +69,12 @@ data class PerScreenMetadata(
     val key: String? = null,
     val description: String,
     val intentUri: String? = null,
-    val deviceStateItemsMetadata: List<DeviceStateItemMetadata> = listOf()
-)
+    val deviceStateItemsMetadata: List<DeviceStateItemMetadata> = listOf(),
+    val itemizationTypes: List<String> = listOf()
+) {
+
+    override fun toString(): String = key ?: "description=$description"
+}
 
 /**
  * A human-readable representation of AppFunction's DeviceStateItemMetadata.
