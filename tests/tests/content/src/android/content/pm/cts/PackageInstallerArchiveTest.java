@@ -622,6 +622,91 @@ public class PackageInstallerArchiveTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ARCHIVING)
+    public void unarchiveApp_draftSessionClearedOnReinstall() throws Exception {
+        installPackage(PACKAGE_NAME, APK_PATH);
+        runWithShellPermissionIdentity(
+                () -> {
+                    mPackageInstaller.requestArchive(PACKAGE_NAME,
+                            new IntentSender((IIntentSender) mArchiveIntentSender));
+                    assertThat(mArchiveIntentSender.mStatus.get(
+                            BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo(
+                            PackageInstaller.STATUS_SUCCESS);
+                },
+                Manifest.permission.DELETE_PACKAGES);
+
+        SessionListener sessionListener = new SessionListener();
+        mPackageInstaller.registerSessionCallback(sessionListener,
+                new Handler(Looper.getMainLooper()));
+
+        runWithShellPermissionIdentity(
+                () -> mPackageInstaller.requestUnarchive(PACKAGE_NAME,
+                        new IntentSender((IIntentSender) mUnarchiveIntentSender)),
+                Manifest.permission.INSTALL_PACKAGES);
+
+        int unarchiveId = sUnarchiveId.get(BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+        int draftSessionId = sessionListener.mSessionIdCreated.get(
+                BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(unarchiveId).isEqualTo(draftSessionId);
+
+        PackageInstaller.SessionInfo sessionInfo = mPackageInstaller.getSessionInfo(
+                draftSessionId);
+        assertThat(sessionInfo).isNotNull();
+
+        sessionListener.setExpectedFinishedSessionId(draftSessionId);
+
+        // Reinstall the app
+        installPackage(PACKAGE_NAME, APK_PATH);
+
+        // Wait for the draft session to be finished (abandoned)
+        int finishedSessionId = sessionListener.mSessionIdFinished.get(
+                BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(finishedSessionId).isEqualTo(draftSessionId);
+
+        // Check that the draft session is removed
+        assertThat(mPackageInstaller.getSessionInfo(unarchiveId)).isNull();
+
+        mPackageInstaller.unregisterSessionCallback(sessionListener);
+
+        // Reset intent senders and listeners to test the second archive/unarchive cycle
+        mArchiveIntentSender = new ArchiveIntentSender();
+        mUnarchiveIntentSender = new UnarchiveIntentSender();
+        sUnarchiveId = new CompletableFuture<>();
+        sUnarchiveReceiverPackageName = new CompletableFuture<>();
+        sUnarchiveReceiverAllUsers = new CompletableFuture<>();
+        SessionListener secondSessionListener = new SessionListener();
+        mPackageInstaller.registerSessionCallback(secondSessionListener,
+                new Handler(Looper.getMainLooper()));
+
+        // Archive the app again
+        runWithShellPermissionIdentity(
+                () -> {
+                    mPackageInstaller.requestArchive(PACKAGE_NAME,
+                            new IntentSender((IIntentSender) mArchiveIntentSender));
+                    assertThat(mArchiveIntentSender.mStatus.get(
+                            BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo(
+                            PackageInstaller.STATUS_SUCCESS);
+                },
+                Manifest.permission.DELETE_PACKAGES);
+
+        // Unarchive the app again
+        runWithShellPermissionIdentity(
+                () -> mPackageInstaller.requestUnarchive(PACKAGE_NAME,
+                        new IntentSender((IIntentSender) mUnarchiveIntentSender)),
+                Manifest.permission.INSTALL_PACKAGES);
+
+        int secondUnarchiveId = sUnarchiveId.get(
+                BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        int secondDraftSessionId = secondSessionListener.mSessionIdCreated.get(
+                BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+        // Verify the new draft session id is different from the first one
+        assertThat(secondUnarchiveId).isEqualTo(secondDraftSessionId);
+        assertThat(secondUnarchiveId).isNotEqualTo(unarchiveId);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ARCHIVING)
     public void unarchiveApp_repeatedCallsDeduplicated() throws Exception {
         installPackage(PACKAGE_NAME, APK_PATH);
         runWithShellPermissionIdentity(
@@ -1171,6 +1256,11 @@ public class PackageInstallerArchiveTest {
 
         final CompletableFuture<Integer> mSessionIdCreated = new CompletableFuture<>();
         final CompletableFuture<Integer> mSessionIdFinished = new CompletableFuture<>();
+        private int mExpectedFinishedSessionId = -1;
+
+        public void setExpectedFinishedSessionId(int sessionId) {
+            mExpectedFinishedSessionId = sessionId;
+        }
 
         @Override
         public void onCreated(int sessionId) {
@@ -1191,7 +1281,9 @@ public class PackageInstallerArchiveTest {
 
         @Override
         public void onFinished(int sessionId, boolean success) {
-            mSessionIdFinished.complete(sessionId);
+            if (mExpectedFinishedSessionId == -1 || mExpectedFinishedSessionId == sessionId) {
+                mSessionIdFinished.complete(sessionId);
+            }
         }
     }
 }
