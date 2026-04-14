@@ -6536,10 +6536,6 @@
     <option name="compatibility:include-filter" value="CtsHiddenApiKillswitchWildcardTestCases android.signature.cts.api.WildcardKillswitchTest#testKillswitchMechanismMethodsThroughJni"/>
     <!-- CtsHostsideHiddenapiTests[instant] -->
     <option name="compatibility:include-filter" value="CtsHostsideHiddenapiTests[instant] android.compat.hiddenapi.cts.HostsideStatsdAtomTests#hiddenApiUsed"/>
-    <!-- CtsHostsideNetworkPolicyTests[instant] -->
-    <option name="compatibility:include-filter" value="CtsHostsideNetworkPolicyTests[instant] com.android.cts.netpolicy.HostsideNetworkCallbackTests#testOnBlockedStatusChanged_default"/>
-    <option name="compatibility:include-filter" value="CtsHostsideNetworkPolicyTests[instant] com.android.cts.netpolicy.HostsideNetworkCallbackTests#testOnBlockedStatusChanged_powerSaver"/>
-    <option name="compatibility:include-filter" value="CtsHostsideNetworkPolicyTests[instant] com.android.cts.netpolicy.HostsideNetworkPolicyManagerTests#testIsUidNetworkingBlocked_withDataSaverMode"/>
     <!-- CtsHostsideNumberBlockingTestCases -->
     <option name="compatibility:include-filter" value="CtsHostsideNumberBlockingTestCases com.android.cts.numberblocking.hostside.NumberBlockingTest#testNumberBlocking"/>
     <!-- CtsIcuTestCases -->
