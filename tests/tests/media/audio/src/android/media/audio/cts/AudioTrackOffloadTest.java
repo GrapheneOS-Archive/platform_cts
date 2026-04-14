@@ -21,7 +21,6 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.hamcrest.Matchers.is;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeThat;
 
 import android.annotation.Nullable;
@@ -32,8 +31,10 @@ import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.media.audio.Flags;
+import android.media.cts.AudioHelper;
 import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -56,6 +57,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -296,38 +298,195 @@ public class AudioTrackOffloadTest {
             return;
         }
 
-        try (AssetFileDescriptor audioToOffload = getContext().getResources()
-                .openRawResourceFd(R.raw.sinesweepraw);
-             InputStream audioInputStream = audioToOffload.createInputStream()) {
+        // Set up callback detection.
+        // We use a local callback instead of mCallback as we manually feed data.
+        final AtomicBoolean eos = new AtomicBoolean(false); // currently not read.
+        AudioTrack.StreamEventCallback localCallback =
+                new AudioTrack.StreamEventCallback() {
+                    @Override
+                    public void onPresentationEnded(AudioTrack track) {
+                        eos.set(true);
+                    }
+                };
+        track.registerStreamEventCallback(mExec, localCallback);
 
-            int bufferSizeInBytes3sec = bitRateInKbps * 1000 * BUFFER_SIZE_SEC / 8;
-            bufferSizeInBytes3sec -= bufferSizeInBytes3sec % format.getFrameSizeInBytes();
-            final byte[] data = new byte[bufferSizeInBytes3sec];
-            final int read = audioInputStream.read(data);
-            assertWithMessage("Could not read enough audio from the resource file")
-                    .that(read)
-                    .isEqualTo(bufferSizeInBytes3sec);
+        try {
+            // Initialize a block of sine data.
+            // We use a sample rate an exact multiple of kBlockFrames
+            // so that repeating this audioBlock is seamless.  When used,
+            // this block is (~ trackSampleRate / 64) - will be doubled if stereo.
+            final int channelCount = format.getChannelCount();
+            final int kBlockFrames = 1024;
+            final short[] audioBlock =
+                    AudioHelper.createSoundDataInShortArray(
+                            kBlockFrames * channelCount,
+                            kBlockFrames * 64 /* sampleRate */,
+                            kBlockFrames /* frequency */,
+                            0 /* sweep */);
+
+            // Write small number of frames of audio data before playing
+            final int kSmallFrameWriteCount = 3;
+            int wrote =
+                    track.write(
+                            audioBlock,
+                            0,
+                            kSmallFrameWriteCount * channelCount,
+                            AudioTrack.WRITE_BLOCKING);
+            assertWithMessage("Could not write " + kSmallFrameWriteCount + " frames of audio data")
+                    .that(wrote)
+                    .isEqualTo(kSmallFrameWriteCount * channelCount);
+
+            // Flush kSmallFrameWriteCount - 1 frames of audio data before playing
+            // We want to keep 1 frame, so we flush from position 1.
+            final long positionInFrames = 1;
+            long totalFramesWritten =
+                    track.flushWrittenFramesFromPosition(
+                            positionInFrames, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+            assertWithMessage("Flushed position should be " + positionInFrames)
+                    .that(totalFramesWritten)
+                    .isEqualTo(positionInFrames);
+            assertWithMessage("getWrittenFramesCount() should be " + positionInFrames)
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
 
             track.play();
-            writeAllBlocking(track, data, "testAudioTrackOffload");
 
+            // Write audio until the buffer is filled.
+            while (true) {
+                final int offsetInFrames = (int) (totalFramesWritten % kBlockFrames);
+                final int framesToWrite = kBlockFrames - offsetInFrames;
+                final int wroteAudio =
+                        track.write(
+                                audioBlock,
+                                offsetInFrames * channelCount,
+                                framesToWrite * channelCount,
+                                AudioTrack.WRITE_NON_BLOCKING);
+                if (wroteAudio < 0) {
+                    fail("testFlushWrittenFramesFromPosition: unable to write audio data, error="
+                            + wroteAudio);
+                }
+                final int framesWritten = wroteAudio / channelCount;
+                totalFramesWritten += framesWritten;
+                if (framesWritten < framesToWrite) {
+                    break;
+                }
+            }
+            assertWithMessage(
+                            "getWrittenFramesCount() should match "
+                                    + "totalFramesWritten after write")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
+            Log.d(
+                    TAG,
+                    "testFlushWrittenFramesFromPosition filled with "
+                            + totalFramesWritten
+                            + " frames at start");
+
+            // Playback should start after buffer is filled.
+
+            // See if we can flush the last 4 frames from the end of the written count.
+            long targetPosition = totalFramesWritten - 4;
+            totalFramesWritten =
+                    track.flushWrittenFramesFromPosition(
+                            targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+            assertWithMessage("Flushed position should be " + targetPosition)
+                    .that(totalFramesWritten)
+                    .isEqualTo(targetPosition);
+            assertWithMessage("getWrittenFramesCount() should match totalFramesWritten " +
+                    "after flush")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
+
+            // Ensure we drain everything out.
+            track.setOffloadEndOfStream();
+
+            // Wait until the timestamp has a non-zero frame count.
+            AudioTimestamp timestamp = new AudioTimestamp();
+            boolean success = false;
+            for (int i = 0; i < 50; i++) {
+                if (track.getTimestamp(timestamp) && timestamp.framePosition > 0) {
+                    success = true;
+                    break;
+                }
+                SystemClock.sleep(100);
+            }
+            assertWithMessage("Timestamp should have non-zero frame count after play")
+                    .that(success)
+                    .isTrue();
+
+            // We can't flush data that has already been played, so a target position
+            // from 0 up to the last timestamp frame position cannot be flushed.
+
+            // case 1:
+            targetPosition = 0;
             try {
                 track.flushWrittenFramesFromPosition(
-                        0, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+                        targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
                 fail("Must not be able to flush from 0 exactly after playing");
             } catch (IllegalArgumentException e) {
                 // expected, cannot flush from 0 exactly as it is already played.
             }
-
-            assertThat(track.flushWrittenFramesFromPosition(
-                    0, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT)).isGreaterThan(0);
-
-            assertWithMessage("getWrittenFramesCount() equals "
-                    + "successful return from flushWrittenFramesFromPosition()")
-                    .that(track.getWrittenFramesCount())
+            assertThat(
+                            track.flushWrittenFramesFromPosition(
+                                    targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT))
                     .isGreaterThan(0);
+
+            assertWithMessage(
+                            "getWrittenFramesCount() equals "
+                                    + "successful return from flushWrittenFramesFromPosition()")
+                    .that(track.getWrittenFramesCount())
+                    .isGreaterThan(targetPosition);
+
+            // case 2:
+            targetPosition = timestamp.framePosition - 1;
+            try {
+                track.flushWrittenFramesFromPosition(
+                        targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+                fail(
+                        "Must not be able to flush from "
+                                + targetPosition
+                                + " exactly after playing to "
+                                + timestamp.framePosition);
+            } catch (IllegalArgumentException e) {
+                // expected, cannot flush exactly from a position that is already played.
+            }
+            assertThat(
+                            track.flushWrittenFramesFromPosition(
+                                    targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT))
+                    .isAtLeast(timestamp.framePosition);
+
+            assertWithMessage(
+                            "getWrittenFramesCount() equals "
+                                    + "successful return from flushWrittenFramesFromPosition()")
+                    .that(track.getWrittenFramesCount())
+                    .isGreaterThan(targetPosition);
+
+            // case 3: (position greater than total frames written).
+            targetPosition = totalFramesWritten + 1;
+            try {
+                track.flushWrittenFramesFromPosition(
+                        targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+                fail(
+                        "Must not be able to flush from "
+                                + targetPosition
+                                + " exactly after playing only "
+                                + totalFramesWritten);
+            } catch (IllegalArgumentException e) {
+                // expected, cannot flush exactly from a position that is never sent.
+            }
+            assertThat(
+                            track.flushWrittenFramesFromPosition(
+                                    targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT))
+                    .isEqualTo(totalFramesWritten);
+
+            assertWithMessage(
+                            "getWrittenFramesCount() equals "
+                                    + "successful return from flushWrittenFramesFromPosition()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
         } finally {
             track.pause();
+            track.unregisterStreamEventCallback(localCallback);
             track.release();
         }
     }
