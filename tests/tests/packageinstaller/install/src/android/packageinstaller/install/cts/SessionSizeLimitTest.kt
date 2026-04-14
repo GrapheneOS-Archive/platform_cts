@@ -20,8 +20,10 @@ import android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
 import android.content.pm.PackageInstaller.SessionParams.PERMISSION_STATE_GRANTED
 import android.net.Uri
 import android.platform.test.annotations.AppModeFull
+import android.platform.test.annotations.AsbSecurityTest
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bedstead.nene.TestApis
+import com.android.sts.common.util.StsExtraBusinessLogicTestCase
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -29,7 +31,9 @@ import org.junit.runner.RunWith
 
 @AppModeFull(reason = "Instant apps cannot create installer sessions")
 @RunWith(AndroidJUnit4::class)
-class SessionSizeLimitTest : PackageInstallerTestBase() {
+class SessionSizeLimitTest : StsExtraBusinessLogicTestCase() {
+
+    val pi = getInstrumentation().targetContext.packageManager.packageInstaller
 
     @Test
     fun setOriginatingUri_exceedLimit_fail() {
@@ -60,18 +64,41 @@ class SessionSizeLimitTest : PackageInstallerTestBase() {
         val restrictedPermission1 = "android.permission.READ_EXTERNAL_STORAGE"
         val restrictedPermission2 = "android.permission.READ_SMS"
         val fakePermission = "a".repeat(2049)
-        val (sessionId, session) = createSession(
-            0,
-            false,
-            null,
-            {params -> params.setWhitelistedRestrictedPermissions(
-                setOf(restrictedPermission1, restrictedPermission2, fakePermission)
-            )}
+        val params = PackageInstaller.SessionParams(MODE_FULL_INSTALL)
+        params.setWhitelistedRestrictedPermissions(
+            setOf(restrictedPermission1, restrictedPermission2, fakePermission)
         )
+        val sessionId = pi.createSession(params)
         assertThat(
             pi.getSessionInfo(sessionId)!!.getWhitelistedRestrictedPermissions()
         ).isEqualTo(setOf(restrictedPermission1, restrictedPermission2))
-        session.abandon()
+        pi.openSession(sessionId).abandon()
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = [472269954])
+    fun setWhiteListedRestrictedPermissions_reflection() {
+        val restrictedPermission1 = "android.permission.READ_EXTERNAL_STORAGE"
+        val restrictedPermission2 = "android.permission.READ_SMS"
+        val permissions = mutableListOf(restrictedPermission1, restrictedPermission2)
+        repeat(3000) {
+            permissions.add(restrictedPermission1)
+        }
+        val params = PackageInstaller.SessionParams(MODE_FULL_INSTALL)
+        val paramsField = PackageInstaller.SessionParams::class.java.getDeclaredField(
+            "whitelistedRestrictedPermissions"
+        )
+        paramsField.isAccessible = true
+        paramsField.set(params, permissions)
+        val sessionId = pi.createSession(params)
+        val infoField = PackageInstaller.SessionInfo::class.java.getDeclaredField(
+            "whitelistedRestrictedPermissions"
+        )
+        infoField.isAccessible = true
+        assertThat(
+            infoField.get(pi.getSessionInfo(sessionId)) as List<String>
+        ).containsExactly(restrictedPermission1, restrictedPermission2)
+        pi.openSession(sessionId).abandon()
     }
 
     @Test

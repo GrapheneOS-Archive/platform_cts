@@ -44,12 +44,14 @@ android_test {
         "kotlin-test",
         "platform-test-annotations",
         "platform-test-rules",
+        "sts-device-util",
         "truth",
         // go/keep-sorted end
     ],
     test_suites: [
         "cts",
         "general-tests",
+        "sts",
     ],
     data: [
         ":CtsEmptyInstallerApp",
