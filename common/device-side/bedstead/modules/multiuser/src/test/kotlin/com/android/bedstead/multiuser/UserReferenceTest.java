@@ -33,6 +33,7 @@ import static org.junit.Assert.assertThrows;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.cts.testapisreflection.TestApisReflectionKt;
 import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -46,6 +47,7 @@ import com.android.bedstead.harrier.annotations.RequireSdkVersion;
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser;
 import com.android.bedstead.multiuser.annotations.EnsureHasCloneProfile;
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser;
+import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnSecondaryUser;
@@ -57,7 +59,6 @@ import com.android.bedstead.nene.exceptions.NeneException;
 import com.android.bedstead.nene.users.UserReference;
 import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
-import android.cts.testapisreflection.TestApisReflectionKt;
 
 import org.junit.ClassRule;
 import org.junit.Ignore;
@@ -498,6 +499,19 @@ public class UserReferenceTest {
         UserReference user = TestApis.users().find(NON_EXISTING_USER_ID);
 
         assertWithMessage("%s is foreground", user).that(user.isForeground()).isFalse();
+    }
+
+    @Test
+    @RequireHeadlessSystemUserMode(reason = "System user cannot show activities on HSUM devices")
+    public void canShowActivities_headlessSystemUser_systemUser_returnsFalse() {
+        assertThat(TestApis.users().system().canShowActivities()).isFalse();
+    }
+
+    @Test
+    @RequireNotHeadlessSystemUserMode(
+            reason = "System user can show activities on non-HSUM devices")
+    public void canShowActivities_notHeadlessSystemUser_systemUser_returnsTrue() {
+        assertThat(TestApis.users().system().canShowActivities()).isTrue();
     }
 
     @Test

@@ -1071,6 +1071,15 @@ public final class UserReference implements AutoCloseable {
      */
     @Experimental
     public boolean canShowActivities() {
+        // Treat user 0 of a HSU device as not being able to show activities
+        // This is not 100% accurate since on some HSU configurations, activities
+        // in an allowlist can be shown from user 0. This condition should be
+        // refined as part of b/466334261 in the future.
+        // TODO(b/466334261) make this logic more precise.
+        if (TestApis.users().isHeadlessSystemUserMode() && isSystem()) {
+            return false;
+        }
+
         if (!isForeground() && (!isProfile() || !parent().isForeground())) {
             return false;
         }
