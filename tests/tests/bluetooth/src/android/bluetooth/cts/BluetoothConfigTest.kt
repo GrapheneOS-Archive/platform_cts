@@ -61,19 +61,19 @@ class BluetoothConfigTest {
 
     private fun checkIsProfileEnabledInList(profile: Int, supportedProfiles: List<Int>): Int {
         val isEnabled = isProfileEnabled(profile)
-        val isSupported = supportedProfiles.contains(profile)
+        val isSupported = profile in supportedProfiles
 
         // isEnabled => isSupported
-        if (!isEnabled || isSupported) {
-            return 0
+        if (isEnabled && !isSupported) {
+            val profileName = BluetoothProfile.getProfileName(profile)
+            Log.e(
+                TAG,
+                "Profile config does not match for profile: $profileName. " +
+                    "Config currently return: $isEnabled. Is profile in the list: $isSupported",
+            )
+            return 1
         }
-        val profileName = BluetoothProfile.getProfileName(profile)
-        Log.e(
-            TAG,
-            "Profile config does not match for profile: $profileName. Config currently " +
-                "return: $isEnabled. Is profile in the list: $isSupported",
-        )
-        return 1
+        return 0
     }
 
     @Test
@@ -82,29 +82,32 @@ class BluetoothConfigTest {
 
         uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
         val pList = adapter.supportedProfiles
-        val wrongConfig =
-            checkIsProfileEnabledInList(BluetoothProfile.A2DP, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.A2DP_SINK, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.AVRCP_CONTROLLER, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.CSIP_SET_COORDINATOR, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.GATT, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.HAP_CLIENT, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.HEADSET, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.HEADSET_CLIENT, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.HEARING_AID, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.HID_DEVICE, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.HID_HOST, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.LE_AUDIO, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.LE_AUDIO_BROADCAST, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.MAP, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.MAP_CLIENT, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.OPP, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.PAN, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.PBAP, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.PBAP_CLIENT, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.SAP, pList) +
-                checkIsProfileEnabledInList(BluetoothProfile.VOLUME_CONTROL, pList)
+        val profilesToCheck =
+            listOf(
+                BluetoothProfile.A2DP,
+                BluetoothProfile.A2DP_SINK,
+                BluetoothProfile.AVRCP_CONTROLLER,
+                BluetoothProfile.CSIP_SET_COORDINATOR,
+                BluetoothProfile.GATT,
+                BluetoothProfile.HAP_CLIENT,
+                BluetoothProfile.HEADSET,
+                BluetoothProfile.HEADSET_CLIENT,
+                BluetoothProfile.HEARING_AID,
+                BluetoothProfile.HID_DEVICE,
+                BluetoothProfile.HID_HOST,
+                BluetoothProfile.LE_AUDIO,
+                BluetoothProfile.LE_AUDIO_BROADCAST,
+                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
+                BluetoothProfile.MAP,
+                BluetoothProfile.MAP_CLIENT,
+                BluetoothProfile.OPP,
+                BluetoothProfile.PAN,
+                BluetoothProfile.PBAP,
+                BluetoothProfile.PBAP_CLIENT,
+                BluetoothProfile.SAP,
+                BluetoothProfile.VOLUME_CONTROL,
+            )
+        val wrongConfig = profilesToCheck.sumOf { checkIsProfileEnabledInList(it, pList) }
 
         assertWithMessage(
                 "Config does not match adapter hardware support. CHECK THE PREVIOUS LOGS."
@@ -115,35 +118,35 @@ class BluetoothConfigTest {
 
     private fun checkIsProfileEnabled(profile: Int, adapterSupport: Int): Int {
         val isEnabled = isProfileEnabled(profile)
-        val isSupported = BluetoothStatusCodes.FEATURE_SUPPORTED == adapterSupport
+        val isSupported = adapterSupport == BluetoothStatusCodes.FEATURE_SUPPORTED
 
         // isEnabled => isSupported
-        if (!isEnabled || isSupported) {
-            return 0
+        if (isEnabled && !isSupported) {
+            val profileName = BluetoothProfile.getProfileName(profile)
+            Log.e(
+                TAG,
+                "Profile config does not match for profile: $profileName. " +
+                    "Config currently return: $isEnabled. Adapter support return: $adapterSupport",
+            )
+            return 1
         }
-        val profileName = BluetoothProfile.getProfileName(profile)
-        Log.e(
-            TAG,
-            "Profile config does not match for profile: $profileName. Config currently " +
-                "return: ${isProfileEnabled(profile)}. Adapter support return: $adapterSupport",
-        )
-        return 1
+        return 0
     }
 
     @Test
     fun profileEnabledValue() {
         assumeTrue(hasBluetooth)
 
-        val wrongConfig =
-            checkIsProfileEnabled(BluetoothProfile.LE_AUDIO, adapter.isLeAudioSupported) +
-                checkIsProfileEnabled(
-                    BluetoothProfile.LE_AUDIO_BROADCAST,
-                    adapter.isLeAudioBroadcastSourceSupported,
-                ) +
-                checkIsProfileEnabled(
-                    BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
+        val profilesWithSupport =
+            listOf(
+                BluetoothProfile.LE_AUDIO to adapter.isLeAudioSupported,
+                BluetoothProfile.LE_AUDIO_BROADCAST to adapter.isLeAudioBroadcastSourceSupported,
+                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT to
                     adapter.isLeAudioBroadcastAssistantSupported,
-                )
+            )
+        val wrongConfig = profilesWithSupport.sumOf { (profile, support) ->
+            checkIsProfileEnabled(profile, support)
+        }
 
         assertWithMessage(
                 "Config does not match adapter hardware support. CHECK THE PREVIOUS LOGS."
