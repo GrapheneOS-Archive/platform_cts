@@ -26,6 +26,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.concurrent.TimeUnit;
+
 /**
  * Test to cover install and uninstall packages with AppSearch.
  *
@@ -46,6 +48,14 @@ public class AppSearchPackageTest extends AppSearchHostTestBase {
     @Before
     public void setUp() throws Exception {
         mPrimaryUserId = getDevice().getPrimaryUserId();
+
+        getDevice().waitForDeviceAvailable();
+        getDevice()
+                .executeShellV2Command(
+                        "am wait-for-broadcast-idle",
+                        /* maxTimeoutForCommand= */ 10L,
+                        TimeUnit.SECONDS);
+
         installPackageAsUser(TARGET_APK_A, /* grantPermission= */true, mPrimaryUserId);
         installPackageAsUser(TARGET_APK_B, /* grantPermission= */true, mPrimaryUserId);
         runDeviceTestAsUserInPkgA("clearTestData", mPrimaryUserId);
