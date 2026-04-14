@@ -124,6 +124,11 @@ public class DecoderTestIamf {
         int apiLevel = getApiLevel();
         Assume.assumeTrue("Test only runs on Android Baklava or later",
                 apiLevel >= Build.VERSION_CODES.BAKLAVA);
+        if (apiLevel == Build.VERSION_CODES.BAKLAVA) {
+            Assume.assumeTrue("IAMF flags must be enabled on Android Baklava",
+                    android.media.audio.Flags.iamfDefinitionsApi()
+                            && com.android.media.extractor.flags.Flags.extractorMp4EnableIamf());
+        }
         AudioParameter audioParams = new AudioParameter();
         if (apiLevel >= Build.VERSION_CODES.BAKLAVA + 1) {
             decodeUpdateFormat(null /* decoderName */, mFilename, audioParams,
