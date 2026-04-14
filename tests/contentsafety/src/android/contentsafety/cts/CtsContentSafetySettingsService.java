@@ -36,6 +36,10 @@ public class CtsContentSafetySettingsService extends ContentSafetySettingsServic
             @Nullable CancellationSignal cancellationSignal,
             @NonNull OutcomeReceiver<Boolean, FeatureException> outcomeReceiver) {
         Log.i(TAG, "Received onIsFeatureEnabled");
-        outcomeReceiver.onResult(true);
+        if (ContentSafetyManagerTest.isFeatureEnabledTestFlagFailureCase) {
+            outcomeReceiver.onError(new FeatureException(FeatureException.FEATURE_SETTINGS_ERROR));
+        } else {
+            outcomeReceiver.onResult(true);
+        }
     }
 }

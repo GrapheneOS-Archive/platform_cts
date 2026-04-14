@@ -47,6 +47,7 @@ import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 
 import org.junit.After;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -70,6 +71,10 @@ import java.util.function.Consumer;
 @RunWith(BedsteadJUnit4.class)
 @AppModeFull(reason = "PM will not recognize ContentSafetyManagerService in instantMode.")
 public class ContentSafetyManagerTest {
+    // Flags to be used by Cts services to handle different scenarios for contentsafety APIs.
+    public static boolean isFeatureEnabledTestFlagFailureCase = false;
+    public static boolean checkContentTestFlagFailureCase = false;
+
     private static final String TAG = "ContentSafetyManagerTest";
     private static final String CTS_PACKAGE_NAME =
             android.contentsafety.cts.CtsContentSafetyService.class.getPackageName();
@@ -88,16 +93,16 @@ public class ContentSafetyManagerTest {
                     + android.contentsafety.cts.CtsContentSafetySettingsService.class
                             .getCanonicalName();
     private static final int TEMPORARY_SERVICE_DURATION = 20000;
-
-    // ContentSafety constants, which are not exposed.
-    private static final int SENSITIVE_VIDEO = 1;
-    private static final int CONTENT_SAFETY_SUCCESS_SENSITIVE = 2;
-
+    private static final String CLEAR_FEATURE_BUNDLE_MAP_SHELL_COMMAND =
+            "cmd content_safety clear-feature-bundle-map";
     private static final Executor EXECUTOR = Executors.newCachedThreadPool();
-
     private Context mContext;
     private ContentSafetyManager mContentSafetyManager;
     private PackageManager mPackageManager;
+
+    // ContentSafetyManager constants, which are not exposed.
+    private static final int SENSITIVE_VIDEO = 1;
+    private static final int CONTENT_SAFETY_SUCCESS_SENSITIVE = 2;
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
@@ -387,6 +392,189 @@ public class ContentSafetyManagerTest {
         assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
     }
 
+    // ======================= Testing Failure case =============
+
+    @Test
+    @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void isFeatureEnabledFailed() throws InterruptedException {
+        Log.i(TAG, "Test isFeatureEnabledFailed:  started");
+        isFeatureEnabledTestFlagFailureCase = true;
+
+        CountDownLatch latch = new CountDownLatch(1);
+
+        mContentSafetyManager.requestIsFeatureEnabled(
+                SENSITIVE_VIDEO,
+                null,
+                EXECUTOR,
+                new OutcomeReceiver<Boolean, FeatureException>() {
+                    @Override
+                    public void onResult(Boolean result) {
+                        assertThat(result).isTrue();
+                    }
+
+                    @Override
+                    public void onError(FeatureException ex) {
+                        latch.countDown();
+                        Log.i(
+                                TAG,
+                                "requestIsFeatureEnabled failed with the errorCode:"
+                                        + ex.getErrorCode());
+                        assertThat(ex.getErrorCode()).isEqualTo(1);
+                    }
+                });
+        assertThat(latch.await(2, TimeUnit.SECONDS)).isTrue();
+        isFeatureEnabledTestFlagFailureCase = false;
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void checkContentFailedPropagatedFromLoadFeature()
+            throws IOException, InterruptedException {
+        Log.i(TAG, "Test checkContentFailedPropagatedFromLoadFeature:  started");
+        // enable test flag for failure case
+        checkContentTestFlagFailureCase = true;
+        int errorCode = ContentSafetyManager.CONTENT_SAFETY_LOAD_FEATURE_INTERNAL_ERROR;
+
+        try {
+            // clear featureBundleMap tp ensure getFeature and loadFeature will be called
+            clearFeatureMap();
+
+            // Start testing checks
+            CountDownLatch latch = new CountDownLatch(1);
+            File content = File.createTempFile("content_safety", "checkContentWithFilesFail");
+            try (ParcelFileDescriptor pfd =
+                    ParcelFileDescriptor.open(content, ParcelFileDescriptor.MODE_READ_ONLY)) {
+                Files.writeString(Paths.get(content.getAbsolutePath()), "42");
+                Consumer<Map<Integer, List<Integer>>> checkContentConsumer =
+                        result -> {
+                            assertThat(result).containsExactly(SENSITIVE_VIDEO, List.of(errorCode));
+                            latch.countDown();
+                        };
+                mContentSafetyManager.requestCheckContent(
+                        SENSITIVE_VIDEO,
+                        Map.of(SENSITIVE_VIDEO, List.of(pfd)),
+                        null,
+                        EXECUTOR,
+                        checkContentConsumer);
+            }
+            assertThat(latch.await(2, TimeUnit.SECONDS)).isTrue();
+            checkContentTestFlagFailureCase = false;
+
+        } catch (java.io.IOException e) {
+            e.printStackTrace();
+            Assert.fail("Shell command failed: " + e.getMessage());
+        }
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void checkContentFailedWhenServiceIsNotAvailable()
+            throws IOException, InterruptedException {
+        // enable test flag for failure case
+        checkContentTestFlagFailureCase = true;
+        int errorCode = ContentSafetyManager.CONTENT_SAFETY_SANDBOXED_SERVICE_ERROR_NOT_AVAILABLE;
+
+        try {
+            CountDownLatch latch = new CountDownLatch(1);
+            // Disable the service
+            setIsServiceEnabled(false);
+
+            // Start testing checks
+            File content = File.createTempFile("content_safety", "checkContentWithFilesFail");
+            try (ParcelFileDescriptor pfd =
+                    ParcelFileDescriptor.open(content, ParcelFileDescriptor.MODE_READ_ONLY)) {
+                Files.writeString(Paths.get(content.getAbsolutePath()), "42");
+                Consumer<Map<Integer, List<Integer>>> checkContentConsumer =
+                        result -> {
+                            assertThat(result).containsExactly(SENSITIVE_VIDEO, List.of(errorCode));
+                            latch.countDown();
+                        };
+                mContentSafetyManager.requestCheckContent(
+                        SENSITIVE_VIDEO,
+                        Map.of(SENSITIVE_VIDEO, List.of(pfd)),
+                        null,
+                        EXECUTOR,
+                        checkContentConsumer);
+            }
+            assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+            checkContentTestFlagFailureCase = false;
+            // Re-enable the service again
+            setIsServiceEnabled(true);
+
+        } catch (java.io.IOException e) {
+            e.printStackTrace();
+            Assert.fail("Shell command failed: " + e.getMessage());
+        }
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void checkContentFailedWhenInputNotReadOnly() throws Exception {
+        int errorCode = ContentSafetyManager.CONTENT_SAFETY_PAYLOAD_NOT_READ_ONLY_ERROR;
+        CountDownLatch latch = new CountDownLatch(1);
+        CancellationSignal cancellationSignal = new CancellationSignal();
+        File content =
+                File.createTempFile(
+                        "content_safety",
+                        "cancellationSignalSentWhenAttemptingRequestCheckContent");
+        try (ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(content, ParcelFileDescriptor.MODE_READ_WRITE)) {
+            Files.writeString(Paths.get(content.getAbsolutePath()), "42");
+            Consumer<Map<Integer, List<Integer>>> checkContentConsumer =
+                    result -> {
+                        assertThat(result).containsExactly(SENSITIVE_VIDEO, List.of(errorCode));
+                        cancellationSignal.cancel();
+                        latch.countDown();
+                    };
+            cancellationSignal.cancel();
+            mContentSafetyManager.requestCheckContent(
+                    SENSITIVE_VIDEO,
+                    Map.of(SENSITIVE_VIDEO, List.of(pfd)),
+                    cancellationSignal,
+                    EXECUTOR,
+                    checkContentConsumer);
+        }
+        assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void checkContentFailedWhenInputKeysAreInvalid() throws Exception {
+        int errorCode = ContentSafetyManager.CONTENT_SAFETY_PAYLOAD_NOT_READ_ONLY_ERROR;
+        int invalid_key = 100; /* 100 is invalid key in ContentSafetyManager.FeatureType */
+        CountDownLatch latch = new CountDownLatch(1);
+        CancellationSignal cancellationSignal = new CancellationSignal();
+        File content =
+                File.createTempFile(
+                        "content_safety",
+                        "cancellationSignalSentWhenAttemptingRequestCheckContent");
+        try (ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(content, ParcelFileDescriptor.MODE_READ_WRITE)) {
+            Files.writeString(Paths.get(content.getAbsolutePath()), "42");
+            Consumer<Map<Integer, List<Integer>>> checkContentConsumer =
+                    result -> {
+                        assertThat(result).containsExactly(invalid_key, List.of(errorCode));
+                        cancellationSignal.cancel();
+                        latch.countDown();
+                    };
+            cancellationSignal.cancel();
+            mContentSafetyManager.requestCheckContent(
+                    invalid_key,
+                    Map.of(invalid_key, List.of(pfd)),
+                    cancellationSignal,
+                    EXECUTOR,
+                    checkContentConsumer);
+        }
+        assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
+    // ========== Helper functions ================== //
+
     private void clearTestableContentSafetyService() {
         Log.i(TAG, "clearTestableContentSafetyService: Started");
         runShellCommand("cmd content_safety set-temporary-services");
@@ -418,6 +606,14 @@ public class ContentSafetyManagerTest {
                 serviceNames[2],
                 serviceNames[3],
                 TEMPORARY_SERVICE_DURATION);
+    }
+
+    private void clearFeatureMap() {
+        runShellCommand("cmd content_safety clear-feature-bundle-map %s", "");
+    }
+
+    private void setIsServiceEnabled(boolean val) {
+        runShellCommand("cmd content_safety set-is-service-enabled %b", val);
     }
 
     private void assumeUnhandledDevice() {
