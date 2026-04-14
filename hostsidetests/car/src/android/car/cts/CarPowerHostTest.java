@@ -62,7 +62,7 @@ public final class CarPowerHostTest extends CarHostJUnit4TestCase {
 
     @Test
     public void testPowerStateOnAfterBootUp() throws Exception {
-        rebootDevice();
+        getDevice().reboot();
 
         PollingCheck.check("Power state is not ON", TIMEOUT_MS,
                 () -> getPowerState().equals(POWER_ON));
@@ -134,11 +134,6 @@ public final class CarPowerHostTest extends CarHostJUnit4TestCase {
                         throw new RuntimeException(e);
                     }
                 });
-    }
-
-    private void rebootDevice() throws Exception {
-        executeCommand("svc power reboot");
-        getDevice().waitForDeviceAvailable();
     }
 
     @SuppressWarnings("LiteProtoToString")
