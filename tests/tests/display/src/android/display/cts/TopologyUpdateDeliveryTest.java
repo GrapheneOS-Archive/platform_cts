@@ -17,7 +17,6 @@
 package android.display.cts;
 
 import static com.android.server.display.feature.flags.Flags.FLAG_DISPLAY_TOPOLOGY_API;
-import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -229,10 +228,7 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        FLAG_DISPLAY_TOPOLOGY_API,
-        FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT
-    })
+    @RequiresFlagsEnabled(FLAG_DISPLAY_TOPOLOGY_API)
     public void testTopologyUpdate() {
         testTopologyUpdateInternal(false);
     }
@@ -242,10 +238,7 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
      * app.
      */
     @Test
-    @RequiresFlagsEnabled({
-        FLAG_DISPLAY_TOPOLOGY_API,
-        FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT
-    })
+    @RequiresFlagsEnabled(FLAG_DISPLAY_TOPOLOGY_API)
     public void testTopologyUpdateCached() {
         testTopologyUpdateInternal(true);
     }
