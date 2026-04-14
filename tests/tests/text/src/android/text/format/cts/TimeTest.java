@@ -3315,7 +3315,12 @@ public class TimeTest {
 
     private static void maybeInitializeSystemLocales() {
         if (sSystemLocales == null) {
-            String[] locales = Resources.getSystem().getAssets().getLocales();
+            int resId =
+                    Resources.getSystem().getIdentifier("supported_locales", "array", "android");
+            assertTrue(
+                    "supported_locales array must be present in the system resources", resId != 0);
+            String[] locales = Resources.getSystem().getStringArray(resId);
+
             List<Locale> systemLocales = new ArrayList<Locale>(locales.length);
             for (String localeStr : locales) {
                 systemLocales.add(Locale.forLanguageTag(localeStr));
