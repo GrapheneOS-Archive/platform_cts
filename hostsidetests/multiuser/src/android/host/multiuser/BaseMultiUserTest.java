@@ -60,6 +60,9 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
      */
     private static final String FEATURE_AUTOMOTIVE = "feature:android.hardware.type.automotive";
 
+    private static final String FEATURE_SECURE_LOCK_SCREEN =
+            "feature:android.software.secure_lock_screen";
+
     protected static final String TEST_APP_PKG_NAME = "com.android.cts.multiuser";
     protected static final String TEST_APP_PKG_APK = "CtsMultiuserApp.apk";
 
@@ -191,8 +194,15 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
     }
 
     protected final void assumeIsAutomotive() throws Exception {
-        assumeTrue("Device does not have " + FEATURE_AUTOMOTIVE,
-                getDevice().hasFeature(FEATURE_AUTOMOTIVE));
+        assumeHasFeature(FEATURE_AUTOMOTIVE);
+    }
+
+    protected final void assumeHasLockScreen() throws Exception {
+        assumeHasFeature(FEATURE_SECURE_LOCK_SCREEN);
+    }
+
+    protected final void assumeHasFeature(String feature) throws Exception {
+        assumeTrue("Device does not have " + feature, getDevice().hasFeature(feature));
     }
 
     protected final void assertSwitchToUser(int toUserId) throws Exception {

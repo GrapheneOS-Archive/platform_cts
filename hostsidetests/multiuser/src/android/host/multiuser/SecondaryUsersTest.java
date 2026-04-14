@@ -125,6 +125,7 @@ public final class SecondaryUsersTest extends BaseMultiUserTest {
     // TODO(b/495520051): inline into testGetSharedPreferences_lockedUserThrows() once bug is fixed
     private void testGetSharedPreferences_lockedUserThrows(boolean reboot) throws Exception {
         assumeSupportsSecondaryUser();
+        assumeHasLockScreen();
         var device = getDevice();
         int userId = createUserWithPassword("4815162342");
         if (reboot) {
@@ -159,6 +160,7 @@ public final class SecondaryUsersTest extends BaseMultiUserTest {
     @Test
     @RequiresFlagsEnabled(FLAG_LOCK_CE_STORAGE_WHEN_USER_NOT_RUNNING)
     public void testStartUser_withCredentials() throws Exception {
+        assumeHasLockScreen();
         int userId = createUserWithPassword("4815162342");
         assertIsUserSecure(userId, true);
 
