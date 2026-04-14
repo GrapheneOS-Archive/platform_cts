@@ -2377,6 +2377,89 @@ class ScaleGestureDetectorTest {
         assertThat(listener.events).isEmpty()
     }
 
+    @RequiresFlagsEnabled(FLAG_SCALE_GESTURE_DETECTOR_USE_EVENTS_CLASSIFICATION)
+    @Test
+    fun classifiedPinch_scaleFactor_takesHistoryIntoAccount() {
+        val listener = TestScaleGestureListener()
+        val detector = createDetector(listener)
+        val cursor = PointF(100f, 200f)
+        val pointer0 = cursor.withOffset(-5f, 0f)
+        val pointer1 = cursor.withOffset(5f, 0f)
+
+        detector.onTouchEvent(
+            MotionEventBuilder(ACTION_DOWN, SOURCE_MOUSE)
+                .pointer(
+                    PointerBuilder(0, TOOL_TYPE_FINGER)
+                        .xy(pointer0)
+                        .axis(AXIS_GESTURE_PINCH_SCALE_FACTOR, 1f)
+                )
+                .eventTime(100)
+                .classification(MotionEvent.CLASSIFICATION_PINCH)
+                .build()
+        )
+        detector.onTouchEvent(
+            MotionEventBuilder(
+                ACTION_POINTER_DOWN,
+                SOURCE_MOUSE
+            )
+                .pointer(
+                    PointerBuilder(0, TOOL_TYPE_FINGER)
+                        .xy(pointer0)
+                        .axis(AXIS_GESTURE_PINCH_SCALE_FACTOR, 1f)
+                )
+                .pointer(PointerBuilder(1, TOOL_TYPE_FINGER).xy(pointer1))
+                .pointerIndex(1)
+                .eventTime(113)
+                .classification(MotionEvent.CLASSIFICATION_PINCH)
+                .build()
+        )
+        assertThat(listener.pollEvent(), hasType(ScaleEventType.SCALE_BEGIN))
+        assertThat(listener.events).isEmpty()
+        assertThat(detector.isInProgress).isTrue()
+
+        detector.onTouchEvent(
+            MotionEventBuilder(MotionEvent.ACTION_MOVE, SOURCE_MOUSE)
+                .pointer(
+                    PointerBuilder(0, TOOL_TYPE_FINGER)
+                        .xy(pointer0)
+                        .axis(AXIS_GESTURE_PINCH_SCALE_FACTOR, 1.234f)
+                )
+                .pointer(PointerBuilder(1, TOOL_TYPE_FINGER).xy(pointer1))
+                .addHistory(
+                    120,
+                    listOf(
+                        PointerBuilder(0, TOOL_TYPE_FINGER)
+                            .xy(pointer0)
+                            .axis(AXIS_GESTURE_PINCH_SCALE_FACTOR, 1.1f),
+                        PointerBuilder(1, TOOL_TYPE_FINGER).xy(pointer1),
+                    ),
+                )
+                .addHistory(
+                    130,
+                    listOf(
+                        PointerBuilder(0, TOOL_TYPE_FINGER)
+                            .xy(pointer0)
+                            .axis(AXIS_GESTURE_PINCH_SCALE_FACTOR, 1.567f),
+                        PointerBuilder(1, TOOL_TYPE_FINGER).xy(pointer1),
+                    ),
+                )
+                .eventTime(137)
+                .classification(MotionEvent.CLASSIFICATION_PINCH)
+                .build()
+        )
+
+        assertThat(
+            listener.pollEvent(),
+            allOf(
+                hasType(ScaleEventType.SCALE),
+                isInProgress(true),
+                hasFocus(cursor),
+                hasScaleFactor(1.1f * 1.567f * 1.234f),
+            ),
+        )
+        assertThat(listener.events).isEmpty()
+    }
+
     fun PointF.hypot() = kotlin.math.hypot(this.x, this.y)
 
     fun midpoint(a: PointF, b: PointF) = PointF(a.x + 0.5f * (b.x - a.x), a.y + 0.5f * (b.y - a.y))

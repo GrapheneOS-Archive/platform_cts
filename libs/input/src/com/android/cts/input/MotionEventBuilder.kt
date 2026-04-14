@@ -43,6 +43,12 @@ class MotionEventBuilder(val action: Int, val source: Int) {
     private var classification = MotionEvent.CLASSIFICATION_NONE
     private val edgeFlags = 0
     private val pointers = mutableListOf<PointerBuilder>()
+    private val historicalEvents = mutableListOf<HistoricalEvent>()
+
+    private data class HistoricalEvent(
+        val eventTime: Long,
+        val pointers: List<PointerBuilder>
+    )
 
     // Builder methods
     fun deviceId(deviceId: Int) = apply { this.deviceId = deviceId }
@@ -73,6 +79,10 @@ class MotionEventBuilder(val action: Int, val source: Int) {
                 throw IllegalArgumentException("pointerIndex must be unset for non pointer events")
             }
         }
+    }
+
+    fun addHistory(eventTime: Long, pointers: List<PointerBuilder>) = apply {
+        this.historicalEvents.add(HistoricalEvent(eventTime, pointers))
     }
 
     fun build(): MotionEvent {
@@ -106,6 +116,10 @@ class MotionEventBuilder(val action: Int, val source: Int) {
             edgeFlags, source, displayId, flags, classification
         )!!.apply {
             actionButton = this@MotionEventBuilder.actionButton
+            for (historical in historicalEvents) {
+                val coords = historical.pointers.map { it.buildCoords() }.toTypedArray()
+                addBatch(historical.eventTime, coords, metaState)
+            }
         }
     }
 }
