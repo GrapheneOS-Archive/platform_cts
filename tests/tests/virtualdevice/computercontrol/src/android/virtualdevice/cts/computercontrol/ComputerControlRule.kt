@@ -24,13 +24,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
-import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import javax.annotation.concurrent.GuardedBy
+import java.util.concurrent.TimeoutException
 import org.junit.Assume.assumeTrue
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
@@ -55,6 +53,7 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     private val sessions = mutableSetOf<ComputerControlSession>()
 
     private val testNameRule = TestName()
+
     // Public to prevent lint errors
     val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
     private val trackingRule =
@@ -116,8 +115,9 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     }
 
     private fun awaitSessionToBeClosed(session: ComputerControlSession) {
-        val latch = CountDownLatch(1)
-        session.setLifecycleCallback(Executors.newSingleThreadExecutor(),
+        val future = CompletableFuture<Void>()
+        session.setLifecycleCallback(
+            Executors.newSingleThreadExecutor(),
             object : ComputerControlSession.LifecycleCallback {
                 override fun onActive() {}
 
@@ -125,10 +125,11 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
 
                 override fun onClosed(reason: Int) {
                     sessions.remove(session)
-                    latch.countDown()
+                    future.complete(null)
                 }
-            },)
-        latch.await(SESSION_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            },
+        )
+        future.getWithMessage(SESSION_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS, "session to close")
     }
 
     /** Request a [ComputerControlSession] for the given params and await an error. */
@@ -165,19 +166,28 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     private inner class ComputerControlSessionCallbackImpl : ComputerControlSession.Callback {
         private val sessionFuture = CompletableFuture<ComputerControlSession?>()
         private var currentSession: ComputerControlSession? = null
-        private var errorCode = ComputerControlSession.ERROR_UNKNOWN
+        private var errorCode: Int? = null
 
         fun awaitSession(): ComputerControlSession {
-            val session = sessionFuture.get(SESSION_CREATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            assertThat(session).isNotNull()
+            val session = sessionFuture.getWithMessage(
+                SESSION_CREATION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "session creation"
+            )
+            assertWithMessage("Session should not be null").that(session).isNotNull()
             return session!!
         }
 
         fun awaitSessionCreationError(): Int {
-            val session = sessionFuture.get(SESSION_CREATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val session = sessionFuture.getWithMessage(
+                SESSION_CREATION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "session creation error"
+            )
             session?.close()
-            assertThat(session).isNull()
-            return errorCode
+            assertWithMessage("Session should be null on failure").that(session).isNull()
+            assertWithMessage("Error code should be set").that(errorCode).isNotNull()
+            return errorCode!!
         }
 
         override fun onSessionPending(intentSender: IntentSender) {
@@ -205,5 +215,21 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             android.os.SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
         private val SESSION_CREATION_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         private val SESSION_CLOSE_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
+
+        /**
+         * Gets the result of this future with a timeout, wrapping TimeoutException with a
+         * specific message.
+         */
+        fun <T> CompletableFuture<T>.getWithMessage(
+            timeout: Long,
+            unit: TimeUnit,
+            waitingFor: String
+        ): T {
+            try {
+                return get(timeout, unit)
+            } catch (e: TimeoutException) {
+                throw AssertionError("Timed out waiting for $waitingFor", e)
+            }
+        }
     }
 }
