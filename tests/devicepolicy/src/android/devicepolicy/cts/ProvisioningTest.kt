@@ -1031,8 +1031,8 @@ class ProvisioningTest {
     @EnsureHasDevicePolicyManagerRoleHolder
     @RequireRunOnInitialUser
     @Test
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiUserManagedUser"])
-    fun provisionMultiUserManagedUser_testOnlyDmrh_nonDefaultDmrhExists_success() {
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_testOnlyDmrh_nonDefaultDmrhExists_success() {
         SetupCompleteResource(setupComplete = false).use {
             val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
 
@@ -1069,8 +1069,8 @@ class ProvisioningTest {
     @EnsureHasDevicePolicyManagerRoleHolder
     @RequireRunOnInitialUser
     @Test
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiUserManagedUser"])
-    fun provisionMultiUserManagedUser_nonTestOnlyDmrh_nonDefaultDmrhExists_throwsException() {
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_nonTestOnlyDmrh_nonDefaultDmrhExists_throwsException() {
         val dmrh = deviceState.testApps().query().whereTestOnly().isTrue.get()
         val dmrhComponent = getAdminReceiverComponent(dmrh)
         SetupCompleteResource(setupComplete = false).use {
