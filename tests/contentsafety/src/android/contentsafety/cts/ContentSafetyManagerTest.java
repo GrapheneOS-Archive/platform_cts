@@ -613,7 +613,7 @@ public class ContentSafetyManagerTest {
     }
 
     private void setIsServiceEnabled(boolean val) {
-        runShellCommand("cmd content_safety set-is-service-enabled %b", val);
+        runShellCommand("cmd content_safety set-service-enabled %b", val);
     }
 
     private void assumeUnhandledDevice() {
