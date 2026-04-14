@@ -24,7 +24,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_D
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_GLOBALLY
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.Permission
@@ -47,7 +47,7 @@ import org.junit.runner.RunWith
             APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER,
             APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO or APPLIES_TO_OWN_USER,
             APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER,
-            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER or APPLIES_TO_OWN_USER,
+            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO or APPLIES_TO_OWN_USER,
         ],
     permissions =
         [
