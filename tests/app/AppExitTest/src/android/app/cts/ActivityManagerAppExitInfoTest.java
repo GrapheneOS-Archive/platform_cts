@@ -86,6 +86,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
+import android.server.wm.ActivityManagerTestBase.DisableImmersiveModeConfirmationRule;
 import android.server.wm.settings.SettingsSession;
 import android.system.OsConstants;
 import android.text.TextUtils;
@@ -114,6 +115,7 @@ import com.google.common.truth.Expect;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -230,6 +232,10 @@ public final class ActivityManagerAppExitInfoTest {
     private boolean mIsProfilingPss;
     private boolean mHeartbeatDead;
     private Bundle mAnrWarningListenerBundle;
+
+    @ClassRule
+    public static DisableImmersiveModeConfirmationRule mDisableImmersiveModeConfirmationRule =
+            new DisableImmersiveModeConfirmationRule();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
