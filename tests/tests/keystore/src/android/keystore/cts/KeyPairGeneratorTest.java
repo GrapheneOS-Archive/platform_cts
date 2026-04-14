@@ -777,6 +777,50 @@ public class KeyPairGeneratorTest {
 
     @SuppressWarnings("deprecation")
     @Test
+    public void testGenerate_X25519_LegacySpec() throws Exception {
+        KeyPairGenerator generator = getXdhGenerator();
+        generator.initialize(
+                new KeyPairGeneratorSpec.Builder(getContext())
+                        .setAlias(TEST_ALIAS_1)
+                        .setKeyType("EC")
+                        .setAlgorithmParameterSpec(new ECGenParameterSpec("x25519"))
+                        .setSubject(TEST_DN_1)
+                        .setSerialNumber(TEST_SERIAL_1)
+                        .setStartDate(NOW)
+                        .setEndDate(NOW_PLUS_10_YEARS)
+                        .build());
+        KeyPair keyPair = generator.generateKeyPair();
+        assertGeneratedKeyPairAndSelfSignedCertificate(
+                keyPair,
+                TEST_ALIAS_1,
+                "XDH",
+                256,
+                TEST_DN_1,
+                TEST_SERIAL_1,
+                NOW,
+                NOW_PLUS_10_YEARS);
+        // Note: Unlike for RSA/EC, we don't assert that the self-signed certificate signature
+        // verifies since X25519 is for key agreement, not signing.
+
+        KeyInfo keyInfo = TestUtils.getKeyInfo(keyPair.getPrivate());
+        assertEquals(256, keyInfo.getKeySize());
+        assertEquals(TEST_ALIAS_1, keyInfo.getKeystoreAlias());
+        assertOneOf(
+                keyInfo.getOrigin(), KeyProperties.ORIGIN_GENERATED, KeyProperties.ORIGIN_UNKNOWN);
+        assertEquals(
+                KeyProperties.PURPOSE_AGREE_KEY, keyInfo.getPurposes());
+        assertFalse(keyInfo.isUserAuthenticationRequired());
+        assertNull(keyInfo.getKeyValidityStart());
+        assertNull(keyInfo.getKeyValidityForOriginationEnd());
+        assertNull(keyInfo.getKeyValidityForConsumptionEnd());
+        MoreAsserts.assertEmpty(Arrays.asList(keyInfo.getBlockModes()));
+        MoreAsserts.assertEmpty(Arrays.asList(keyInfo.getDigests()));
+        MoreAsserts.assertEmpty(Arrays.asList(keyInfo.getSignaturePaddings()));
+        MoreAsserts.assertEmpty(Arrays.asList(keyInfo.getEncryptionPaddings()));
+    }
+
+    @SuppressWarnings("deprecation")
+    @Test
     public void testGenerate_MlDsa_LegacySpec() throws Exception {
         TestUtils.assumeMlDsaSupported(/* useStrongBox= */ false);
         KeyPairGenerator generator = getMlDsaGenerator();
@@ -2524,6 +2568,11 @@ public class KeyPairGeneratorTest {
     private KeyPairGenerator getEcGenerator()
             throws NoSuchAlgorithmException, NoSuchProviderException {
         return getGenerator("EC");
+    }
+
+    private KeyPairGenerator getXdhGenerator()
+            throws NoSuchAlgorithmException, NoSuchProviderException {
+        return getGenerator("XDH");
     }
 
     private KeyPairGenerator getMlDsaGenerator()
