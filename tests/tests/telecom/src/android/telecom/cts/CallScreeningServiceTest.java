@@ -71,6 +71,7 @@ public class CallScreeningServiceTest extends InstrumentationTestCase {
             TestUtils.setDefaultDialer(getInstrumentation(), TestUtils.PACKAGE);
             setupConnectionService();
             MockCallScreeningService.enableService(mContext);
+            waitForCallScreeningService();
         }
         mContentResolver = getInstrumentation().getTargetContext().getContentResolver();
     }
@@ -259,6 +260,26 @@ public class CallScreeningServiceTest extends InstrumentationTestCase {
                 },
                 TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS,
                 "Phone account enable failed for " + handle
+        );
+    }
+
+    private void waitForCallScreeningService() {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        android.content.Intent intent = new android.content.Intent(CallScreeningService.SERVICE_INTERFACE);
+                        intent.setPackage(TestUtils.PACKAGE);
+                        return mContext.getPackageManager().queryIntentServices(intent, 0).size() > 0;
+                    }
+                },
+                TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS,
+                "MockCallScreeningService not found"
         );
     }
 
