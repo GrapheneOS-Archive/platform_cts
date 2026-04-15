@@ -235,6 +235,7 @@ filegroup {
     name: "CtsWindowManagerDeviceIme-src",
     srcs: [
         "src/**/ime/*.java",
+        "src/**/ime/*.kt",
         "src/**/intent/Activities.java",
     ],
 }
