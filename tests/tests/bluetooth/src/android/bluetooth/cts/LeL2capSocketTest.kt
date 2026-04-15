@@ -42,8 +42,7 @@ class LeL2capSocketTest {
     @Before
     fun setUp() {
         assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU))
-        assumeTrue(isBleSupported(InstrumentationRegistry.getInstrumentation().context))
-
+        assumeTrue(InstrumentationRegistry.getInstrumentation().context.isBleSupported())
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
     }
 

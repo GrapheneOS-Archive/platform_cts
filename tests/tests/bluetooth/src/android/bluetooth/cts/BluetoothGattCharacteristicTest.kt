@@ -18,7 +18,7 @@ package android.bluetooth.cts
 
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattService
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.CddTest
@@ -38,7 +38,7 @@ class BluetoothGattCharacteristicTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Assume.assumeTrue(TestUtil.isBleSupported(context))
+        Assume.assumeTrue(context.isBleSupported())
         bluetoothGattCharacteristic = BluetoothGattCharacteristic(TEST_UUID, 0x0A, 0x11)
     }
 

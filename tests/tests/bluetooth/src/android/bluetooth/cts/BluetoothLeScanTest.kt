@@ -28,7 +28,7 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.content.Intent
 import android.os.SystemClock
 import android.platform.test.annotations.PlatinumTest
@@ -80,7 +80,7 @@ class BluetoothLeScanTest {
 
     @Before
     fun setUp() {
-        assumeTrue(TestUtil.isBleSupported(context))
+        assumeTrue(context.isBleSupported())
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
         scanner = BlockingBluetoothAdapter.adapter.bluetoothLeScanner!!

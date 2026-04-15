@@ -20,6 +20,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanResult
 import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
@@ -40,7 +41,7 @@ class ScanResultTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().context
-        Assume.assumeTrue(TestUtil.isBleSupported(context))
+        Assume.assumeTrue(context.isBleSupported())
         bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
     }
 

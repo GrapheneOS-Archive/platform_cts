@@ -22,6 +22,7 @@ import android.bluetooth.BluetoothLeBroadcastSubgroupSettings
 import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
@@ -46,7 +47,7 @@ class BluetoothLeBroadcastSubgroupSettingsTest {
 
     @Before
     fun setUp() {
-        Assume.assumeTrue(TestUtil.isBleSupported(context))
+        Assume.assumeTrue(context.isBleSupported())
 
         TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()

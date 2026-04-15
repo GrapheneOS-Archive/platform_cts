@@ -25,7 +25,7 @@ import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.GattOffloadSession
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.flags.Flags
@@ -56,7 +56,7 @@ class BluetoothGattServerCallbackTest {
     // In order to trigger the callbacks, there is no alternative to a direct call on mock
     @Suppress("DirectInvocationOnMock")
     fun fakeCallbackCoverage() {
-        assumeTrue(TestUtil.isBleSupported(context))
+        assumeTrue(context.isBleSupported())
         callbacks.onConnectionStateChange(device, STATE_CONNECTED, STATE_CONNECTED)
         callbacks.onServiceAdded(GATT_SUCCESS, bluetoothGattService)
         callbacks.onCharacteristicReadRequest(device, 0, 0, bluetoothGattCharacteristic)

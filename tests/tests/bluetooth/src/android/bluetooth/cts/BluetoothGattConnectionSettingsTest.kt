@@ -19,7 +19,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattConnectionSettings
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.filters.SmallTest
@@ -47,7 +47,7 @@ class BluetoothGattConnectionSettingsTest {
 
     @Before
     fun setUp() {
-        assumeTrue(TestUtil.isBleSupported(context))
+        assumeTrue(context.isBleSupported())
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
     }
 

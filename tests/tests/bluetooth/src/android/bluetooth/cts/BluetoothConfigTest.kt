@@ -21,7 +21,11 @@ import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
+import android.bluetooth.test_utils.TestUtil.isAutomotive
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.bluetooth.test_utils.TestUtil.isTv
+import android.bluetooth.test_utils.TestUtil.isWatch
 import android.sysprop.BluetoothProperties
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,12 +46,14 @@ private const val TAG = "BluetoothConfigTest"
 class BluetoothConfigTest {
 
     private val adapter = BlockingBluetoothAdapter.adapter
-    private val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.context
+    private val uiAutomation = instrumentation.uiAutomation
     private var hasBluetooth = false
 
     @Before
     fun setUp() {
-        hasBluetooth = TestUtil.hasBluetooth()
+        hasBluetooth = context.hasBluetooth()
         if (!hasBluetooth) return
         uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
@@ -230,16 +236,11 @@ class BluetoothConfigTest {
                 BluetoothProperties.isProfileHfpHfEnabled().orElse(false)
             }
             BluetoothProfile.HEARING_AID -> {
-                val context = InstrumentationRegistry.getInstrumentation().context
-                if (!TestUtil.isBleSupported(context)) {
+                if (!context.isBleSupported()) {
                     return false
                 }
                 var defaultValue = true
-                if (
-                    TestUtil.isAutomotive(context) ||
-                        TestUtil.isWatch(context) ||
-                        TestUtil.isTv(context)
-                ) {
+                if (context.isAutomotive() || context.isWatch() || context.isTv()) {
                     defaultValue = false
                 }
                 BluetoothProperties.isProfileAshaCentralEnabled().orElse(defaultValue)

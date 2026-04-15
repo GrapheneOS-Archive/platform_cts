@@ -23,7 +23,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -65,7 +65,7 @@ class BluetoothLeAudioPeripheralTest {
     @Before
     fun setUp() {
         assumeTrue(SdkLevel.isAtLeastT())
-        assumeTrue(TestUtil.isBleSupported(context))
+        assumeTrue(context.isBleSupported())
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
         // Make sure we don't run on products having no TMAP roles defined
