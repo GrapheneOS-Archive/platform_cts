@@ -22,13 +22,14 @@ import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.media.MediaRecorder;
+import android.os.ConditionVariable;
 import android.os.Handler;
-import android.os.SystemClock;
 import android.util.Size;
 import android.view.Surface;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -56,7 +57,6 @@ class VideoRecorder implements AutoCloseable {
     protected MediaCodec mMediaCodec;
     protected MediaMuxer mMediaMuxer;
     protected Object mMediaCodecCondition;
-    protected ItsUtils.MediaCodecListener mMediaCodecListener;
 
     VideoRecorder(int cameraId, Size recordingSize, int maxFps,
             String outputFile, Handler handler, boolean hlg10Enabled,
@@ -134,8 +134,8 @@ class VideoRecorder implements AutoCloseable {
 
         mMediaCodec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         mMediaCodecCondition = new Object();
-        mMediaCodecListener = new ItsUtils.MediaCodecListener(mMediaMuxer, mMediaCodecCondition);
-        mMediaCodec.setCallback(mMediaCodecListener, mHandler);
+        mMediaCodec.setCallback(
+                new ItsUtils.MediaCodecListener(mMediaMuxer, mMediaCodecCondition), mHandler);
 
         mRecordSurface = mMediaCodec.createInputSurface();
         assert (mRecordSurface != null);
@@ -181,18 +181,10 @@ class VideoRecorder implements AutoCloseable {
             mMediaCodec.signalEndOfInputStream();
 
             synchronized (mMediaCodecCondition) {
-                long now = SystemClock.uptimeMillis();
-                long deadline = now + ItsUtils.SESSION_CLOSE_TIMEOUT_MS;
-                while (!mMediaCodecListener.isRecordingDone() && now < deadline) {
-                    try {
-                        mMediaCodecCondition.wait(deadline - now);
-                        now = SystemClock.uptimeMillis();
-                    } catch (InterruptedException e) {
-                        throw new ItsException("Unexpected InterruptedException: ", e);
-                    }
-                }
-                if (!mMediaCodecListener.isRecordingDone()) {
-                    throw new ItsException("MediaCodec stopping timeout!");
+                try {
+                    mMediaCodecCondition.wait(ItsUtils.SESSION_CLOSE_TIMEOUT_MS);
+                } catch (InterruptedException e) {
+                    throw new ItsException("Unexpected InterruptedException: ", e);
                 }
             }
 
