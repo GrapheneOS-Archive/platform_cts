@@ -45,6 +45,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.PowerWhitelistManager;
 import android.os.Process;
 import android.os.SystemClock;
@@ -58,6 +59,7 @@ import android.provider.Settings;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.AppOpsUtils;
@@ -466,6 +468,7 @@ public class ExactAlarmsTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @RequiresFlagsEnabled(Flags.FLAG_ALLOW_LISTENERS_WHILE_IDLE)
     @RequiresFlagsDisabled(Flags.FLAG_ALLOW_ALARMS_WITH_RELAXED_QUOTA)
     public void setExactAwiCallbackQuota() throws Exception {
@@ -474,6 +477,7 @@ public class ExactAlarmsTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @RequiresFlagsEnabled({
         Flags.FLAG_ALLOW_LISTENERS_WHILE_IDLE,
         Flags.FLAG_ALLOW_ALARMS_WITH_RELAXED_QUOTA
