@@ -33,6 +33,7 @@ android_test {
     // tag this module as a cts test artifact
     test_suites: [
         "cts",
+        "dts",
         "general-tests",
         "mts-media",
     ],
