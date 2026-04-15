@@ -19,6 +19,7 @@ package android.keystore.cts;
 import static android.security.keymaster.KeymasterDefs.KM_ALGORITHM_3DES;
 import static android.security.keymaster.KeymasterDefs.KM_ALGORITHM_AES;
 import static android.security.keymaster.KeymasterDefs.KM_ALGORITHM_EC;
+import static android.security.keymaster.KeymasterDefs.KM_ALGORITHM_ML_DSA;
 import static android.security.keymaster.KeymasterDefs.KM_ALGORITHM_RSA;
 import static android.security.keymaster.KeymasterDefs.KM_DIGEST_MD5;
 import static android.security.keymaster.KeymasterDefs.KM_DIGEST_NONE;
@@ -77,8 +78,8 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.CddTest;
 
-import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1EncodableVector;
+import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.DERNull;
 import org.bouncycastle.asn1.DEROctetString;
@@ -520,7 +521,8 @@ public class ImportWrappedKeyTest {
     public void testKeyStore_ImportWrappedKey_Curve25519() throws Exception {
         TestUtils.assumeCurve25519HardwareSupport(/* useStrongBox= */ false);
         testCurve25519WrappedKeyImport("XDH", /* isStrongBox= */ false, /* expectSuccess= */ true);
-        testCurve25519WrappedKeyImport("Ed25519", /* isStrongBox= */ false, /* expectSuccess= */ true);
+        testCurve25519WrappedKeyImport(
+                "Ed25519", /* isStrongBox= */ false, /* expectSuccess= */ true);
     }
 
     @Test
@@ -530,7 +532,8 @@ public class ImportWrappedKeyTest {
         // because we expect StrongBox not to support Curve25519 regardless of which KeyMint version
         // it's running.
         testCurve25519WrappedKeyImport("XDH", /* isStrongBox= */ true, /* expectSuccess= */ false);
-        testCurve25519WrappedKeyImport("Ed25519", /* isStrongBox= */ true, /* expectSuccess= */ false);
+        testCurve25519WrappedKeyImport(
+                "Ed25519", /* isStrongBox= */ true, /* expectSuccess= */ false);
     }
 
     private void testCurve25519WrappedKeyImport(
@@ -880,8 +883,10 @@ public class ImportWrappedKeyTest {
                 new DERTaggedObject(true, removeTagType(KM_TAG_PURPOSE), purposeSet);
 
         DERTaggedObject algorithm =
-                new DERTaggedObject(true, removeTagType(KM_TAG_ALGORITHM),
-                                    new ASN1Integer(KeyProperties.KM_ALGORITHM_ML_DSA));
+                new DERTaggedObject(
+                        true,
+                        removeTagType(KM_TAG_ALGORITHM),
+                        new ASN1Integer(KM_ALGORITHM_ML_DSA));
 
         ASN1EncodableVector allDigests = new ASN1EncodableVector();
         allDigests.add(new ASN1Integer(KM_DIGEST_NONE));
