@@ -400,16 +400,17 @@ public class NumberPickerTest {
                     + mNumberPicker.getWidth() / 2;
             int numberPickerStartY = numberPickerLocationOnScreen[1] + 1;
 
-            mCtsTouchUtils.emulateDragGesture(mInstrumentation, mActivityRule,
+            mCtsTouchUtils.emulateDragGesture(
+                    mInstrumentation,
+                    mActivityRule,
                     numberPickerMiddleX,
                     numberPickerStartY,
                     0,
                     mNumberPicker.getHeight(),
-                    300 /* dragDurationMs */,
+                    200 /* dragDurationMs */,
                     20 /* moveEventCount */,
                     false /* waitForAnimations */,
-                    null /* eventInjectionListener */
-            ); // drag down to the bottom of the screen.
+                    null /* eventInjectionListener */); // drag down to the bottom of the screen.
 
             Assert.assertTrue("Expected to get to IDLE state within 5 seconds",
                     latch.await(5, TimeUnit.SECONDS));
@@ -475,15 +476,16 @@ public class NumberPickerTest {
             int numberPickerMiddleX =
                     numberPickerLocationOnScreen[0] + mNumberPicker.getWidth() / 2;
             int numberPickerEndY = numberPickerLocationOnScreen[1] + mNumberPicker.getHeight() - 1;
-            mCtsTouchUtils.emulateDragGesture(mInstrumentation, mActivityRule,
+            mCtsTouchUtils.emulateDragGesture(
+                    mInstrumentation,
+                    mActivityRule,
                     numberPickerMiddleX,
                     numberPickerEndY,
                     0,
                     -(mNumberPicker.getHeight()),
-                    300 /* dragDurationMs */,
+                    200 /* dragDurationMs */,
                     20 /* moveEventCount */,
-                    null /* eventInjectionListener */
-            ); // drag up to the top of the screen.
+                    null /* eventInjectionListener */); // drag up to the top of the screen.
             Assert.assertTrue("Expected to get to IDLE state within 5 seconds",
                     latch.await(5, TimeUnit.SECONDS));
         } catch (Throwable t) {
