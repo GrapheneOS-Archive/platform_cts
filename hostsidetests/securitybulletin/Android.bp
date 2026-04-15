@@ -38,6 +38,8 @@ java_test_host {
         ":CtsHostLaunchAnyWhereApp",
         ":MainlineModuleDetector",
         ":hotspot",
+        ":Bug_487147249_victimApp",
+        ":Bug_487147249_maliciousApp",
     ],
     data_device_bins_both: [
         "Bug-115739809",
