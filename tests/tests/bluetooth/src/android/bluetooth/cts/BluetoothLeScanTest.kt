@@ -28,8 +28,8 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil
 import android.content.Intent
-import android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE
 import android.os.SystemClock
 import android.platform.test.annotations.PlatinumTest
 import android.util.Log
@@ -72,8 +72,7 @@ private const val TAG = "BluetoothLeScanTest"
 @PlatinumTest(focusArea = "bluetooth")
 class BluetoothLeScanTest {
 
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val context = instrumentation.context
+    private val context = InstrumentationRegistry.getInstrumentation().context
 
     private var flushBatchScanDeferred: CompletableDeferred<Unit>? = null
 
@@ -81,7 +80,7 @@ class BluetoothLeScanTest {
 
     @Before
     fun setUp() {
-        assumeTrue(context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH_LE))
+        assumeTrue(TestUtil.isBleSupported(context))
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
         scanner = BlockingBluetoothAdapter.adapter.bluetoothLeScanner!!
@@ -276,14 +275,22 @@ class BluetoothLeScanTest {
         return scanCallback.getScanResults()
     }
 
-    private fun assertScanResultsNotEmpty(results: Any?) {
+    private fun assertScanResultsNotEmpty(results: Any?, forFilters: Boolean = false) {
         val hasResults =
             when (results) {
                 is Boolean -> results
                 is Collection<*> -> results.isNotEmpty()
                 else -> false
             }
-        val message = "No BLE scan results found. Ensure there are beacons are close to the DUT"
+
+        val baseMessage =
+            if (forFilters) {
+                "No BLE scan results found to create filters."
+            } else {
+                "No BLE scan results found."
+            }
+
+        val message = "$baseMessage Ensure there are beacons close to the DUT."
         assertWithMessage(message).that(hasResults).isTrue()
     }
 
@@ -302,7 +309,7 @@ class BluetoothLeScanTest {
 
     private suspend fun scanToCreateFiltersForNearbyBeacons() =
         scan()
-            .also { assertThat(it).isNotEmpty() }
+            .also { assertScanResultsNotEmpty(it, forFilters = true) }
             .mapNotNull { result ->
                 val record = result.scanRecord ?: return@mapNotNull null
 
