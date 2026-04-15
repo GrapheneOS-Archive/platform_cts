@@ -579,12 +579,6 @@ public class ItsUtils {
             mCondition = condition;
         }
 
-        public boolean isRecordingDone() {
-            synchronized (mCondition) {
-                return mEndOfStream;
-            }
-        }
-
         @Override
         public void onInputBufferAvailable(MediaCodec codec, int index) {
             Log.e(TAG, "Unexpected input buffer available callback!");
