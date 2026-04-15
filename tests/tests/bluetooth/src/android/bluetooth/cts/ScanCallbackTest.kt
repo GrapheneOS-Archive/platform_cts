@@ -19,7 +19,7 @@ package android.bluetooth.cts
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,7 +49,7 @@ class ScanCallbackTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().context
-        Assume.assumeTrue(TestUtil.isBleSupported(context))
+        Assume.assumeTrue(context.isBleSupported())
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])

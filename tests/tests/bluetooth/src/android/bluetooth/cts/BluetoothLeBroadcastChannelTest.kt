@@ -22,6 +22,7 @@ import android.bluetooth.BluetoothLeBroadcastChannel
 import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Build
 import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,7 +50,7 @@ class BluetoothLeBroadcastChannelTest {
     @Before
     fun setUp() {
         Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU))
-        Assume.assumeTrue(TestUtil.isBleSupported(context))
+        Assume.assumeTrue(context.isBleSupported())
 
         TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()

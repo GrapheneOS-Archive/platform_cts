@@ -18,7 +18,7 @@ package android.bluetooth.cts
 
 import android.bluetooth.le.AdvertiseSettings
 import android.bluetooth.le.AdvertisingSetParameters
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
@@ -38,7 +38,7 @@ class AdvertiseSettingsTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Assume.assumeTrue(TestUtil.isBleSupported(context))
+        Assume.assumeTrue(context.isBleSupported())
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])

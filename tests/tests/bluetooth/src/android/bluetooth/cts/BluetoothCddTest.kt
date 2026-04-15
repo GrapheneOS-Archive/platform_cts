@@ -25,6 +25,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
 import android.bluetooth.test_utils.TestUtil.hasBluetooth
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -72,7 +73,7 @@ class BluetoothCddTest {
     @CddTest(requirements = ["7.4.3/C-3-1", "7.4.3/C-3-2"])
     @Test
     fun C_3_BleRequirements() {
-        Assume.assumeTrue(TestUtil.isBleSupported(context))
+        Assume.assumeTrue(context.isBleSupported())
         assertThat(adapter.supportedProfiles).contains(BluetoothProfile.GATT)
     }
 

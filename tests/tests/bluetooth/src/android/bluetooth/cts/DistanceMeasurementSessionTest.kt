@@ -26,6 +26,7 @@ import android.bluetooth.le.DistanceMeasurementResult
 import android.bluetooth.le.DistanceMeasurementSession
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -62,7 +63,7 @@ class DistanceMeasurementSessionTest {
     @Before
     fun setUp() {
         Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU))
-        Assume.assumeTrue(TestUtil.isBleSupported(context))
+        Assume.assumeTrue(context.isBleSupported())
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
         TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
         Assume.assumeTrue(adapter.isDistanceMeasurementSupported == FEATURE_SUPPORTED)

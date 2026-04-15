@@ -18,7 +18,7 @@ package android.bluetooth.cts
 
 import android.bluetooth.BluetoothHapPresetInfo
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Build
 import android.os.Parcel
 import android.sysprop.BluetoothProperties
@@ -45,7 +45,7 @@ class BluetoothHapPresetInfoTest {
     @Before
     fun setUp() {
         assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU))
-        assumeTrue(TestUtil.isBleSupported(context))
+        assumeTrue(context.isBleSupported())
         assumeTrue(BluetoothProperties.isProfileHapClientEnabled().orElse(false))
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
     }

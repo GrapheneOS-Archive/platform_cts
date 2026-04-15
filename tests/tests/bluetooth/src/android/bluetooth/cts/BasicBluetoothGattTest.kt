@@ -27,7 +27,7 @@ import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
-import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.content.AttributionSource
 import android.content.pm.PackageManager
 import android.os.Handler
@@ -72,7 +72,7 @@ class BasicBluetoothGattTest {
 
     @Before
     fun setUp() {
-        assumeTrue(TestUtil.isBleSupported(context))
+        assumeTrue(context.isBleSupported())
         InstrumentationRegistry.getInstrumentation()
             .uiAutomation
             .adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
