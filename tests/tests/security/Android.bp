@@ -28,6 +28,7 @@ android_test {
         "androidx.test.runner",
         "androidx.test.uiautomator_uiautomator",
         "android-common",
+        "android.multiuser.flags-aconfig-java",
         "android.security.flags-aconfig-java",
         "art-aconfig-rw-flags-java-lib",
         "am_flags_lib",
