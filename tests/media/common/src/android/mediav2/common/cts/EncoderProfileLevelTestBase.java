@@ -552,7 +552,7 @@ public class EncoderProfileLevelTestBase extends CodecEncoderTestBase {
         long samplesPerSec = (long) width * height * frameRate;
         for (LevelLimitAPV levelLimitsAPV : limitsAPV) {
             if (samplesPerSec <= levelLimitsAPV.mSamplesPerSec
-                    && bitrate <= levelLimitsAPV.mBitrateKbps * 1000) {
+                    && bitrate <= levelLimitsAPV.mBitrateKbps * 1000L) {
                 return levelLimitsAPV.mLevel;
             }
         }
