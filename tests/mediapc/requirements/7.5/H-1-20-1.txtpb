@@ -19,13 +19,14 @@
 id: "7.5/H-1-20-1"
 group: GROUP_CAMERA
 name: "Front Camera Ultra HDR"
+abbreviated_spec: "JPEG_R output by default on primary front camera"
 description: "Ultra HDR support for front primary camera"
+specification: "MUST by default output JPEG_R for the primary front camera in the native camera app."
 comment: "Split from 7.5/H-1-20 for independent grading."
 specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification: "MUST by default output JPEG_R for the primary front camera in the native camera app."
     required_values {
       key: "ultra_hdr_supported"
       value {
@@ -38,7 +39,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification: "MUST by default output JPEG_R for the primary front camera in the native camera app."
     required_values {
       key: "ultra_hdr_supported"
       value {
