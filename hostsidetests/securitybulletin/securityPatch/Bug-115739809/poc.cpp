@@ -178,6 +178,8 @@ static void sanitizeMessage(const InputMessage& msg, InputMessage* outMsg) {
             outMsg->body.drag.isExiting = msg.body.drag.isExiting;
             outMsg->body.drag.x = msg.body.drag.x;
             outMsg->body.drag.y = msg.body.drag.y;
+            outMsg->body.drag.source = msg.body.drag.source;
+            outMsg->body.drag.metaState = msg.body.drag.metaState;
             break;
         }
         case InputMessage::Type::TIMELINE: {
