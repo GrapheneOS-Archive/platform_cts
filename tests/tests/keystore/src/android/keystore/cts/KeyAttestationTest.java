@@ -1745,8 +1745,15 @@ public class KeyAttestationTest {
         assertFalse("auth is either software or TEE",
                 attestation.getSoftwareEnforced().isNoAuthRequired()
                         && attestation.getTeeEnforced().isNoAuthRequired());
+
+        // Note that there are two nearly identical KeyMint tags related to rollback resistance.
+        // Tag::ROLLBACK_RESISTANT existed until Keymaster 3.0 and Tag::ROLLBACK_RESISTANCE replaced
+        // it from Keymaster 4.0 onwards. No matter the Keymaster/KeyMint version, rollback
+        // resistance should not be implemented in software.
         assertFalse("Software cannot implement rollback resistance",
                 attestation.getSoftwareEnforced().isRollbackResistant());
+        assertFalse("Software cannot implement rollback resistance",
+                attestation.getSoftwareEnforced().isRollbackResistance());
     }
 
     private void checkValidityPeriod(Attestation attestation, Date startTime,
