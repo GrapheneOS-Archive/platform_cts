@@ -24,6 +24,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -46,7 +47,7 @@ class BluetoothCddTest {
 
     @Before
     fun setUp() {
-        hasBluetooth = TestUtil.hasBluetooth()
+        hasBluetooth = context.hasBluetooth()
         Assume.assumeTrue(hasBluetooth)
         TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN)
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
