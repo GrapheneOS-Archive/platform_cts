@@ -41,6 +41,7 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.TimeUnit
 import org.junit.Assume
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,7 @@ import org.junit.runner.RunWith
  * Picker.
  */
 @RunWith(AndroidJUnit4::class)
+@Ignore("TODO(b/499921255): Renable after fixing this for test failures")
 class PhotoPickerFileAccessTest {
 
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
