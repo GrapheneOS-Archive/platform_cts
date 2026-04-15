@@ -503,7 +503,6 @@ public class GainmapTest {
         assertBitmapQuadColor(gainmap, Color.RED, Color.GREEN, Color.BLUE, Color.BLACK, threshold);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_RESAMPLE_GAINMAP_REGIONS)
     @Test
     public void testDecodeGainmapBitmapRegionDecoderWithInSampleSizeDoesNotInset()
             throws Exception {
