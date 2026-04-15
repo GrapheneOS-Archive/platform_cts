@@ -32,6 +32,7 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Process;
+import android.os.SystemProperties;
 import android.system.Os;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -78,7 +79,10 @@ public final class InputConnectionLifecycleTest extends EndToEndImeTestBase {
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
+    private static final int HW_TIMEOUT_MULTIPLIER =
+        SystemProperties.getInt("ro.hw_timeout_multiplier", 1);
+
+    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(HW_TIMEOUT_MULTIPLIER * 10L);
 
     private static final int TEST_VIEW_HEIGHT = 10;
 
