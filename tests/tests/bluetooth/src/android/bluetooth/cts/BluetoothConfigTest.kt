@@ -23,6 +23,9 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
 import android.bluetooth.test_utils.TestUtil.hasBluetooth
+import android.bluetooth.test_utils.TestUtil.isAutomotive
+import android.bluetooth.test_utils.TestUtil.isTv
+import android.bluetooth.test_utils.TestUtil.isWatch
 import android.sysprop.BluetoothProperties
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -237,11 +240,7 @@ class BluetoothConfigTest {
                     return false
                 }
                 var defaultValue = true
-                if (
-                    TestUtil.isAutomotive(context) ||
-                        TestUtil.isWatch(context) ||
-                        TestUtil.isTv(context)
-                ) {
+                if (context.isAutomotive() || context.isWatch() || context.isTv()) {
                     defaultValue = false
                 }
                 BluetoothProperties.isProfileAshaCentralEnabled().orElse(defaultValue)
