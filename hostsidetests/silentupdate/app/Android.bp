@@ -24,15 +24,15 @@ android_test_helper_app {
 }
 
 android_test_helper_app {
-    name: "SilentInstallT",
+    name: "SilentInstallU",
     manifest: "AndroidManifest.xml",
-    target_sdk_version: "33",
+    target_sdk_version: "34",
     min_sdk_version: "28",
 }
 
 android_test_helper_app {
-    name: "SilentInstallU",
+    name: "SilentInstallV",
     manifest: "AndroidManifest.xml",
-    target_sdk_version: "34",
+    target_sdk_version: "35",
     min_sdk_version: "28",
 }
