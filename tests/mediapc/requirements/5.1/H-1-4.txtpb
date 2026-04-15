@@ -18,6 +18,7 @@ id: "5.1/H-1-4"
 group: GROUP_MEDIA
 name: "Concurrent Video Encoder Sessions"
 description: "Concurrent video encoder sessions"
+comment: "concurrent_fps is calculated as concurrent_sessions * 30 * .95"
 specs {
   key: 10
   value {
@@ -63,13 +64,13 @@ specs {
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
     specification:
-      "MUST support 6 instances of hardware video encoder sessions (AVC or "
+      "MUST support 4 instances of hardware video encoder sessions (AVC or "
       "HEVC) in any codec combination running concurrently at 720p "
       "resolution@30 fps."
     required_values {
       key: "concurrent_fps"
       value {
-        double_value: 171.0
+        double_value: 114.0
       }
     }
     required_values {
