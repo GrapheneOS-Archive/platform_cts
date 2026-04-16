@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts.testapp.components;
+package android.personalcontext.cts.testapp.components;
 
 /** Repurposable refiner for CTS tests. */
-public class Refiner1 extends BaseHintRefinerService {}
+public class Refiner3 extends BaseHintRefinerService {}

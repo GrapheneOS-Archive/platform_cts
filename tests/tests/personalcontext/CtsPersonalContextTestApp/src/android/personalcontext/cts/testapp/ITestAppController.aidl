@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts.testapp;
+package android.personalcontext.cts.testapp;
 
 import android.content.ComponentName;
-import android.service.personalcontext.cts.testapp.ITestAppComponentListener;
+import android.personalcontext.cts.testapp.ITestAppComponentListener;
 
 /**
  * Controller API for the test app harness.

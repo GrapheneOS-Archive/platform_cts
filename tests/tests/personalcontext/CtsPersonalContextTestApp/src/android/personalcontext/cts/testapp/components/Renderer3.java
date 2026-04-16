@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts.testapp.components;
+package android.personalcontext.cts.testapp.components;
 
 /** Repurposable renderer for CTS tests. */
-public class Renderer2 extends BaseInsightRendererService {}
+public class Renderer3 extends BaseInsightRendererService {}

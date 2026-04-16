@@ -25,7 +25,7 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.service.personalcontext.cts.testapp.ITestAppController;
+import android.personalcontext.cts.testapp.ITestAppController;
 import android.service.personalcontext.cts.workflows.ComponentManager.RefinerCallback;
 import android.service.personalcontext.cts.workflows.ComponentManager.RendererCallback;
 import android.service.personalcontext.cts.workflows.ComponentManager.UnderstanderCallback;
@@ -46,7 +46,7 @@ import java.util.concurrent.TimeUnit;
 public final class WorkflowTestRule implements TestRule {
     private static final String SERVICE_PACKAGE_NAME = "android.personalcontext.cts.testapp";
     private static final String SERVICE_CLASS_NAME =
-            "android.service.personalcontext.cts.testapp.TestAppController";
+            "android.personalcontext.cts.testapp.TestAppController";
 
     private final Map<ComponentName, ComponentManager> mComponents = new LinkedHashMap<>();
 

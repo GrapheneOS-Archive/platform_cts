@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts.testapp;
+package android.personalcontext.cts.testapp;
 
 import android.os.Bundle;
 import android.os.ParcelUuid;
