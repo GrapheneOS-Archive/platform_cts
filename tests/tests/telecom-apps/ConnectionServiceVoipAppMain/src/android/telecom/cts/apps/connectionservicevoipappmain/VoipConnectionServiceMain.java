@@ -52,12 +52,14 @@ public class VoipConnectionServiceMain extends ConnectionService {
     @Override
     public boolean onUnbind(Intent intent) {
         Log.i(TAG, String.format("onUnbind: intent=[%s]", intent));
-        sConnectionService = null;
-        sLastConnection = null;
-        sOngoingConnections.clear();
-        // sLastFailedRequest needs to be cleaned up by the control interface for verification after
-        // unbind in some cases.
-        sCreateOutgoingConnectionLatch = new CountDownLatch(1);
+        if (!intent.getBooleanExtra("android.telecom.extra.IS_BAL_BINDING", false)) {
+            sConnectionService = null;
+            sLastConnection = null;
+            sOngoingConnections.clear();
+            // sLastFailedRequest needs to be cleaned up by the control interface for verification
+            // after unbind in some cases.
+            sCreateOutgoingConnectionLatch = new CountDownLatch(1);
+        }
         return super.onUnbind(intent);
     }
 
