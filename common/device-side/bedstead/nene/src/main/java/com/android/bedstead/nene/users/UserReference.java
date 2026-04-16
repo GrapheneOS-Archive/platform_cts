@@ -1077,6 +1077,7 @@ public final class UserReference implements AutoCloseable {
         // refined as part of b/466334261 in the future.
         // TODO(b/466334261) make this logic more precise.
         if (TestApis.users().isHeadlessSystemUserMode() && isSystem()) {
+            Log.d(LOG_TAG, "canShowActivities(" + this + "): false (HSU mode and system user)");
             return false;
         }
 
