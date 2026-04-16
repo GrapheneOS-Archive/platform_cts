@@ -910,6 +910,15 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
     @Test
     public void testVisibleDownloadJobsAreMarkedAsUidt() throws Exception {
+
+        // The package name for the Download Manager provider
+        String packageName = "com.android.providers.downloads";
+
+        // Run the command before the test logic to remove logs from other tests
+        SystemUtil.runShellCommand(
+                InstrumentationRegistry.getInstrumentation(),
+                "cmd jobscheduler clear " + packageName);
+
         final DownloadCompleteReceiver receiver = new DownloadCompleteReceiver();
         try {
             mContext.registerReceiver(
@@ -922,14 +931,6 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
             request.setVisibleInDownloadsUi(true);
 
             final long id = mDownloadManager.enqueue(request);
-
-            // The package name for the Download Manager provider
-            String packageName = "com.android.providers.downloads";
-
-            // Run the command before the test logic to remove logs from other tests
-            SystemUtil.runShellCommand(
-                    InstrumentationRegistry.getInstrumentation(),
-                    "cmd jobscheduler clear " + packageName);
 
             // Execute the dumpsys command filtered by the package name
             String dumpsysOutput =
