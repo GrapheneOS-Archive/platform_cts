@@ -184,6 +184,7 @@ public class StubTvInputService2 extends TvInputService {
 
         @Override
         public void onTune(Uri channelUri) {
+            notifyTuned(channelUri);
         }
 
         @Override
