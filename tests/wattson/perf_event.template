@@ -1,0 +1,17 @@
+data_sources {
+  config {
+    name: "linux.perf"
+    perf_event_config {
+      target_cpu: %d
+      timebase {
+        poll_period_ms: 10
+        raw_event {
+          type: %d
+          config: %d
+        }
+        timestamp_clock: PERF_CLOCK_MONOTONIC
+        name: "%s"
+      }
+    }
+  }
+}
