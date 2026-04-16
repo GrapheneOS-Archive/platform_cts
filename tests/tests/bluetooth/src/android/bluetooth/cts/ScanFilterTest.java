@@ -17,6 +17,7 @@
 package android.bluetooth.cts;
 
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
+import static android.Manifest.permission.BLUETOOTH_SCAN;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -30,6 +31,7 @@ import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.TransportBlockFilter;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
+import android.bluetooth.test_utils.Permissions;
 import android.bluetooth.test_utils.TestUtil;
 import android.content.pm.PackageManager;
 import android.os.Parcel;
@@ -434,7 +436,12 @@ public class ScanFilterTest {
                         .setTdsFlags(tdsFlag, tdsFlagMask)
                         .setTransportData(transportData, transportDataMask)
                         .build();
-        final var scanFilter = mFilterBuilder.setTransportBlockFilter(transportBlockFilter).build();
+
+        final ScanFilter scanFilter;
+        // TODO(b/503212025): These permissions are no longer required but we keep them for compat
+        try (var p = Permissions.withPermissions(BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED)) {
+            scanFilter = mFilterBuilder.setTransportBlockFilter(transportBlockFilter).build();
+        }
         final var returnedTransportBlockFilter = scanFilter.getTransportBlockFilter();
         assertThat(returnedTransportBlockFilter).isNotNull();
         assertThat(returnedTransportBlockFilter.getOrgId()).isEqualTo(orgId);
