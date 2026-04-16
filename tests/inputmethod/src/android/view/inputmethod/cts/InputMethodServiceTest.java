@@ -109,6 +109,7 @@ import androidx.window.extensions.layout.DisplayFeature;
 import androidx.window.extensions.layout.WindowLayoutInfo;
 
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.RequireNotAutomotive;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.GestureNavSwitchHelper;
 import com.android.compatibility.common.util.PollingCheck;
@@ -398,6 +399,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_PARSING_IME_CONFIG_CHANGES_FROM_XML_BUGFIX)
+    @RequireNotAutomotive(reason = "Config changes are handled differently on automotive.")
     @Test
     public void testHandlesConfigChanges() throws Exception {
         assumeNotHideNavBarForKeyboardOrAutomotive();
@@ -415,7 +417,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
             // A temporary measure to increase the animation duration scale so that a race condition
             // that's being investigated in bug 500982238 doesn't make this test fail on low-end
             // devices.
-            animatorDurationSettingSession.set(10);
+            animatorDurationSettingSession.set(10.0f);
 
             // Case 1: Activity handles configChanges="fontScale"
             createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
@@ -1950,12 +1952,12 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         return isCorrect;
     }
 
-    private static final class AnimatorDurationSettingSession extends SettingsSession<Integer> {
+    private static final class AnimatorDurationSettingSession extends SettingsSession<Float> {
         AnimatorDurationSettingSession() {
             super(
                     Settings.Global.getUriFor("animator_duration_scale"),
-                    Settings.Global::getInt,
-                    Settings.Global::putInt);
+                    (cr, name) -> {return Settings.Global.getFloat(cr, name, 1.0f);},
+                    Settings.Global::putFloat);
         }
     }
 }
