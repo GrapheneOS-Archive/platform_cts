@@ -48,6 +48,9 @@ fun FullyQualifiedClassName.format(): String = "${this.packageName}.${this.class
 fun FullyQualifiedFieldName.format(): String =
     "${this.packageName}.${this.className}.${this.fieldName}"
 
+fun FullyQualifiedFieldName.fullQualifiedClass(): String =
+    "${this.packageName}.${this.className}"
+
 fun String.quote(): String = "\"$this\""
 
 fun Collection<String>.quoteAll() = this.map { "\"$it\"" }
