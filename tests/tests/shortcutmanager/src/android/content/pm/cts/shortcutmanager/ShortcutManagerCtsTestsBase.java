@@ -200,7 +200,34 @@ public abstract class ShortcutManagerCtsTestsBase {
             dumpsysShortcut(getInstrumentation());
         }
 
-        withCallers(getAllPublishers(), () -> disableActivitiesWithManifestShortucts());
+        withCallers(
+                getAllPublishers(),
+                () -> {
+                    // Clear all shortcuts using the existing adb command method
+                    clearShortcuts(getInstrumentation(), mUserId, getCurrentCallingPackage());
+                    disableActivitiesWithManifestShortucts();
+                });
+
+        // Verify shortcuts are cleaned up.
+        withCallers(
+                getAllPublishers(),
+                () -> {
+                    assertEquals(
+                            "Teardown failed: Dynamic shortcuts not cleared for "
+                                    + getCurrentCallingPackage(),
+                            0,
+                            getManager().getDynamicShortcuts().size());
+                    assertEquals(
+                            "Teardown failed: Pinned shortcuts not cleared for "
+                                    + getCurrentCallingPackage(),
+                            0,
+                            getManager().getPinnedShortcuts().size());
+                    assertEquals(
+                            "Teardown failed: Manifest shortcuts not cleared for "
+                                    + getCurrentCallingPackage(),
+                            0,
+                            getManager().getManifestShortcuts().size());
+                });
 
         resetConfig(getInstrumentation());
 
