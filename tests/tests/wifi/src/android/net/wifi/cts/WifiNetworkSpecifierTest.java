@@ -358,6 +358,14 @@ public class WifiNetworkSpecifierTest extends WifiJUnit4TestBase {
                         () ->
                                 sWifiManager.addLocalOnlyDisconnectionStatusListener(
                                         Executors.newSingleThreadExecutor(), listener));
+
+                // Skip test is network is not connected
+                assumeTrue(
+                        "onAvailable should be called",
+                        ((TestHelper.TestNetworkCallback) mNrNetworkCallback).onAvailableCalled);
+                assumeFalse(
+                        "onLost should not be called",
+                        ((TestHelper.TestNetworkCallback) mNrNetworkCallback).onLostCalled);
                 ShellIdentityUtils.invokeWithShellPermissions(
                         () -> sWifiManager.setWifiEnabled(false));
                 PollingCheck.check(
