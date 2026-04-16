@@ -19,6 +19,7 @@ import com.android.bedstead.harrier.AnnotationExecutorUtil.checkFailOrSkip
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.annotations.FailureMode
 import com.android.bedstead.nene.types.OptionalBoolean
+import com.google.common.truth.Truth
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,25 +36,29 @@ class HappyPathTest {
         deviceStateItem: DeviceStateItem
     ) {
         checkFailOrSkip(
-            deviceStateItem.jsonValue,
-            deviceStateItem.jsonValue !=
-                    "Error: Not allowed to read value",
+            deviceStateItem.value,
+            deviceStateItem.value != "Error: Not allowed to read value",
             FailureMode.SKIP
         )
         assertThat(deviceStateItem.metadata!!.possibleValues).isNotNull()
 
-        val newValue = deviceStateItem.metadata!!.arbitraryValue(deviceStateItem.jsonValue!!)
+        val newValue = deviceStateItem.metadata!!.arbitraryValue(deviceStateItem.value!!)
         val setResponse = client.setDeviceStateItem(deviceStateItem.key, newValue)
         val deviceStateItemResponse = setResponse!!.resultDocument.asSetDeviceStateItemResult()
 
-        assertThat(deviceStateItemResponse.failureReason).isNull()
+        Truth.assertWithMessage(
+            "failureReason=${deviceStateItemResponse.failureReason}, " +
+                "possibleValues=${deviceStateItem.metadata!!.possibleValues}, " +
+                "newValue=$newValue, " +
+                "currentValue=${deviceStateItem.value}"
+        ).that(deviceStateItemResponse.failureReason).isNull()
         assertThat(deviceStateItemResponse.isSuccessful).isEqualTo(true)
         assertThat(deviceStateItemResponse.currentValue).isEqualTo(newValue)
 
         // restore original state
         val secondSetResponse = client.setDeviceStateItem(
             key = deviceStateItem.key,
-            value = deviceStateItem.jsonValue!!
+            value = deviceStateItem.value!!
         )
         assertThat(
             secondSetResponse?.resultDocument?.asSetDeviceStateItemResult()?.isSuccessful
