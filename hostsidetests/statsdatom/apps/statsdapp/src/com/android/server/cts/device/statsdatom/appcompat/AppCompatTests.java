@@ -85,9 +85,13 @@ public class AppCompatTests {
     public void testClickSizeCompatRestartButton() throws RemoteException {
         final Context context = getApplicationContext();
         final Intent intent = new Intent(context, MinAspectRatioPortraitActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         context.startActivity(intent);
         mDevice.wait(Until.hasObject(By.clazz(MinAspectRatioPortraitActivity.class)), FIND_TIMEOUT);
+
+        // Wait for the activity launch animation to complete and the UI to settle
+        // before rotating the device, otherwise the size compat button may not appear.
+        mDevice.waitForIdle();
 
         mDevice.setOrientationLeft();
         mDevice.waitForIdle();
