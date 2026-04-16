@@ -51,7 +51,7 @@ import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUse
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnSecondaryUser;
 import com.android.bedstead.multiuser.annotations.RequireRunOnCloneProfile;
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser;
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.NeneException;
 import com.android.bedstead.nene.users.UserReference;
@@ -168,7 +168,7 @@ public class UserReferenceTest {
 
     @Test
     @EnsureHasAdditionalUser
-    @RequireVisibleBackgroundUsers(reason = "because that's what being tested")
+    @RequireVisibleBackgroundUsersSupported(reason = "because that's what being tested")
     public void start_onDisplay_success() {
         UserReference user = additionalUser(sDeviceState).stop();
         int displayId = getDisplayIdForStartingVisibleBackgroundUser();
@@ -186,7 +186,7 @@ public class UserReferenceTest {
 
     @Test
     @EnsureHasAdditionalUser
-    @RequireVisibleBackgroundUsers(reason = "because that's what being tested")
+    @RequireVisibleBackgroundUsersSupported(reason = "because that's what being tested")
     public void start_onDisplay_userAlreadyStarted_doesNothing() {
         UserReference user = additionalUser(sDeviceState).stop();
         int displayId = getDisplayIdForStartingVisibleBackgroundUser();
@@ -357,7 +357,7 @@ public class UserReferenceTest {
 
     @Test
     @EnsureHasAdditionalUser
-    @RequireVisibleBackgroundUsers(reason = "because that's what being tested")
+    @RequireVisibleBackgroundUsersSupported(reason = "because that's what being tested")
     public void isVisible_visibleBgUser_returnsTrue() {
         int displayId = getDisplayIdForStartingVisibleBackgroundUser();
 
@@ -404,7 +404,7 @@ public class UserReferenceTest {
 
     @Test
     @EnsureHasAdditionalUser
-    @RequireVisibleBackgroundUsers(reason = "because that's what being tested")
+    @RequireVisibleBackgroundUsersSupported(reason = "because that's what being tested")
     public void isVisibleBagroundNonProfileUser_visibleBgUser_returnsTrue() {
         int displayId = getDisplayIdForStartingVisibleBackgroundUser();
 
@@ -479,7 +479,7 @@ public class UserReferenceTest {
 
     @Test
     @EnsureHasAdditionalUser
-    @RequireVisibleBackgroundUsers(reason = "because that's what being tested")
+    @RequireVisibleBackgroundUsersSupported(reason = "because that's what being tested")
     public void isForeground_visibleBgUser_returnsFalse() {
         int displayId = getDisplayIdForStartingVisibleBackgroundUser();
 

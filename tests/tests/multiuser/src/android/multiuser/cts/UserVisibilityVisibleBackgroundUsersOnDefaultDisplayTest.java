@@ -28,7 +28,7 @@ import android.platform.test.annotations.AppModeFull;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser;
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported;
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersOnDefaultDisplay;
 import com.android.bedstead.nene.users.UserReference;
 import com.android.compatibility.common.util.ApiTest;
@@ -51,7 +51,7 @@ import org.junit.Test;
  * }</pre>
  */
 @AppModeFull(reason = "it's testing user features, not related to apps")
-@RequireVisibleBackgroundUsers(reason = "Must support visible bg users to support them on default "
+@RequireVisibleBackgroundUsersSupported(reason = "Must support visible bg users to support them on default "
         + "display")
 @RequireVisibleBackgroundUsersOnDefaultDisplay(reason = "Because class is testing exactly that")
 public final class UserVisibilityVisibleBackgroundUsersOnDefaultDisplayTest

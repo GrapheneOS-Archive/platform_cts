@@ -57,7 +57,7 @@ import androidx.test.core.app.ActivityScenario;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireAutomotive;
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.WindowUtil;
@@ -78,7 +78,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @RunWith(BedsteadJUnit4.class)
-@RequireVisibleBackgroundUsers(
+@RequireVisibleBackgroundUsersSupported(
         reason =
                 "This test requires a background visible user in addition to the current visible"
                         + " user to test concurrent multi-user IME scenarios")

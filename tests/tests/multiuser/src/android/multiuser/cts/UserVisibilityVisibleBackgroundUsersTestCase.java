@@ -38,7 +38,7 @@ import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser;
 import com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser;
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.NeneException;
 import com.android.bedstead.nene.users.UserReference;
@@ -56,7 +56,7 @@ import java.util.Collection;
  * as cars with passenger displays), whether or not such users can be started on default display.
  *
  * <p>NOTE: subclasses still need to explicitly add the
- * {@link RequireVisibleBackgroundUsers}
+ * {@link RequireVisibleBackgroundUsersSupported}
  * annotation, as {@code DeviceState} doesn't scan annotations from superclasses (TODO(b/266571920):
  * remove this comment and annotations from subclasses if that's changed).
  */
