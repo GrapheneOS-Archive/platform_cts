@@ -78,11 +78,7 @@ public final class EasterEggsPolicyScopeDevice
 @EnterprisePolicy(dpc = [], permissions = []) public final class EasterEggsPolicyScopeParentUser
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(
-    Flags.FLAG_POLICY_STREAMLINING,
-    Flags.FLAG_POLICY_STREAMLINING_TESTS,
-    Flags.FLAG_POLICY_STREAMLINING_EASTER_EGGS,
-)
+@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_EASTER_EGGS)
 @UsesEnterprisePolicies(
     scopeUser = EasterEggsPolicyScopeUser::class,
     scopeDevice = EasterEggsPolicyScopeDevice::class,

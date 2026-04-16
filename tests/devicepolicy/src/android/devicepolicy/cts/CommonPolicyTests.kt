@@ -50,7 +50,7 @@ import org.junit.Test
  *
  * @param T The value type of the policy under test.
  */
-@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_TESTS)
+@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING)
 @ApiTest(
     apis =
         [

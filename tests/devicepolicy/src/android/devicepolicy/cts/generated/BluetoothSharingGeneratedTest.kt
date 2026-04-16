@@ -89,7 +89,6 @@ public final class BluetoothSharingPolicyScopeParentUser
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(
     Flags.FLAG_POLICY_STREAMLINING,
-    Flags.FLAG_POLICY_STREAMLINING_TESTS,
     Flags.FLAG_POLICY_STREAMLINING_BLUETOOTH_SHARING,
 )
 @UsesEnterprisePolicies(

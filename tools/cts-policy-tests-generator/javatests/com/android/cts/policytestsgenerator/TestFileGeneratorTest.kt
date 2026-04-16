@@ -879,7 +879,6 @@ class TestFileGeneratorTest {
                 """
                 @RequireFlagsEnabled(
                     Flags.FLAG_POLICY_STREAMLINING,
-                    Flags.FLAG_POLICY_STREAMLINING_TESTS,
                 )
                 """
                     .trimIndent()
@@ -901,7 +900,6 @@ class TestFileGeneratorTest {
                 """
                 @RequireFlagsEnabled(
                     Flags.FLAG_POLICY_STREAMLINING,
-                    Flags.FLAG_POLICY_STREAMLINING_TESTS,
                     the.namespace.of.Flags.FLAG_THE_FLAG_NAME,
                 )
                 """
@@ -924,7 +922,6 @@ class TestFileGeneratorTest {
                 """
                 @RequireFlagsEnabled(
                     Flags.FLAG_POLICY_STREAMLINING,
-                    Flags.FLAG_POLICY_STREAMLINING_TESTS,
                     Flags.FLAG_THE_FLAG_NAME,
                 )
                 """

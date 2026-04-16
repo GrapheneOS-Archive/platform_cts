@@ -63,11 +63,7 @@ public final class AutoTimePolicyScopeDevice
 @EnterprisePolicy(dpc = [], permissions = []) public final class AutoTimePolicyScopeParentUser
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(
-    Flags.FLAG_POLICY_STREAMLINING,
-    Flags.FLAG_POLICY_STREAMLINING_TESTS,
-    Flags.FLAG_POLICY_STREAMLINING_AUTO_TIME,
-)
+@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_AUTO_TIME)
 @UsesEnterprisePolicies(
     scopeUser = AutoTimePolicyScopeUser::class,
     scopeDevice = AutoTimePolicyScopeDevice::class,
