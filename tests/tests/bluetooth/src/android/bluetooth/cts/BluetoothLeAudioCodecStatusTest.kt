@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,151 +14,140 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static com.google.common.truth.Truth.assertThat;
+import android.bluetooth.BluetoothLeAudioCodecConfig
+import android.bluetooth.BluetoothLeAudioCodecStatus
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.os.Parcel
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import android.bluetooth.BluetoothLeAudioCodecConfig;
-import android.bluetooth.BluetoothLeAudioCodecStatus;
-import android.bluetooth.test_utils.TestUtil;
-import android.os.Parcel;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-import java.util.List;
-
-@RunWith(AndroidJUnit4.class)
-public class BluetoothLeAudioCodecStatusTest {
-    private static final BluetoothLeAudioCodecConfig LC3_16KHZ_CONFIG =
-            new BluetoothLeAudioCodecConfig.Builder()
-                    .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
-                    .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000)
-                    .build();
-    private static final BluetoothLeAudioCodecConfig LC3_48KHZ_CONFIG =
-            new BluetoothLeAudioCodecConfig.Builder()
-                    .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
-                    .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000)
-                    .build();
-
-    private static final BluetoothLeAudioCodecConfig LC3_48KHZ_16KHZ_CONFIG =
-            new BluetoothLeAudioCodecConfig.Builder()
-                    .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
-                    .setSampleRate(
-                            BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000
-                                    | BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000)
-                    .build();
-    private static final List<BluetoothLeAudioCodecConfig> INPUT_CAPABILITIES_CONFIG =
-            List.of(LC3_48KHZ_16KHZ_CONFIG);
-
-    private static final List<BluetoothLeAudioCodecConfig> OUTPUT_CAPABILITIES_CONFIG =
-            List.of(LC3_48KHZ_16KHZ_CONFIG);
-
-    private static final List<BluetoothLeAudioCodecConfig> INPUT_SELECTABLE_CONFIG =
-            List.of(LC3_16KHZ_CONFIG);
-
-    private static final List<BluetoothLeAudioCodecConfig> OUTPUT_SELECTABLE_CONFIG =
-            List.of(LC3_48KHZ_16KHZ_CONFIG);
-
-    private static final BluetoothLeAudioCodecStatus LE_CODEC_STATUS =
-            new BluetoothLeAudioCodecStatus(
-                    LC3_16KHZ_CONFIG,
-                    LC3_48KHZ_CONFIG,
-                    INPUT_CAPABILITIES_CONFIG,
-                    OUTPUT_CAPABILITIES_CONFIG,
-                    INPUT_SELECTABLE_CONFIG,
-                    OUTPUT_SELECTABLE_CONFIG);
+@RunWith(AndroidJUnit4::class)
+class BluetoothLeAudioCodecStatusTest {
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(
-                TestUtil.isBleSupported(InstrumentationRegistry.getInstrumentation().getContext()));
+    fun setUp() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        Assume.assumeTrue(context.isBleSupported())
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getInputCodecConfig() {
-        assertThat(LE_CODEC_STATUS.getInputCodecConfig()).isEqualTo(LC3_16KHZ_CONFIG);
+    fun getInputCodecConfig() {
+        assertThat(LE_CODEC_STATUS.inputCodecConfig).isEqualTo(LC3_16KHZ_CONFIG)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getOutputCodecConfig() {
-        assertThat(LE_CODEC_STATUS.getOutputCodecConfig()).isEqualTo(LC3_48KHZ_CONFIG);
+    fun getOutputCodecConfig() {
+        assertThat(LE_CODEC_STATUS.outputCodecConfig).isEqualTo(LC3_48KHZ_CONFIG)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getInputCodecLocalCapabilities() {
-        assertThat(LE_CODEC_STATUS.getInputCodecLocalCapabilities())
-                .isEqualTo(INPUT_CAPABILITIES_CONFIG);
+    fun getInputCodecLocalCapabilities() {
+        assertThat(LE_CODEC_STATUS.inputCodecLocalCapabilities).isEqualTo(INPUT_CAPABILITIES_CONFIG)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getOutputCodecLocalCapabilities() {
-        assertThat(LE_CODEC_STATUS.getOutputCodecLocalCapabilities())
-                .isEqualTo(OUTPUT_CAPABILITIES_CONFIG);
+    fun getOutputCodecLocalCapabilities() {
+        assertThat(LE_CODEC_STATUS.outputCodecLocalCapabilities)
+            .isEqualTo(OUTPUT_CAPABILITIES_CONFIG)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getInputCodecSelectableCapabilities() {
-        assertThat(LE_CODEC_STATUS.getInputCodecSelectableCapabilities())
-                .isEqualTo(INPUT_SELECTABLE_CONFIG);
+    fun getInputCodecSelectableCapabilities() {
+        assertThat(LE_CODEC_STATUS.inputCodecSelectableCapabilities)
+            .isEqualTo(INPUT_SELECTABLE_CONFIG)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getOutputCodecSelectableCapabilities() {
-        assertThat(LE_CODEC_STATUS.getOutputCodecSelectableCapabilities())
-                .isEqualTo(OUTPUT_SELECTABLE_CONFIG);
+    fun getOutputCodecSelectableCapabilities() {
+        assertThat(LE_CODEC_STATUS.outputCodecSelectableCapabilities)
+            .isEqualTo(OUTPUT_SELECTABLE_CONFIG)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void isInputCodecConfigSelectable() {
-        assertThat(LE_CODEC_STATUS.isInputCodecConfigSelectable(LC3_16KHZ_CONFIG)).isTrue();
-        assertThat(LE_CODEC_STATUS.isInputCodecConfigSelectable(LC3_48KHZ_CONFIG)).isFalse();
+    fun isInputCodecConfigSelectable() {
+        assertThat(LE_CODEC_STATUS.isInputCodecConfigSelectable(LC3_16KHZ_CONFIG)).isTrue()
+        assertThat(LE_CODEC_STATUS.isInputCodecConfigSelectable(LC3_48KHZ_CONFIG)).isFalse()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void isOutputCodecConfigSelectable() {
-        assertThat(LE_CODEC_STATUS.isOutputCodecConfigSelectable(LC3_16KHZ_CONFIG)).isTrue();
-        assertThat(LE_CODEC_STATUS.isOutputCodecConfigSelectable(LC3_48KHZ_CONFIG)).isTrue();
+    fun isOutputCodecConfigSelectable() {
+        assertThat(LE_CODEC_STATUS.isOutputCodecConfigSelectable(LC3_16KHZ_CONFIG)).isTrue()
+        assertThat(LE_CODEC_STATUS.isOutputCodecConfigSelectable(LC3_48KHZ_CONFIG)).isTrue()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void describeContents() {
-        assertThat(LE_CODEC_STATUS.describeContents()).isEqualTo(0);
+    fun describeContents() {
+        assertThat(LE_CODEC_STATUS.describeContents()).isEqualTo(0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void readWriteParcel() {
-        Parcel parcel = Parcel.obtain();
-        LE_CODEC_STATUS.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        BluetoothLeAudioCodecStatus codecStatusFromParcel =
-                BluetoothLeAudioCodecStatus.CREATOR.createFromParcel(parcel);
-        assertThat(codecStatusFromParcel.getInputCodecConfig()).isEqualTo(LC3_16KHZ_CONFIG);
-        assertThat(codecStatusFromParcel.getOutputCodecConfig()).isEqualTo(LC3_48KHZ_CONFIG);
-        assertThat(codecStatusFromParcel.getInputCodecLocalCapabilities())
-                .isEqualTo(INPUT_CAPABILITIES_CONFIG);
-        assertThat(codecStatusFromParcel.getOutputCodecLocalCapabilities())
-                .isEqualTo(OUTPUT_CAPABILITIES_CONFIG);
-        assertThat(codecStatusFromParcel.getInputCodecSelectableCapabilities())
-                .isEqualTo(INPUT_SELECTABLE_CONFIG);
-        assertThat(codecStatusFromParcel.getOutputCodecSelectableCapabilities())
-                .isEqualTo(OUTPUT_SELECTABLE_CONFIG);
+    fun readWriteParcel() {
+        val parcel = Parcel.obtain()
+        LE_CODEC_STATUS.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val codecStatusFromParcel = BluetoothLeAudioCodecStatus.CREATOR.createFromParcel(parcel)
+        assertThat(codecStatusFromParcel.inputCodecConfig).isEqualTo(LC3_16KHZ_CONFIG)
+        assertThat(codecStatusFromParcel.outputCodecConfig).isEqualTo(LC3_48KHZ_CONFIG)
+        assertThat(codecStatusFromParcel.inputCodecLocalCapabilities)
+            .isEqualTo(INPUT_CAPABILITIES_CONFIG)
+        assertThat(codecStatusFromParcel.outputCodecLocalCapabilities)
+            .isEqualTo(OUTPUT_CAPABILITIES_CONFIG)
+        assertThat(codecStatusFromParcel.inputCodecSelectableCapabilities)
+            .isEqualTo(INPUT_SELECTABLE_CONFIG)
+        assertThat(codecStatusFromParcel.outputCodecSelectableCapabilities)
+            .isEqualTo(OUTPUT_SELECTABLE_CONFIG)
+        parcel.recycle()
+    }
+
+    companion object {
+        private val LC3_16KHZ_CONFIG =
+            BluetoothLeAudioCodecConfig.Builder()
+                .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000)
+                .build()
+        private val LC3_48KHZ_CONFIG =
+            BluetoothLeAudioCodecConfig.Builder()
+                .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000)
+                .build()
+        private val LC3_48KHZ_16KHZ_CONFIG =
+            BluetoothLeAudioCodecConfig.Builder()
+                .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                .setSampleRate(
+                    BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000 or
+                        BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000
+                )
+                .build()
+        private val INPUT_CAPABILITIES_CONFIG = listOf(LC3_48KHZ_16KHZ_CONFIG)
+        private val OUTPUT_CAPABILITIES_CONFIG = listOf(LC3_48KHZ_16KHZ_CONFIG)
+        private val INPUT_SELECTABLE_CONFIG = listOf(LC3_16KHZ_CONFIG)
+        private val OUTPUT_SELECTABLE_CONFIG = listOf(LC3_48KHZ_16KHZ_CONFIG)
+        private val LE_CODEC_STATUS =
+            BluetoothLeAudioCodecStatus(
+                LC3_16KHZ_CONFIG,
+                LC3_48KHZ_CONFIG,
+                INPUT_CAPABILITIES_CONFIG,
+                OUTPUT_CAPABILITIES_CONFIG,
+                INPUT_SELECTABLE_CONFIG,
+                OUTPUT_SELECTABLE_CONFIG,
+            )
     }
 }
