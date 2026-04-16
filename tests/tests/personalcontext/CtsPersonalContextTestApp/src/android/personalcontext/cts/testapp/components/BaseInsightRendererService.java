@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts.testapp.components;
+package android.personalcontext.cts.testapp.components;
 
 import android.content.ComponentName;
 import android.os.RemoteException;
+import android.personalcontext.cts.testapp.TestAppController;
 import android.service.personalcontext.RenderToken;
-import android.service.personalcontext.cts.testapp.TestAppController;
 import android.service.personalcontext.insight.InsightFilter;
 import android.service.personalcontext.insight.PublishedContextInsight;
 import android.service.personalcontext.renderer.InsightRendererService;

@@ -25,13 +25,13 @@
 
         <!-- Control harness -->
 
-        <service android:name="android.service.personalcontext.cts.testapp.TestAppController"
+        <service android:name="android.personalcontext.cts.testapp.TestAppController"
             android:exported="true"
             android:enabled="true"/>
 
         <!-- Flush infrastructure -->
 
-        <service android:name="android.service.personalcontext.cts.testapp.Flusher$Understander"
+        <service android:name="android.personalcontext.cts.testapp.Flusher$Understander"
             android:exported="true"
             android:enabled="false">
 
@@ -40,7 +40,7 @@
             </intent-filter>
         </service>
 
-        <service android:name="android.service.personalcontext.cts.testapp.Flusher$Renderer"
+        <service android:name="android.personalcontext.cts.testapp.Flusher$Renderer"
             android:exported="true"
             android:enabled="false">
 
@@ -51,7 +51,7 @@
 
         <!-- Refiners -->
 
-        <service android:name="android.service.personalcontext.cts.testapp.components.Refiner1"
+        <service android:name="android.personalcontext.cts.testapp.components.Refiner1"
             android:exported="true"
             android:enabled="false">
 
@@ -60,7 +60,7 @@
             </intent-filter>
         </service>
 
-        <service android:name="android.service.personalcontext.cts.testapp.components.Refiner2"
+        <service android:name="android.personalcontext.cts.testapp.components.Refiner2"
             android:exported="true"
             android:enabled="false">
 
@@ -69,7 +69,7 @@
             </intent-filter>
         </service>
 
-        <service android:name="android.service.personalcontext.cts.testapp.components.Refiner3"
+        <service android:name="android.personalcontext.cts.testapp.components.Refiner3"
             android:exported="true"
             android:enabled="false">
 
@@ -80,7 +80,7 @@
 
         <!-- Understanders -->
 
-        <service android:name="android.service.personalcontext.cts.testapp.components.Understander1"
+        <service android:name="android.personalcontext.cts.testapp.components.Understander1"
             android:exported="true"
             android:enabled="false">
 
@@ -89,7 +89,7 @@
             </intent-filter>
         </service>
 
-        <service android:name="android.service.personalcontext.cts.testapp.components.Understander2"
+        <service android:name="android.personalcontext.cts.testapp.components.Understander2"
             android:exported="true"
             android:enabled="false">
 
@@ -100,7 +100,7 @@
 
         <!-- Renderers -->
 
-        <service android:name="android.service.personalcontext.cts.testapp.components.Renderer1"
+        <service android:name="android.personalcontext.cts.testapp.components.Renderer1"
             android:exported="true"
             android:enabled="false">
 
@@ -109,7 +109,7 @@
             </intent-filter>
         </service>
 
-        <service android:name="android.service.personalcontext.cts.testapp.components.Renderer2"
+        <service android:name="android.personalcontext.cts.testapp.components.Renderer2"
             android:exported="true"
             android:enabled="false">
 
@@ -118,7 +118,7 @@
             </intent-filter>
         </service>
 
-        <service android:name="android.service.personalcontext.cts.testapp.components.Renderer3"
+        <service android:name="android.personalcontext.cts.testapp.components.Renderer3"
             android:exported="true"
             android:enabled="false">
 

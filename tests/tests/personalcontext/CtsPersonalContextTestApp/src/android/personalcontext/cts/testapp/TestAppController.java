@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts.testapp;
+package android.personalcontext.cts.testapp;
 
 import android.app.Service;
 import android.content.ComponentName;
@@ -22,14 +22,14 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.service.personalcontext.cts.testapp.components.Refiner1;
-import android.service.personalcontext.cts.testapp.components.Refiner2;
-import android.service.personalcontext.cts.testapp.components.Refiner3;
-import android.service.personalcontext.cts.testapp.components.Renderer1;
-import android.service.personalcontext.cts.testapp.components.Renderer2;
-import android.service.personalcontext.cts.testapp.components.Renderer3;
-import android.service.personalcontext.cts.testapp.components.Understander1;
-import android.service.personalcontext.cts.testapp.components.Understander2;
+import android.personalcontext.cts.testapp.components.Refiner1;
+import android.personalcontext.cts.testapp.components.Refiner2;
+import android.personalcontext.cts.testapp.components.Refiner3;
+import android.personalcontext.cts.testapp.components.Renderer1;
+import android.personalcontext.cts.testapp.components.Renderer2;
+import android.personalcontext.cts.testapp.components.Renderer3;
+import android.personalcontext.cts.testapp.components.Understander1;
+import android.personalcontext.cts.testapp.components.Understander2;
 import android.util.Log;
 
 import java.lang.ref.WeakReference;
