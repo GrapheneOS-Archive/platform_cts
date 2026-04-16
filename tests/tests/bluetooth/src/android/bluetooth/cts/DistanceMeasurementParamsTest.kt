@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,176 +14,161 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED;
-import static android.bluetooth.le.ChannelSoundingParams.CS_SECURITY_LEVEL_TWO;
-import static android.bluetooth.le.ChannelSoundingParams.LOCATION_TYPE_OUTDOOR;
-import static android.bluetooth.le.ChannelSoundingParams.SIGHT_TYPE_LINE_OF_SIGHT;
-import static android.bluetooth.le.DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI;
-import static android.bluetooth.le.DistanceMeasurementParams.REPORT_FREQUENCY_HIGH;
-import static android.bluetooth.le.DistanceMeasurementParams.REPORT_FREQUENCY_LOW;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
+import android.bluetooth.le.ChannelSoundingParams
+import android.bluetooth.le.ChannelSoundingParams.CS_SECURITY_LEVEL_TWO
+import android.bluetooth.le.ChannelSoundingParams.LOCATION_TYPE_OUTDOOR
+import android.bluetooth.le.ChannelSoundingParams.SIGHT_TYPE_LINE_OF_SIGHT
+import android.bluetooth.le.DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI
+import android.bluetooth.le.DistanceMeasurementParams
+import android.bluetooth.le.DistanceMeasurementParams.REPORT_FREQUENCY_HIGH
+import android.bluetooth.le.DistanceMeasurementParams.REPORT_FREQUENCY_LOW
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.os.Build
+import android.os.Parcel
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.ApiLevelUtil
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static com.google.common.truth.Truth.assertThat;
+@RunWith(AndroidJUnit4::class)
+class DistanceMeasurementParamsTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.le.ChannelSoundingParams;
-import android.bluetooth.le.DistanceMeasurementParams;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.Context;
-import android.os.Build;
-import android.os.Parcel;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val context = InstrumentationRegistry.getInstrumentation().context
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.ApiLevelUtil;
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.After;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-@RunWith(AndroidJUnit4.class)
-public class DistanceMeasurementParamsTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-
-    private BluetoothDevice mDevice;
+    private lateinit var device: BluetoothDevice
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU));
-        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
-        Assume.assumeTrue(mAdapter.isDistanceMeasurementSupported() == FEATURE_SUPPORTED);
-        mDevice = mAdapter.getRemoteDevice("11:22:33:44:55:66");
+    fun setUp() {
+        Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU))
+        Assume.assumeTrue(context.isBleSupported())
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
+        Assume.assumeTrue(adapter.isDistanceMeasurementSupported == FEATURE_SUPPORTED)
+        device = adapter.getRemoteDevice("11:22:33:44:55:66")
     }
 
     @After
-    public void tearDown() {
-        TestUtil.dropPermissionAsShellUid();
+    fun tearDown() {
+        TestUtil.dropPermissionAsShellUid()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void createFromParcel() {
-        final Parcel parcel = Parcel.obtain();
+    fun createFromParcel() {
+        val parcel = Parcel.obtain()
         try {
-            DistanceMeasurementParams params =
-                    new DistanceMeasurementParams.Builder(mDevice).build();
-            params.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
-            DistanceMeasurementParams paramsFromParcel =
-                    DistanceMeasurementParams.CREATOR.createFromParcel(parcel);
-            assertParamsEquals(params, paramsFromParcel);
+            val params = DistanceMeasurementParams.Builder(device).build()
+            params.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val paramsFromParcel = DistanceMeasurementParams.CREATOR.createFromParcel(parcel)
+            assertParamsEquals(params, paramsFromParcel)
         } finally {
-            parcel.recycle();
+            parcel.recycle()
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void defaultParameters() {
-        DistanceMeasurementParams params = new DistanceMeasurementParams.Builder(mDevice).build();
-        assertThat(params.getDurationSeconds())
-                .isEqualTo(DistanceMeasurementParams.getDefaultDurationSeconds());
-        assertThat(params.getFrequency()).isEqualTo(REPORT_FREQUENCY_LOW);
-        assertThat(params.getMethodId()).isEqualTo(DISTANCE_MEASUREMENT_METHOD_RSSI);
+    fun defaultParameters() {
+        val params = DistanceMeasurementParams.Builder(device).build()
+        assertThat(params.durationSeconds)
+            .isEqualTo(DistanceMeasurementParams.getDefaultDurationSeconds())
+        assertThat(params.frequency).isEqualTo(REPORT_FREQUENCY_LOW)
+        assertThat(params.methodId).isEqualTo(DISTANCE_MEASUREMENT_METHOD_RSSI)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetDevice() {
-        DistanceMeasurementParams params = new DistanceMeasurementParams.Builder(mDevice).build();
-        assertThat(params.getDevice()).isEqualTo(mDevice);
+    fun setGetDevice() {
+        val params = DistanceMeasurementParams.Builder(device).build()
+        assertThat(params.device).isEqualTo(device)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetDurationSeconds() {
-        DistanceMeasurementParams params =
-                new DistanceMeasurementParams.Builder(mDevice).setDurationSeconds(120).build();
-        assertThat(params.getDurationSeconds()).isEqualTo(120);
+    fun setGetDurationSeconds() {
+        val params = DistanceMeasurementParams.Builder(device).setDurationSeconds(120).build()
+        assertThat(params.durationSeconds).isEqualTo(120)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetFrequency() {
-        DistanceMeasurementParams params =
-                new DistanceMeasurementParams.Builder(mDevice)
-                        .setFrequency(REPORT_FREQUENCY_HIGH)
-                        .build();
-        assertThat(params.getFrequency()).isEqualTo(REPORT_FREQUENCY_HIGH);
+    fun setGetFrequency() {
+        val params =
+            DistanceMeasurementParams.Builder(device).setFrequency(REPORT_FREQUENCY_HIGH).build()
+        assertThat(params.frequency).isEqualTo(REPORT_FREQUENCY_HIGH)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetMethodId() {
-        DistanceMeasurementParams params =
-                new DistanceMeasurementParams.Builder(mDevice)
-                        .setMethodId(DISTANCE_MEASUREMENT_METHOD_RSSI)
-                        .build();
-        assertThat(params.getMethodId()).isEqualTo(DISTANCE_MEASUREMENT_METHOD_RSSI);
+    fun setGetMethodId() {
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setMethodId(DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .build()
+        assertThat(params.methodId).isEqualTo(DISTANCE_MEASUREMENT_METHOD_RSSI)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetChannelSoundingParams() {
-        ChannelSoundingParams csParams =
-                new ChannelSoundingParams.Builder().setSightType(SIGHT_TYPE_LINE_OF_SIGHT).build();
-        DistanceMeasurementParams params =
-                new DistanceMeasurementParams.Builder(mDevice)
-                        .setChannelSoundingParams(csParams)
-                        .build();
-        assertThat(params.getChannelSoundingParams()).isEqualTo(csParams);
+    fun setGetChannelSoundingParams() {
+        val csParams =
+            ChannelSoundingParams.Builder().setSightType(SIGHT_TYPE_LINE_OF_SIGHT).build()
+        val params =
+            DistanceMeasurementParams.Builder(device).setChannelSoundingParams(csParams).build()
+        assertThat(params.channelSoundingParams).isEqualTo(csParams)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void readWriteParcelForCs() {
-        Parcel parcel = Parcel.obtain();
-        ChannelSoundingParams csParams =
-                new ChannelSoundingParams.Builder()
-                        .setSightType(SIGHT_TYPE_LINE_OF_SIGHT)
-                        .setLocationType(LOCATION_TYPE_OUTDOOR)
-                        .setCsSecurityLevel(CS_SECURITY_LEVEL_TWO)
-                        .build();
-        DistanceMeasurementParams params =
-                new DistanceMeasurementParams.Builder(mDevice)
-                        .setChannelSoundingParams(csParams)
-                        .build();
-        params.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        DistanceMeasurementParams paramsFromParcel =
-                DistanceMeasurementParams.CREATOR.createFromParcel(parcel);
-        ChannelSoundingParams csParamsFromParcel = paramsFromParcel.getChannelSoundingParams();
-        assertThat(csParamsFromParcel.getSightType()).isEqualTo(csParams.getSightType());
-        assertThat(csParamsFromParcel.getLocationType()).isEqualTo(csParams.getLocationType());
-        assertThat(csParamsFromParcel.getCsSecurityLevel())
-                .isEqualTo(csParams.getCsSecurityLevel());
+    fun readWriteParcelForCs() {
+        val parcel = Parcel.obtain()
+        try {
+            val csParams =
+                ChannelSoundingParams.Builder()
+                    .setSightType(SIGHT_TYPE_LINE_OF_SIGHT)
+                    .setLocationType(LOCATION_TYPE_OUTDOOR)
+                    .setCsSecurityLevel(CS_SECURITY_LEVEL_TWO)
+                    .build()
+            val params =
+                DistanceMeasurementParams.Builder(device).setChannelSoundingParams(csParams).build()
+            params.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val paramsFromParcel = DistanceMeasurementParams.CREATOR.createFromParcel(parcel)
+            val csParamsFromParcel = paramsFromParcel.channelSoundingParams!!
+            assertThat(csParamsFromParcel.sightType).isEqualTo(csParams.sightType)
+            assertThat(csParamsFromParcel.locationType).isEqualTo(csParams.locationType)
+            assertThat(csParamsFromParcel.csSecurityLevel).isEqualTo(csParams.csSecurityLevel)
+        } finally {
+            parcel.recycle()
+        }
     }
 
-    private void assertParamsEquals(DistanceMeasurementParams p, DistanceMeasurementParams other) {
-        assertThat(p).isNotNull();
-        assertThat(other).isNotNull();
+    private fun assertParamsEquals(p: DistanceMeasurementParams, other: DistanceMeasurementParams) {
+        assertThat(p).isNotNull()
+        assertThat(other).isNotNull()
 
-        assertThat(other.getDevice()).isEqualTo(p.getDevice());
-        assertThat(other.getDurationSeconds()).isEqualTo(p.getDurationSeconds());
-        assertThat(other.getFrequency()).isEqualTo(p.getFrequency());
-        assertThat(other.getMethodId()).isEqualTo(p.getMethodId());
+        assertThat(other.device).isEqualTo(p.device)
+        assertThat(other.durationSeconds).isEqualTo(p.durationSeconds)
+        assertThat(other.frequency).isEqualTo(p.frequency)
+        assertThat(other.methodId).isEqualTo(p.methodId)
     }
 }
