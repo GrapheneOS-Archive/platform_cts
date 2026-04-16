@@ -33,6 +33,7 @@ import android.hardware.SensorPrivacyManager.TOGGLE_TYPE_SOFTWARE
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
+import android.media.AudioManager
 import android.os.PowerManager
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.AsbSecurityTest
@@ -552,6 +553,21 @@ abstract class SensorPrivacyBaseTest(
     protected fun assumeSensorToggleSupport() {
         assumeTrue(spm.supportsSensorToggle(sensor))
         assumeTrue(spm.supportsSensorToggle(TOGGLE_TYPE_SOFTWARE, sensor))
+
+        if (sensor == MICROPHONE) {
+            assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+            val audioManager = context.getSystemService(AudioManager::class.java)!!
+            assumeTrue(audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).isNotEmpty())
+        } else if (sensor == CAMERA) {
+            assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
+            val cameraManager = context.getSystemService(CameraManager::class.java)!!
+            val hasCamera = try {
+                cameraManager.cameraIdList.isNotEmpty()
+            } catch (e: Exception) {
+                false
+            }
+            assumeTrue(hasCamera)
+        }
     }
 
     private fun startTestApp() {
