@@ -33,10 +33,11 @@ import android.os.Process
 import android.os.UserHandle
 import android.platform.test.annotations.AppModeFull
 import android.provider.DeviceConfig
+import android.provider.Settings
 import android.safetycenter.SafetyCenterIssue
 import android.safetycenter.SafetyCenterManager
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.test.InstrumentationRegistry
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.filters.FlakyTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.runner.AndroidJUnit4
@@ -94,7 +95,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @CddTest(requirements = ["3.5.2"])
 class AutoRevokeTest {
-    private val context: Context = InstrumentationRegistry.getTargetContext()
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
 
     private val mPermissionControllerResources: Resources = context.createPackageContext(
@@ -125,7 +126,15 @@ class AutoRevokeTest {
         @JvmStatic
         @BeforeClass
         fun beforeAllTests() {
-            runBootCompleteReceiver(InstrumentationRegistry.getTargetContext(), LOG_TAG)
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val contentResolver = context.contentResolver
+            assumeTrue(
+                "User setup not complete",
+                Settings.Secure.getInt(
+                    contentResolver,
+                    Settings.Secure.USER_SETUP_COMPLETE, 0) != 0
+            )
+            runBootCompleteReceiver(context, LOG_TAG)
         }
     }
 
@@ -825,7 +834,7 @@ fun assertPermission(packageName: String, permissionName: String, state: Int) {
             assertEquals(
                     permissionStateToString(state),
                     permissionStateToString(
-                            InstrumentationRegistry.getTargetContext()
+                            InstrumentationRegistry.getInstrumentation().targetContext
                                     .packageManager
                                     .checkPermission(permissionName, packageName)))
         }
