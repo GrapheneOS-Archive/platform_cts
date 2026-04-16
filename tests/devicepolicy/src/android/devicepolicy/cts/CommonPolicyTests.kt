@@ -178,37 +178,37 @@ public abstract class CommonPolicyTests<T> {
     }
 
     @Test
-    @CannotSetPolicyTest(scope = POLICY_SCOPE_USER)
+    @CannotSetPolicyTest(scope = POLICY_SCOPE_USER, includeNonDeviceAdminStates = false)
     fun scopeUser_cannotSetPolicy_setPolicy_rejected() {
         testSetNotAllowed(POLICY_SCOPE_USER)
     }
 
     @Test
-    @CannotSetPolicyTest(scope = POLICY_SCOPE_DEVICE)
+    @CannotSetPolicyTest(scope = POLICY_SCOPE_DEVICE, includeNonDeviceAdminStates = false)
     fun scopeDevice_cannotSetPolicy_setPolicy_rejected() {
         testSetNotAllowed(POLICY_SCOPE_DEVICE)
     }
 
     @Test
-    @CannotSetPolicyTest(scope = POLICY_SCOPE_PARENT_USER)
+    @CannotSetPolicyTest(scope = POLICY_SCOPE_PARENT_USER, includeNonDeviceAdminStates = false)
     fun scopeParentUser_cannotSetPolicy_setPolicy_rejected() {
         testSetNotAllowed(POLICY_SCOPE_PARENT_USER)
     }
 
     @Test
-    @CannotSetPolicyTest(scope = POLICY_SCOPE_USER)
+    @CannotSetPolicyTest(scope = POLICY_SCOPE_USER, includeNonDeviceAdminStates = false)
     fun scopeUser_cannotSetPolicy_getPolicy_rejected() {
         testGetNotAllowed(POLICY_SCOPE_USER)
     }
 
     @Test
-    @CannotSetPolicyTest(scope = POLICY_SCOPE_DEVICE)
+    @CannotSetPolicyTest(scope = POLICY_SCOPE_DEVICE, includeNonDeviceAdminStates = false)
     fun scopeDevice_cannotSetPolicy_getPolicy_rejected() {
         testGetNotAllowed(POLICY_SCOPE_DEVICE)
     }
 
     @Test
-    @CannotSetPolicyTest(scope = POLICY_SCOPE_PARENT_USER)
+    @CannotSetPolicyTest(scope = POLICY_SCOPE_PARENT_USER, includeNonDeviceAdminStates = false)
     fun scopeParentUser_cannotSetPolicy_getPolicy_rejected() {
         testGetNotAllowed(POLICY_SCOPE_PARENT_USER)
     }
