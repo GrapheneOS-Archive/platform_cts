@@ -59,8 +59,6 @@ import com.android.compatibility.common.util.CallbackAsserter;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.SystemUtil;
 
-import org.junit.Assert;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -101,6 +99,7 @@ public class NetworkingHelper implements AutoCloseable {
     private final boolean mInitialWiFiState;
     private int mInitialWiFiMeteredState;
     private String mInitialWiFiSSID;
+    private boolean mDefaultWifiMetered;
 
     NetworkingHelper(@NonNull Instrumentation instrumentation, @NonNull Context context)
             throws Exception {
@@ -138,6 +137,18 @@ public class NetworkingHelper implements AutoCloseable {
         if (mInitialWiFiSSID == null) {
             mInitialWiFiSSID = getWifiSSID();
             mInitialWiFiMeteredState = getWifiMeteredStatus(mInitialWiFiSSID);
+            if (mInitialWiFiMeteredState == METERED_OVERRIDE_NONE) {
+                mDefaultWifiMetered = false; // Default fallback
+                for (Network network : mConnectivityManager.getAllNetworks()) {
+                    NetworkCapabilities nc = mConnectivityManager.getNetworkCapabilities(network);
+                    if (nc != null && nc.hasTransport(TRANSPORT_WIFI)) {
+                        mDefaultWifiMetered = !nc.hasCapability(NET_CAPABILITY_NOT_METERED);
+                        break;
+                    }
+                }
+            } else {
+                mDefaultWifiMetered = false; // Assume false if we can't determine it easily
+            }
         }
     }
 
@@ -265,6 +276,14 @@ public class NetworkingHelper implements AutoCloseable {
         if (isAirplaneModeOn() == on) {
             return;
         }
+        waitUntil(
+                "Radio state is unstable",
+                () -> {
+                    int state = mWifiManager.getWifiState();
+                    return state == WifiManager.WIFI_STATE_ENABLED
+                            || state == WifiManager.WIFI_STATE_DISABLED
+                            || state == WifiManager.WIFI_STATE_UNKNOWN;
+                });
         final CallbackAsserter airplaneModeBroadcastAsserter = CallbackAsserter.forBroadcast(
                 new IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED));
         SystemUtil.runShellCommand(mInstrumentation,
@@ -352,43 +371,58 @@ public class NetworkingHelper implements AutoCloseable {
                 TestApis.permissions().withPermission(Manifest.permission.NETWORK_SETTINGS)) {
             final WifiConfiguration currentConfig = getWifiConfiguration(ssid);
             currentConfig.meteredOverride = metered;
-            BlockingQueue<Integer> blockingQueue = new LinkedBlockingQueue<>();
-            mWifiManager.save(
-                    currentConfig, createActionListener(blockingQueue, Integer.MAX_VALUE));
-            Integer resultCode =
-                    blockingQueue.poll(TIMEOUT_CHANGE_METEREDNESS_MS, TimeUnit.MILLISECONDS);
-            if (resultCode == null) {
-                Assert.fail(
-                        "Timed out waiting for meteredness to change; ssid="
-                                + ssid
-                                + ", metered="
-                                + metered);
-            } else if (resultCode != Integer.MAX_VALUE) {
-                Assert.fail(
-                        "Error overriding the meteredness; ssid="
-                                + ssid
-                                + ", metered="
-                                + metered
-                                + ", error="
-                                + resultCode);
-            }
-            final boolean success =
-                    assertActiveNetworkMetered(
-                            metered == METERED_OVERRIDE_METERED, false /* throwOnFailure */);
-            if (!success) {
-                Log.i(TAG, "Retry connecting to wifi; ssid=" + ssid);
-                blockingQueue = new LinkedBlockingQueue<>();
-                mWifiManager.connect(
+
+            final boolean expectedMetered =
+                    (metered == METERED_OVERRIDE_NONE)
+                            ? mDefaultWifiMetered
+                            : (metered == METERED_OVERRIDE_METERED);
+
+            final NetworkRequest request =
+                    new NetworkRequest.Builder().addTransportType(TRANSPORT_WIFI).build();
+
+            final CountDownLatch latch = new CountDownLatch(1);
+            final ConnectivityManager.NetworkCallback callback =
+                    new ConnectivityManager.NetworkCallback() {
+                        @Override
+                        public void onCapabilitiesChanged(Network network, NetworkCapabilities nc) {
+                            boolean currentMetered = !nc.hasCapability(NET_CAPABILITY_NOT_METERED);
+                            if (currentMetered == expectedMetered) {
+                                latch.countDown();
+                            }
+                        }
+                    };
+
+            mConnectivityManager.registerNetworkCallback(request, callback);
+
+            try {
+                BlockingQueue<Integer> blockingQueue = new LinkedBlockingQueue<>();
+                mWifiManager.save(
                         currentConfig, createActionListener(blockingQueue, Integer.MAX_VALUE));
-                resultCode =
+                Integer resultCode =
                         blockingQueue.poll(TIMEOUT_CHANGE_METEREDNESS_MS, TimeUnit.MILLISECONDS);
                 if (resultCode == null) {
-                    Assert.fail("Timed out waiting for wifi to connect; ssid=" + ssid);
+                    fail(
+                            "Timed out waiting for meteredness config to save; ssid="
+                                    + ssid
+                                    + ", metered="
+                                    + metered);
                 } else if (resultCode != Integer.MAX_VALUE) {
-                    Assert.fail("Error connecting to wifi; ssid=" + ssid + ", error=" + resultCode);
+                    fail(
+                            "Error overriding meteredness config; ssid="
+                                    + ssid
+                                    + ", metered="
+                                    + metered
+                                    + ", error="
+                                    + resultCode);
                 }
-                assertActiveNetworkMetered(
-                        metered == METERED_OVERRIDE_METERED, true /* throwOnFailure */);
+
+                if (!latch.await(TIMEOUT_CHANGE_METEREDNESS_MS, TimeUnit.MILLISECONDS)) {
+                    fail(
+                            "Timed out waiting for active Wi-Fi metered status to change to "
+                                    + expectedMetered);
+                }
+            } finally {
+                mConnectivityManager.unregisterNetworkCallback(callback);
             }
         }
     }
@@ -405,7 +439,7 @@ public class NetworkingHelper implements AutoCloseable {
             ssids.add(config.SSID);
         }
 
-        Assert.fail(
+        fail(
                 "Couldn't find the wifi config; ssid="
                         + ssid
                         + ", all="
@@ -428,42 +462,7 @@ public class NetworkingHelper implements AutoCloseable {
         };
     }
 
-    private boolean assertActiveNetworkMetered(
-            boolean expectedMeteredStatus, boolean throwOnFailure) throws Exception {
-        final CountDownLatch latch = new CountDownLatch(1);
-        final ConnectivityManager.NetworkCallback networkCallback =
-                new ConnectivityManager.NetworkCallback() {
-                    @Override
-                    public void onCapabilitiesChanged(Network network, NetworkCapabilities nc) {
-                        final boolean metered = !nc.hasCapability(NET_CAPABILITY_NOT_METERED);
-                        if (metered == expectedMeteredStatus) {
-                            latch.countDown();
-                        }
-                    }
-                };
-        // Registering a callback here guarantees onCapabilitiesChanged is called immediately
-        // with the current setting. Therefore, if the setting has already been changed,
-        // this method will return right away, and if not it will wait for the setting to change.
-        mConnectivityManager.registerDefaultNetworkCallback(networkCallback);
-        try {
-            if (!latch.await(TIMEOUT_CHANGE_METEREDNESS_MS, TimeUnit.MILLISECONDS)) {
-                final String errorMsg =
-                        "Timed out waiting for active network metered status "
-                                + "to change to "
-                                + expectedMeteredStatus
-                                + "; network = "
-                                + mConnectivityManager.getActiveNetwork();
-                if (throwOnFailure) {
-                    Assert.fail(errorMsg);
-                }
-                Log.w(TAG, errorMsg);
-                return false;
-            }
-            return true;
-        } finally {
-            mConnectivityManager.unregisterNetworkCallback(networkCallback);
-        }
-    }
+
 
     /**
      * Set Wifi connection to specific state, and block until we've verified
