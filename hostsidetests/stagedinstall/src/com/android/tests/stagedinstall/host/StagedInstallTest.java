@@ -27,7 +27,6 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeThat;
 import static org.junit.Assume.assumeTrue;
 
-import android.content.pm.Flags;
 import android.cts.install.lib.host.InstallUtilsHost;
 import android.platform.test.annotations.LargeTest;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -836,7 +835,6 @@ public class StagedInstallTest extends BaseHostJUnit4Test {
 
     @Test
     @LargeTest
-    @RequiresFlagsEnabled(Flags.FLAG_ALLOW_UPDATED_VERSION_BETTER_THAN_APK_IN_APEX)
     public void testStagedInstallApex_updatedApkVersionBetterThanApkInApex() throws Exception {
         assumeSystemUser();
 
