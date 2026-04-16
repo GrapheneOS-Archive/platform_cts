@@ -17,10 +17,15 @@
 package android.systemui.cts.tv
 
 import android.content.ComponentName
+import android.hardware.SensorPrivacyManager
+import android.media.AudioManager
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.Postsubmit
 import android.server.wm.annotation.Group2
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.SystemUtil
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -37,9 +42,13 @@ import org.junit.runner.RunWith
 class MicIndicatorTest : TvTestBase() {
     companion object {
         private val AUDIO_RECORD_API_SERVICE = ComponentName.createRelative(
-                "android.systemui.cts.audiorecorder.audiorecord", ".AudioRecorderService")
+            "android.systemui.cts.audiorecorder.audiorecord",
+            ".AudioRecorderService"
+        )
         private val MEDIA_RECORDER_API_SERVICE = ComponentName.createRelative(
-                "android.systemui.cts.audiorecorder.mediarecorder", ".AudioRecorderService")
+            "android.systemui.cts.audiorecorder.mediarecorder",
+            ".AudioRecorderService"
+        )
 
         private const val ACTION_THROW = "android.systemui.cts.audiorecorder.ACTION_THROW"
         private const val ACTION_STOP = "android.systemui.cts.audiorecorder.ACTION_STOP"
@@ -48,13 +57,54 @@ class MicIndicatorTest : TvTestBase() {
         private const val MIC_INDICATOR_WINDOW_TITLE = "MicrophoneCaptureIndicator"
     }
 
+    private var oldSensorPrivacyState: Int? = null
+
     override fun onSetUp() {
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        assumeTrue(
+            "Skipping test: No connected microphones found",
+            audioManager?.microphones?.isNotEmpty() == true
+        )
+
+        val spm = context.getSystemService(SensorPrivacyManager::class.java)!!
+        SystemUtil.runWithShellPermissionIdentity {
+            // Save the existing sensor privacy state to restore it later, preventing test pollution.
+            oldSensorPrivacyState = spm.getSensorPrivacyState(
+                SensorPrivacyManager.TOGGLE_TYPE_SOFTWARE,
+                SensorPrivacyManager.Sensors.MICROPHONE
+            )
+            // Disable sensor privacy to ensure the microphone is available for the test.
+            applySensorPrivacyAndDismiss(spm, SensorPrivacyManager.StateTypes.DISABLED)
+        }
         assertIndicatorWindowGone()
     }
 
     override fun onTearDown() {
         stopPackage(AUDIO_RECORD_API_SERVICE.packageName)
         stopPackage(MEDIA_RECORDER_API_SERVICE.packageName)
+
+        // Restore the original sensor privacy state to avoid affecting subsequent tests.
+        oldSensorPrivacyState?.let {
+            val spm = context.getSystemService(SensorPrivacyManager::class.java)!!
+            SystemUtil.runWithShellPermissionIdentity {
+                applySensorPrivacyAndDismiss(spm, it)
+            }
+        }
+    }
+
+    private fun applySensorPrivacyAndDismiss(spm: SensorPrivacyManager, state: Int) {
+        spm.setSensorPrivacyState(
+            SensorPrivacyManager.TOGGLE_TYPE_SOFTWARE,
+            SensorPrivacyManager.Sensors.MICROPHONE,
+            state
+        )
+
+        // Wait for the sensor privacy system dialog to appear before attempting to dismiss it
+        Thread.sleep(1000)
+
+        InstrumentationRegistry.getInstrumentation()
+            .uiAutomation
+            .executeShellCommand("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
     }
 
     @Test
