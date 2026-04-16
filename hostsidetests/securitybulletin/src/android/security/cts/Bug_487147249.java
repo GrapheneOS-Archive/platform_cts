@@ -1,0 +1,46 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package android.security.cts;
+
+import android.platform.test.annotations.AsbSecurityTest;
+
+import com.android.sts.common.tradefed.testtype.NonRootSecurityTestCase;
+import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+@RunWith(DeviceJUnit4ClassRunner.class)
+public class Bug_487147249 extends NonRootSecurityTestCase {
+
+    private static final String MALICIOUS_PKG = "android.security.cts.bug_487147249_malicious";
+    private static final String TEST_CLASS = MALICIOUS_PKG + ".DeviceTest";
+    private static final String VICTIM_PKG = "android.security.cts.bug_487147249_victim";
+
+    @Test
+    @AsbSecurityTest(cveBugId = 487147249)
+    public void testBug_487147249() throws Exception {
+        try {
+            installPackage("Bug_487147249_victimApp.apk");
+            installPackage("Bug_487147249_maliciousApp.apk");
+
+            runDeviceTests(MALICIOUS_PKG, TEST_CLASS, "testExploit");
+        } finally {
+            getDevice().uninstallPackage(MALICIOUS_PKG);
+            getDevice().uninstallPackage(VICTIM_PKG);
+        }
+    }
+}
