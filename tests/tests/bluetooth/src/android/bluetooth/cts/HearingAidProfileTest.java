@@ -25,7 +25,6 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 import static android.content.pm.PackageManager.FEATURE_AUTOMOTIVE;
-import static android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE;
 import static android.content.pm.PackageManager.FEATURE_LEANBACK;
 import static android.content.pm.PackageManager.FEATURE_TELEVISION;
 import static android.content.pm.PackageManager.FEATURE_WATCH;
@@ -49,6 +48,7 @@ import android.bluetooth.BluetoothHearingAid.AdvertisementServiceData;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.test_utils.BlockingBluetoothAdapter;
 import android.bluetooth.test_utils.Permissions;
+import android.bluetooth.test_utils.TestUtil;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -110,7 +110,7 @@ public class HearingAidProfileTest {
 
     @Before
     public void setUp() {
-        assumeTrue(mContext.getPackageManager().hasSystemFeature(FEATURE_BLUETOOTH_LE));
+        assumeTrue(TestUtil.isBleSupported(mContext));
         boolean isAshaEnabledByDefault =
                 !(mContext.getPackageManager().hasSystemFeature(FEATURE_AUTOMOTIVE)
                         || mContext.getPackageManager().hasSystemFeature(FEATURE_WATCH)

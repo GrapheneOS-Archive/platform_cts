@@ -20,7 +20,6 @@ import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
-import static android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -80,7 +79,7 @@ public class BluetoothHapClientTest {
     @Before
     public void setUp() throws Exception {
         assumeTrue(SdkLevel.isAtLeastT());
-        assumeTrue(mContext.getPackageManager().hasSystemFeature(FEATURE_BLUETOOTH_LE));
+        assumeTrue(TestUtil.isBleSupported(mContext));
         assumeTrue(BluetoothProperties.isProfileHapClientEnabled().orElse(false));
 
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
