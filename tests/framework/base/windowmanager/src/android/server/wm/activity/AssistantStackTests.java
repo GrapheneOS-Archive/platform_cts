@@ -87,6 +87,16 @@ public class AssistantStackTests extends ActivityManagerTestBase {
             mAssistantDisplayId = assistantStack.mDisplayId;
             mAssistantWindowingMode = assistantStack.getWindowingMode();
         }
+        if (isCar()) {
+            // AssistantActivity is launched above only to discover display and windowing
+            // properties. It must be removed before the test begins because a pre-existing
+            // activity record can cause flakiness. Specifically, when the test launches the
+            // assistant again, the subsequent launch of the TestActivity can be delayed, leading
+            // to a focus mismatch. This is only required for automotive since the assistant is
+            // always kept active.
+            removeRootTasksWithAssistantTypeActivity();
+            mWmState.waitAndAssertActivityRemoved(ASSISTANT_ACTIVITY);
+        }
     }
 
     @After
