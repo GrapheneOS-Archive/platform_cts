@@ -24,7 +24,6 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED;
-import static android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -99,8 +98,7 @@ public class BluetoothLeBroadcastAssistantTest {
     @Before
     public void setUp() {
         assumeTrue(SdkLevel.isAtLeastT());
-        assumeTrue(mContext.getPackageManager().hasSystemFeature(FEATURE_BLUETOOTH_LE));
-
+        assumeTrue(TestUtil.isBleSupported(mContext));
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
 
         assumeTrue(mAdapter.isLeAudioBroadcastAssistantSupported() == FEATURE_SUPPORTED);
