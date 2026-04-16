@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,164 +14,137 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
+import android.bluetooth.le.DistanceMeasurementMethod
+import android.bluetooth.le.DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.os.Build
+import android.os.Parcel
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.ApiLevelUtil
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import java.util.Objects
+import org.junit.After
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static com.google.common.truth.Truth.assertThat;
+@RunWith(AndroidJUnit4::class)
+class DistanceMeasurementMethodTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.le.DistanceMeasurementMethod;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.Context;
-import android.os.Build;
-import android.os.Parcel;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.ApiLevelUtil;
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.After;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-import java.util.Objects;
-
-@RunWith(AndroidJUnit4.class)
-public class DistanceMeasurementMethodTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val context = InstrumentationRegistry.getInstrumentation().context
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU));
-        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
-        Assume.assumeTrue(mAdapter.isDistanceMeasurementSupported() == FEATURE_SUPPORTED);
+    fun setUp() {
+        Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU))
+        Assume.assumeTrue(context.isBleSupported())
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
+        Assume.assumeTrue(adapter.isDistanceMeasurementSupported == FEATURE_SUPPORTED)
     }
 
     @After
-    public void tearDown() {
-        TestUtil.dropPermissionAsShellUid();
+    fun tearDown() {
+        TestUtil.dropPermissionAsShellUid()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void createFromParcel() {
-        final Parcel parcel = Parcel.obtain();
+    fun createFromParcel() {
+        val parcel = Parcel.obtain()
         try {
-            DistanceMeasurementMethod method =
-                    new DistanceMeasurementMethod.Builder(
-                                    DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
-                            .setAzimuthAngleSupported(true)
-                            .setAltitudeAngleSupported(true)
-                            .build();
-            method.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
-            DistanceMeasurementMethod methodFromParcel =
-                    DistanceMeasurementMethod.CREATOR.createFromParcel(parcel);
-            assertMethodEquals(method, methodFromParcel);
+            val method =
+                DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI)
+                    .setAzimuthAngleSupported(true)
+                    .setAltitudeAngleSupported(true)
+                    .build()
+            method.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val methodFromParcel = DistanceMeasurementMethod.CREATOR.createFromParcel(parcel)
+            assertMethodEquals(method, methodFromParcel)
         } finally {
-            parcel.recycle();
+            parcel.recycle()
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void createFromParcelForMethodId() {
-        final Parcel parcel = Parcel.obtain();
+    fun createFromParcelForMethodId() {
+        val parcel = Parcel.obtain()
         try {
-            DistanceMeasurementMethod method =
-                    new DistanceMeasurementMethod.Builder(
-                                    DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
-                            .build();
-            method.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
-            DistanceMeasurementMethod methodFromParcel =
-                    DistanceMeasurementMethod.CREATOR.createFromParcel(parcel);
-            assertThat(methodFromParcel.getMethodId()).isEqualTo(method.getMethodId());
+            val method = DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI).build()
+            method.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val methodFromParcel = DistanceMeasurementMethod.CREATOR.createFromParcel(parcel)
+            assertThat(methodFromParcel.methodId).isEqualTo(method.methodId)
         } finally {
-            parcel.recycle();
+            parcel.recycle()
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetId() {
-        DistanceMeasurementMethod method =
-                new DistanceMeasurementMethod.Builder(
-                                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
-                        .build();
-        assertThat(method.getId())
-                .isEqualTo(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI);
+    fun setGetId() {
+        val method = DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI).build()
+        assertThat(method.id).isEqualTo(DISTANCE_MEASUREMENT_METHOD_RSSI)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetMethodId() {
-        DistanceMeasurementMethod method =
-                new DistanceMeasurementMethod.Builder(
-                                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
-                        .build();
-        assertThat(method.getMethodId())
-                .isEqualTo(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI);
+    fun setGetMethodId() {
+        val method = DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI).build()
+        assertThat(method.methodId).isEqualTo(DISTANCE_MEASUREMENT_METHOD_RSSI)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void isAzimuthAngleSupported() {
-        DistanceMeasurementMethod method =
-                new DistanceMeasurementMethod.Builder(
-                                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
-                        .setAzimuthAngleSupported(true)
-                        .build();
-        assertThat(method.isAzimuthAngleSupported()).isTrue();
+    fun isAzimuthAngleSupported() {
+        val method =
+            DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .setAzimuthAngleSupported(true)
+                .build()
+        assertThat(method.isAzimuthAngleSupported).isTrue()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void isAltitudeAngleSupported() {
-        DistanceMeasurementMethod method =
-                new DistanceMeasurementMethod.Builder(
-                                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
-                        .setAltitudeAngleSupported(true)
-                        .build();
-        assertThat(method.isAltitudeAngleSupported()).isTrue();
+    fun isAltitudeAngleSupported() {
+        val method =
+            DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .setAltitudeAngleSupported(true)
+                .build()
+        assertThat(method.isAltitudeAngleSupported).isTrue()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void validHashCode() {
-        DistanceMeasurementMethod method =
-                new DistanceMeasurementMethod.Builder(
-                                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
-                        .setAltitudeAngleSupported(true)
-                        .build();
-        assertThat(method.hashCode())
-                .isEqualTo(
-                        Objects.hash(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI));
+    fun validHashCode() {
+        val method =
+            DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .setAltitudeAngleSupported(true)
+                .build()
+        assertThat(method.hashCode()).isEqualTo(Objects.hash(DISTANCE_MEASUREMENT_METHOD_RSSI))
     }
 
-    private void assertMethodEquals(DistanceMeasurementMethod p, DistanceMeasurementMethod other) {
-        assertThat(p).isNotNull();
-        assertThat(other).isNotNull();
+    private fun assertMethodEquals(p: DistanceMeasurementMethod, other: DistanceMeasurementMethod) {
+        assertThat(p).isNotNull()
+        assertThat(other).isNotNull()
 
-        assertThat(p.getId()).isEqualTo(other.getId());
-        assertThat(p.isAzimuthAngleSupported()).isEqualTo(other.isAzimuthAngleSupported());
-        assertThat(p.isAltitudeAngleSupported()).isEqualTo(other.isAltitudeAngleSupported());
+        assertThat(p.id).isEqualTo(other.id)
+        assertThat(p.isAzimuthAngleSupported).isEqualTo(other.isAzimuthAngleSupported)
+        assertThat(p.isAltitudeAngleSupported).isEqualTo(other.isAltitudeAngleSupported)
     }
 }
