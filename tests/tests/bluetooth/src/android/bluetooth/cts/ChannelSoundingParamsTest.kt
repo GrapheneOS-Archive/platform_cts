@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,141 +14,131 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED;
-import static android.bluetooth.le.ChannelSoundingParams.CS_SECURITY_LEVEL_ONE;
-import static android.bluetooth.le.ChannelSoundingParams.CS_SECURITY_LEVEL_TWO;
-import static android.bluetooth.le.ChannelSoundingParams.LOCATION_TYPE_OUTDOOR;
-import static android.bluetooth.le.ChannelSoundingParams.LOCATION_TYPE_UNKNOWN;
-import static android.bluetooth.le.ChannelSoundingParams.SIGHT_TYPE_LINE_OF_SIGHT;
-import static android.bluetooth.le.ChannelSoundingParams.SIGHT_TYPE_UNKNOWN;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
+import android.bluetooth.le.ChannelSoundingParams
+import android.bluetooth.le.ChannelSoundingParams.CS_SECURITY_LEVEL_ONE
+import android.bluetooth.le.ChannelSoundingParams.CS_SECURITY_LEVEL_TWO
+import android.bluetooth.le.ChannelSoundingParams.LOCATION_TYPE_OUTDOOR
+import android.bluetooth.le.ChannelSoundingParams.LOCATION_TYPE_UNKNOWN
+import android.bluetooth.le.ChannelSoundingParams.SIGHT_TYPE_LINE_OF_SIGHT
+import android.bluetooth.le.ChannelSoundingParams.SIGHT_TYPE_UNKNOWN
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.os.Parcel
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.android.modules.utils.build.SdkLevel
+import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.function.ThrowingRunnable
+import org.junit.runner.RunWith
 
-import static com.google.common.truth.Truth.assertThat;
+@RunWith(AndroidJUnit4::class)
+class ChannelSoundingParamsTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-import static org.junit.Assert.assertThrows;
-
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.le.ChannelSoundingParams;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.Context;
-import android.os.Parcel;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-import com.android.modules.utils.build.SdkLevel;
-
-import org.junit.After;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.function.ThrowingRunnable;
-import org.junit.runner.RunWith;
-
-@RunWith(AndroidJUnit4.class)
-public class ChannelSoundingParamsTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val context = InstrumentationRegistry.getInstrumentation().context
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(SdkLevel.isAtLeastV());
-        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
-        enforceConnectAndPrivileged(() -> mAdapter.isDistanceMeasurementSupported());
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
-        Assume.assumeTrue(mAdapter.isDistanceMeasurementSupported() == FEATURE_SUPPORTED);
+    fun setUp() {
+        Assume.assumeTrue(SdkLevel.isAtLeastV())
+        Assume.assumeTrue(context.isBleSupported())
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
+        enforceConnectAndPrivileged { adapter.isDistanceMeasurementSupported }
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
+        Assume.assumeTrue(adapter.isDistanceMeasurementSupported == FEATURE_SUPPORTED)
     }
 
     @After
-    public void tearDown() {
-        TestUtil.dropPermissionAsShellUid();
+    fun tearDown() {
+        TestUtil.dropPermissionAsShellUid()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void createFromParcel() {
-        final Parcel parcel = Parcel.obtain();
+    fun createFromParcel() {
+        val parcel = Parcel.obtain()
         try {
-            ChannelSoundingParams params =
-                    new ChannelSoundingParams.Builder()
-                            .setSightType(SIGHT_TYPE_LINE_OF_SIGHT)
-                            .setLocationType(LOCATION_TYPE_OUTDOOR)
-                            .setCsSecurityLevel(CS_SECURITY_LEVEL_TWO)
-                            .build();
-            params.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
-            ChannelSoundingParams paramsFromParcel =
-                    ChannelSoundingParams.CREATOR.createFromParcel(parcel);
-            assertParamsEquals(params, paramsFromParcel);
+            val params =
+                ChannelSoundingParams.Builder()
+                    .setSightType(SIGHT_TYPE_LINE_OF_SIGHT)
+                    .setLocationType(LOCATION_TYPE_OUTDOOR)
+                    .setCsSecurityLevel(CS_SECURITY_LEVEL_TWO)
+                    .build()
+            params.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val paramsFromParcel = ChannelSoundingParams.CREATOR.createFromParcel(parcel)
+            assertParamsEquals(params, paramsFromParcel)
         } finally {
-            parcel.recycle();
+            parcel.recycle()
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void defaultParameters() {
-        ChannelSoundingParams params = new ChannelSoundingParams.Builder().build();
-        assertThat(params.getSightType()).isEqualTo(SIGHT_TYPE_UNKNOWN);
-        assertThat(params.getLocationType()).isEqualTo(LOCATION_TYPE_UNKNOWN);
-        assertThat(params.getCsSecurityLevel()).isEqualTo(CS_SECURITY_LEVEL_ONE);
+    fun defaultParameters() {
+        val params = ChannelSoundingParams.Builder().build()
+        assertThat(params.sightType).isEqualTo(SIGHT_TYPE_UNKNOWN)
+        assertThat(params.locationType).isEqualTo(LOCATION_TYPE_UNKNOWN)
+        assertThat(params.csSecurityLevel).isEqualTo(CS_SECURITY_LEVEL_ONE)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetSightType() {
-        ChannelSoundingParams.Builder builder = new ChannelSoundingParams.Builder();
-        assertThrows(IllegalArgumentException.class, () -> builder.setSightType(-1));
-        ChannelSoundingParams params = builder.setSightType(SIGHT_TYPE_LINE_OF_SIGHT).build();
-        assertThat(params.getSightType()).isEqualTo(SIGHT_TYPE_LINE_OF_SIGHT);
+    fun setGetSightType() {
+        val builder = ChannelSoundingParams.Builder()
+        assertThrows(IllegalArgumentException::class.java) { builder.setSightType(-1) }
+        val params = builder.setSightType(SIGHT_TYPE_LINE_OF_SIGHT).build()
+        assertThat(params.sightType).isEqualTo(SIGHT_TYPE_LINE_OF_SIGHT)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetLocationType() {
-        ChannelSoundingParams.Builder builder = new ChannelSoundingParams.Builder();
-        assertThrows(IllegalArgumentException.class, () -> builder.setLocationType(-1));
-        ChannelSoundingParams params = builder.setLocationType(LOCATION_TYPE_OUTDOOR).build();
-        assertThat(params.getLocationType()).isEqualTo(LOCATION_TYPE_OUTDOOR);
+    fun setGetLocationType() {
+        val builder = ChannelSoundingParams.Builder()
+        assertThrows(IllegalArgumentException::class.java) { builder.setLocationType(-1) }
+        val params = builder.setLocationType(LOCATION_TYPE_OUTDOOR).build()
+        assertThat(params.locationType).isEqualTo(LOCATION_TYPE_OUTDOOR)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetCsSecurityLevel() {
-        ChannelSoundingParams.Builder builder = new ChannelSoundingParams.Builder();
-        assertThrows(IllegalArgumentException.class, () -> builder.setCsSecurityLevel(-1));
-        ChannelSoundingParams params = builder.setCsSecurityLevel(CS_SECURITY_LEVEL_TWO).build();
-        assertThat(params.getCsSecurityLevel()).isEqualTo(CS_SECURITY_LEVEL_TWO);
+    fun setGetCsSecurityLevel() {
+        val builder = ChannelSoundingParams.Builder()
+        assertThrows(IllegalArgumentException::class.java) { builder.setCsSecurityLevel(-1) }
+        val params = builder.setCsSecurityLevel(CS_SECURITY_LEVEL_TWO).build()
+        assertThat(params.csSecurityLevel).isEqualTo(CS_SECURITY_LEVEL_TWO)
     }
 
-    private void assertParamsEquals(ChannelSoundingParams p, ChannelSoundingParams other) {
-        assertThat(p).isNotNull();
-        assertThat(other).isNotNull();
+    private fun assertParamsEquals(p: ChannelSoundingParams, other: ChannelSoundingParams) {
+        assertThat(p).isNotNull()
+        assertThat(other).isNotNull()
 
-        assertThat(p.getSightType()).isEqualTo(other.getSightType());
-        assertThat(p.getLocationType()).isEqualTo(other.getLocationType());
-        assertThat(p.getCsSecurityLevel()).isEqualTo(other.getCsSecurityLevel());
+        assertThat(p.sightType).isEqualTo(other.sightType)
+        assertThat(p.locationType).isEqualTo(other.locationType)
+        assertThat(p.csSecurityLevel).isEqualTo(other.csSecurityLevel)
     }
 
-    private void enforceConnectAndPrivileged(ThrowingRunnable runnable) {
+    private fun enforceConnectAndPrivileged(runnable: ThrowingRunnable) {
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
-        assertThrows(SecurityException.class, runnable);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
+        assertThrows(SecurityException::class.java, runnable)
 
         // Verify throws SecurityException without permission.BLUETOOTH_CONNECT
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED);
-        assertThrows(SecurityException.class, runnable);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED)
+        assertThrows(SecurityException::class.java, runnable)
     }
 }
