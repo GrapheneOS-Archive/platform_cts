@@ -131,7 +131,7 @@ import androidx.test.uiautomator.Until;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive;
 import com.android.bedstead.harrier.annotations.RequireNotWatch;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 import com.android.cts.input.UinputTouchScreen;
@@ -744,7 +744,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         }
     }
 
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Background visible user devices (primarily Android auto) currently doesn't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "
@@ -1173,7 +1173,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         }
     }
 
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Background visible user devices (primarily Android auto) currently doesn't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "
@@ -1187,7 +1187,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_UNSPECIFIED);
     }
 
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Background visible user devices (primarily Android auto) currently doesn't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "
@@ -1201,7 +1201,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_VISIBLE);
     }
 
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Background visible user devices (primarily Android auto) currently doesn't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "
@@ -1215,7 +1215,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
     }
 
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Background visible user devices (primarily Android auto) currently doesn't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "
@@ -1229,7 +1229,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_HIDDEN);
     }
 
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Background visible user devices (primarily Android auto) currently doesn't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "
@@ -2157,7 +2157,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * "NOT_FOCUSABLE | ALT_FOCUSABLE_IM" flags popup during pressing the recents key to the
      * overview screen.</b>
      */
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "To pass on secondary user on secondary display, this test should use UinputKeyboard "
             + "instead of `mInstrumentation.sendKeyDownUpSync`. b/368974455 will allow "
             + "UinputKeyboard to send KeyEvents to specific displays.")

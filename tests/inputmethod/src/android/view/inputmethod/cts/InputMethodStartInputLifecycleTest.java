@@ -77,7 +77,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEvent;
 import com.android.cts.mockime.ImeEventStream;
@@ -106,7 +106,7 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
     public final RequireImeCompatFlagRule mRequireImeCompatFlagRule = new RequireImeCompatFlagRule(
             FINISH_INPUT_NO_FALLBACK_CONNECTION, true);
 
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Background visible user devices (primarily Android auto) currently doesn't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "

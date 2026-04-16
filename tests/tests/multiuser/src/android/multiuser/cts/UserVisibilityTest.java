@@ -39,7 +39,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.users.UserReference;
@@ -204,7 +204,7 @@ public final class UserVisibilityTest extends UserVisibilityTestCase {
     }
 
     @Test
-    @RequireNotVisibleBackgroundUsers(reason = "Because API is not supported")
+    @RequireVisibleBackgroundUsersNotSupported(reason = "Because API is not supported")
     @ApiTest(apis = {"android.app.ActivityManager#startUserInBackgroundVisibleOnDisplay"})
     public void testStartUserInBackgroundVisibleOnDisplay() {
         // ids doen't really matter, as it should throw right away

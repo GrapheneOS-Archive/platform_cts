@@ -49,7 +49,7 @@ import com.android.bedstead.multiuser.annotations.EnsureHasCloneProfile;
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser;
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnSecondaryUser;
 import com.android.bedstead.multiuser.annotations.RequireRunOnCloneProfile;
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser;
@@ -156,7 +156,7 @@ public class UserReferenceTest {
 
     @Test
     @EnsureHasAdditionalUser
-    @RequireNotVisibleBackgroundUsers(reason = "because otherwise it wouldn't throw")
+    @RequireVisibleBackgroundUsersNotSupported(reason = "because otherwise it wouldn't throw")
     public void start_onDisplay_notSupported_throwsException() {
         UserReference user = additionalUser(sDeviceState).stop();
 

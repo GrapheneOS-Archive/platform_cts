@@ -43,7 +43,7 @@ import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported
 import com.android.compatibility.common.util.SystemUtil
 import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
 import com.android.compatibility.common.util.SystemUtil.eventually
@@ -337,7 +337,7 @@ abstract class SensorPrivacyBaseTest(
     }
 
     // TODO(b/371636626): Re-enable once per-display interactiveness is supported.
-    @RequireNotVisibleBackgroundUsers(
+    @RequireVisibleBackgroundUsersNotSupported(
         reason = "This test relies on turning screen off and on " +
         "to bring up keyguard. This test has to be skipped on devices with visible background " +
         "users enabled (primarily Automotive Multi Display) because currently on such devices " +
