@@ -1878,6 +1878,29 @@ public abstract class CodecTestBase {
             fail("Frame pts " + framePts + ": error! mismatch seen between ref and test info of "
                     + hdrInfoKey + "\n" + mTestConfig + mTestEnv + msg);
         }
+        if (hdrInfoKey.equals(MediaFormat.KEY_HDR10_PLUS_INFO)) {
+            // HDR10+ metadata has to start with the following bytes.
+            final byte[] expectedHdr10PlusPayloadPrefix = {
+                // itu_t_t35_country_code == 0xB5
+                (byte) 0xB5,
+                // itu_t_t35_terminal_provider_code == 0x003C
+                (byte) 0x00,
+                (byte) 0x3C,
+                // itu_t_t35_terminal_provider_oriented_code == 0x0001
+                (byte) 0x00,
+                (byte) 0x01,
+                // application_identifier == 0x04
+                (byte) 0x04,
+            };
+            assertTrue(
+                    "Not enough bytes in HDR10+ payload",
+                    hdrInfoTest.remaining() >= expectedHdr10PlusPayloadPrefix.length);
+            byte[] actualHdr10PlusPayloadPrefix = new byte[expectedHdr10PlusPayloadPrefix.length];
+            hdrInfoTest.get(actualHdr10PlusPayloadPrefix);
+            assertTrue(
+                    "HDR10+ payload does contains invalid byte prefix",
+                    Arrays.equals(expectedHdr10PlusPayloadPrefix, actualHdr10PlusPayloadPrefix));
+        }
     }
 
     protected void validateHDRInfo(MediaFormat fmt, String hdrInfoKey, ByteBuffer hdrInfoRef,
