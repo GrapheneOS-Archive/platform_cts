@@ -74,6 +74,8 @@ public class ContactsPickerTestHelper {
     public static final int ELEMENT_DISPLAY_TIMEOUT_MS = 2000;
     public static final int ELEMENT_NOT_DISPLAY_TIMEOUT_MS = 1000;
 
+    private static final int SEARCH_SETTLE_TIME_MS = 400;
+
     private static final String SEARCH_BUTTON_CONTENT_DESC = "Search";
 
     /** Result of a contact creation operation. */
@@ -343,21 +345,14 @@ public class ContactsPickerTestHelper {
         long timeout = shouldBeFound ? ELEMENT_DISPLAY_TIMEOUT_MS : ELEMENT_NOT_DISPLAY_TIMEOUT_MS;
 
         if (shouldBeFound) {
-            long startTime = SystemClock.elapsedRealtime();
-            // Polling loop to wait for search results to repopulate.
-            while (SystemClock.elapsedRealtime() - startTime < timeout) {
-                contactItem = uiDevice.findObject(By.desc(name));
-                // If we expect to find it, wait until it's in a "safe" clickable area (top 90%).
-                // This ensures we're not just seeing the old, potentially obscured item.
-                if (contactItem != null
-                        && contactItem.getVisibleCenter().y < uiDevice.getDisplayHeight() * 0.9) {
-                    break;
-                }
-                SystemClock.sleep(POLL_INTERVAL_MS);
-            }
+            // Wait for a bit to allow search view to settle.
+            SystemClock.sleep(SEARCH_SETTLE_TIME_MS);
+            contactItem = uiDevice.findObject(By.desc(name));
+            // If the search result is in the bottom 10% of the screen, we consider it risky to
+            // click and rather consider it as not found.
             if (contactItem != null
                     && contactItem.getVisibleCenter().y >= uiDevice.getDisplayHeight() * 0.9) {
-                Log.w(TAG, "Contact found but remained in unsafe area after timeout.");
+                Log.w(TAG, "Contact found in search results but is in unsafe area.");
                 contactItem = null;
             }
         } else {
