@@ -103,6 +103,7 @@ import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.xts.root.annotations.RequireRootInstrumentation;
 
 import org.junit.Before;
 import org.junit.ClassRule;
@@ -1319,6 +1320,129 @@ public final class UserManagerTest {
         final UserManager umOfProfile = sContext.getSystemService(UserManager.class);
         assert umOfProfile != null;
         assertThat(umOfProfile.getProfileLabel()).isNotNull();
+    }
+
+    @Test
+    @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
+    @RequireRunOnInitialUser
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
+    @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
+    @EnsureDoesNotHavePermission({QUERY_USERS})
+    @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL})
+    public void testSetUserAdmin_sendsBroadcast_requiresQueryUsersPermission() throws Exception {
+        assumeTrue(mUserManager.supportsMultipleUsers());
+
+        UserInfo user =
+                mUserManager.createUser("TestUser", UserManager.USER_TYPE_FULL_SECONDARY, 0);
+        assumeNotNull(user);
+
+        try {
+            BlockingBroadcastReceiver broadcastReceiver =
+                    BlockingBroadcastReceiver.create(
+                            sContext,
+                            UserManager.ACTION_USER_ADMIN_STATUS_CHANGED,
+                            userIsEqual(user.getUserHandle())).register();
+
+            mUserManager.setUserAdmin(user.id);
+
+            Intent intent = broadcastReceiver.awaitForBroadcast(3000);
+            assertThat(intent).isNull();
+
+            broadcastReceiver.unregisterQuietly();
+        } finally {
+            removeUser(user.getUserHandle());
+        }
+    }
+
+    @Test
+    @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
+    @RequireRunOnInitialUser
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
+    @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
+    @EnsureDoesNotHavePermission({QUERY_USERS})
+    @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL})
+    public void testRevokeUserAdmin_sendsBroadcast_requiresQueryUsersPermission() throws Exception {
+        assumeTrue(mUserManager.supportsMultipleUsers());
+
+        UserInfo user =
+                mUserManager.createUser(
+                        "TestAdmin", UserManager.USER_TYPE_FULL_SECONDARY, UserInfo.FLAG_ADMIN);
+        assumeNotNull(user);
+
+        try {
+            BlockingBroadcastReceiver broadcastReceiver =
+                    BlockingBroadcastReceiver.create(
+                            sContext,
+                            UserManager.ACTION_USER_ADMIN_STATUS_CHANGED,
+                            userIsEqual(user.getUserHandle())).register();
+
+            mUserManager.revokeUserAdmin(user.id);
+
+            // Expect to not receive the broadcast because we don't have QUERY_USERS permission
+            Intent intent = broadcastReceiver.awaitForBroadcast(3000);
+            assertThat(intent).isNull();
+
+            broadcastReceiver.unregisterQuietly();
+        } finally {
+            removeUser(user.getUserHandle());
+        }
+    }
+
+    @Test
+    @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
+    @RequireRunOnInitialUser
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
+    @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
+    @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL, QUERY_USERS})
+    public void testSetUserAdmin_sendsBroadcast() throws Exception {
+        assumeTrue(mUserManager.supportsMultipleUsers());
+
+        UserInfo user =
+                mUserManager.createUser("TestUser", UserManager.USER_TYPE_FULL_SECONDARY, 0);
+        assumeNotNull(user);
+
+        try {
+            BlockingBroadcastReceiver broadcastReceiver =
+                    registerBroadcastReceiver(
+                            sDeviceState,
+                            UserManager.ACTION_USER_ADMIN_STATUS_CHANGED,
+                            userIsEqual(user.getUserHandle()));
+
+            mUserManager.setUserAdmin(user.id);
+
+            broadcastReceiver.awaitForBroadcastOrFail();
+        } finally {
+            removeUser(user.getUserHandle());
+        }
+    }
+
+    @Test
+    @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
+    @RequireRunOnInitialUser
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
+    @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
+    @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL, QUERY_USERS})
+    public void testRevokeUserAdmin_sendsBroadcast() throws Exception {
+        assumeTrue(mUserManager.supportsMultipleUsers());
+
+        UserInfo user =
+                mUserManager.createUser(
+                        "TestAdmin", UserManager.USER_TYPE_FULL_SECONDARY, UserInfo.FLAG_ADMIN);
+        assumeNotNull(user);
+
+        try {
+            BlockingBroadcastReceiver broadcastReceiver =
+                    registerBroadcastReceiver(
+                            sDeviceState,
+                            UserManager.ACTION_USER_ADMIN_STATUS_CHANGED,
+                            userIsEqual(user.getUserHandle()));
+
+            mUserManager.revokeUserAdmin(user.id);
+
+            broadcastReceiver.awaitForBroadcastOrFail();
+        } finally {
+            removeUser(user.getUserHandle());
+        }
     }
 
     private void presetQuietModeStatus(boolean enableQuietMode, UserHandle profileHandle) {
