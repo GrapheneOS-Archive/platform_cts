@@ -21,6 +21,7 @@ import android.app.AppOpsManager.MODE_DEFAULT
 import android.hardware.input.CustomizationTrigger
 import android.hardware.input.InputManager
 import android.hardware.input.SystemAction
+import android.os.SystemClock
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.view.KeyEvent
@@ -30,9 +31,12 @@ import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.AppOpsUtils
+import com.android.compatibility.common.util.UserHelper
 import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
+import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F1
+import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F2
 import com.android.cts.input.UinputKeyboard
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
@@ -41,6 +45,7 @@ import org.hamcrest.Matchers.allOf
 import org.junit.AfterClass
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -54,25 +59,19 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @RequiresFlagsEnabled(FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION)
 class PeripheralCustomizationTest {
-    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule
+    val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    @get:Rule val rule = ActivityScenarioRule(CaptureEventActivity::class.java)
+    @get:Rule
+    val rule = ActivityScenarioRule(CaptureEventActivity::class.java)
 
     private lateinit var activity: CaptureEventActivity
     private lateinit var verifier: BlockingQueueEventVerifier
     private lateinit var inputManager: InputManager
 
     companion object {
-        private const val EV_KEY = 1
-        private const val EV_SYN = 0
-        private const val SYN_REPORT = 0
-        private const val VALUE_UP = 0
-        private const val VALUE_DOWN = 1
-
-        private const val KEY_F1 = 59
-
         private const val OPSTR_MANAGE_PERIPHERAL = "android:manage_peripheral_customization"
         private val context = InstrumentationRegistry.getInstrumentation().targetContext
         private val PACKAGE_NAME = context.packageName
@@ -92,6 +91,13 @@ class PeripheralCustomizationTest {
 
     @Before
     fun setUp() {
+        // TODO(b/454344508): Consider making InputManagerService multi-user aware.
+        assumeFalse(
+            "InputManagerService only tracks the current user. " +
+                "Settings changes for non-current users are not applied, causing tests " +
+                "to fail for visible background users.",
+            UserHelper().isVisibleBackgroundUser()
+        )
         rule.scenario.onActivity {
             inputManager = requireNotNull(it.getSystemService(InputManager::class.java))
             activity = it
@@ -277,14 +283,73 @@ class PeripheralCustomizationTest {
         }
     }
 
-    private fun injectKeyDown(keyboard: UinputKeyboard, linuxKeyCode: Int) {
-        val events = intArrayOf(EV_KEY, linuxKeyCode, VALUE_DOWN, EV_SYN, SYN_REPORT, 0)
-        keyboard.injectEvents(*events)
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#addPeripheralCustomization",
+            "android.hardware.input.InputManager#removePeripheralCustomization"
+        ]
+    )
+    fun testRemovePeripheralCustomization() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1", "KEY_BACK")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            val trigger = CustomizationTrigger.createTriggerForKey(
+                CustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
+            val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_BACK)
+
+            // TODO(b/494450385): Make removePeripheralCustomization synchronous
+            inputManager.removePeripheralCustomization(vendorId, productId, trigger)
+            verifyKeyPressWithPolling(keyboard, KEY_F1, KeyEvent.KEYCODE_F1)
+        }
     }
 
-    private fun injectKeyUp(keyboard: UinputKeyboard, linuxKeyCode: Int) {
-        val events = intArrayOf(EV_KEY, linuxKeyCode, VALUE_UP, EV_SYN, SYN_REPORT, 0)
-        keyboard.injectEvents(*events)
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#addPeripheralCustomization",
+            "android.hardware.input.InputManager#removeAllPeripheralCustomizations"
+        ]
+    )
+    fun testRemoveAllPeripheralCustomizations() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1", "KEY_BACK", "KEY_F2", "KEY_PLAYPAUSE")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            val trigger1 = CustomizationTrigger.createTriggerForKey(
+                CustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
+            val action1 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+            val trigger2 = CustomizationTrigger.createTriggerForKey(
+                CustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
+            )
+            val action2 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_MEDIA_PLAY_PAUSE)
+
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger2, action2)
+
+            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_BACK)
+            verifyKeyPress(keyboard, KEY_F2, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+
+            // TODO(b/494450385): Make removeAllPeripheralCustomizations synchronous
+            inputManager.removeAllPeripheralCustomizations(vendorId, productId)
+
+            verifyKeyPressWithPolling(keyboard, KEY_F1, KeyEvent.KEYCODE_F1)
+            verifyKeyPress(keyboard, KEY_F2, KeyEvent.KEYCODE_F2)
+        }
     }
 
     private fun verifyKeyPress(
@@ -292,7 +357,9 @@ class PeripheralCustomizationTest {
         linuxKeyCode: Int,
         expectedAndroidKeyCode: Int
     ) {
-        injectKeyDown(keyboard, linuxKeyCode)
+        keyboard.injectKeyDown(linuxKeyCode)
+        keyboard.injectKeyUp(linuxKeyCode)
+
         verifier.assertReceivedKey(
             allOf(
                 withKeyCode(expectedAndroidKeyCode),
@@ -300,12 +367,37 @@ class PeripheralCustomizationTest {
             )
         )
 
-        injectKeyUp(keyboard, linuxKeyCode)
         verifier.assertReceivedKey(
             allOf(
                 withKeyCode(expectedAndroidKeyCode),
                 withKeyAction(KeyEvent.ACTION_UP),
             )
+        )
+    }
+
+    private fun verifyKeyPressWithPolling(
+        keyboard: UinputKeyboard,
+        linuxKeyCode: Int,
+        expectedAndroidKeyCode: Int,
+        numRetries: Long = 50, // Default to polling for 5 seconds.
+        delayMillis: Long = 100
+    ) {
+        var lastError: Throwable? = null
+        var triesLeft = numRetries
+        while (triesLeft > 0) {
+            try {
+                verifyKeyPress(keyboard, linuxKeyCode, expectedAndroidKeyCode)
+                return
+            } catch (e: Throwable) {
+                lastError = e
+                SystemClock.sleep(delayMillis)
+            }
+            --triesLeft
+        }
+
+        throw AssertionError(
+            "Timed out waiting for key mapping to update. Expected: $expectedAndroidKeyCode",
+            lastError
         )
     }
 }
