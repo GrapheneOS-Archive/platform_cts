@@ -534,6 +534,50 @@ object DevicePolicy {
     }
 
     /**
+     * Sets the provided `packageName` as a device controller.
+     *
+     * Note: The `RoleManager` (via `DeviceControllerRoleBehavior`) requires the device to pass
+     * `checkProvisioningPrecondition` before granting this role. This check requires that NO user
+     * on the device has completed setup. In a test environment (especially HSUM), secondary users
+     * may already exist and be fully set up.
+     * While the "purest" approach would be to delete all users or factory reset the device to
+     * achieve a clean slate, doing so is too slow and destructive for normal policy tests, and
+     * it breaks tests that rely on those secondary users existing.
+     * Therefore, we temporarily spoof `setupComplete = false` for all users to bypass the check.
+     */
+    @CanIgnoreReturnValue
+    @TargetApi(Build.VERSION_CODES.BAKLAVA)
+    @Experimental
+    @JvmOverloads
+    fun setDeviceController(pkg: Package, user: UserReference = TestApis.users().instrumented()): RoleContext {
+        Versions.requireMinimumVersion(Build.VERSION_CODES.BAKLAVA)
+        val originalSetupCompleteStates = mutableMapOf<UserReference, Boolean>()
+        for (u in TestApis.users().all()) {
+            originalSetupCompleteStates[u] = u.setupComplete
+            u.setupComplete = false
+        }
+        try {
+            TestApis.roles().setBypassingRoleQualification(true)
+            return pkg.setAsRoleHolder(RoleManager.ROLE_DEVICE_CONTROLLER, user)
+        } finally {
+            for ((u, originalState) in originalSetupCompleteStates) {
+                u.setupComplete = originalState
+            }
+        }
+    }
+
+    /**
+     * Unsets the provided `packageName` as a device controller.
+     */
+    @TargetApi(Build.VERSION_CODES.BAKLAVA)
+    @Experimental
+    @JvmOverloads
+    fun unsetDeviceController(pkg: Package, user: UserReference = TestApis.users().instrumented()) {
+        Versions.requireMinimumVersion(Build.VERSION_CODES.BAKLAVA)
+        pkg.removeAsRoleHolder(RoleManager.ROLE_DEVICE_CONTROLLER, user)
+    }
+
+    /**
      * Sets the provided `packageName` as a device policy management role holder.
      */
     @CanIgnoreReturnValue

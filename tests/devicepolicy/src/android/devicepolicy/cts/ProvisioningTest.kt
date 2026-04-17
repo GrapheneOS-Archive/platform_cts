@@ -37,11 +37,13 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceController
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.deviceController
 import com.android.bedstead.enterprise.dpmRoleHolder
 import com.android.bedstead.enterprise.profileOwner
 import com.android.bedstead.enterprise.workProfile
@@ -57,6 +59,8 @@ import com.android.bedstead.harrier.annotations.RequireNotWatch
 import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
 import com.android.bedstead.multiuser.additionalUser
+import com.android.bedstead.remotedpc.RemoteDeviceControllerRoleHolder
+import com.android.bedstead.remotedpc.RemoteDevicePolicyManagerRoleHolder
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasPrivateProfile
@@ -1464,6 +1468,47 @@ class ProvisioningTest {
                 )
             ).isEqualTo(DevicePolicyManager.STATUS_OK)
         }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasDeviceController(isPrimary = true)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(reason = "Device Controller requires HSUM")
+    @RequireRunOnSystemUser()
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @Test
+    fun ensureHasDeviceController_provisionsSuccessfully() {
+        val dc = deviceState.deviceController()
+        assertThat(dc).isNotNull()
+        assertThat(dc.user().isSystem).isTrue()
+        // Assert that the Test DPC holds the correct role.
+        assertThat(
+            TestApis.roles().getRoleHolders(android.app.role.RoleManager.ROLE_DEVICE_CONTROLLER)
+        ).contains(dc.testApp().packageName())
+    }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasDeviceController(isPrimary = false)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(reason = "Device Controller requires HSUM")
+    @RequireRunOnSystemUser()
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @Test
+    fun ensureHasDeviceController_isPrimaryFalse_provisionsSuccessfully() {
+        val dc = deviceState.deviceController()
+        assertThat(dc).isNotNull()
+        // When isPrimary is false, deviceState.dpc() should throw an exception
+        // because we haven't set a primary DPC. We can verify that the role
+        // holder is present even if it's not the primary DPC.
+        assertThat(
+            TestApis.roles().getRoleHolders(android.app.role.RoleManager.ROLE_DEVICE_CONTROLLER)
+        ).contains(dc.testApp().packageName())
+    }
 
     @Postsubmit(reason = "New test")
     @EnsureHasNoDpc

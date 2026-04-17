@@ -23,6 +23,7 @@ import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.remotedpc.RemoteDeviceAdmin
+import com.android.bedstead.remotedpc.RemoteDeviceControllerRoleHolder
 import com.android.bedstead.remotedpc.RemoteDevicePolicyManagerRoleHolder
 import com.android.bedstead.remotedpc.RemoteDpc
 import com.android.bedstead.remotedpc.RemotePolicyManager
@@ -152,14 +153,14 @@ fun DeviceState.userController(onUserType: UserType): RemoteDpc =
     getDependency(ProfileOwnersComponent::class.java).userController(onUserType)
 
 /**
- * Get the [RemoteDevicePolicyManagerRoleHolder] for the device controller controlled by Harrier
+ * Get the [RemoteDeviceControllerRoleHolder] for the device controller controlled by Harrier
  * set using [EnsureHasDeviceController].
  *
  *
  * If no Harrier-managed device controller exists, an exception will be thrown.
  *
  */
-fun DeviceState.deviceController(): RemoteDevicePolicyManagerRoleHolder =
+fun DeviceState.deviceController(): RemoteDeviceControllerRoleHolder =
     getDependency(EnterpriseComponent::class.java).deviceController()
 
 /**
