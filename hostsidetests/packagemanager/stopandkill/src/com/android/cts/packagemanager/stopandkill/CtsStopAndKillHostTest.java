@@ -417,11 +417,7 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
      * state is saved during an update and restored in the new version.
      */
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE,
-        com.android.internal.pm.pkg.component.flags.Flags
-                .FLAG_ENABLE_ACTIVITY_ALIAS_PERSISTABLE_MODE_BUGFIX
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_activityAlias_stopsAppOnPackageUpdate() throws Exception {
         mApp1.installPackage();
         launchActivityAndAssertResumed(mApp1.aliasActivity);
@@ -433,28 +429,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
 
         // Assert that the app was stopped since the activity was persistable
         mApp1.assertStateFileCreatedOnStop(/* shouldExist= */ true);
-    }
-
-    /**
-     * Verifies that when the flag is disabled, the app is not stopped on update even when a
-     * persistable activity alias is running.
-     */
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
-    @RequiresFlagsDisabled(
-            com.android.internal.pm.pkg.component.flags.Flags
-                    .FLAG_ENABLE_ACTIVITY_ALIAS_PERSISTABLE_MODE_BUGFIX)
-    public void testUpdate_activityAlias_flagDisabled_doesNotStopApp() throws Exception {
-        mApp1.installPackage();
-        launchActivityAndAssertResumed(mApp1.aliasActivity);
-
-        // Activity shouldn't have been stopped before we update
-        mApp1.assertStateFileCreatedOnStop(/* shouldExist= */ false);
-
-        mApp1.installPackage("-r");
-
-        // Assert that the app was NOT stopped since the flag is disabled.
-        mApp1.assertStateFileCreatedOnStop(/* shouldExist= */ false);
     }
 
     private String getExitInfoDescription(String packageName, int pid) throws Exception {
