@@ -342,10 +342,7 @@ public class MediaRouter2DeviceTest {
         }
     }
 
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_SCREEN_OFF_SCANNING,
-        Flags.FLAG_ENABLE_FULL_SCAN_WITH_MEDIA_CONTENT_CONTROL
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCREEN_OFF_SCANNING)
     @Test
     public void screenOffScan_onLocalRouter_allowedWithMediaContentControl()
             throws InterruptedException {
@@ -386,10 +383,7 @@ public class MediaRouter2DeviceTest {
         }
     }
 
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_SCREEN_OFF_SCANNING,
-        Flags.FLAG_ENABLE_FULL_SCAN_WITH_MEDIA_CONTENT_CONTROL
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCREEN_OFF_SCANNING)
     @Test
     public void screenOffScan_onProxyRouter_allowedWithMediaContentControl()
             throws InterruptedException {
