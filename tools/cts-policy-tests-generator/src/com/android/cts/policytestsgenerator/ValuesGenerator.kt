@@ -16,6 +16,7 @@
 
 package com.android.cts.policytestsgenerator
 
+import android.processor.devicepolicy.protos.FullyQualifiedFieldName
 import android.processor.devicepolicy.protos.PolicyMetadata
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.BooleanPolicyMetadata
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.EnumPolicyMetadata
@@ -37,22 +38,25 @@ object ValuesGenerator {
             TypeMetadataCase.LONG_METADATA -> return generateValidLongs(type.longMetadata)
             TypeMetadataCase.BOOLEAN_METADATA -> return generateValidBooleans(type.booleanMetadata)
             TypeMetadataCase.ENUM_METADATA ->
-                return generateValidEnums(type.enumMetadata).map {
-                    it.replacePrefixes(
-                        metadata.identifier.fullQualifiedClass() to metadata.identifier.className
-                    )
+                return generateValidEnums(type.enumMetadata).map { it ->
+                    removeParentClassPrefix(it, metadata.identifier)
                 }
             TypeMetadataCase.PACKAGE_METADATA -> return generateValidPackages(type.packageMetadata)
             TypeMetadataCase.LIST_METADATA ->
-                return generateValidLists(type.listMetadata).map {
-                    it.replace(
-                        metadata.identifier.fullQualifiedClass(),
-                        metadata.identifier.className,
-                    )
+                return generateValidLists(type.listMetadata).map { it ->
+                    removeParentClassPrefix(it, metadata.identifier)
                 }
             else -> throw IllegalArgumentException("Unsupported type ${type.typeMetadataCase}")
         }
     }
+
+    // The test file already imports the parent class, so we can
+    // safely strip the namespace from the enum values if they are defined
+    // in this same class.
+    private fun removeParentClassPrefix(
+        qualifiedName: String,
+        identifier: FullyQualifiedFieldName,
+    ): String = qualifiedName.replace(identifier.fullQualifiedClass(), identifier.className)
 
     fun generateInvalidValues(metadata: PolicyMetadata): List<InvalidValueTestCase> {
         val type = metadata.typeSpecificMetadata
