@@ -22,9 +22,6 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.os.Looper;
 import android.platform.test.annotations.AppModeSdkSandbox;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.cts.CtsActivity;
@@ -58,8 +55,6 @@ import java.util.function.Consumer;
 @RunWith(AndroidJUnit4.class)
 @AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class WindowInspectorTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule(order = 0)
     public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
@@ -105,7 +100,6 @@ public class WindowInspectorTest {
      * @throws InterruptedException when interrupted.
      */
     @Test
-    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_ROOT_VIEW_CHANGED_LISTENER)
     public void testAddRootViewListener_returnsRootView() throws InterruptedException {
         final RootViewCollector collector = new RootViewCollector(1);
         addListenerToWindowInspector(Runnable::run, collector);
@@ -126,7 +120,6 @@ public class WindowInspectorTest {
      * @throws InterruptedException when interrupted.
      */
     @Test
-    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_ROOT_VIEW_CHANGED_LISTENER)
     public void testAddRootViewListener_doesNotDoubleRegisterListener()
             throws InterruptedException {
         final RootViewCollector collector = new RootViewCollector(1);
@@ -156,7 +149,6 @@ public class WindowInspectorTest {
      * @throws InterruptedException when interrupted.
      */
     @Test
-    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_ROOT_VIEW_CHANGED_LISTENER)
     public void testAddedViewIsReported() throws InterruptedException {
         final RootViewCollector collector = new RootViewCollector(2);
         addListenerToWindowInspector(Runnable::run, collector);
@@ -196,7 +188,6 @@ public class WindowInspectorTest {
      * @throws InterruptedException when interrupted.
      */
     @Test
-    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_ROOT_VIEW_CHANGED_LISTENER)
     public void testRemovedViewIsReported() throws InterruptedException {
         final RootViewCollector collector = new RootViewCollector(3);
         addListenerToWindowInspector(Runnable::run, collector);
