@@ -6110,7 +6110,9 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_aec_info">
         AcousticEchoCanceler (AEC) is an audio effect that removes the audio output signal from the input stream.\n
         We can test AEC is enabled by playing output and recording its input. If AEC is enabled, the input should not sound like the output.\n
-        Similarly, we can test AEC is disabled by playing output and recording input. If AEC is disabled, the input should sound like the output.\n
+        Similarly, we can test AEC is disabled by playing output and recording input. If AEC is disabled, the input should sound like the output.\n\n
+        <b>Noise Suppression (NS) Button:</b> Use this to force Noise Suppression ON or OFF for the duration of the test. This allows isolating the impact of AEC from NS. Default is the system default state for VOICE_COMMUNICATION.\n\n
+        <b>Playback Buttons (Debug):</b> After the test completes, use "Play AEC ON" and "Play AEC OFF" to listen to what was recorded. This is for debugging if the test fails.\n\n
         On devices that support AEC on the VOICE_COMMUNICATION path, we test AEC enabled and disabled. \n
         On devices that don\'t support AEC on the VOICE_COMMUNICATION path, we test only AEC disabled to make sure there is no unreported AEC (as required by the CDD).\n
         The Acoustic Coupling Factor (ACF) will be computed for each case. \n
@@ -6119,6 +6121,11 @@ You should be prompted to select credentials; choose the ones you just installed
         This test must pass in all devices. If the device doesn\'t support AEC, the test will ensure that the Acoustic Echo Canceller effect is not engaged.
     </string>
     <string name="audio_aec_instructions">Press [TEST] to play a voice recording twice with different parameters.</string>
+    <string name="audio_aec_ns_default">NS: Default</string>
+    <string name="audio_aec_ns_on">NS: Force On</string>
+    <string name="audio_aec_ns_off">NS: Force Off</string>
+    <string name="audio_aec_button_play_aec_on">Play AEC ON</string>
+    <string name="audio_aec_button_play_aec_off">Play AEC OFF</string>
 
     <!-- Audio Playback Parameters Test -->
     <string name="audio_playback_params_test">Audio Playback Parameters Test</string>
