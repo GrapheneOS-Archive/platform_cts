@@ -20,6 +20,8 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
 
+import android.content.Context;
+import android.keystore.cts.util.ImportedKey;
 import android.keystore.cts.util.TestUtils;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -27,6 +29,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyProperties;
+import android.security.keystore.KeyProtection;
 import android.security.keystore2.AndroidKeyStoreMlDsaPrivateKey;
 import android.security.keystore2.AndroidKeyStoreMlDsaPublicKey;
 
@@ -34,6 +37,8 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.CddTest;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -45,9 +50,14 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
+import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.security.Signature;
+import java.security.cert.Certificate;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.Arrays;
+import java.util.Collection;
 
 /**
  * Tests that the ML-DSA KeyPairGenerator, Signature, and KeyFactory implementations comply with <a
@@ -59,6 +69,87 @@ import java.security.spec.X509EncodedKeySpec;
 @RequiresFlagsEnabled(android.security.keystore2.Flags.FLAG_MLDSA_SUPPORT)
 @RunWith(AndroidJUnit4.class)
 public class MlDsaTest {
+
+    /**
+     * Imports an ML-DSA key pair from the test resources into the AndroidKeyStore and returns an
+     * ImportedKey instance containing the key pair.
+     */
+    // TODO(b/395069350): Delete this method and use TestUtils.importIntoAndroidKeyStore once
+    // parsing the test resources works.
+    // Note: This can't be defined in TestUtils because it's in a different package and can't
+    // access the test resources.
+    static ImportedKey importMlDsaKeyIntoAndroidKeyStore(
+            String alias, Context context, String algorithm, KeyProtection params)
+            throws Exception {
+        Certificate cert;
+        PrivateKey privateKey;
+        if (algorithm.equalsIgnoreCase(KeyProperties.KEY_ALGORITHM_ML_DSA)
+                || algorithm.equalsIgnoreCase(KeyProperties.KEY_ALGORITHM_ML_DSA_65)) {
+            cert = TestUtils.getRawResX509Certificate(context, R.raw.mldsa65_cert);
+            privateKey = TestUtils.getMlDsa65PrivateKey();
+        } else if (algorithm.equalsIgnoreCase(KeyProperties.KEY_ALGORITHM_ML_DSA_87)) {
+            cert = TestUtils.getRawResX509Certificate(context, R.raw.mldsa87_cert);
+            privateKey = TestUtils.getMlDsa87PrivateKey();
+        } else {
+            throw new IllegalArgumentException("Unsupported ML-DSA algorithm: " + algorithm);
+        }
+        PublicKey publicKey = cert.getPublicKey();
+        return TestUtils.importIntoAndroidKeyStore(alias, cert, publicKey, privateKey, params);
+    }
+
+    /**
+     * Generates an ML-DSA key pair using the parameters specified in {@code params} using the
+     * AndroidKeyStore provider and returns an ImportedKey instance containing the key pair.
+     * KeyProtection parameters are normally intended for key import, but for seamless testing of
+     * ML-DSA in SignatureTest, we use them for key generation here.
+     */
+    static ImportedKey getGeneratedMlDsaKey(String algorithm, KeyProtection params)
+            throws Exception {
+        String alias = algorithm;
+        KeyPairGenerator generator =
+                KeyPairGenerator.getInstance(algorithm, TestUtils.EXPECTED_PROVIDER_NAME);
+
+        int purposes =
+                params != null
+                        ? params.getPurposes()
+                        : KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY;
+        KeyGenParameterSpec.Builder builder = new KeyGenParameterSpec.Builder(alias, purposes);
+
+        // Copy parameters that are tested in SignatureTest.
+        if (params != null) {
+            if (params.isDigestsSpecified()) {
+                builder.setDigests(params.getDigests());
+            }
+            builder.setMaxUsageCount(params.getMaxUsageCount());
+            builder.setKeyValidityStart(params.getKeyValidityStart());
+            builder.setKeyValidityForOriginationEnd(params.getKeyValidityForOriginationEnd());
+            builder.setKeyValidityForConsumptionEnd(params.getKeyValidityForConsumptionEnd());
+        }
+
+        generator.initialize(builder.build());
+        KeyPair keyPair = generator.generateKeyPair();
+        return new ImportedKey(alias, /* original= */ keyPair, /* keystoreBacked= */ keyPair);
+    }
+
+    /**
+     * Generates ML-DSA key pairs using the AndroidKeyStore provider and returns a list of
+     * ImportedKey instances containing the key pairs, one for each ML-DSA variant supported by the
+     * given signature algorithm, per <a href="https://openjdk.org/jeps/497">JEP 497</a>.
+     */
+    static Collection<ImportedKey> generateKatKeyPairs(
+            String signatureAlgorithm, KeyProtection params) throws Exception {
+        List<ImportedKey> keys = new ArrayList<>();
+        if (signatureAlgorithm.equalsIgnoreCase(KeyProperties.KEY_ALGORITHM_ML_DSA)
+                || signatureAlgorithm.equalsIgnoreCase(KeyProperties.KEY_ALGORITHM_ML_DSA_65)) {
+            keys.add(getGeneratedMlDsaKey(KeyProperties.KEY_ALGORITHM_ML_DSA_65, params));
+        }
+        if (signatureAlgorithm.equalsIgnoreCase(KeyProperties.KEY_ALGORITHM_ML_DSA)
+                || signatureAlgorithm.equalsIgnoreCase(KeyProperties.KEY_ALGORITHM_ML_DSA_87)) {
+            keys.add(getGeneratedMlDsaKey(KeyProperties.KEY_ALGORITHM_ML_DSA_87, params));
+        }
+        return keys;
+    }
+
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();

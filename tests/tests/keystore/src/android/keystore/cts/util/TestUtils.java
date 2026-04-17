@@ -397,6 +397,8 @@ public class TestUtils {
             return ((ECKey) key).getParams().getCurve().getField().getFieldSize();
         } else if (key instanceof RSAKey) {
             return ((RSAKey) key).getModulus().bitLength();
+        } else if (key.getAlgorithm().startsWith("ML-DSA")) {
+            return -1;
         } else {
             throw new IllegalArgumentException("Unsupported key type: " + key.getClass());
         }
@@ -1143,7 +1145,7 @@ public class TestUtils {
     public static boolean isKeyLongEnoughForSignatureAlgorithm(String algorithm, int keySizeBits) {
         String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(algorithm);
         if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)
-                || KeyProperties.KEY_ALGORITHM_ML_DSA.equalsIgnoreCase(keyAlgorithm)) {
+                || keyAlgorithm.startsWith("ML-DSA")) {
             return true;
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
             String digest = getSignatureAlgorithmDigest(algorithm);
@@ -1264,20 +1266,23 @@ public class TestUtils {
     public static KeyProtection getMinimalWorkingImportParametersForSigningWith(
             String signatureAlgorithm) {
         String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
+        String digest = getSignatureAlgorithmDigest(signatureAlgorithm);
         if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
-            String digest = getSignatureAlgorithmDigest(signatureAlgorithm);
             return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
                     .setDigests(digest)
                     .build();
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
-            String digest = getSignatureAlgorithmDigest(signatureAlgorithm);
             String padding = getSignatureAlgorithmPadding(signatureAlgorithm);
             return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
                     .setDigests(digest)
                     .setSignaturePaddings(padding)
                     .build();
-        } else if (KeyProperties.KEY_ALGORITHM_ML_DSA.equalsIgnoreCase(keyAlgorithm)) {
-            return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN).build();
+        } else if (keyAlgorithm.startsWith("ML-DSA")) {
+            // KeyProtection wasn't updated to automatically fill in DIGEST_NONE for ML-DSA, so we
+            // have to explicitly set it.
+            return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
+                    .setDigests(digest)
+                    .build();
         } else {
             throw new IllegalArgumentException(
                     "Unsupported signature algorithm: " + signatureAlgorithm);
@@ -1287,22 +1292,22 @@ public class TestUtils {
     public static KeyProtection getMinimalWorkingImportParametersWithLimitedUsageForSigningWith(
             String signatureAlgorithm, int maxUsageCount) {
         String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
+        String digest = getSignatureAlgorithmDigest(signatureAlgorithm);
         if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
-            String digest = getSignatureAlgorithmDigest(signatureAlgorithm);
             return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
                     .setDigests(digest)
                     .setMaxUsageCount(maxUsageCount)
                     .build();
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
             String padding = getSignatureAlgorithmPadding(signatureAlgorithm);
-            String digest = getSignatureAlgorithmDigest(signatureAlgorithm);
             return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
                     .setDigests(digest)
                     .setSignaturePaddings(padding)
                     .setMaxUsageCount(maxUsageCount)
                     .build();
-        } else if (KeyProperties.KEY_ALGORITHM_ML_DSA.equalsIgnoreCase(keyAlgorithm)) {
+        } else if (keyAlgorithm.startsWith("ML-DSA")) {
             return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
+                    .setDigests(digest)
                     .setMaxUsageCount(maxUsageCount)
                     .build();
         } else {
