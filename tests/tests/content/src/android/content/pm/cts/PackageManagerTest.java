@@ -29,7 +29,6 @@ import static android.content.pm.ApplicationInfo.FLAG_SYSTEM;
 import static android.content.pm.Flags.FLAG_ARCHIVING;
 import static android.content.pm.Flags.FLAG_GET_PACKAGE_INFO;
 import static android.content.pm.Flags.FLAG_GET_PACKAGE_INFO_WITH_FD;
-import static android.content.pm.Flags.FLAG_MIN_TARGET_SDK_24;
 import static android.content.pm.Flags.FLAG_PROVIDE_INFO_OF_APK_IN_APEX;
 import static android.content.pm.Flags.FLAG_QUARANTINED_ENABLED;
 import static android.content.pm.Flags.FLAG_RESTRICT_NONPRELOADS_SYSTEM_SHAREDUIDS;
@@ -4268,7 +4267,6 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_MIN_TARGET_SDK_24)
     @CddTest(requirements = {"3.1/C-0-8"})
     public void testInstallTargetSdk23Fail() {
         assertThat(installPackageWithResult(CTS_TARGET_SDK_23)).contains(
@@ -4277,20 +4275,11 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_MIN_TARGET_SDK_24)
     @CddTest(requirements = {"3.1/C-0-8"})
     public void testInstallTargetSdk23Bypass() {
         String result = SystemUtil.runShellCommand(
                 "pm install -t -g --bypass-low-target-sdk-block " + CTS_TARGET_SDK_23);
         assertThat(result).isEqualTo("Success\n");
-        assertThat(installPackage(CTS_TARGET_SDK_24)).isTrue();
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_MIN_TARGET_SDK_24)
-    @CddTest(requirements = {"3.1/C-0-8"})
-    public void testInstallTargetSdk23Success() {
-        assertThat(installPackage(CTS_TARGET_SDK_23)).isTrue();
         assertThat(installPackage(CTS_TARGET_SDK_24)).isTrue();
     }
 
