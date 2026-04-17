@@ -38,14 +38,12 @@ import android.annotation.SuppressLint;
 import android.companion.virtual.VirtualDeviceManager;
 import android.companion.virtual.VirtualDeviceParams;
 import android.companion.virtual.camera.VirtualCameraCallback;
-import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CaptureRequest;
 import android.media.ImageReader;
 import android.os.ParcelFileDescriptor;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.virtualdevice.cts.camera.util.VirtualCameraCaptureHelper;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
@@ -136,7 +134,6 @@ public class VirtualCameraServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_STREAM_CLOSE_DEVICE_CLOSE)
     public void virtualCameraService_CameraClosed_notifiesStreamClosed() throws Exception {
         int streamId = 0;
 
