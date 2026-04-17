@@ -199,7 +199,8 @@ public class AudioTrackOffloadTest {
                     int wrote = trackOne.write(data, written, data.length - written,
                             AudioTrack.WRITE_BLOCKING);
                     if (wrote < 0) {
-                        Log.e(TAG, "First audiotrack write ended by: " + wrote);
+                        Log.w(TAG, "First audiotrack write ended by: " + wrote);
+                        break;
                     } else if (wrote == 0) {
                         continuousZeroByteWritten++;
                         if (continuousZeroByteWritten > MAX_CONTINUOUS_ZERO_BYTES_WRITTEN) {
