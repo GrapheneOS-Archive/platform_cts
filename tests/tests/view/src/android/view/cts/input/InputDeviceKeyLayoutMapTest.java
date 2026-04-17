@@ -97,6 +97,8 @@ public class InputDeviceKeyLayoutMapTest {
     private static final Set<String> NEW_KEYS =
             new HashSet<>(
                     Arrays.asList(
+                            // List of 26Q3 flagged keys.
+                            "CONTEXTUAL_QUERY",
                             // List of 26Q2 flagged keys.
                             "ACCESSIBILITY",
                             "CONTEXTUAL_INSERT"));
@@ -330,6 +332,7 @@ public class InputDeviceKeyLayoutMapTest {
     @Test
     @RequiresFlagsEnabled({
         Flags.FLAG_ENABLE_NEW_26Q2_KEYCODES,
+        Flags.FLAG_ENABLE_NEW_26Q3_KEYCODES,
     })
     public void testNewKeycodes() {
         for (Map.Entry<String, Integer> entry : mKeyLayout.entrySet()) {
@@ -342,6 +345,7 @@ public class InputDeviceKeyLayoutMapTest {
             final int keyCode = KeyEvent.keyCodeFromString(label);
 
             if (!isForwardedToApps(keyCode)
+                    || keyCode == KeyEvent.KEYCODE_CONTEXTUAL_QUERY
                     || keyCode == KeyEvent.KEYCODE_ACCESSIBILITY) {
                 continue;
             }
