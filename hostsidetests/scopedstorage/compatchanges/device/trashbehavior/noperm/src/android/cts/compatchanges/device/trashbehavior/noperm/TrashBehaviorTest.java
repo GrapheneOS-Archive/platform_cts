@@ -89,6 +89,7 @@ public class TrashBehaviorTest {
             MediaProviderTestUtils.scanFile(testImageFile);
 
             // before Trashing
+            MediaProviderTestUtils.waitForIdle();
             verifyFileCounts(
                     "Before Trashing: file should be non-trashed.",
                     /* expectedNonTrashedCount */ 1,
@@ -111,6 +112,7 @@ public class TrashBehaviorTest {
                     });
 
             // after Trashing failed
+            MediaProviderTestUtils.waitForIdle();
             verifyFileCounts(
                     "After Trashing Failed: file should be non-trashed.",
                     /* expectedNonTrashedCount */ 1,
