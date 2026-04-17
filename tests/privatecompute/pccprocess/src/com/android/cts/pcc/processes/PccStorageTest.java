@@ -73,11 +73,10 @@ public class PccStorageTest {
     @Test
     public void testPccStorage_canNotWriteInNonPccDirectory() throws IOException {
         String pccDataDir = mContext.getDataDir().getAbsolutePath();
-        File pccFilesDir = new File(pccDataDir, "files");
-        String normalFilesDir =
-                pccDataDir.substring(0, pccDataDir.lastIndexOf(PCC_DIR_SUFFIX)) + "/files/";
+        File pccFilesDir = mContext.getFilesDir();
+        String normalDataDir = pccDataDir.substring(0, pccDataDir.lastIndexOf(PCC_DIR_SUFFIX));
         File pccFile = new File(pccFilesDir, "success.txt");
-        File normalFile = new File(normalFilesDir, "fail.txt");
+        File normalFile = new File(normalDataDir, "fail.txt");
 
         try {
             // Sanity check to ensure the path construction logic is correct
@@ -85,7 +84,7 @@ public class PccStorageTest {
 
             assertThrows(
                     "Expected an exception but nothing thrown when trying to write to : "
-                            + normalFilesDir,
+                            + normalDataDir,
                     IOException.class,
                     normalFile::createNewFile);
         } finally {
