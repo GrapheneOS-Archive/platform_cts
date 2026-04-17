@@ -38,27 +38,34 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class WattsonHostTest extends BaseHostJUnit4Test {
     protected static final int MAX_MARKER_POLLING_TIME_S = 2;
     protected static final int POLLING_PERIOD_MS = 500;
-    protected static final int SIMPLEPERF_RUN_MARGIN_S = 2;
     protected static final int TRACE_PROCESSOR_TIMEOUT_MS = 1000 * 120;
     protected static final int MAX_MARKERS_TIME_DELTA_NS = (int) 0.5e9;
     protected static final String WATTSON_PERFETTO_CFG_FILE = "wattson.cfg";
+    protected static final String PERF_EVENT_TEMPLATE_FILE = "perf_event.template";
     protected static final String TRACE_PROCESSOR_NAME = "trace_processor_shell";
 
     protected static final String REMOTE_TRACE_DIR = "/data/misc/perfetto-traces";
     protected static final String REMOTE_TRACE_PATH = REMOTE_TRACE_DIR + "/trace";
     protected static final String DYNAMIC_CONFIG_PATH = "/data/local/tmp/wattson_dynamic.cfg";
 
+    protected static final List<String> DSU_EVENTS = Arrays.asList("l3d_cache", "bus_access");
+
     protected String mTraceProcessorPath;
+    protected String mBaseConfig;
+    protected String mPerfTemplate;
     protected ITestDevice mDevice;
 
     @Rule public TestMetrics mMetrics = new TestMetrics();
@@ -68,6 +75,10 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
         mDevice = getDevice();
 
         mTraceProcessorPath = findTestFile(TRACE_PROCESSOR_NAME).getAbsolutePath();
+
+        // Load templates once
+        mBaseConfig = new String(Files.readAllBytes(findTestFile(WATTSON_PERFETTO_CFG_FILE).toPath()));
+        mPerfTemplate = new String(Files.readAllBytes(findTestFile(PERF_EVENT_TEMPLATE_FILE).toPath()));
 
         // setup to get device out of setup stage and to homescreen
         mDevice.executeShellV2Command("input keyevent KEYCODE_WAKEUP && input keyevent KEYCODE_MENU");
@@ -85,7 +96,6 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
 
     @After
     public void tearDown() throws Exception {
-        mDevice.executeShellV2Command("killall -w simpleperf >/dev/null 2>&1");
         mDevice.executeShellV2Command("echo 0 >/sys/kernel/tracing/tracing_on");
         mDevice.executeShellV2Command("rm -f " + DYNAMIC_CONFIG_PATH);
     }
@@ -105,10 +115,50 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
         }
     }
 
+    protected String getDsuDevicePath() throws Exception {
+        CommandResult res = mDevice.executeShellV2Command("ls -d /sys/bus/event_source/devices/*dsu* 2>/dev/null");
+        if (res.getStatus() != CommandStatus.SUCCESS || res.getStdout().trim().isEmpty()) {
+            throw new AssertionError("DSU device not found on this hardware");
+        }
+        return res.getStdout().trim().split("\\s+")[0];
+    }
+
+    protected int parseFirstCpu(String cpumask) {
+        Pattern pattern = Pattern.compile("^(\\d+)");
+        Matcher matcher = pattern.matcher(cpumask.trim());
+        if (matcher.find()) {
+            return Integer.parseInt(matcher.group(1));
+        }
+        return 0;
+    }
+
+    protected int parseHex(String hexString) {
+        Pattern pattern = Pattern.compile("0x([0-9a-fA-F]+)");
+        Matcher matcher = pattern.matcher(hexString.trim());
+        if (matcher.find()) {
+            return Integer.parseInt(matcher.group(1), 16);
+        }
+        return Integer.parseInt(hexString.trim(), 16);
+    }
+
     protected void startTrace() throws Exception {
-        File configFile = findTestFile(WATTSON_PERFETTO_CFG_FILE);
-        String config = new String(Files.readAllBytes(configFile.toPath()));
-        mDevice.pushString(config, DYNAMIC_CONFIG_PATH);
+        StringBuilder fullConfig = new StringBuilder(mBaseConfig);
+
+        String dsuPath = getDsuDevicePath();
+        String dsuName = dsuPath.substring(dsuPath.lastIndexOf('/') + 1);
+        int targetCpu = parseFirstCpu(mDevice.executeShellV2Command("cat " + dsuPath + "/cpumask").getStdout());
+        int typeDec = Integer.parseInt(mDevice.executeShellV2Command("cat " + dsuPath + "/type").getStdout().trim());
+
+        for (String event : DSU_EVENTS) {
+            String eventVal = mDevice.executeShellV2Command("cat " + dsuPath + "/events/" + event).getStdout().trim();
+            int configDec = parseHex(eventVal);
+            String eventName = dsuName + "-" + event;
+
+            fullConfig.append("\n");
+            fullConfig.append(String.format(mPerfTemplate, targetCpu, typeDec, configDec, eventName));
+        }
+
+        mDevice.pushString(fullConfig.toString(), DYNAMIC_CONFIG_PATH);
 
         errorCheck(
                 mDevice.executeShellV2Command(
@@ -144,35 +194,6 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
             TimeUnit.MILLISECONDS.sleep(POLLING_PERIOD_MS);
             totalTimeMs += POLLING_PERIOD_MS;
         }
-    }
-
-    protected void startSimpleperf(int testLengthS) throws Exception {
-        mDevice.executeShellV2Command("killall -w simpleperf >/dev/null 2>&1");
-
-        String command = "simpleperf stat -a -e arm_dsu_0/l3d_cache/,arm_dsu_0/bus_access/ " +
-                "--interval 10 --duration " + testLengthS + " > /dev/null &";
-        new Thread(() -> {
-            try {
-                mDevice.executeShellV2Command(command, testLengthS + SIMPLEPERF_RUN_MARGIN_S, TimeUnit.SECONDS);
-            } catch (Exception e) {
-                // Ignore
-            }
-        }).start();
-
-        int totalTimeMs = 0;
-        int simpleperfPid = -1;
-        do {
-            if (totalTimeMs >= SIMPLEPERF_RUN_MARGIN_S * 1000) {
-                break;
-            }
-            TimeUnit.MILLISECONDS.sleep(POLLING_PERIOD_MS);
-            totalTimeMs += POLLING_PERIOD_MS;
-
-            CommandResult res = mDevice.executeShellV2Command("pidof simpleperf");
-            if (res.getStatus() == CommandStatus.SUCCESS) {
-                simpleperfPid = Integer.parseInt(res.getStdout().trim());
-            }
-        } while (simpleperfPid < 0);
     }
 
     protected String runWattson(String traceHostPath) throws Exception {
@@ -219,8 +240,6 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
     }
 
     protected void setWattsonMarkers(int timeS) throws Exception {
-        startSimpleperf(timeS + SIMPLEPERF_RUN_MARGIN_S);
-
         mDevice.executeShellV2Command("echo 'I|0|wattson_start' >/sys/kernel/tracing/trace_marker");
         TimeUnit.SECONDS.sleep(timeS);
         mDevice.executeShellV2Command("echo 'I|0|wattson_stop' >/sys/kernel/tracing/trace_marker");
