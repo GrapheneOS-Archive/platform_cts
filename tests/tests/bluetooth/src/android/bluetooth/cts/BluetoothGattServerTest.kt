@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2024 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,181 +14,163 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattServer
+import android.bluetooth.BluetoothGattServerCallback
+import android.bluetooth.BluetoothGattService
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertFailsWith
+import org.junit.After
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static com.google.common.truth.Truth.assertThat;
+@RunWith(AndroidJUnit4::class)
+class BluetoothGattServerTest {
 
-import static org.junit.Assert.assertThrows;
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val manager = BlockingBluetoothAdapter.manager
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.context
+    private val uiAutomation = instrumentation.uiAutomation
 
-import android.app.Instrumentation;
-import android.app.UiAutomation;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothGattCharacteristic;
-import android.bluetooth.BluetoothGattServer;
-import android.bluetooth.BluetoothGattServerCallback;
-import android.bluetooth.BluetoothGattService;
-import android.bluetooth.BluetoothManager;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.Context;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.After;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-import java.util.Arrays;
-import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-
-@RunWith(AndroidJUnit4.class)
-public class BluetoothGattServerTest {
-
-    private static final int LATCH_TIMEOUT_MS = 1000;
-    private final UUID TEST_UUID = UUID.fromString("0000110a-0000-1000-8000-00805f9b34fb");
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final BluetoothManager mManager = BlockingBluetoothAdapter.getManager();
-    private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
-    private final Context mContext = mInstrumentation.getContext();
-    private final UiAutomation mUIAutomation = mInstrumentation.getUiAutomation();
-
-    private BluetoothGattServer mBluetoothGattServer;
-    private CountDownLatch mLatch;
+    private var bluetoothGattServer: BluetoothGattServer? = null
+    private var latch: CountDownLatch? = null
 
     @Before
-    public void setUp() throws Exception {
-        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
-        mUIAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
-        mLatch = new CountDownLatch(1);
-        mBluetoothGattServer =
-                mManager.openGattServer(
-                        mContext,
-                        new BluetoothGattServerCallback() {
-                            @Override
-                            public void onServiceAdded(int status, BluetoothGattService service) {
-                                mLatch.countDown();
-                            }
-                        });
+    fun setUp() {
+        Assume.assumeTrue(context.isBleSupported())
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
+        latch = CountDownLatch(1)
+        bluetoothGattServer =
+            manager?.openGattServer(
+                context,
+                object : BluetoothGattServerCallback() {
+                    override fun onServiceAdded(status: Int, service: BluetoothGattService) {
+                        latch?.countDown()
+                    }
+                },
+            )
     }
 
     @After
-    public void tearDown() throws Exception {
-        if (mUIAutomation != null) {
-            mUIAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+    fun tearDown() {
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
+        if (adapter != null && bluetoothGattServer != null) {
+            bluetoothGattServer?.close()
+            bluetoothGattServer = null
         }
 
-        if (mAdapter != null && mBluetoothGattServer != null) {
-            mBluetoothGattServer.close();
-            mBluetoothGattServer = null;
+        latch = null
+        uiAutomation.dropShellPermissionIdentity()
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
+    @Test
+    fun getConnectedDevices() {
+        assertFailsWith<UnsupportedOperationException> { bluetoothGattServer?.connectedDevices }
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
+    @Test
+    fun getConnectionState() {
+        assertFailsWith<UnsupportedOperationException> {
+            bluetoothGattServer?.getConnectionState(null)
         }
+    }
 
-        mLatch = null;
-
-        if (mUIAutomation != null) {
-            mUIAutomation.dropShellPermissionIdentity();
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
+    @Test
+    fun getDevicesMatchingConnectionStates() {
+        assertFailsWith<UnsupportedOperationException> {
+            bluetoothGattServer?.getDevicesMatchingConnectionStates(null)
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void getConnectedDevices() {
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> mBluetoothGattServer.getConnectedDevices());
-    }
-
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
-    @Test
-    public void getConnectionState() {
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> mBluetoothGattServer.getConnectionState(null));
-    }
-
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
-    @Test
-    public void getDevicesMatchingConnectionStates() {
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> mBluetoothGattServer.getDevicesMatchingConnectionStates(null));
-    }
-
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
-    @Test
-    public void getService() throws InterruptedException {
+    @Throws(InterruptedException::class)
+    fun getService() {
         // Service is null after initialization with public constructor
-        assertThat(mBluetoothGattServer.getService(TEST_UUID)).isNull();
-        BluetoothGattCharacteristic characteristic =
-                new BluetoothGattCharacteristic(TEST_UUID, 0x0A, 0x11);
-        BluetoothGattService service =
-                new BluetoothGattService(TEST_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY);
+        assertThat(bluetoothGattServer?.getService(TEST_UUID)).isNull()
+        val characteristic = BluetoothGattCharacteristic(TEST_UUID, 0x0A, 0x11)
+        val service = BluetoothGattService(TEST_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY)
 
-        service.addCharacteristic(characteristic);
+        service.addCharacteristic(characteristic)
         // If service is added successfully, latch.countDown() happens in the callback
-        mBluetoothGattServer.addService(service);
-        mLatch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        bluetoothGattServer?.addService(service)
+        latch?.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
 
-        assertThat(mBluetoothGattServer.getService(TEST_UUID)).isEqualTo(service);
+        assertThat(bluetoothGattServer?.getService(TEST_UUID)).isEqualTo(service)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void getServices() {
-        assertThat(mBluetoothGattServer.getServices()).isEmpty();
+    fun getServices() {
+        assertThat(bluetoothGattServer?.services).isEmpty()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void readPhy() {
-        BluetoothDevice testDevice = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-        mUIAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mBluetoothGattServer.readPhy(testDevice));
+    fun readPhy() {
+        val testDevice = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { bluetoothGattServer?.readPhy(testDevice) }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void setPreferredPhy() {
-        BluetoothDevice testDevice = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-        mUIAutomation.dropShellPermissionIdentity();
-        assertThrows(
-                SecurityException.class,
-                () ->
-                        mBluetoothGattServer.setPreferredPhy(
-                                testDevice,
-                                BluetoothDevice.PHY_LE_1M_MASK,
-                                BluetoothDevice.PHY_LE_1M_MASK,
-                                BluetoothDevice.PHY_OPTION_NO_PREFERRED));
+    fun setPreferredPhy() {
+        val testDevice = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> {
+            bluetoothGattServer?.setPreferredPhy(
+                testDevice,
+                BluetoothDevice.PHY_LE_1M_MASK,
+                BluetoothDevice.PHY_LE_1M_MASK,
+                BluetoothDevice.PHY_OPTION_NO_PREFERRED,
+            )
+        }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void notifyCharacteristicChanged_withValueOverMaxLength() {
-        BluetoothDevice testDevice = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-        BluetoothGattCharacteristic characteristic =
-                new BluetoothGattCharacteristic(TEST_UUID, 0x0A, 0x11);
-        BluetoothGattService service =
-                new BluetoothGattService(TEST_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY);
-        service.addCharacteristic(characteristic);
+    fun notifyCharacteristicChanged_withValueOverMaxLength() {
+        val testDevice = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+        val characteristic = BluetoothGattCharacteristic(TEST_UUID, 0x0A, 0x11)
+        val service = BluetoothGattService(TEST_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+        service.addCharacteristic(characteristic)
 
         // 512 is the max attribute length
-        byte[] notification = new byte[513];
-        Arrays.fill(notification, (byte) 0x01);
+        val notification = ByteArray(513)
+        notification.fill(0x01.toByte())
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        mBluetoothGattServer.notifyCharacteristicChanged(
-                                testDevice, characteristic, false, notification));
+        assertFailsWith<IllegalArgumentException> {
+            bluetoothGattServer?.notifyCharacteristicChanged(
+                testDevice,
+                characteristic,
+                false,
+                notification,
+            )
+        }
+    }
+
+    companion object {
+        private const val LATCH_TIMEOUT_MS = 1000L
+        private val TEST_UUID = UUID.fromString("0000110a-0000-1000-8000-00805f9b34fb")
     }
 }
