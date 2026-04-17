@@ -17,6 +17,7 @@
 package android.contentrestriction.cts
 
 import android.app.admin.DevicePolicyManager
+import android.app.admin.PackageIdentifier
 import android.app.admin.PolicyIdentifier
 import android.app.contentrestriction.ContentRestrictionAppService
 import android.app.contentrestriction.ContentRestrictionManager
@@ -45,7 +46,7 @@ open class BaseContentRestrictionTest {
                 devicePolicyManager.setPolicy(
                     PolicyIdentifier.CONTENT_RESTRICTION_APPS,
                     DevicePolicyManager.POLICY_SCOPE_USER,
-                    apps,
+                    apps.map { PackageIdentifier(it) },
                 )
             },
             "android.permission.MANAGE_DEVICE_POLICY_CONTENT_RESTRICTION_APPS",

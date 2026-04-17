@@ -16,6 +16,7 @@
 
 package android.devicepolicy.cts
 
+import android.app.admin.PackageIdentifier
 import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
@@ -72,15 +73,18 @@ public final class ContentRestrictionAppsPolicyScopeParentUser
     scopeParentUser = ContentRestrictionAppsPolicyScopeParentUser::class,
 )
 @ApiTest(apis = ["android.app.admin.PolicyIdentifier#CONTENT_RESTRICTION_APPS"])
-class ContentRestrictionAppsGeneratedTest : CommonPolicyTests<List<String>>() {
+class ContentRestrictionAppsGeneratedTest : CommonPolicyTests<List<PackageIdentifier>>() {
 
     override val policyIdentifier = PolicyIdentifier.CONTENT_RESTRICTION_APPS
 
-    override val validValues = listOf(listOf("a-value"))
+    override val validValues = listOf(listOf(PackageIdentifier("com.example.app")))
 
     override val invalidValueTestCases =
         listOf(
-            InvalidValueTestCase(listOf(""), expectedError = "Empty string is not allowed"),
+            InvalidValueTestCase(
+                listOf(PackageIdentifier("")),
+                expectedError = "Empty package name is not allowed",
+            ),
             InvalidValueTestCase(listOf(), expectedError = "Empty list is not allowed"),
         )
 
