@@ -33,8 +33,11 @@ java_test_host {
     ],
     static_libs: [
         "cts-statsd-atom-host-test-utils",
+        "host-libprotobuf-java-full",
+        "platformprotos",
     ],
     device_common_data: [
         ":CtsNnapiStatsdAtomApp",
     ],
+    jarjar_rules: "jarjar-rules.txt",
 }
