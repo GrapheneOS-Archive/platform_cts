@@ -23,6 +23,8 @@ import android.app.NotificationRule.Condition
 import android.app.NotificationRule.Condition.CONDITION_TYPE_LOCATION
 import android.app.NotificationRule.Condition.CONDITION_TYPE_ONE_TIME
 import android.app.NotificationRule.Condition.CONDITION_TYPE_TIME
+import android.app.NotificationRule.Filter.APP_STORE_CATEGORY_ENTERTAINMENT
+import android.app.NotificationRule.Filter.APP_STORE_CATEGORY_SPORTS
 import android.app.NotificationRule.Filter.MESSAGE_TYPE_GROUP
 import android.content.Context
 import android.graphics.Color
@@ -84,6 +86,7 @@ class NotificationRuleTest {
     val messageType = MESSAGE_TYPE_GROUP;
     val oneTimeStart: LocalDateTime = LocalDateTime.now()
     val oneTimeEnd: LocalDateTime = oneTimeStart.plusHours(2)
+    val appStoreCategories = listOf(APP_STORE_CATEGORY_ENTERTAINMENT, APP_STORE_CATEGORY_SPORTS)
 
     @JvmField
     @Rule
@@ -128,6 +131,7 @@ class NotificationRuleTest {
                         .setStaticBundleTypes(staticBundleTypes)
                         .setUsers(userHandles)
                         .setMessageType(messageType)
+                        .setAppStoreCategories(appStoreCategories)
                         .build(),
                     NotificationRule.Filter.Builder().build(),
                 )
@@ -168,6 +172,7 @@ class NotificationRuleTest {
         assertThat(actualFilter.staticBundleTypes).isEqualTo(staticBundleTypes)
         assertThat(actualFilter.users).isEqualTo(userHandles)
         assertThat(actualFilter.messageType).isEqualTo(messageType)
+        assertThat(actualFilter.appStoreCategories).isEqualTo(appStoreCategories)
 
         val timeCondition = rule.conditions.get(0)
         assertThat(timeCondition.conditionType).isEqualTo(CONDITION_TYPE_TIME)
