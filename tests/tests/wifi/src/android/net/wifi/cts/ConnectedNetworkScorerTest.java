@@ -63,6 +63,7 @@ import android.os.Build;
 import android.platform.test.annotations.AppModeFull;
 import android.support.test.uiautomator.UiDevice;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
@@ -101,6 +102,8 @@ import java.util.concurrent.TimeUnit;
 @LargeTest
 @RunWith(AndroidJUnit4.class)
 public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
+    private static final String TAG = "ConnectedNetworkScorerTest";
+
     private static Context sContext;
     private static WifiManager sWifiManager;
     private static ConnectivityManager sConnectivityManager;
@@ -893,14 +896,26 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
             assertThat(connectedNetworkScorer.stopSessionId).isNull();
         } finally {
             executorService.shutdownNow();
-            sWifiManager.clearWifiConnectedNetworkScorer();
+            try {
+                sWifiManager.clearWifiConnectedNetworkScorer();
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to clear wifi scorer", e);
+            }
             if (networkCallback != null) {
-                sConnectivityManager.unregisterNetworkCallback(networkCallback);
+                try {
+                    sConnectivityManager.unregisterNetworkCallback(networkCallback);
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed to unregister network callback", e);
+                }
             }
             // Re-enable the networks after the test.
             if (savedNetworks != null) {
                 for (WifiConfiguration savedNetwork : savedNetworks) {
-                    sWifiManager.enableNetwork(savedNetwork.networkId, false);
+                    try {
+                        sWifiManager.enableNetwork(savedNetwork.networkId, false);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Failed to enable network", e);
+                    }
                 }
             }
             uiAutomation.dropShellPermissionIdentity();

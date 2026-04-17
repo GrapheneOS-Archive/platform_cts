@@ -565,6 +565,7 @@ public class TestHelper {
         TestActionListener actionListener = new TestActionListener(countDownLatchAl);
         TestNetworkCallback testNetworkCallback = createTestNetworkCallback();
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        boolean success = false;
         try {
             uiAutomation.adoptShellPermissionIdentity();
             // File a callback for wifi network.
@@ -613,14 +614,15 @@ public class TestHelper {
                 // User connections should always be primary.
                 assertThat(wifiInfo.isPrimary()).isTrue();
             }
-        } catch (Throwable e /* catch assertions & exceptions */) {
-            // Unregister the network callback in case of any failure (since we don't end up
-            // returning the network callback to the caller).
-            try {
-                mConnectivityManager.unregisterNetworkCallback(testNetworkCallback);
-            } catch (IllegalArgumentException ie) { }
-            throw e;
+            success = true;
         } finally {
+            if (!success) {
+                try {
+                    mConnectivityManager.unregisterNetworkCallback(testNetworkCallback);
+                } catch (IllegalArgumentException ie) {
+                    Log.w(TAG, "Failed to unregister network callback: " + ie);
+                }
+            }
             uiAutomation.dropShellPermissionIdentity();
         }
         return testNetworkCallback;
@@ -733,6 +735,7 @@ public class TestHelper {
             boolean expectConnectionSuccess, boolean isRestricted) throws Exception {
         // File the network request & wait for the callback.
         TestNetworkCallback testNetworkCallback = createTestNetworkCallback();
+        boolean success = false;
         try {
             // File a request for restricted (oem paid) wifi network.
             NetworkRequest.Builder nrBuilder = new NetworkRequest.Builder()
@@ -792,12 +795,15 @@ public class TestHelper {
                 assertThat(testNetworkCallback
                         .waitForAnyCallback(DURATION_NETWORK_CONNECTION_TIMEOUT_MILLIS)).isFalse();
             }
-        } catch (Throwable e /* catch assertions & exceptions */) {
-            try {
-                mConnectivityManager.unregisterNetworkCallback(testNetworkCallback);
-            } catch (IllegalArgumentException ie) { }
-            throw e;
+            success = true;
         } finally {
+            if (!success) {
+                try {
+                    mConnectivityManager.unregisterNetworkCallback(testNetworkCallback);
+                } catch (IllegalArgumentException ie) {
+                    Log.w(TAG, "Failed to unregister network callback: " + ie);
+                }
+            }
             executorService.shutdown();
         }
         return testNetworkCallback;
@@ -936,6 +942,7 @@ public class TestHelper {
         TestLocalOnlyListener localOnlyListener = new TestLocalOnlyListener();
         mWifiManager.addLocalOnlyConnectionFailureListener(Executors.newSingleThreadExecutor(),
                 localOnlyListener);
+        boolean success = false;
         try {
             // File a request for wifi network.
             mConnectivityManager.requestNetwork(
@@ -974,13 +981,17 @@ public class TestHelper {
                 }
                 assertThat(localOnlyListener.onFailureCalled).isFalse();
             }
-        } catch (Throwable e /* catch assertions & exceptions */) {
-            try {
-                mConnectivityManager.unregisterNetworkCallback(testNetworkCallback);
-            } catch (IllegalArgumentException ie) { }
-            throw e;
+            success = true;
+        } finally {
+            if (!success) {
+                try {
+                    mConnectivityManager.unregisterNetworkCallback(testNetworkCallback);
+                } catch (IllegalArgumentException ie) {
+                    Log.w(TAG, "Failed to unregister network callback: " + ie);
+                }
+            }
+            mWifiManager.removeLocalOnlyConnectionFailureListener(localOnlyListener);
         }
-        mWifiManager.removeLocalOnlyConnectionFailureListener(localOnlyListener);
         return testNetworkCallback;
     }
 
