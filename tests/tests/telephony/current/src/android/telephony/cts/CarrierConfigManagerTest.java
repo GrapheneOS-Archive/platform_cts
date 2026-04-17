@@ -34,6 +34,14 @@ import static android.telephony.CarrierConfigManager.KEY_FORCE_HOME_NETWORK_BOOL
 import static android.telephony.CarrierConfigManager.KEY_IS_PRIVATE_NETWORK_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_LOG_CALLS_ANSWERED_ELSEWHERE_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_LOW_BATTERY_ALERT_THRESHOLD_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_NGRAN_SSRSRP_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_NGRAN_SSRSRQ_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_NGRAN_SSSINR_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_NGRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_EUTRAN_RSRP_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_EUTRAN_RSRQ_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_EUTRAN_RSSNR_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_EUTRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT;
 import static android.telephony.CarrierConfigManager.KEY_OVERRIDE_WFC_ROAMING_MODE_WHILE_USING_NTN_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_SATELLITE_CONNECTED_NOTIFICATION_THROTTLE_MILLIS_INT;
 import static android.telephony.CarrierConfigManager.KEY_SATELLITE_CONNECTION_HYSTERESIS_SEC_INT;
@@ -283,6 +291,46 @@ public class CarrierConfigManagerTest {
                     config.getInt(
                             KEY_SATELLITE_CONNECTION_HYSTERESIS_SEC_INT),
                     180);
+            assertEquals("KEY_NTN_NGRAN_SSRSRP_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_NGRAN_SSRSRP_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_NGRAN_SSRSRQ_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_NGRAN_SSRSRQ_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_NGRAN_SSSINR_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_NGRAN_SSSINR_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_EUTRAN_RSRP_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_EUTRAN_RSRP_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_EUTRAN_RSRQ_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_EUTRAN_RSRQ_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_EUTRAN_RSSNR_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_EUTRAN_RSSNR_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_NGRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_NGRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT),
+                    5000);
+            assertEquals("KEY_NTN_EUTRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_EUTRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT),
+                    5000);
             assertEquals(
                     "KEY_SATELLITE_IGNORE_DATA_ROAMING_SETTING_BOOL "
                             + "doesn't match static default.",
