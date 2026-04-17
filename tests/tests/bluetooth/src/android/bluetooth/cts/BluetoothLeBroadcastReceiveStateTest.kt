@@ -82,7 +82,7 @@ class BluetoothLeBroadcastReceiveStateTest {
     @Test
     fun createBroadcastReceiveState() {
         val bisSyncState = 1L
-        val contentMetadata = arrayOf<BluetoothLeAudioContentMetadata>()
+        val contentMetadata = listOf<BluetoothLeAudioContentMetadata?>(null)
         val testDevice = adapter.getRemoteLeDevice(TEST_MAC_ADDRESS, TEST_SOURCE_ADDRESS_TYPE)
         val state =
             createBroadcastReceiveStateForTest(
@@ -96,7 +96,7 @@ class BluetoothLeBroadcastReceiveStateTest {
                 null /* badCode */,
                 TEST_NUM_SUBGROUPS,
                 listOf(bisSyncState),
-                contentMetadata.toList(),
+                contentMetadata,
             )
         assertThat(state.sourceId).isEqualTo(TEST_SOURCE_ID)
         assertThat(state.sourceAddressType).isEqualTo(TEST_SOURCE_ADDRESS_TYPE)
@@ -108,7 +108,7 @@ class BluetoothLeBroadcastReceiveStateTest {
         assertThat(state.badCode).isNull()
         assertThat(state.numSubgroups).isEqualTo(TEST_NUM_SUBGROUPS)
         assertThat(state.bisSyncState).containsExactly(bisSyncState)
-        assertThat(state.subgroupMetadata).containsExactly(*contentMetadata)
+        assertThat(state.subgroupMetadata).containsExactlyElementsIn(contentMetadata)
     }
 
     companion object {
@@ -134,7 +134,7 @@ class BluetoothLeBroadcastReceiveStateTest {
             badCode: ByteArray?,
             numSubgroups: Int,
             bisSyncState: List<Long>,
-            subgroupMetadata: List<BluetoothLeAudioContentMetadata>,
+            subgroupMetadata: List<BluetoothLeAudioContentMetadata?>,
         ): BluetoothLeBroadcastReceiveState {
             val out = Parcel.obtain()
             out.writeInt(sourceId)
