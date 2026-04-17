@@ -532,7 +532,7 @@ class TestFileGeneratorTest {
     fun stringPolicy_emptyStringNotAllowed_generatesTestClass() {
         val metadata =
             stringPolicyMetadata(
-                "THE_NAME",
+                "MY_STRING_POLICY_NAME",
                 StringPolicyMetadata.newBuilder().setEmptyStringAllowed(false),
             )
 
@@ -541,9 +541,9 @@ class TestFileGeneratorTest {
         assertThat(output_file.getTestClass())
             .isEqualTo(
                 """
-                class TheNameGeneratedTest : CommonPolicyTests<String>() {
+                class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = PolicyIdentifier.THE_NAME
+                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
 
                     override val validValues =
                         listOf(
@@ -570,7 +570,7 @@ class TestFileGeneratorTest {
     fun enumPolicy_generatesTestClass() {
         val metadata =
             enumPolicyMetadata(
-                "AN_ENUM_POLICY",
+                "MY_ENUM_POLICY",
                 EnumPolicyMetadata.newBuilder()
                     .addValue(fullyQualifiedFieldName("ENUM_VALUE_1"), 1)
                     .addValue(fullyQualifiedFieldName("ENUM_VALUE_5"), 5)
@@ -589,9 +589,9 @@ class TestFileGeneratorTest {
         assertThat(output_file.getTestClass())
             .isEqualTo(
                 """
-                class AnEnumPolicyGeneratedTest : CommonPolicyTests<Int>() {
+                class MyEnumPolicyGeneratedTest : CommonPolicyTests<Int>() {
 
-                    override val policyIdentifier = PolicyIdentifier.AN_ENUM_POLICY
+                    override val policyIdentifier = PolicyIdentifier.MY_ENUM_POLICY
 
                     override val validValues =
                         listOf(
@@ -619,16 +619,16 @@ class TestFileGeneratorTest {
 
     @Test
     fun booleanPolicy_generatesTestClass() {
-        val metadata = booleanPolicyMetadata("MY_BOOLEAN")
+        val metadata = booleanPolicyMetadata("MY_BOOLEAN_POLICY")
 
         val output_file = TestFileGenerator(metadata).generate()
 
         assertThat(output_file.getTestClass())
             .isEqualTo(
                 """
-                class MyBooleanGeneratedTest : CommonPolicyTests<Boolean>() {
+                class MyBooleanPolicyGeneratedTest : CommonPolicyTests<Boolean>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_BOOLEAN
+                    override val policyIdentifier = PolicyIdentifier.MY_BOOLEAN_POLICY
 
                     override val validValues =
                         listOf(
@@ -927,6 +927,57 @@ class TestFileGeneratorTest {
                     Flags.FLAG_POLICY_STREAMLINING_TESTS,
                     Flags.FLAG_THE_FLAG_NAME,
                 )
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun shouldHandlePolicyIdentifierInDifferentPackage() {
+        val metadata =
+            PolicyMetadata.newBuilder()
+                .setIdentifier(
+                    fullyQualifiedFieldName(
+                        "MY_POLICY",
+                        className = "MyPolicyIdentifier",
+                        packageName = "com.test.package",
+                    )
+                )
+                .setType(stringType)
+                .setTypeSpecificMetadata(
+                    TypeSpecificPolicyMetadata.newBuilder()
+                        .setStringMetadata(StringPolicyMetadata.newBuilder())
+                )
+                .build()
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file)
+            .contains("import com.test.package.MyPolicyIdentifier")
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyPolicyGeneratedTest : CommonPolicyTests<String>() {
+
+                    override val policyIdentifier = MyPolicyIdentifier.MY_POLICY
+
+                    override val validValues =
+                        listOf(
+                            "a-value",
+                        )
+
+                    override val invalidValueTestCases =
+                        listOf(
+                            InvalidValueTestCase("", expectedError="Empty string is not allowed"),
+                        )
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
                 """
                     .trimIndent()
             )

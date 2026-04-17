@@ -36,9 +36,20 @@ object ValuesGenerator {
             TypeMetadataCase.INTEGER_METADATA -> return generateValidIntegers(type.integerMetadata)
             TypeMetadataCase.LONG_METADATA -> return generateValidLongs(type.longMetadata)
             TypeMetadataCase.BOOLEAN_METADATA -> return generateValidBooleans(type.booleanMetadata)
-            TypeMetadataCase.ENUM_METADATA -> return generateValidEnums(type.enumMetadata)
+            TypeMetadataCase.ENUM_METADATA ->
+                return generateValidEnums(type.enumMetadata).map {
+                    it.replacePrefixes(
+                        metadata.identifier.fullQualifiedClass() to metadata.identifier.className
+                    )
+                }
             TypeMetadataCase.PACKAGE_METADATA -> return generateValidPackages(type.packageMetadata)
-            TypeMetadataCase.LIST_METADATA -> return generateValidLists(type.listMetadata)
+            TypeMetadataCase.LIST_METADATA ->
+                return generateValidLists(type.listMetadata).map {
+                    it.replace(
+                        metadata.identifier.fullQualifiedClass(),
+                        metadata.identifier.className,
+                    )
+                }
             else -> throw IllegalArgumentException("Unsupported type ${type.typeMetadataCase}")
         }
     }
@@ -90,10 +101,11 @@ object ValuesGenerator {
         val max = if (metadata.hasMaxValue()) metadata.maxValue else Int.MAX_VALUE
 
         return listOf(
-            min.toString(),
-            max.toString(),
-            ((min.toLong() + max.toLong()) / 2).toString()
-        ).distinct()
+                min.toString(),
+                max.toString(),
+                ((min.toLong() + max.toLong()) / 2).toString(),
+            )
+            .distinct()
     }
 
     private fun generateInvalidIntegers(
@@ -128,14 +140,7 @@ object ValuesGenerator {
     }
 
     private fun generateValidEnums(metadata: EnumPolicyMetadata): List<String> {
-        return metadata.valuesList.map {
-            // The test file already imports `PolicyIdentifier`, so we can
-            // safely strip the `android.app.admin.` prefix if the enum values
-            // are defined in `PolicyIdentifier`.
-            it.fieldName
-                .format()
-                .replacePrefixes("android.app.admin.PolicyIdentifier" to "PolicyIdentifier")
-        }
+        return metadata.valuesList.map { it.fieldName.format() }
     }
 
     private fun generateInvalidEnums(metadata: EnumPolicyMetadata): List<InvalidValueTestCase> {
@@ -161,10 +166,7 @@ object ValuesGenerator {
         metadata: PackagePolicyMetadata
     ): List<InvalidValueTestCase> {
         return listOf(
-            InvalidValueTestCase(
-                "PackageIdentifier(\"\")",
-                description = "Package name is empty",
-            ),
+            InvalidValueTestCase("PackageIdentifier(\"\")", description = "Package name is empty")
         )
     }
 
@@ -179,7 +181,9 @@ object ValuesGenerator {
     private fun generateInvalidLists(metadata: ListPolicyMetadata): List<InvalidValueTestCase> {
         val cases = mutableListOf<InvalidValueTestCase>()
         cases.addAll(
-            generateInvalidListElementValues(metadata).map { it.copy(value = "listOf(${it.value})") }
+            generateInvalidListElementValues(metadata).map {
+                it.copy(value = "listOf(${it.value})")
+            }
         )
 
         if (!metadata.emptyListAllowed) {
