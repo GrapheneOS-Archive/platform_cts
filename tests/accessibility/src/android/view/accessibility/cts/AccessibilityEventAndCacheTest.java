@@ -22,7 +22,6 @@ import static android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_
 import static org.junit.Assert.assertEquals;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
-import android.accessibility.cts.common.InstrumentedAccessibilityServiceTestRule;
 import android.accessibilityservice.cts.utils.ActivityLaunchUtils;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
@@ -63,15 +62,10 @@ public class AccessibilityEventAndCacheTest {
             new ActivityScenarioRule<>(TestActivity.class);
     private final AccessibilityDumpOnFailureRule mDumpOnFailureRule =
             new AccessibilityDumpOnFailureRule();
-    private final InstrumentedAccessibilityServiceTestRule<SpeakingAccessibilityService>
-            mInstrumentedAccessibilityServiceRule =
-            new InstrumentedAccessibilityServiceTestRule<>(
-                    SpeakingAccessibilityService.class, false);
 
     @Rule
     public final RuleChain mRuleChain =
             RuleChain.outerRule(mActivityRule)
-                    .around(mInstrumentedAccessibilityServiceRule)
                     .around(mDumpOnFailureRule);
 
     @BeforeClass
@@ -85,7 +79,6 @@ public class AccessibilityEventAndCacheTest {
     @Before
     public void setUp() throws Throwable {
         mActivityRule.getScenario().moveToState(Lifecycle.State.RESUMED);
-        mInstrumentedAccessibilityServiceRule.enableService();
 
         mActivityRule
                 .getScenario()
