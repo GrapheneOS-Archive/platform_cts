@@ -46,6 +46,7 @@ import com.android.bedstead.nene.devicepolicy.ProfileOwner
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.nene.users.UserType.PRIVATE_PROFILE_TYPE_NAME
 import com.android.bedstead.remotedpc.RemoteDelegate
+import com.android.bedstead.remotedpc.RemoteDeviceControllerRoleHolder
 import com.android.bedstead.remotedpc.RemoteDevicePolicyManagerRoleHolder
 import com.android.bedstead.remotedpc.RemoteDpc
 import com.android.bedstead.remotedpc.RemotePolicyManager
@@ -70,6 +71,7 @@ class EnterpriseComponent(locator: BedsteadServiceLocator) : DeviceStateComponen
     private val accountsComponent: AccountsComponent by locator
     private val userTypeResolver: UserTypeResolver by locator
     private var devicePolicyManagerRoleHolder: RemoteDevicePolicyManagerRoleHolder? = null
+    private var deviceControllerRoleHolder: RemoteDeviceControllerRoleHolder? = null
     private var systemSupervisionRoleHolder: RemoteSystemSupervisionRoleHolder? = null
     private var delegateDpc: RemotePolicyManager? = null
     var primaryPolicyManager: RemotePolicyManager? = null
@@ -173,6 +175,13 @@ class EnterpriseComponent(locator: BedsteadServiceLocator) : DeviceStateComponen
                 it.user()
             )
             devicePolicyManagerRoleHolder = null
+        }
+        deviceControllerRoleHolder?.let {
+            devicePolicy().unsetDeviceController(
+                it.testApp().pkg(),
+                it.user()
+            )
+            deviceControllerRoleHolder = null
         }
         systemSupervisionRoleHolder?.let {
             devicePolicy().unsetSystemSupervisionRoleHolder(
@@ -370,21 +379,51 @@ class EnterpriseComponent(locator: BedsteadServiceLocator) : DeviceStateComponen
      * See [EnsureHasDeviceController]
      */
     fun ensureHasDeviceController(annotation: EnsureHasDeviceController) {
-        ensureHasDevicePolicyManagerRoleHolder(UserType.SYSTEM_USER, annotation.isPrimary)
+        val user: UserReference = userTypeResolver.toUser(UserType.SYSTEM_USER)
+        accountsComponent.ensureHasNoAccounts(
+            UserType.ANY,
+            allowPreCreatedAccounts = true,
+            FailureMode.FAIL
+        )
+        testAppsComponent.ensureTestAppInstalled(RemoteDeviceControllerRoleHolder.sTestApp, user)
 
-        // TODO(b/476342654): Also populate the ActiveRecord or ActiveAdmin entry, once decided
-        // what approach is taken for DeviceController.
+        // The Device Controller role requires the package to already hold the
+        // Device Policy Management role.
+        devicePolicy().setDevicePolicyManagementRoleHolder(
+            RemoteDeviceControllerRoleHolder.sTestApp.pkg(),
+            user
+        )
+        devicePolicy().setDeviceController(
+            RemoteDeviceControllerRoleHolder.sTestApp.pkg(),
+            user
+        )
+        deviceControllerRoleHolder = RemoteDeviceControllerRoleHolder(
+            RemoteDeviceControllerRoleHolder.sTestApp, user)
+        devicePolicyManagerRoleHolder = RemoteDevicePolicyManagerRoleHolder(
+            RemoteDeviceControllerRoleHolder.sTestApp, user)
+
+        if (annotation.isPrimary) {
+            primaryPolicyManager = deviceControllerRoleHolder
+        }
     }
 
     /**
      * See [EnsureHasNoDeviceController]
      */
     fun ensureHasNoDeviceController() {
-        if (devicePolicyManagerRoleHolder != null && devicePolicyManagerRoleHolder!!.user().isSystem) {
-            devicePolicyManagerRoleHolder = null
-            devicePolicy().unsetDevicePolicyManagementRoleHolder(
-                RemoteDevicePolicyManagerRoleHolder.sTestApp.pkg(), users().system()
+        deviceControllerRoleHolder?.let {
+            devicePolicy().unsetDeviceController(
+                it.testApp().pkg(),
+                it.user()
             )
+            // The underlying Device Policy Management role was granted
+            // specifically as part of the ensureHasDeviceController setup.
+            devicePolicy().unsetDevicePolicyManagementRoleHolder(
+                it.testApp().pkg(),
+                it.user()
+            )
+            deviceControllerRoleHolder = null
+            devicePolicyManagerRoleHolder = null
         }
     }
 
@@ -409,16 +448,10 @@ class EnterpriseComponent(locator: BedsteadServiceLocator) : DeviceStateComponen
     /**
      * See [com.android.bedstead.harrier.DeviceState.deviceController]
      */
-    fun deviceController(): RemoteDevicePolicyManagerRoleHolder {
-        val dpmRoleHolder = dpmRoleHolder()
-        check(dpmRoleHolder.user().isSystem) {
+    fun deviceController(): RemoteDeviceControllerRoleHolder {
+        return checkNotNull(deviceControllerRoleHolder) {
             "No Harrier-managed device controller."
         }
-
-        // TODO(b/476342654): Also filter by the ActiveRecord or ActiveAdmin entry, once decided
-        // what approach is taken for DeviceController.
-
-        return dpmRoleHolder
     }
 
     companion object {
