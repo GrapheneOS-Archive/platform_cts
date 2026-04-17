@@ -107,6 +107,7 @@ public class TrashBehaviorTest {
             MediaProviderTestUtils.scanFile(testImageFile);
 
             // before Trashing
+            MediaProviderTestUtils.waitForIdle();
             verifyFileCounts(
                     "Before Trashing: All files should be non-trashed.",
                     /* expectedNonTrashedCount */ 3,
@@ -133,6 +134,7 @@ public class TrashBehaviorTest {
             assertTrue(trashedNestedDir.getPath() + " should exist", trashedNestedDir.exists());
 
             // after Trashing
+            MediaProviderTestUtils.waitForIdle();
             verifyFileCounts(
                     "After Trashing: Expected 2 non-trashed and 2 trashed items.",
                     /* expectedNonTrashedCount */ 2,
@@ -150,6 +152,7 @@ public class TrashBehaviorTest {
                     deeplyNestedFolder.getAbsolutePath(),
                     restoredPath);
 
+            MediaProviderTestUtils.waitForIdle();
             verifyFileCounts(
                     "After Restoration: All files should be non-trashed again.",
                     /* expectedNonTrashedCount */ 3,
