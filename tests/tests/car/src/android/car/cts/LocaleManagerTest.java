@@ -32,7 +32,7 @@ import androidx.test.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser;
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported;
 
 import org.junit.After;
 import org.junit.Before;
@@ -77,7 +77,7 @@ public class LocaleManagerTest extends AbstractCarTestCase{
     }
 
     @Test
-    @RequireVisibleBackgroundUsers(reason = "Passengers are not allowed to change locale.")
+    @RequireVisibleBackgroundUsersSupported(reason = "Passengers are not allowed to change locale.")
     @RequireRunOnVisibleBackgroundNonProfileUser
     public void testPassengersCantChangeLocale() {
         Exception e = assertThrows(SecurityException.class,

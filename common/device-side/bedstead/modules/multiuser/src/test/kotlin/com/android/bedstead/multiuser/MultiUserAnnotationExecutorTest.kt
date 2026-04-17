@@ -51,7 +51,7 @@ import com.android.bedstead.multiuser.annotations.RequireRunOnTvProfile
 import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireSwitchableUserSupport
 import com.android.bedstead.multiuser.annotations.RequireUserSupported
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersOnDefaultDisplay
 import com.android.bedstead.nene.TestApis.resources
 import com.android.bedstead.nene.TestApis.users
@@ -416,7 +416,7 @@ class MultiUserAnnotationExecutorTest {
     }
 
     @Test
-    @RequireVisibleBackgroundUsers(reason = "Test")
+    @RequireVisibleBackgroundUsersSupported(reason = "Test")
     fun requireVisibleBackgroundUsersAnnotation_supported() {
         assertThat(users().isVisibleBackgroundUsersSupported).isTrue()
     }

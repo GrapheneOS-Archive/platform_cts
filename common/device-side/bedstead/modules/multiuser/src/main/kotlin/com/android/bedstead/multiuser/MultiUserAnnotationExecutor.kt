@@ -36,7 +36,7 @@ import com.android.bedstead.multiuser.annotations.RequireRunOnSingleUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireSwitchableUserSupport
 import com.android.bedstead.multiuser.annotations.RequireUserSupported
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersOnDefaultDisplay
 import com.android.bedstead.multiuser.annotations.meta.EnsureHasNoProfileAnnotation
 import com.android.bedstead.multiuser.annotations.meta.EnsureHasNoUserAnnotation
@@ -77,7 +77,7 @@ class MultiUserAnnotationExecutor(locator: BedsteadServiceLocator) : AnnotationE
             is RequirePrivateSpaceSupported -> logic()
             is RequireNotHeadlessSystemUserMode -> logic()
             is RequireHeadlessSystemUserMode -> logic(interactive)
-            is RequireVisibleBackgroundUsers -> logic()
+            is RequireVisibleBackgroundUsersSupported -> logic()
             is RequireNotVisibleBackgroundUsers -> logic()
             is RequireVisibleBackgroundUsersOnDefaultDisplay -> logic()
             is RequireNotVisibleBackgroundUsersOnDefaultDisplay -> logic()
