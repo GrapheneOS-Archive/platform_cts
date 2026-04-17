@@ -625,7 +625,6 @@ public class SubscriptionManagerTest {
      * </ul>
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_REMOTE_SIM_SUB_ID_SET)
     public void testTwoRemoteSims_afterRemovingSecondRemoteSim() {
         assumeTrue("Remote SIM is only supported on automotive", isAutomotive());
 
@@ -791,7 +790,6 @@ public class SubscriptionManagerTest {
      * </ul>
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_REMOTE_SIM_SUB_ID_SET)
     public void testTwoRemoteSims_afterRemovingFirstRemoteSim() {
         assumeTrue("Remote SIM is only supported on automotive", isAutomotive());
 
