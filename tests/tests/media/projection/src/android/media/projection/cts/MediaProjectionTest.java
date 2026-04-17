@@ -18,8 +18,10 @@ package android.media.projection.cts;
 import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
 
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+import static com.android.media.projection.flags.Flags.FLAG_RECORDING_OVERLAY_STOP_AT_LAYER;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -33,7 +35,12 @@ import android.media.projection.MediaProjection;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
+import android.server.wm.CtsWindowInfoUtils;
+import android.view.View;
 import android.view.WindowManager;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -45,6 +52,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -62,6 +70,9 @@ public class MediaProjectionTest {
     private static final String TAG = "MediaProjectionTest";
     private static final int RECORDING_WIDTH = 500;
     private static final int RECORDING_HEIGHT = 700;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule public MediaProjectionRule mMediaProjectionRule = new MediaProjectionRule();
 
@@ -204,6 +215,256 @@ public class MediaProjectionTest {
                         .getBounds();
         assertThat(mContentSize).isEqualTo(
                 new Point(maxWindowMetrics.width(), maxWindowMetrics.height()));
+    }
+
+    @ApiTest(apis = "android.media.projection.MediaProjection#setRecordingOverlayStopAtLayer")
+    @RequiresFlagsEnabled(FLAG_RECORDING_OVERLAY_STOP_AT_LAYER)
+    @Test
+    public void testSetRecordingOverlayStopAtLayer_overlayNotCaptured() throws Exception {
+        MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
+
+        Context context = mMediaProjectionRule.getActivity();
+        View overlayView = new View(context);
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT);
+                params.width = 100;
+                params.height = 100;
+                wm.addView(overlayView, params);
+            });
+
+            assertThat(CtsWindowInfoUtils.waitForWindowVisible(overlayView)).isTrue();
+
+            // Verify overlay is not captured when set as the stop layer
+            runWithShellPermissionIdentity(() -> {
+                mediaProjection.setRecordingOverlayStopAtLayer(overlayView);
+            }, android.Manifest.permission.REMOTE_DISPLAY_PROVIDER);
+
+            VirtualDisplay virtualDisplay =
+                    mMediaProjectionRule.createVirtualDisplay(RECORDING_WIDTH, RECORDING_HEIGHT);
+            int virtualDisplayId = virtualDisplay.getDisplay().getDisplayId();
+
+            assertWithMessage("Overlay should not be captured when set as the stop layer")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView::getWindowToken, virtualDisplayId)).isFalse();
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                wm.removeView(overlayView);
+            });
+        }
+    }
+
+    @ApiTest(apis = "android.media.projection.MediaProjection#setRecordingOverlayStopAtLayer")
+    @RequiresFlagsEnabled(FLAG_RECORDING_OVERLAY_STOP_AT_LAYER)
+    @Test
+    public void testSetRecordingOverlayStopAtLayer_multipleOverlays_onlyTopOverlayNotCaptured()
+            throws Exception {
+        MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
+
+        Context context = mMediaProjectionRule.getActivity();
+        View overlayView1 = new View(context);
+        View overlayView2 = new View(context);
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                WindowManager.LayoutParams params1 = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT);
+                params1.width = 100;
+                params1.height = 100;
+                wm.addView(overlayView1, params1);
+
+                WindowManager.LayoutParams params2 = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT);
+                params2.width = 100;
+                params2.height = 100;
+                wm.addView(overlayView2, params2);
+            });
+
+            assertThat(CtsWindowInfoUtils.waitForWindowVisible(overlayView1)).isTrue();
+            assertThat(CtsWindowInfoUtils.waitForWindowVisible(overlayView2)).isTrue();
+
+            // Verify only the first overlay is captured when the second overlay
+            // is set as the stop layer
+            runWithShellPermissionIdentity(() -> {
+                mediaProjection.setRecordingOverlayStopAtLayer(overlayView2);
+            }, android.Manifest.permission.REMOTE_DISPLAY_PROVIDER);
+
+            VirtualDisplay virtualDisplay =
+                    mMediaProjectionRule.createVirtualDisplay(RECORDING_WIDTH, RECORDING_HEIGHT);
+            int virtualDisplayId = virtualDisplay.getDisplay().getDisplayId();
+
+            assertWithMessage("First overlay should be captured when second is set as stop layer")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView1::getWindowToken, virtualDisplayId)).isTrue();
+            assertWithMessage("Second overlay should not be captured when it is set as stop layer")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView2::getWindowToken, virtualDisplayId)).isFalse();
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                if (overlayView1.isAttachedToWindow()) {
+                    wm.removeView(overlayView1);
+                }
+                if (overlayView2.isAttachedToWindow()) {
+                    wm.removeView(overlayView2);
+                }
+            });
+        }
+    }
+
+    @ApiTest(apis = "android.media.projection.MediaProjection#setRecordingOverlayStopAtLayer")
+    @RequiresFlagsEnabled(FLAG_RECORDING_OVERLAY_STOP_AT_LAYER)
+    @Test
+    public void testSetRecordingOverlayStopAtLayer_multipleOverlays_neitherCaptured()
+            throws Exception {
+        MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
+
+        Context context = mMediaProjectionRule.getActivity();
+        View overlayView1 = new View(context);
+        View overlayView2 = new View(context);
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                WindowManager.LayoutParams params1 = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT);
+                params1.width = 100;
+                params1.height = 100;
+                wm.addView(overlayView1, params1);
+
+                WindowManager.LayoutParams params2 = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT);
+                params2.width = 100;
+                params2.height = 100;
+                wm.addView(overlayView2, params2);
+            });
+
+            assertThat(CtsWindowInfoUtils.waitForWindowVisible(overlayView1)).isTrue();
+            assertThat(CtsWindowInfoUtils.waitForWindowVisible(overlayView2)).isTrue();
+
+            // Verify neither overlay is captured when the first overlay is set as the stop layer
+            runWithShellPermissionIdentity(() -> {
+                mediaProjection.setRecordingOverlayStopAtLayer(overlayView1);
+            }, android.Manifest.permission.REMOTE_DISPLAY_PROVIDER);
+
+            VirtualDisplay virtualDisplay =
+                    mMediaProjectionRule.createVirtualDisplay(RECORDING_WIDTH, RECORDING_HEIGHT);
+            int virtualDisplayId = virtualDisplay.getDisplay().getDisplayId();
+
+            assertWithMessage("First overlay should not be captured when it is set as stop layer")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView1::getWindowToken, virtualDisplayId)).isFalse();
+            assertWithMessage(
+                    "Second overlay should not be captured when first is set as stop layer")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView2::getWindowToken, virtualDisplayId)).isFalse();
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                if (overlayView1.isAttachedToWindow()) {
+                    wm.removeView(overlayView1);
+                }
+                if (overlayView2.isAttachedToWindow()) {
+                    wm.removeView(overlayView2);
+                }
+            });
+        }
+    }
+
+    @ApiTest(apis = "android.media.projection.MediaProjection#setRecordingOverlayStopAtLayer")
+    @RequiresFlagsEnabled(FLAG_RECORDING_OVERLAY_STOP_AT_LAYER)
+    @Test
+    public void testSetRecordingOverlayStopAtLayer_overlayRemoved_secondOverlayCaptured()
+            throws Exception {
+        MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
+
+        Context context = mMediaProjectionRule.getActivity();
+        View overlayView1 = new View(context);
+        View overlayView2 = new View(context);
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                WindowManager.LayoutParams params1 = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT);
+                params1.width = 100;
+                params1.height = 100;
+                wm.addView(overlayView1, params1);
+
+                WindowManager.LayoutParams params2 = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT);
+                params2.width = 100;
+                params2.height = 100;
+                wm.addView(overlayView2, params2);
+            });
+
+            assertThat(CtsWindowInfoUtils.waitForWindowVisible(overlayView1)).isTrue();
+            assertThat(CtsWindowInfoUtils.waitForWindowVisible(overlayView2)).isTrue();
+
+            // Verify neither overlay is captured when the first overlay is set as the stop layer
+            runWithShellPermissionIdentity(() -> {
+                mediaProjection.setRecordingOverlayStopAtLayer(overlayView1);
+            }, android.Manifest.permission.REMOTE_DISPLAY_PROVIDER);
+
+            VirtualDisplay virtualDisplay =
+                    mMediaProjectionRule.createVirtualDisplay(RECORDING_WIDTH, RECORDING_HEIGHT);
+            int virtualDisplayId = virtualDisplay.getDisplay().getDisplayId();
+
+            assertWithMessage("First overlay should not be captured when it is set as stop layer")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView1::getWindowToken, virtualDisplayId)).isFalse();
+            assertWithMessage(
+                    "Second overlay should not be captured when first is set as stop layer")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView2::getWindowToken, virtualDisplayId)).isFalse();
+
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                wm.removeView(overlayView1);
+            });
+
+            assertWithMessage("First overlay should still not be captured when it is removed")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView1::getWindowToken, virtualDisplayId)).isFalse();
+            assertWithMessage("Second overlay should be captured when first is removed")
+                    .that(CtsWindowInfoUtils.waitForWindowInfo(
+                            windowInfo -> true, Duration.ofSeconds(5),
+                            overlayView2::getWindowToken, virtualDisplayId)).isTrue();
+
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                WindowManager wm = context.getSystemService(WindowManager.class);
+                if (overlayView1.isAttachedToWindow()) {
+                    wm.removeView(overlayView1);
+                }
+                if (overlayView2.isAttachedToWindow()) {
+                    wm.removeView(overlayView2);
+                }
+            });
+        }
     }
 
     @ApiTest(apis = "android.media.projection.MediaProjection"
