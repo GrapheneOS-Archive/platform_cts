@@ -1622,6 +1622,68 @@ public class WifiRttTest extends TestBase {
         assertTrue(copiedConfig.equals(originalConfig));
     }
 
+    /** Test ResponderConfig.Builder for PeerHandle. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_IMPROVE_RANGING_API)
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.ResponderConfig.Builder#setPeerHandle",
+                "android.net.wifi.rtt.ResponderConfig#getPeerHandle",
+                "android.net.wifi.rtt.ResponderConfig.Builder#setMacAddress",
+                "android.net.wifi.rtt.ResponderConfig#getMacAddress"
+            })
+    public void testResponderConfigPeerHandle() {
+        // Test with PeerHandle
+        PeerHandle mockPeerHandle = mock(PeerHandle.class);
+        ResponderConfig configWithPeer =
+                new ResponderConfig.Builder()
+                        .setPeerHandle(mockPeerHandle)
+                        .setResponderType(RESPONDER_AWARE)
+                        .build();
+        assertEquals(
+                "getPeerHandle should return the set PeerHandle",
+                mockPeerHandle,
+                configWithPeer.getPeerHandle());
+        assertNull(
+                "getMacAddress should be null when PeerHandle is set",
+                configWithPeer.getMacAddress());
+
+        // Test with MAC Address
+        MacAddress testMac = MacAddress.fromString("00:11:22:33:44:55");
+        ResponderConfig configWithMac =
+                new ResponderConfig.Builder()
+                        .setMacAddress(testMac)
+                        .setResponderType(RESPONDER_AP)
+                        .build();
+        assertNull("getPeerHandle should be null when MAC is set", configWithMac.getPeerHandle());
+        assertEquals(
+                "getMacAddress should return the set MAC", testMac, configWithMac.getMacAddress());
+
+        // Test that setting MAC clears PeerHandle
+        ResponderConfig.Builder builder =
+                new ResponderConfig.Builder()
+                        .setPeerHandle(mockPeerHandle)
+                        .setResponderType(RESPONDER_AWARE);
+        builder.setMacAddress(testMac).setResponderType(RESPONDER_AP);
+        ResponderConfig modifiedConfig = builder.build();
+        assertNull(
+                "getPeerHandle should be null after setMacAddress", modifiedConfig.getPeerHandle());
+        assertEquals(
+                "getMacAddress should be the new MAC", testMac, modifiedConfig.getMacAddress());
+
+        // Test that setting PeerHandle clears MAC
+        builder =
+                new ResponderConfig.Builder().setMacAddress(testMac).setResponderType(RESPONDER_AP);
+        builder.setPeerHandle(mockPeerHandle).setResponderType(RESPONDER_AWARE);
+        modifiedConfig = builder.build();
+        assertEquals(
+                "getPeerHandle should be the new PeerHandle",
+                mockPeerHandle,
+                modifiedConfig.getPeerHandle());
+        assertNull(
+                "getMacAddress should be null after setPeerHandle", modifiedConfig.getMacAddress());
+    }
+
     /** Test RangingResult with STATUS_BUSY_TRY_LATER. */
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RTT_BUSY_TRY_LATER_API)
