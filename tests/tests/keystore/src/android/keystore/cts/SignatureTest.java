@@ -33,6 +33,7 @@ import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
@@ -47,9 +48,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.Provider;
@@ -58,13 +61,16 @@ import java.security.PublicKey;
 import java.security.Security;
 import java.security.Signature;
 import java.security.SignatureException;
+import java.security.cert.Certificate;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.TreeMap;
 
 /**
@@ -72,11 +78,16 @@ import java.util.TreeMap;
  * Keystore.
  */
 @RunWith(AndroidJUnit4.class)
+@CddTest(requirements = {"9.11/C-1-2"})
 public class SignatureTest {
 
     static final String EXPECTED_PROVIDER_NAME = TestUtils.EXPECTED_CRYPTO_OP_PROVIDER_NAME;
 
-    static final String[] EXPECTED_SIGNATURE_ALGORITHMS = {
+    private String[] mExpectedSignatureAlgorithms;
+
+    // Base set of signature algorithms that are supported by Android Keystore. Additional
+    // algorithms may be supported depending on the Keystore version.
+    public static final String[] EXPECTED_SIGNATURE_ALGORITHMS_BASE = {
         "NONEwithRSA",
         "MD5withRSA",
         "SHA1withRSA",
@@ -96,6 +107,29 @@ public class SignatureTest {
         "SHA384withECDSA",
         "SHA512withECDSA"
     };
+
+    // ML-DSA is supported for TEE KeyMint v5+ and is not supported for any StrongBox KeyMint
+    // version. We don't check the StrongBox KeyMint version here since this function should only be
+    // used for tests that use TEE KeyMint.
+    public String[] getExpectedSignatureAlgorithmsForTee() {
+        // Lazily initialize the array of expected algorithms. The array can't be initialized in a
+        // static initializer (e.g. a @BeforeClass method) because it depends on the Keystore
+        // version, which comes from the context and is not available.
+        if (mExpectedSignatureAlgorithms == null) {
+            mExpectedSignatureAlgorithms = EXPECTED_SIGNATURE_ALGORITHMS_BASE;
+            if (TestUtils.mlDsaSupportedByTeeKeyMint() && TestUtils.mlDsaExposedInProvider()) {
+                mExpectedSignatureAlgorithms = Stream.concat(
+                                Arrays.stream(mExpectedSignatureAlgorithms),
+                                Arrays.stream(
+                                        new String[] {"ML-DSA", "ML-DSA-65", "ML-DSA-87"}))
+                        .toArray(String[]::new);
+            }
+        }
+
+        // Clone the array so that one test cannot accidentally modify the array in a way that
+        // affects subsequent tests.
+        return mExpectedSignatureAlgorithms.clone();
+    }
 
     private static final Map<String, String> SIG_ALG_TO_CANONICAL_NAME_CASE_INSENSITIVE =
             new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
@@ -358,26 +392,8 @@ public class SignatureTest {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
     }
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
-
     @Test
-    @CddTest(requirements = {"9.11/C-1-2"})
-    @RequiresFlagsEnabled(android.security.keystore2.Flags.FLAG_MLDSA_SUPPORT)
-    public void testAlgorithmList_withMlDsa() {
-        TestUtils.assumeMlDsaSupported(/* useStrongBox= */ false);
-        testAlgorithmList(/* expectMlDsa= */ true);
-    }
-
-    @Test
-    @CddTest(requirements = {"9.11/C-1-2"})
-    @RequiresFlagsDisabled(android.security.keystore2.Flags.FLAG_MLDSA_SUPPORT)
-    public void testAlgorithmList_withoutMlDsa() {
-        testAlgorithmList(/* expectMlDsa= */ false);
-    }
-
-    private void testAlgorithmList(boolean expectMlDsa) {
+    public void testAlgorithmList() {
         // Assert that Android Keystore Provider exposes exactly the expected signature algorithms.
         // We don't care whether the algorithms are exposed via aliases, as long as the canonical
         // names of algorithms are accepted.
@@ -389,19 +405,11 @@ public class SignatureTest {
         Set<Service> services = provider.getServices();
         Set<String> actualSigAlgsLowerCase = new HashSet<String>();
         Set<String> expectedSigAlgsLowerCase = new HashSet<String>(
-                Arrays.asList(TestUtils.toLowerCase(EXPECTED_SIGNATURE_ALGORITHMS)));
+                Arrays.asList(TestUtils.toLowerCase(getExpectedSignatureAlgorithmsForTee())));
 
-        // TODO(b/485888511): Move this value to the EXPECTED_SIGNATURE_ALGORITHMS array, once
-        // we have confirmed key import is working for Ed25519 and have a key to import.
+        // TODO(b/485888511): Move this value to the getExpectedSignatureAlgorithmsForTee() array,
+        // once we have confirmed key import is working for Ed25519 and have a key to import.
         expectedSigAlgsLowerCase.add("ed25519");
-
-        if (expectMlDsa) {
-            // TODO(b/395069350): Move these values to EXPECTED_SIGNATURE_ALGORITHMS once the
-            // remaining tests in this file are updated to handle ML-DSA.
-            expectedSigAlgsLowerCase.add("ml-dsa");
-            expectedSigAlgsLowerCase.add("ml-dsa-65");
-            expectedSigAlgsLowerCase.add("ml-dsa-87");
-        }
 
         for (Service service : services) {
             if ("Signature".equalsIgnoreCase(service.getType())) {
@@ -428,7 +436,7 @@ public class SignatureTest {
             throws Exception {
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
-        for (String sigAlgorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String sigAlgorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyPair keyPair = importDefaultKatKeyPair(sigAlgorithm).getKeystoreBackedKeyPair();
                 Signature signature = Signature.getInstance(sigAlgorithm);
@@ -445,7 +453,7 @@ public class SignatureTest {
             throws Exception {
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
-        for (String sigAlgorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String sigAlgorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyPair keyPair = importDefaultKatKeyPair(sigAlgorithm).getKeystoreBackedKeyPair();
                 Signature signature = Signature.getInstance(sigAlgorithm);
@@ -461,7 +469,7 @@ public class SignatureTest {
             throws Exception {
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
-        for (String sigAlgorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String sigAlgorithm : getExpectedSignatureAlgorithmsForTee()) {
             for (ImportedKey key : importKatKeyPairsForSigning(getContext(), sigAlgorithm)) {
                 if (!TestUtils.isKeyLongEnoughForSignatureAlgorithm(
                         sigAlgorithm, key.getOriginalSigningKey())) {
@@ -492,8 +500,10 @@ public class SignatureTest {
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
         int maxUsageCount = 2;
-        for (String sigAlgorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
-            for (ImportedKey key : importLimitedUseKatKeyPairsForSigning(getContext(), sigAlgorithm, maxUsageCount)) {
+        for (String sigAlgorithm : getExpectedSignatureAlgorithmsForTee()) {
+            for (ImportedKey key :
+                    importLimitedUseKatKeyPairsForSigning(
+                            getContext(), sigAlgorithm, maxUsageCount)) {
                 if (!TestUtils.isKeyLongEnoughForSignatureAlgorithm(
                         sigAlgorithm, key.getOriginalSigningKey())) {
                     continue;
@@ -548,7 +558,7 @@ public class SignatureTest {
             throws Exception {
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
-        for (String sigAlgorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String sigAlgorithm : getExpectedSignatureAlgorithmsForTee()) {
             for (ImportedKey key : importKatKeyPairsForSigning(getContext(), sigAlgorithm)) {
                 if (!TestUtils.isKeyLongEnoughForSignatureAlgorithm(
                         sigAlgorithm, key.getOriginalSigningKey())) {
@@ -572,7 +582,7 @@ public class SignatureTest {
             throws Exception {
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
-        for (String sigAlgorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String sigAlgorithm : getExpectedSignatureAlgorithmsForTee()) {
             for (ImportedKey key : importKatKeyPairsForSigning(getContext(), sigAlgorithm)) {
                 if (!TestUtils.isKeyLongEnoughForSignatureAlgorithm(
                         sigAlgorithm, key.getOriginalSigningKey())) {
@@ -604,7 +614,7 @@ public class SignatureTest {
             throws Exception {
         Provider keystoreProvider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(keystoreProvider);
-        for (String sigAlgorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String sigAlgorithm : getExpectedSignatureAlgorithmsForTee()) {
             for (ImportedKey key : importKatKeyPairsForSigning(getContext(), sigAlgorithm)) {
                 if (!TestUtils.isKeyLongEnoughForSignatureAlgorithm(
                         sigAlgorithm, key.getOriginalSigningKey())) {
@@ -650,7 +660,7 @@ public class SignatureTest {
 
         Provider keystoreProvider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(keystoreProvider);
-        for (String sigAlgorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String sigAlgorithm : getExpectedSignatureAlgorithmsForTee()) {
             for (ImportedKey key : importKatKeyPairsForSigning(getContext(), sigAlgorithm)) {
                 if (!TestUtils.isKeyLongEnoughForSignatureAlgorithm(
                         sigAlgorithm, key.getOriginalSigningKey())) {
@@ -694,7 +704,11 @@ public class SignatureTest {
 
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
+            // TODO (b/450403620): Remove once KAT signatures are generated for ML-DSA.
+            if (algorithm.startsWith("ML-DSA")) {
+                continue;
+            }
             try {
                 byte[] goodSigBytes = SHORT_MSG_KAT_SIGNATURES.get(algorithm);
                 assertNotNull(goodSigBytes);
@@ -794,7 +808,11 @@ public class SignatureTest {
 
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
+            // TODO (b/450403620): Remove once KAT signatures are generated for ML-DSA.
+            if (algorithm.startsWith("ML-DSA")) {
+                continue;
+            }
             try {
                 KeyPair keyPair = importDefaultKatKeyPair(algorithm).getKeystoreBackedKeyPair();
                 String digest = TestUtils.getSignatureAlgorithmDigest(algorithm);
@@ -906,7 +924,7 @@ public class SignatureTest {
     public void testInitVerifySucceedsDespiteMissingAuthorizations() throws Exception {
         KeyProtection spec = new KeyProtection.Builder(0).build();
 
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 assertInitVerifySucceeds(algorithm, spec);
             } catch (Throwable e) {
@@ -920,7 +938,7 @@ public class SignatureTest {
         int badPurposes = KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
                 | KeyProperties.PURPOSE_VERIFY;
 
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForSigning(algorithm);
                 assertInitSignSucceeds(algorithm, good);
@@ -937,7 +955,7 @@ public class SignatureTest {
         int badPurposes = KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
                 | KeyProperties.PURPOSE_SIGN;
 
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForVerifying(algorithm);
                 assertInitVerifySucceeds(algorithm, good);
@@ -951,7 +969,18 @@ public class SignatureTest {
 
     @Test
     public void testInitSignFailsWhenDigestNotAuthorized() throws Exception {
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
+            if (algorithm.startsWith("ML-DSA")) {
+                // We can't test this case since:
+                // 1. We can't generate ML-DSA keys with a digest other than DIGEST_NONE since
+                //    AndroidKeyStore's KeyPairGenerator disallows it.
+                // 2. We can't import ML-DSA keys from the test resources like we do for other
+                //    signature algorithms (which would work since KeyMint ignores digests specified
+                //    on import) because the AndroidKeyStore provider's Signature implementation
+                //    only support AndroidKeyStore keys. See "testMlDsaInitVerifyRejectsForeignKey"
+                //    for details.
+                continue;
+            }
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForSigning(algorithm);
                 assertInitSignSucceeds(algorithm, good);
@@ -978,7 +1007,18 @@ public class SignatureTest {
 
     @Test
     public void testInitVerifyIgnoresThatDigestNotAuthorized() throws Exception {
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
+            if (algorithm.startsWith("ML-DSA")) {
+                // We can't test this case since:
+                // 1. We can't generate ML-DSA keys with a digest other than DIGEST_NONE since
+                //    AndroidKeyStore's KeyPairGenerator disallows it.
+                // 2. We can't import ML-DSA keys from the test resources like we do for other
+                //    signature algorithms (which would work since KeyMint ignores digests specified
+                //    on import) because the AndroidKeyStore provider's Signature implementation
+                //    only support AndroidKeyStore keys. See "testMlDsaInitVerifyRejectsForeignKey"
+                //    for details.
+                continue;
+            }
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForVerifying(algorithm);
                 assertInitVerifySucceeds(algorithm, good);
@@ -997,7 +1037,7 @@ public class SignatureTest {
 
     @Test
     public void testInitSignFailsWhenPaddingNotAuthorized() throws Exception {
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 String paddingScheme = TestUtils.getSignatureAlgorithmPadding(algorithm);
                 String badPaddingScheme;
@@ -1026,7 +1066,7 @@ public class SignatureTest {
 
     @Test
     public void testInitVerifyIgnoresThatPaddingNotAuthorized() throws Exception {
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 String paddingScheme = TestUtils.getSignatureAlgorithmPadding(algorithm);
                 String badPaddingScheme;
@@ -1056,7 +1096,7 @@ public class SignatureTest {
     @Test
     public void testInitSignFailsWhenKeyNotYetValid() throws Exception {
         Date badStartDate = new Date(System.currentTimeMillis() + DAY_IN_MILLIS);
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForSigning(algorithm);
                 assertInitSignSucceeds(algorithm, good);
@@ -1071,7 +1111,7 @@ public class SignatureTest {
     @Test
     public void testInitVerifyIgnoresThatKeyNotYetValid() throws Exception {
         Date badStartDate = new Date(System.currentTimeMillis() + DAY_IN_MILLIS);
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForVerifying(algorithm);
                 assertInitVerifySucceeds(algorithm, good);
@@ -1086,11 +1126,12 @@ public class SignatureTest {
     @Test
     public void testInitSignFailsWhenKeyNoLongerValidForOrigination() throws Exception {
         Date badEndDate = new Date(System.currentTimeMillis() - DAY_IN_MILLIS);
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForSigning(algorithm);
                 assertInitSignSucceeds(algorithm, good);
-                assertInitSignThrowsInvalidKeyException(algorithm,
+                assertInitSignThrowsInvalidKeyException(
+                        algorithm,
                         TestUtils.buildUpon(good)
                                 .setKeyValidityForOriginationEnd(badEndDate)
                                 .build());
@@ -1103,7 +1144,7 @@ public class SignatureTest {
     @Test
     public void testInitVerifyIgnoresThatKeyNoLongerValidForOrigination() throws Exception {
         Date badEndDate = new Date(System.currentTimeMillis() - DAY_IN_MILLIS);
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForVerifying(algorithm);
                 assertInitVerifySucceeds(algorithm, good);
@@ -1120,7 +1161,7 @@ public class SignatureTest {
     @Test
     public void testInitSignIgnoresThatKeyNoLongerValidForConsumption() throws Exception {
         Date badEndDate = new Date(System.currentTimeMillis() - DAY_IN_MILLIS);
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForSigning(algorithm);
                 assertInitSignSucceeds(algorithm, good);
@@ -1137,7 +1178,7 @@ public class SignatureTest {
     @Test
     public void testInitVerifyIgnoresThatKeyNoLongerValidForConsumption() throws Exception {
         Date badEndDate = new Date(System.currentTimeMillis() - DAY_IN_MILLIS);
-        for (String algorithm : EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
             try {
                 KeyProtection good = getMinimalWorkingImportParamsForVerifying(algorithm);
                 assertInitVerifySucceeds(algorithm, good);
@@ -1145,6 +1186,54 @@ public class SignatureTest {
                         TestUtils.buildUpon(good)
                                 .setKeyValidityForConsumptionEnd(badEndDate)
                                 .build());
+            } catch (Throwable e) {
+                throw new RuntimeException("Failed for " + algorithm, e);
+            }
+        }
+    }
+
+    // Per JEP 497, the "initSign" and "initVerify" methods of ML-DSA Signature implementations
+    // should only accept keys of certain algorithm variants, depending on the algorithm name used
+    // to instantiate the Signature (e.g. accept both "ML-DSA-65" and "ML-DSA-87" if instantiated
+    // with "ML-DSA", but only accept "ML-DSA-65" if instantiated with "ML-DSA-65"). However, since
+    // JEP 497 also requires ML-DSA public and private key instances to always return the family
+    // name "ML-DSA" from their "getAlgorithm" method and there are no other JCA classes or
+    // interfaces for ML-DSA keys, it's impossible to tell what variant a given key is. Android
+    // Keystore has an internal mechanism for determining the ML-DSA variant from an AndroidKeyStore
+    // ML-DSA key, but it has no way to do so for keys from other providers without importing them
+    // into Android Keystore (which is unnecessary for signature verification). Signature
+    // verification with a foreign key should be done with the default provider (Conscrypt) instead.
+    @Test
+    public void testMlDsaInitVerifyRejectsForeignKey() throws Exception {
+        String[] algorithms = {
+            KeyProperties.KEY_ALGORITHM_ML_DSA,
+            KeyProperties.KEY_ALGORITHM_ML_DSA_65,
+            KeyProperties.KEY_ALGORITHM_ML_DSA_87
+        };
+        for (String algorithm : algorithms) {
+            try {
+                KeyProtection params = getMinimalWorkingImportParamsForVerifying(algorithm);
+
+                // "MlDsaTest.importMlDsaKeyIntoAndroidKeyStore" parses the test resource file with
+                // the relevant ML-DSA public key in X.509 format using Conscrypt's
+                // CertificateFactory implementation. This results in a Conscrypt (not
+                // AndroidKeyStore) public key object, which is then passed to the AndroidKeyStore
+                // provider's "initVerify" method.
+                PublicKey publicKey =
+                        MlDsaTest.importMlDsaKeyIntoAndroidKeyStore(
+                                        "testMlDsa", getContext(), algorithm, params)
+                                .getKeystoreBackedKeyPair()
+                                .getPublic();
+                Signature signature = Signature.getInstance(algorithm, EXPECTED_PROVIDER_NAME);
+                try {
+                    signature.initVerify(publicKey);
+                    fail(
+                            "ML-DSA Signature implementation should reject non-AndroidKeyStore keys"
+                                + " (was: "
+                                    + publicKey.getClass().getName()
+                                    + ").");
+                } catch (InvalidKeyException expected) {
+                }
             } catch (Throwable e) {
                 throw new RuntimeException("Failed for " + algorithm, e);
             }
@@ -1166,11 +1255,20 @@ public class SignatureTest {
             String signatureAlgorithm,
             int privateKeyResId,
             int certResId,
-            KeyProtection keyProtection) throws Exception {
-        PublicKey publicKey = TestUtils.importIntoAndroidKeyStore(
-                "test1", getContext(), privateKeyResId, certResId, keyProtection)
-                .getKeystoreBackedKeyPair()
-                .getPublic();
+            KeyProtection keyProtection)
+            throws Exception {
+        // Pass generateForMlDsa=true because "initVerify" only accepts AndroidKeyStore public keys.
+        // Importing an ML-DSA key pair from the test resources would result in a Conscrypt public
+        // key, which would get rejected.
+        PublicKey publicKey =
+                getKeyPair(
+                                signatureAlgorithm,
+                                privateKeyResId,
+                                certResId,
+                                keyProtection,
+                                /* generateForMlDsa= */ true)
+                        .getKeystoreBackedKeyPair()
+                        .getPublic();
         Signature signature = Signature.getInstance(signatureAlgorithm, EXPECTED_PROVIDER_NAME);
         signature.initVerify(publicKey);
     }
@@ -1191,10 +1289,18 @@ public class SignatureTest {
             int privateKeyResId,
             int certResId,
             KeyProtection keyProtection) throws Exception {
-        PrivateKey privateKey = TestUtils.importIntoAndroidKeyStore(
-                "test1", getContext(), privateKeyResId, certResId, keyProtection)
-                .getKeystoreBackedKeyPair()
-                .getPrivate();
+        // Pass generateForMlDsa=false because there is no need to generate a new key pair. The key
+        // pair from the test resources can simply be imported like for the other algorithms since
+        // this results in an AndroidKeyStore private key, which is what "initSign" requires.
+        PrivateKey privateKey =
+                getKeyPair(
+                                signatureAlgorithm,
+                                privateKeyResId,
+                                certResId,
+                                keyProtection,
+                                /* generateForMlDsa= */ false)
+                        .getKeystoreBackedKeyPair()
+                        .getPrivate();
         Signature signature = Signature.getInstance(signatureAlgorithm, EXPECTED_PROVIDER_NAME);
         signature.initSign(privateKey);
     }
@@ -1224,15 +1330,40 @@ public class SignatureTest {
             int privateKeyResId,
             int certResId,
             KeyProtection keyProtection) throws Exception {
-        PrivateKey privateKey = TestUtils.importIntoAndroidKeyStore(
-                "test1", getContext(), privateKeyResId, certResId, keyProtection)
-                .getKeystoreBackedKeyPair()
-                .getPrivate();
+        PrivateKey privateKey =
+                getKeyPair(
+                                signatureAlgorithm,
+                                privateKeyResId,
+                                certResId,
+                                keyProtection,
+                                /* generateForMlDsa= */ false)
+                        .getKeystoreBackedKeyPair()
+                        .getPrivate();
         Signature signature = Signature.getInstance(signatureAlgorithm, EXPECTED_PROVIDER_NAME);
         try {
             signature.initSign(privateKey);
             fail(message);
         } catch (InvalidKeyException expected) {}
+    }
+
+    private ImportedKey getKeyPair(
+            String signatureAlgorithm,
+            int privateKeyResId,
+            int certResId,
+            KeyProtection keyProtection,
+            boolean generateForMlDsa)
+            throws Exception {
+        if (signatureAlgorithm.startsWith("ML-DSA")) {
+            if (generateForMlDsa) {
+                return MlDsaTest.getGeneratedMlDsaKey(signatureAlgorithm, keyProtection);
+            } else {
+                return MlDsaTest.importMlDsaKeyIntoAndroidKeyStore(
+                        "test1", getContext(), signatureAlgorithm, keyProtection);
+            }
+        } else {
+            return TestUtils.importIntoAndroidKeyStore(
+                        "test1", getContext(), privateKeyResId, certResId, keyProtection);
+        }
     }
 
     static int[] getDefaultKeyAndCertResIds(String signatureAlgorithm) {
@@ -1241,14 +1372,26 @@ public class SignatureTest {
             return new int[] {R.raw.ec_key1_pkcs8, R.raw.ec_key1_cert};
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
             return new int[] {R.raw.rsa_key1_pkcs8, R.raw.rsa_key1_cert};
+        } else if (KeyProperties.KEY_ALGORITHM_ML_DSA.equalsIgnoreCase(keyAlgorithm)
+                || KeyProperties.KEY_ALGORITHM_ML_DSA_65.equalsIgnoreCase(keyAlgorithm)) {
+            return new int[] {R.raw.mldsa65_pkcs8, R.raw.mldsa65_cert};
+        } else if (KeyProperties.KEY_ALGORITHM_ML_DSA_87.equalsIgnoreCase(keyAlgorithm)) {
+            return new int[] {R.raw.mldsa87_pkcs8, R.raw.mldsa87_cert};
         } else {
             throw new IllegalArgumentException("Unknown key algorithm: " + keyAlgorithm);
         }
     }
 
+    // We don't import ML-DSA key pairs from the test resources since that produces a key pair
+    // consisting of a Conscrypt public key and an AndroidKeyStore private key. See
+    // "testMlDsaInitVerifyRejectsForeignKey" for more details about why this is problematic for
+    // signature verification with the AndroidKeyStore provider. Instead, we generate a fresh
+    // AndroidKeyStore key pair and construct an ImportedKey instance from it so that it can
+    // seamlessly be used throughout the tests like for other algorithms, even though it wasn't
+    // technically imported (which is irrelevant for these tests).
     private ImportedKey importDefaultKatKeyPair(String signatureAlgorithm) throws Exception {
         String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
-        KeyProtection importParams =
+        KeyProtection params =
                 TestUtils.getMinimalWorkingImportParametersForSigningWith(signatureAlgorithm);
         if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
             return TestUtils.importIntoAndroidKeyStore(
@@ -1256,14 +1399,19 @@ public class SignatureTest {
                     getContext(),
                     R.raw.ec_key1_pkcs8,
                     R.raw.ec_key1_cert,
-                    importParams);
+                    params);
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
             return TestUtils.importIntoAndroidKeyStore(
                     "testRsa",
                     getContext(),
                     R.raw.rsa_key1_pkcs8,
                     R.raw.rsa_key1_cert,
-                    importParams);
+                    params);
+        } else if (KeyProperties.KEY_ALGORITHM_ML_DSA.equalsIgnoreCase(keyAlgorithm)
+                || KeyProperties.KEY_ALGORITHM_ML_DSA_65.equalsIgnoreCase(keyAlgorithm)) {
+            return MlDsaTest.getGeneratedMlDsaKey(KeyProperties.KEY_ALGORITHM_ML_DSA_65, params);
+        } else if (KeyProperties.KEY_ALGORITHM_ML_DSA_87.equalsIgnoreCase(keyAlgorithm)) {
+            return MlDsaTest.getGeneratedMlDsaKey(KeyProperties.KEY_ALGORITHM_ML_DSA_87, params);
         } else {
             throw new IllegalArgumentException("Unsupported key algorithm: " + keyAlgorithm);
         }
@@ -1393,12 +1541,14 @@ public class SignatureTest {
     static Collection<ImportedKey> importKatKeyPairsForSigning(
             Context context, String signatureAlgorithm) throws Exception {
         String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
-        KeyProtection importParams =
+        KeyProtection params =
                 TestUtils.getMinimalWorkingImportParametersForSigningWith(signatureAlgorithm);
         if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
-            return ECDSASignatureTest.importKatKeyPairs(context, importParams);
+            return ECDSASignatureTest.importKatKeyPairs(context, params);
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
-            return RSASignatureTest.importKatKeyPairs(context, importParams);
+            return RSASignatureTest.importKatKeyPairs(context, params);
+        } else if (keyAlgorithm.startsWith("ML-DSA")) {
+            return MlDsaTest.generateKatKeyPairs(signatureAlgorithm, params);
         } else {
             throw new IllegalArgumentException("Unsupported key algorithm: " + keyAlgorithm);
         }
@@ -1407,13 +1557,15 @@ public class SignatureTest {
     static Collection<ImportedKey> importLimitedUseKatKeyPairsForSigning(
             Context context, String signatureAlgorithm, int maxUsageCount) throws Exception {
         String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
-        KeyProtection importParams =
+        KeyProtection params =
                 TestUtils.getMinimalWorkingImportParametersWithLimitedUsageForSigningWith(
                         signatureAlgorithm, maxUsageCount);
         if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
-            return ECDSASignatureTest.importKatKeyPairs(context, importParams);
+            return ECDSASignatureTest.importKatKeyPairs(context, params);
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
-            return RSASignatureTest.importKatKeyPairs(context, importParams);
+            return RSASignatureTest.importKatKeyPairs(context, params);
+        } else if (keyAlgorithm.startsWith("ML-DSA")) {
+            return MlDsaTest.generateKatKeyPairs(signatureAlgorithm, params);
         } else {
             throw new IllegalArgumentException("Unsupported key algorithm: " + keyAlgorithm);
         }

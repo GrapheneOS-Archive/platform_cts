@@ -54,7 +54,7 @@ public class RSASignatureTest {
 
     static {
         List<String> sigAlgs = new ArrayList<>();
-        for (String algorithm : SignatureTest.EXPECTED_SIGNATURE_ALGORITHMS) {
+        for (String algorithm : SignatureTest.EXPECTED_SIGNATURE_ALGORITHMS_BASE) {
             String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(algorithm);
             if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
                 sigAlgs.add(algorithm);
