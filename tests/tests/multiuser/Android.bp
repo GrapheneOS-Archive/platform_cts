@@ -31,6 +31,7 @@ android_test {
         "ctstestrunner-axt",
         "compatibility-device-util-axt",
         "bedstead-enterprise",
+        "bedstead-root",
         "android.multiuser.flags-aconfig-java",
         "android.os.flags-aconfig-java",
         "flag-junit",
