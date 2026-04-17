@@ -604,13 +604,7 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                             "/apex/com.android.tethering/priv-app/InProcessTethering/InProcessTethering.apk",
                             TETHERING_APK_IN_APEX_BURNDOWN_LIST)
                     .put(
-                            "/apex/com.android.tethering/priv-app/TetheringNextGoogle/TetheringNextGoogle.apk",
-                            TETHERING_APK_IN_APEX_BURNDOWN_LIST)
-                    .put(
                             "/apex/com.android.tethering/priv-app/TetheringGoogle/TetheringGoogle.apk",
-                            TETHERING_APK_IN_APEX_BURNDOWN_LIST)
-                    .put(
-                            "/apex/com.android.tethering/priv-app/TetheringNext/TetheringNext.apk",
                             TETHERING_APK_IN_APEX_BURNDOWN_LIST)
                     .put(
                             "/apex/com.android.tethering/priv-app/Tethering/Tethering.apk",
