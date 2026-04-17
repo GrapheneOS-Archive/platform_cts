@@ -57,6 +57,24 @@
                         android:soundEffectsEnabled="false"
                         android:text="@string/af_button_test"
                         android:id="@+id/audio_aec_button_test" />
+                <Button
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:soundEffectsEnabled="false"
+                        android:text="@string/audio_aec_ns_default"
+                        android:id="@+id/audio_aec_button_ns" />
+                <Button
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:soundEffectsEnabled="false"
+                        android:text="@string/audio_aec_button_play_aec_on"
+                        android:id="@+id/audio_aec_button_play_aec_on" />
+                <Button
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:soundEffectsEnabled="false"
+                        android:text="@string/audio_aec_button_play_aec_off"
+                        android:id="@+id/audio_aec_button_play_aec_off" />
                 <ProgressBar
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"

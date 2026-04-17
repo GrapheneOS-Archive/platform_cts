@@ -22,11 +22,14 @@ import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
+import android.media.audiofx.NoiseSuppressor;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -39,6 +42,7 @@ import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.audiolib.DisplayUtils;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.DspBufferMath;
 import com.android.cts.verifier.audio.wavelib.PipeShort;
@@ -80,12 +84,32 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
     private SoundPlayerObject mSPlayer;
     private SoundRecorderObject mSRecorder;
     private AcousticEchoCanceler mAec;
+    private NoiseSuppressor mNS;
+
+    private static final int NS_MODE_DEFAULT = 0;
+    private static final int NS_MODE_ON = 1;
+    private static final int NS_MODE_OFF = 2;
+    private int mNSMode = NS_MODE_DEFAULT;
+
+    private Button mButtonNS;
+    private boolean mNSIsSupported;
+    private boolean mNSEnabledDefault;
+    private boolean mNSEnabledAfter;
 
     private boolean mIsWatch;
     private boolean mDeviceHasAEC;
     private int mResultCode = RESULT_CODE_OK;
     private double mMaxAec;
     private double mMaxNoAec;
+
+    private Button mButtonPlayAecOn;
+    private Button mButtonPlayAecOff;
+    private short[] mRecordingAecOn;
+    private short[] mRecordingAecOff;
+    private int mRecordingAecOnLength;
+    private int mRecordingAecOffLength;
+    private short[] mCurrentRecording;
+    private int mCurrentRecordingIndex;
 
     private final int mBlockSizeSamples = 4096;
     private final int mSamplingRate = 48000;
@@ -120,6 +144,11 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
 
         private DspBufferDouble mRmsSnapshots;
         private int mShotIndex;
+        private boolean mCapture = false;
+
+        public void setCapture(boolean capture) {
+            mCapture = capture;
+        }
 
         public RmsHelper(int blockSize, int shotCount) {
             mBlockSize = blockSize;
@@ -158,6 +187,12 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                 int samplesAvailable = pipe.availableToRead();
                 while (samplesAvailable >= mBlockSize) {
                     pipe.read(mAudioShortArray, 0, mBlockSize);
+
+                    if (mCapture && mCurrentRecording != null && mCurrentRecordingIndex < mCurrentRecording.length) {
+                        int toCopy = Math.min(mBlockSize, mCurrentRecording.length - mCurrentRecordingIndex);
+                        System.arraycopy(mAudioShortArray, 0, mCurrentRecording, mCurrentRecordingIndex, toCopy);
+                        mCurrentRecordingIndex += toCopy;
+                    }
 
                     double rmsTempSum = 0;
                     int count = 0;
@@ -256,6 +291,18 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
         // Test
         mButtonTest = (Button) findViewById(R.id.audio_aec_button_test);
         mButtonTest.setOnClickListener(this);
+        mButtonNS = (Button) findViewById(R.id.audio_aec_button_ns);
+        mButtonNS.setOnClickListener(this);
+
+        mRMSRecorder1.setCapture(true);
+        mRMSRecorder2.setCapture(true);
+
+        mButtonPlayAecOn = (Button) findViewById(R.id.audio_aec_button_play_aec_on);
+        mButtonPlayAecOn.setOnClickListener(this);
+        mButtonPlayAecOn.setEnabled(false);
+        mButtonPlayAecOff = (Button) findViewById(R.id.audio_aec_button_play_aec_off);
+        mButtonPlayAecOff.setOnClickListener(this);
+        mButtonPlayAecOff.setEnabled(false);
         mProgress = (ProgressBar) findViewById(R.id.audio_aec_test_progress_bar);
         mResultText = (TextView) findViewById(R.id.audio_aec_test_result);
 
@@ -313,6 +360,13 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
 
         setInfoResources(R.string.audio_aec_test,
                 R.string.audio_aec_info, -1);
+        // Show the info dialog so the user knows how to run the test
+        View infoButton = findViewById(R.id.info_button);
+        if (infoButton != null) {
+            infoButton.performClick();
+        }
+
+        DisplayUtils.setKeepScreenOn(this, true);
     }
 
     private void showView(View v, boolean show) {
@@ -324,7 +378,58 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
         int id = v.getId();
         if (id == R.id.audio_aec_button_test) {
             startTest();
+        } else if (id == R.id.audio_aec_button_ns) {
+            mNSMode = (mNSMode + 1) % 3;
+            updateNSButton();
+        } else if (id == R.id.audio_aec_button_play_aec_on) {
+            playRecording(mRecordingAecOn, mRecordingAecOnLength);
+        } else if (id == R.id.audio_aec_button_play_aec_off) {
+            playRecording(mRecordingAecOff, mRecordingAecOffLength);
         }
+    }
+
+    private void playRecording(short[] recording, int length) {
+        if (recording == null || length <= 0) return;
+        final int playbackLength = length;
+        final short[] playbackBuffer = recording;
+
+        Thread t = new Thread(() -> {
+            int bufferSize = AudioTrack.getMinBufferSize(mSamplingRate,
+                    AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT) * 4;
+            AudioTrack track = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(mSamplingRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build())
+                    .setBufferSizeInBytes(bufferSize)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build();
+            try {
+                track.play();
+                track.write(playbackBuffer, 0, playbackLength);
+                track.stop();
+            } catch (Exception e) {
+                Log.e(TAG, "Playback failed: " + e.getMessage());
+            } finally {
+                track.release();
+            }
+        });
+        t.start();
+    }
+
+    private void updateNSButton() {
+        int stringId = switch (mNSMode) {
+            case NS_MODE_DEFAULT -> R.string.audio_aec_ns_default;
+            case NS_MODE_ON -> R.string.audio_aec_ns_on;
+            case NS_MODE_OFF -> R.string.audio_aec_ns_off;
+            default -> R.string.audio_aec_ns_default;
+        };
+        mButtonNS.setText(stringId);
     }
 
     private void startTest() {
@@ -340,6 +445,21 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                 mResultCode = RESULT_CODE_NOT_RUN;
                 mMaxAec = 0.0;
                 mMaxNoAec = 0.0;
+                mRecordingAecOnLength = 0;
+                mRecordingAecOffLength = 0;
+
+                int maxSamples = mSamplingRate * TEST_DURATION_MS / 1000;
+                if (mRecordingAecOn == null || mRecordingAecOn.length < maxSamples) {
+                    mRecordingAecOn = new short[maxSamples];
+                }
+                if (mRecordingAecOff == null || mRecordingAecOff.length < maxSamples) {
+                    mRecordingAecOff = new short[maxSamples];
+                }
+
+                runOnUiThread(() -> {
+                    mButtonPlayAecOn.setEnabled(false);
+                    mButtonPlayAecOff.setEnabled(false);
+                });
 
                 StringBuilder sb = new StringBuilder(); //test results strings
                 sendMessage(AudioTestRunner.TEST_MESSAGE,
@@ -382,6 +502,38 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                 mSPlayer.setStreamType(playbackStreamType);
                 mSPlayer.setSoundWithResId(getApplicationContext(), R.raw.speech);
                 mSRecorder.startRecording();
+                int audioSessionId = mSRecorder.getAudioSessionId();
+
+                // get NS
+                mNSIsSupported = false;
+                mNSEnabledDefault = false;
+                mNSEnabledAfter = false;
+                if (mNS != null) {
+                    mNS.release();
+                    mNS = null;
+                }
+
+                if (NoiseSuppressor.isAvailable()) {
+                    mNSIsSupported = true;
+                    try {
+                        mNS = NoiseSuppressor.create(audioSessionId);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Could not create NS Effect. " + e.toString());
+                    }
+                }
+
+                if (mNS != null) {
+                    mNSEnabledDefault = mNS.getEnabled();
+                    if (mNSMode == NS_MODE_ON) {
+                        mNS.setEnabled(true);
+                    } else if (mNSMode == NS_MODE_OFF) {
+                        mNS.setEnabled(false);
+                    }
+                    mNSEnabledAfter = mNS.getEnabled();
+                }
+
+                String nsInfo = !mNSIsSupported ? " (NS: N/S)" :
+                        (mNSEnabledAfter ? " (NS: ON)" : " (NS: OFF)");
 
                 double maxAEC = 0;
                 int lastShot = SHOT_COUNT - 1;
@@ -389,7 +541,6 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
 
                 if (mDeviceHasAEC) {
                     //get AEC
-                    int audioSessionId = mSRecorder.getAudioSessionId();
                     if (mAec != null) {
                         mAec.release();
                         mAec = null;
@@ -400,6 +551,10 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                         mSRecorder.stopRecording();
                         String msg = "Could not create AEC Effect. " + e.toString();
                         mResultCode = RESULT_CODE_AEC_CREATION_EXCEPTION;
+                        if (mNS != null) {
+                            mNS.release();
+                            mNS = null;
+                        }
                         am.setSpeakerphoneOn(originalSpeakerPhone);
                         am.setMode(originalMode);
                         sendMessage(AudioTestRunner.TEST_ENDED_ERROR, msg);
@@ -410,6 +565,10 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                         mSRecorder.stopRecording();
                         String msg = "Could not create AEC Effect (AEC Null)";
                         mResultCode = RESULT_CODE_AEC_NULL;
+                        if (mNS != null) {
+                            mNS.release();
+                            mNS = null;
+                        }
                         am.setSpeakerphoneOn(originalSpeakerPhone);
                         am.setMode(originalMode);
                         sendMessage(AudioTestRunner.TEST_ENDED_ERROR, msg);
@@ -419,6 +578,10 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                     if (!mAec.getEnabled()) {
                         String msg = "AEC is not enabled by default.";
                         mSRecorder.stopRecording();
+                        if (mNS != null) {
+                            mNS.release();
+                            mNS = null;
+                        }
                         am.setSpeakerphoneOn(originalSpeakerPhone);
                         am.setMode(originalMode);
                         sendMessage(AudioTestRunner.TEST_ENDED_ERROR, msg);
@@ -430,6 +593,8 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                     mSPlayer.play(true);
                     mRMSPlayer1.setRunning(true);
                     mRMSRecorder1.setRunning(true);
+                    mCurrentRecording = mRecordingAecOn;
+                    mCurrentRecordingIndex = 0;
 
                     for (int s = 0; s < SHOT_COUNT; s++) {
                         sleep(SHOT_FREQUENCY_MS);
@@ -437,11 +602,14 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                         mRMSPlayer1.captureShot();
 
                         sendMessage(AudioTestRunner.TEST_MESSAGE,
-                                String.format("AEC ON. Rec: %.2f dB, Play: %.2f dB",
+                                String.format("AEC ON%s. Rec: %.2f dB, Play: %.2f dB",
+                                        nsInfo,
                                         20 * Math.log10(mRMSRecorder1.getRmsCurrent()),
                                         20 * Math.log10(mRMSPlayer1.getRmsCurrent())));
                     }
 
+                    mRecordingAecOnLength = mCurrentRecordingIndex;
+                    mCurrentRecording = null;
                     mRMSPlayer1.setRunning(false);
                     mRMSRecorder1.setRunning(false);
                     mSPlayer.play(false);
@@ -455,11 +623,13 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                     sleep(1000);
                 }
 
-                sendMessage(AudioTestRunner.TEST_MESSAGE, "Testing Recording AEC OFF");
+                sendMessage(AudioTestRunner.TEST_MESSAGE, "Testing Recording AEC OFF" + nsInfo);
 
                 //Step 2. Turn off the AEC
                 mSPlayer.setSoundWithResId(getApplicationContext(),
                         R.raw.speech);
+
+                // Ensure AEC is off. NS stays in the same state.
                 if (mAec != null) {
                     mAec.setEnabled(false);
                 }
@@ -470,6 +640,8 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                 mSPlayer.play(true);
                 mRMSPlayer2.setRunning(true);
                 mRMSRecorder2.setRunning(true);
+                mCurrentRecording = mRecordingAecOff;
+                mCurrentRecordingIndex = 0;
 
                 for (int s = 0; s < SHOT_COUNT; s++) {
                     sleep(SHOT_FREQUENCY_MS);
@@ -477,11 +649,14 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                     mRMSPlayer2.captureShot();
 
                     sendMessage(AudioTestRunner.TEST_MESSAGE,
-                            String.format("AEC OFF. Rec: %.2f dB, Play: %.2f dB",
+                            String.format("AEC OFF%s. Rec: %.2f dB, Play: %.2f dB",
+                                    nsInfo,
                                     20 * Math.log10(mRMSRecorder2.getRmsCurrent()),
                                     20 * Math.log10(mRMSPlayer2.getRmsCurrent())));
                 }
 
+                mRecordingAecOffLength = mCurrentRecordingIndex;
+                mCurrentRecording = null;
                 mRMSPlayer2.setRunning(false);
                 mRMSRecorder2.setRunning(false);
                 mSRecorder.stopRecording();
@@ -538,6 +713,24 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
                     mResultCode = RESULT_CODE_FAILED;
                     sendMessage(AudioTestRunner.TEST_ENDED_ERROR, "\n" + sb.toString());
                 }
+
+                // Cleanup
+                if (mAec != null) {
+                    mAec.release();
+                    mAec = null;
+                }
+                if (mNS != null) {
+                    mNS.release();
+                    mNS = null;
+                }
+                am.setSpeakerphoneOn(originalSpeakerPhone);
+                am.setMode(originalMode);
+                mCurrentRecording = null;
+
+                runOnUiThread(() -> {
+                    mButtonPlayAecOn.setEnabled(mRecordingAecOnLength > 0);
+                    mButtonPlayAecOff.setEnabled(mRecordingAecOffLength > 0);
+                });
             }
         });
         mTestThread.start();
@@ -552,6 +745,9 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
     private static final String KEY_AEC_RESULT = "result"; // bool, 4
     private static final String KEY_AEC_SUPPORTED = "aec_supported"; // bool 5
     private static final String KEY_AEC_RESULT_CODE = "result_code"; // int, 6
+    private static final String KEY_NS_SUPPORTED = "ns_supported";
+    private static final String KEY_NS_ENABLED_DEFAULT = "ns_enabled_default";
+    private static final String KEY_NS_ENABLED_AFTER = "ns_enabled_after";
 
     //
     // PassFailButtons
@@ -593,6 +789,21 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
         reportLog.addValue(KEY_AEC_RESULT_CODE,
                 mResultCode,
                 ResultType.LOWER_BETTER,
+                ResultUnit.NONE);
+
+        reportLog.addValue(KEY_NS_SUPPORTED,
+                mNSIsSupported,
+                ResultType.NEUTRAL,
+                ResultUnit.NONE);
+
+        reportLog.addValue(KEY_NS_ENABLED_DEFAULT,
+                mNSEnabledDefault,
+                ResultType.NEUTRAL,
+                ResultUnit.NONE);
+
+        reportLog.addValue(KEY_NS_ENABLED_AFTER,
+                mNSEnabledAfter,
+                ResultType.NEUTRAL,
                 ResultUnit.NONE);
 
         getReportLog().submit();
