@@ -91,10 +91,13 @@ public class Av1FilmGrainValidationTest {
                 for (Map.Entry<Integer, FrameMetadata> entry : av1Dec.mRefFrameVarList.entrySet()) {
                     Integer frameId = entry.getKey();
                     FrameMetadata metadata = entry.getValue();
-                    double refVariance = metadata.mVarWithoutFilmGrain;
                     double testVariance = av1Dec.mTestFrameVarList.get(frameId);
-                    if (testVariance < (1 - TOLERANCE) * refVariance
-                            || testVariance > (1 + TOLERANCE) * refVariance) {
+                    double withGrainVar = metadata.mVarWithFilmGrain;
+                    double withoutGrainVar = metadata.mVarWithoutFilmGrain;
+                    double delta = withGrainVar - withoutGrainVar;
+                    double lowerBound = withGrainVar - (1 - TOLERANCE) * delta;
+                    double upperBound = withGrainVar + (1 + TOLERANCE) * delta;
+                    if (testVariance < lowerBound || testVariance > upperBound) {
                         numFramesWithoutFilmGrain++;
                     }
                 }
