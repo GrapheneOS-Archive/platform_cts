@@ -268,8 +268,9 @@ class CaptureResult(its_base_test.ItsBaseTest):
 
       # Load chart for scene
       its_session_utils.load_scene(
-          cam, props, self.scene, self.tablet, self.chart_distance)
-
+          cam, props, self.scene, self.tablet, self.chart_distance,
+          log_path=self.log_path,
+          chart_scaling=self.chart_scaling)
       # Run tests. Run auto, then manual, then auto. Check correct metadata
       # values and ensure manual settings do not leak into auto captures.
       test_auto(cam, props, self.log_path)
