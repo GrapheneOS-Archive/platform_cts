@@ -25,7 +25,8 @@ object TraceParser {
         val gpuUsageTimeline: List<GpuUsageEvent>,
         val gpuCounters: GpuCounters,
         val renderStagesData: RenderStagesData,
-        val containsGpuFrequencyEvent: Boolean
+        val containsGpuFrequencyEvent: Boolean,
+        val socFrequencyData: SocFrequencyData,
     )
 
     /**
@@ -47,13 +48,15 @@ object TraceParser {
         val renderStagesData = RenderStagesData(trace)
 
         val containsGpuFrequencyEvent = containsGpuFrequencyEvent(trace)
+        val socFrequencyData = SocFrequencyData(trace)
 
         return ParsedTrace(
             hasRayTracingSupport = hasRayTracingSupport,
             gpuUsageTimeline = gpuUsageTimeline,
             gpuCounters = gpuCounters,
             renderStagesData = renderStagesData,
-            containsGpuFrequencyEvent = containsGpuFrequencyEvent
+            containsGpuFrequencyEvent = containsGpuFrequencyEvent,
+            socFrequencyData = socFrequencyData
         )
     }
 

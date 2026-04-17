@@ -31,11 +31,10 @@ const val COUNTERS_SOURCE_NAME = "gpu.counters"
 const val STAGES_SOURCE_NAME = "gpu.renderstages"
 const val FTRACE_SOURCE_NAME = "linux.ftrace"
 const val GPU_FREQ_FTRACE = "power/gpu_frequency"
-const val APP = "android.graphics.gpuprofiling.app"
+const val CPU_FREQ_FTRACE = "power/cpu_frequency"
 const val TRACE_BUFFER_SIZE_KB = 131072 // 1024 * 128
 const val APP_BUFFER_SIZE_KB = 65536 // 1024 * 64
 const val APP_PAGE_SIZE_KB = 32
-val TRACE_DURATION: Duration = Duration.ofSeconds(10)
 
 enum class Mode {
     LOW_GPU_USAGE,
@@ -251,16 +250,20 @@ fun List<GpuCounterValue>.containsThreeConsecutiveZeroes(): Boolean {
 }
 
 fun buildConfig(
+    app: String,
+    traceDuration: Duration,
     counterIds: Set<Int>,
     counterPeriod: Duration,
-    withFrequencyAndRenderStages: Boolean
+    withRenderStages: Boolean,
+    withGpuFrequency: Boolean,
+    withCpuFrequency: Boolean
 ): TraceConfig {
-    val config = TraceConfig.newBuilder().setDurationMs(TRACE_DURATION.toMillis().toInt())
+    val config = TraceConfig.newBuilder().setDurationMs(traceDuration.toMillis().toInt())
     config.addBuffersBuilder().setSizeKb(TRACE_BUFFER_SIZE_KB)
     config.addProducersBuilder().apply {
         shmSizeKb = APP_BUFFER_SIZE_KB
         pageSizeKb = APP_PAGE_SIZE_KB
-        producerName = APP
+        producerName = app
     }
     if (counterIds.isNotEmpty()) {
         config.addDataSourcesBuilder()
@@ -274,10 +277,16 @@ fun buildConfig(
         .configBuilder
         .setName(FTRACE_SOURCE_NAME)
         .ftraceConfigBuilder
-        .addAtraceApps(APP)
-
-    if (withFrequencyAndRenderStages) {
+        .addAtraceApps(app)
+    if (withGpuFrequency) {
         ftraceConfig.addFtraceEvents(GPU_FREQ_FTRACE)
+    }
+
+    if (withCpuFrequency) {
+        ftraceConfig.addFtraceEvents(CPU_FREQ_FTRACE)
+    }
+
+    if (withRenderStages) {
         config.addDataSourcesBuilder().configBuilder.setName(STAGES_SOURCE_NAME)
     }
     return config.build()

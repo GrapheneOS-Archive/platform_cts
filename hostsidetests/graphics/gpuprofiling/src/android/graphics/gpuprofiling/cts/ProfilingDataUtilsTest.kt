@@ -37,6 +37,10 @@ private const val GPU_USAGE_MODE_EVENT = "CtsTestGpuUsageMode"
 
 class ProfilingDataUtilsTest {
 
+    companion object {
+        private const val APP = "android.graphics.test.app"
+        private val TRACE_DURATION: Duration = Duration.ofSeconds(20)
+    }
     @Test
     fun doubleValue_returnsDoubleWhenSet() {
         val counterProto = GpuCounterEvent.GpuCounter.newBuilder().apply {
@@ -288,7 +292,15 @@ class ProfilingDataUtilsTest {
     fun buildConfig_withCountersOnly() {
         val counterIds = setOf(1, 2, 3)
         val period = Duration.ofMillis(5)
-        val config = buildConfig(counterIds, period, false)
+        val config = buildConfig(
+            app = APP,
+            traceDuration = TRACE_DURATION,
+            counterIds = counterIds,
+            counterPeriod = period,
+            withRenderStages = false,
+            withGpuFrequency = false,
+            withCpuFrequency = false
+        )
 
         assertThat(config.durationMs).isEqualTo(TRACE_DURATION.toMillis().toInt())
         assertThat(config.buffersList[0].sizeKb).isEqualTo(TRACE_BUFFER_SIZE_KB)
@@ -317,10 +329,18 @@ class ProfilingDataUtilsTest {
     }
 
     @Test
-    fun buildConfig_withFrequencyAndRenderStages() {
+    fun buildConfig_withGpuFrequencyAndRenderStages() {
         val counterIds = emptySet<Int>()
         val period = Duration.ofMillis(5)
-        val config = buildConfig(counterIds, period, true)
+        val config = buildConfig(
+            app = APP,
+            traceDuration = TRACE_DURATION,
+            counterIds = counterIds,
+            counterPeriod = period,
+            withRenderStages = true,
+            withGpuFrequency = true,
+            withCpuFrequency = false
+        )
 
         assertThat(config.dataSourcesList.map { it.config.name }).containsExactly(
             FTRACE_SOURCE_NAME,
@@ -336,10 +356,36 @@ class ProfilingDataUtilsTest {
     }
 
     @Test
+    fun buildConfig_withGpuAndCpuFrequencies() {
+        val counterIds = emptySet<Int>()
+        val period = Duration.ofMillis(5)
+        val config = buildConfig(
+            app = APP,
+            traceDuration = TRACE_DURATION,
+            counterIds = counterIds,
+            counterPeriod = period,
+            withRenderStages = false,
+            withGpuFrequency = true,
+            withCpuFrequency = true
+        )
+        val ftraceSource = config.dataSourcesList.find { it.config.name == FTRACE_SOURCE_NAME }
+        assertThat(ftraceSource!!.config.ftraceConfig.ftraceEventsList).contains(GPU_FREQ_FTRACE)
+        assertThat(ftraceSource!!.config.ftraceConfig.ftraceEventsList).contains(CPU_FREQ_FTRACE)
+    }
+
+    @Test
     fun buildConfig_withAllOptions() {
         val counterIds = setOf(1)
         val period = Duration.ofMillis(5)
-        val config = buildConfig(counterIds, period, true)
+        val config = buildConfig(
+            app = APP,
+            traceDuration = TRACE_DURATION,
+            counterIds = counterIds,
+            counterPeriod = period,
+            withRenderStages = true,
+            withGpuFrequency = true,
+            withCpuFrequency = true
+        )
 
         assertThat(config.dataSourcesList.map { it.config.name }).containsExactly(
             COUNTERS_SOURCE_NAME,
