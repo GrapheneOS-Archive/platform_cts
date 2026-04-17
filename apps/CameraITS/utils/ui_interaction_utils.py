@@ -874,9 +874,12 @@ def launch_and_take_capture(dut, pkg_name, camera_facing, log_path,
         f'find {photo_storage_path} ! -empty -a ! -name \'.pending*\''
         ' -a -type f -iname "*.jpg" -o -iname "*.jpeg"'
     )
-    img_path_on_dut = (
-        dut.adb.shell(find_file_path).decode('utf-8').strip().lower()
-    )
+    find_output = dut.adb.shell(find_file_path).decode('utf-8').strip()
+    img_paths = [p.strip() for p in find_output.split('\n') if p.strip()]
+    if not img_paths:
+      raise AssertionError('Failed to find jpg files!')
+    img_paths.sort()
+    img_path_on_dut = img_paths[-1].lower()
     logging.debug('Image path on DUT: %s', img_path_on_dut)
     if JPG_FORMAT_STR not in img_path_on_dut:
       raise AssertionError('Failed to find jpg files!')
@@ -1042,7 +1045,7 @@ def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,
     stop_cameraservice_watch(watch_process)
     # pull the dumpsys output
     dut.adb.pull([DEFAULT_JCA_UI_DUMPSYS_PATH, log_path])
-    img_path_on_dut = (
+    find_output = (
         dut.adb.shell(
             "find {} ! -empty -a ! -name '.pending*' -a -type f".format(
                 JCA_STORAGE_PATH
@@ -1051,6 +1054,11 @@ def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,
         .decode('utf-8')
         .strip()
     )
+    img_paths = [p.strip() for p in find_output.split('\n') if p.strip()]
+    if not img_paths:
+      raise AssertionError('Failed to find jpg files!')
+    img_paths.sort()
+    img_path_on_dut = img_paths[-1].lower()
     logging.debug('Image path on DUT: %s', img_path_on_dut)
     if JPG_FORMAT_STR not in img_path_on_dut:
       raise AssertionError('Failed to find jpg files!')
