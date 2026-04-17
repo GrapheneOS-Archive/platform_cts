@@ -50,6 +50,7 @@ import static org.mockito.AdditionalMatchers.or;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.mock;
@@ -266,20 +267,24 @@ public class VirtualCameraTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_EXTERNAL_CAMERA_DEFAULT_POLICY)
-    public void defaultContext_withVirtualExternalCamera_triggersCameraAvailabilityCallbacks() {
+    public void defaultContext_withVirtualExternalCamera_triggersCameraAvailabilityCallbacks()
+            throws Exception {
         // Create virtual device with default camera policy.
         mVirtualDevice = mRule.createManagedVirtualDevice();
         setupDefaultDeviceCameraManager();
+
+        Set<String> initialCameraIds = Set.of(mCameraManager.getCameraIdListNoLazy());
+
         VirtualCamera virtualCamera = createVirtualCamera(LENS_FACING_EXTERNAL);
 
         verify(mMockDefaultContextCameraAvailabilityCallback,
                 timeout(TIMEOUT_MILLIS)).onCameraAvailable(
-                not(or(eq(FRONT_CAMERA_ID), eq(BACK_CAMERA_ID))));
+                argThat(id -> !initialCameraIds.contains(id)));
 
         virtualCamera.close();
         verify(mMockDefaultContextCameraAvailabilityCallback,
                 timeout(TIMEOUT_MILLIS)).onCameraUnavailable(
-                not(or(eq(FRONT_CAMERA_ID), eq(BACK_CAMERA_ID))));
+                argThat(id -> !initialCameraIds.contains(id)));
     }
 
     @Test
