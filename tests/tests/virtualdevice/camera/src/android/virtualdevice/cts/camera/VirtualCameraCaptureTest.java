@@ -21,6 +21,7 @@ import static android.companion.virtual.VirtualDeviceParams.DEVICE_POLICY_CUSTOM
 import static android.companion.virtual.VirtualDeviceParams.POLICY_TYPE_CAMERA;
 import static android.graphics.ImageFormat.JPEG;
 import static android.graphics.ImageFormat.YUV_420_888;
+import static android.hardware.camera2.CameraMetadata.INFO_DEVICE_TYPE_EXTERNAL;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_BACK;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_EXTERNAL;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_FRONT;
@@ -34,10 +35,12 @@ import static android.virtualdevice.cts.camera.util.VirtualCameraUtils.toFormat;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
+import static com.android.internal.camera.flags.Flags.FLAG_CAMERA_DEVICE_TYPE_API;
+
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
-import android.companion.virtual.VirtualDeviceManager;
+import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
 import android.companion.virtual.camera.VirtualCameraCallback;
 import android.companion.virtual.camera.VirtualCameraConfig;
@@ -51,6 +54,8 @@ import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CameraMetadata;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.CaptureResult;
 import android.hardware.camera2.TotalCaptureResult;
@@ -101,6 +106,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.ObjLongConsumer;
 
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
@@ -110,6 +116,7 @@ public class VirtualCameraCaptureTest {
     private static final int MILLISECOND_TO_NANOS = 1_000_000;
 
     private final VirtualCameraCaptureHelper mCaptureHelper = new VirtualCameraCaptureHelper();
+    private VirtualDevice mVirtualDevice;
 
     @Rule
     public VirtualDeviceRule mRule =
@@ -117,14 +124,15 @@ public class VirtualCameraCaptureTest {
 
     @Before
     public void setUp() {
-        VirtualDeviceManager.VirtualDevice virtualDevice = mRule.createManagedVirtualDevice(
-                new VirtualDeviceParams.Builder()
-                        .setDevicePolicy(POLICY_TYPE_CAMERA, DEVICE_POLICY_CUSTOM)
-                        .build());
-        Context virtualDeviceContext = getApplicationContext().createDeviceContext(
-                virtualDevice.getDeviceId());
-        mCaptureHelper.setUp(virtualDevice, virtualDeviceContext);
-        VirtualCameraUtils.grantCameraPermission(virtualDevice.getDeviceId());
+        mVirtualDevice =
+                mRule.createManagedVirtualDevice(
+                        new VirtualDeviceParams.Builder()
+                                .setDevicePolicy(POLICY_TYPE_CAMERA, DEVICE_POLICY_CUSTOM)
+                                .build());
+        Context virtualDeviceContext =
+                getApplicationContext().createDeviceContext(mVirtualDevice.getDeviceId());
+        mCaptureHelper.setUp(mVirtualDevice, virtualDeviceContext);
+        VirtualCameraUtils.grantCameraPermission(mVirtualDevice.getDeviceId());
     }
 
     @After
@@ -174,6 +182,96 @@ public class VirtualCameraCaptureTest {
         assertThat(image.getWidth()).isEqualTo(VirtualCameraCaptureHelper.CAMERA_WIDTH);
         assertThat(image.getHeight()).isEqualTo(VirtualCameraCaptureHelper.CAMERA_HEIGHT);
         assertThat(image).hasOnlyColor(Color.RED);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_CAMERA_DEVICE_TYPE_API)
+    public void captureImage_withCustomCharacteristics_hasCorrectDeviceTypeInResult()
+            throws Exception {
+        CameraCharacteristics characteristics =
+                new CameraCharacteristics.Builder(
+                                VirtualCameraConfig.DEFAULT_VIRTUAL_CAMERA_CHARACTERISTICS)
+                        .set(CameraCharacteristics.LENS_FACING, CameraMetadata.LENS_FACING_BACK)
+                        .set(
+                                CameraCharacteristics.INFO_DEVICE_TYPE,
+                                CameraMetadata.INFO_DEVICE_TYPE_VIRTUAL)
+                        .build();
+
+        VirtualCameraConfig.Builder builder =
+                createBuilderWithDefaults("CustomCharCamera")
+                        .setCameraCharacteristics(characteristics)
+                        .setPerFrameCameraMetadataEnabled(true);
+
+        final AtomicReference<ObjLongConsumer<CaptureResult>> consumerRef = new AtomicReference<>();
+
+        VirtualCameraCallback callback =
+                new DefaultVirtualCameraCallback() {
+                    @Override
+                    public void onConfigureSession(
+                            VirtualCameraSessionConfig config,
+                            ObjLongConsumer<CaptureResult> consumer) {
+                        consumerRef.set(consumer);
+                        super.onConfigureSession(config, consumer);
+                    }
+                };
+
+        mCaptureHelper.createVirtualCamera(builder, callback);
+
+        CaptureConfiguration captureConfiguration =
+                new CaptureConfiguration()
+                        .addOutputFormat(YUV_420_888)
+                        .setPerFrameCameraMetadataEnabled(true)
+                        .setInputSurfaceConsumer(
+                                surface -> {
+                                    ImageWriter writer =
+                                            ImageWriter.newInstance(surface, 1, YUV_420_888);
+                                    Image image = writer.dequeueInputImage();
+                                    long timestamp = 1000L;
+                                    image.setTimestamp(timestamp);
+                                    writer.queueInputImage(image);
+                                    writer.close();
+
+                                    ObjLongConsumer<CaptureResult> consumer = consumerRef.get();
+                                    if (consumer != null) {
+                                        CaptureResult result =
+                                                new CaptureResult.Builder()
+                                                        .set(
+                                                                CaptureResult.INFO_DEVICE_TYPE,
+                                                                CameraMetadata
+                                                                        .INFO_DEVICE_TYPE_VIRTUAL)
+                                                        .build();
+                                        consumer.accept(result, timestamp);
+                                    }
+                                });
+
+        mCaptureHelper.captureImage(captureConfiguration);
+
+        TotalCaptureResult result = mCaptureHelper.getLastResult();
+        Integer deviceType = result.get(CaptureResult.INFO_DEVICE_TYPE);
+        assertThat(deviceType).isEqualTo(CameraMetadata.INFO_DEVICE_TYPE_VIRTUAL);
+
+        Context vdContext =
+                getApplicationContext().createDeviceContext(mVirtualDevice.getDeviceId());
+        CameraManager cameraManager = vdContext.getSystemService(CameraManager.class);
+        CameraCharacteristics readCharacteristics =
+                cameraManager.getCameraCharacteristics(VirtualCameraUtils.BACK_CAMERA_ID);
+        Integer charDeviceType = readCharacteristics.get(CameraCharacteristics.INFO_DEVICE_TYPE);
+        assertThat(charDeviceType).isEqualTo(CameraMetadata.INFO_DEVICE_TYPE_VIRTUAL);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_CAMERA_DEVICE_TYPE_API)
+    public void captureImage_hasCorrectDeviceTypeInResult() {
+        mCaptureHelper.createVirtualCamera();
+        CaptureConfiguration captureConfiguration =
+                new CaptureConfiguration()
+                        .addOutputFormat(YUV_420_888)
+                        .setInputSurfaceConsumer(VirtualCameraUtils::paintSurfaceRed);
+        mCaptureHelper.captureImage(captureConfiguration);
+
+        TotalCaptureResult result = mCaptureHelper.getLastResult();
+        Integer deviceType = result.get(CaptureResult.INFO_DEVICE_TYPE);
+        assertThat(deviceType).isEqualTo(INFO_DEVICE_TYPE_EXTERNAL);
     }
 
     @Parameters(method = "getOutputPixelFormats")

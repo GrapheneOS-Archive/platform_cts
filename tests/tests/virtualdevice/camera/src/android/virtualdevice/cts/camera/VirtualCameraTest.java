@@ -26,6 +26,7 @@ import static android.companion.virtual.camera.VirtualCameraConfig.SENSOR_ORIENT
 import static android.content.Context.DEVICE_ID_DEFAULT;
 import static android.graphics.ImageFormat.RGB_565;
 import static android.graphics.ImageFormat.YUV_420_888;
+import static android.hardware.camera2.CameraMetadata.INFO_DEVICE_TYPE_EXTERNAL;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_BACK;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_EXTERNAL;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_FRONT;
@@ -37,6 +38,8 @@ import static android.virtualdevice.cts.camera.util.VirtualCameraUtils.createVir
 import static android.virtualdevice.cts.camera.util.VirtualCameraUtils.grantCameraPermission;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
+
+import static com.android.internal.camera.flags.Flags.FLAG_CAMERA_DEVICE_TYPE_API;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.util.concurrent.MoreExecutors.directExecutor;
@@ -743,6 +746,18 @@ public class VirtualCameraTest {
                     (long) CameraCharacteristics
                             .SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW_VIDEO_STILL,
                     (long) CameraCharacteristics.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_CALL);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_CAMERA_DEVICE_TYPE_API)
+    public void virtualCamera_hasCorrectDeviceType() throws Exception {
+        setupVirtualDeviceCameraManager();
+        try (VirtualCamera camera = createFrontVirtualCamera()) {
+            CameraCharacteristics characteristics =
+                    mCameraManager.getCameraCharacteristics(FRONT_CAMERA_ID);
+            Integer deviceType = characteristics.get(CameraCharacteristics.INFO_DEVICE_TYPE);
+            assertThat(deviceType).isEqualTo(INFO_DEVICE_TYPE_EXTERNAL);
         }
     }
 
