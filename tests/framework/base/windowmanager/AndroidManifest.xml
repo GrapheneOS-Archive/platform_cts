@@ -155,7 +155,7 @@
         <activity android:name="android.server.wm.multidisplay.MultiDisplayActivityLaunchTests$ImmediateLaunchTestActivity"
              android:allowEmbedded="true"/>
 
-        <activity android:name="android.server.wm.ime.ImeWindowControlTouchModeTests$ImeTestActivity"
+        <activity android:name="android.server.wm.ime.ImeWindowChangeGlobalTouchModeTests$ImeTestActivity"
             android:resizeableActivity="true"
             android:theme="@style/no_starting_window"
             android:configChanges="allKnown"/>
