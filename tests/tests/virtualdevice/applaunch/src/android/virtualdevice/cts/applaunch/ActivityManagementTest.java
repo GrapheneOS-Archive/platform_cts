@@ -39,7 +39,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
+import android.companion.virtualdevice.flags.Flags;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.view.WindowManager;
 import android.virtualdevice.cts.applaunch.AppComponents.EmptyActivity;
 import android.virtualdevice.cts.applaunch.AppComponents.SecondActivity;
@@ -109,6 +111,7 @@ public class ActivityManagementTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ACTIVITY_LAUNCH_REQUESTED_API)
     public void removeActivityListener_shouldStopCallbacks() {
         EmptyActivity activity =
                 mRule.startActivityOnDisplaySync(mVirtualDisplayId, EmptyActivity.class);
@@ -117,7 +120,7 @@ public class ActivityManagementTest {
                 .onActivityLaunchRequested(
                         eq(mVirtualDisplayId),
                         eq(mEmptyActivityComponent),
-                        eq(mContext.getUserId()));
+                        eq(mContext.getUser()));
         verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1)).onTopActivityChanged(
                 eq(mVirtualDisplayId), eq(mEmptyActivityComponent));
         assertActivityOnVirtualDisplay(mEmptyActivityComponent);
@@ -130,6 +133,7 @@ public class ActivityManagementTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ACTIVITY_LAUNCH_REQUESTED_API)
     public void activityListener_shouldCallOnActivityLaunchRequestedAndOnTopActivityChange() {
         EmptyActivity activity =
                 mRule.startActivityOnDisplaySync(mVirtualDisplayId, EmptyActivity.class);
@@ -138,7 +142,7 @@ public class ActivityManagementTest {
                 .onActivityLaunchRequested(
                         eq(mVirtualDisplayId),
                         eq(mEmptyActivityComponent),
-                        eq(mContext.getUserId()));
+                        eq(mContext.getUser()));
         verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1)).onTopActivityChanged(
                 eq(mVirtualDisplayId), eq(mEmptyActivityComponent));
         assertActivityOnVirtualDisplay(mEmptyActivityComponent);
@@ -150,6 +154,7 @@ public class ActivityManagementTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ACTIVITY_LAUNCH_REQUESTED_API)
     public void activityListener_shouldCallOnActivityLaunchRequestedAndOnActivityLaunchBlocked() {
         mVirtualDevice.addActivityPolicyExemption(mEmptyActivityComponent);
 
@@ -161,7 +166,7 @@ public class ActivityManagementTest {
                 .onActivityLaunchRequested(
                         eq(mVirtualDisplayId),
                         eq(mEmptyActivityComponent),
-                        eq(mContext.getUserId()));
+                        eq(mContext.getUser()));
         verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1)).onActivityLaunchBlocked(
                 eq(mVirtualDisplayId), eq(mEmptyActivityComponent), eq(mContext.getUser()),
                 any());
