@@ -408,8 +408,6 @@ public class EncodeDecodeTest {
 
             decoder = MediaCodec.createByCodecName(mDecoderName);
             if (VERBOSE) Log.d(TAG, "got decoder: " + decoder.getName());
-            decoder.configure(format, outputSurface.getSurface(), null, 0);
-            decoder.start();
 
             // Create a MediaCodec for the desired codec, then configure it as an encoder with
             // our desired properties.  Request a Surface to use for input.
@@ -805,11 +803,12 @@ public class EncodeDecodeTest {
             OutputSurface outputSurface) {
         final int TIMEOUT_USEC = 10000;
         ByteBuffer[] encoderOutputBuffers = encoder.getOutputBuffers();
-        ByteBuffer[] decoderInputBuffers = decoder.getInputBuffers();
+        ByteBuffer[] decoderInputBuffers = null;
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         int generateIndex = 0;
         int checkIndex = 0;
         int badFrames = 0;
+        boolean decoderConfigured = false;
 
         // Save a copy to disk.  Useful for debugging the test.  Note this is a raw elementary
         // stream, not a .mp4 file, so not all players will know what to do with it.
@@ -856,7 +855,10 @@ public class EncodeDecodeTest {
             while (decoderOutputAvailable || encoderOutputAvailable) {
                 // Start by draining any pending output from the decoder.  It's important to
                 // do this before we try to stuff any more data in.
-                int decoderStatus = decoder.dequeueOutputBuffer(info, TIMEOUT_USEC);
+                int decoderStatus = MediaCodec.INFO_TRY_AGAIN_LATER;
+                if (decoderConfigured) {
+                    decoderStatus = decoder.dequeueOutputBuffer(info, TIMEOUT_USEC);
+                }
                 if (decoderStatus == MediaCodec.INFO_TRY_AGAIN_LATER) {
                     // no output available yet
                     if (VERBOSE) Log.d(TAG, "no output from decoder available");
@@ -943,6 +945,35 @@ public class EncodeDecodeTest {
                                 Log.w(TAG, "failed writing debug data to file");
                                 throw new RuntimeException(ioe);
                             }
+                        }
+                        if (!decoderConfigured) {
+                            // for encoders, in surface mode, the default behavior is that the
+                            // surface's dataspace overrides encoder setting. Color aspects keys
+                            // from input format to encoder would take effect only if the input
+                            // surface's dataspace is set to UNKNOWN. As the egl window producer's
+                            // dataspace is not configurable explicitly, the bt601 configuration
+                            // made by the test may be ignored. The output format from encoder may
+                            // contain the final values and use these for decoding
+                            MediaFormat decFormat =
+                                    MediaFormat.createVideoFormat(mMimeType, mWidth, mHeight);
+                            int val =
+                                    encoder.getOutputFormatKeyValueInt(MediaFormat.KEY_COLOR_RANGE);
+                            decFormat.setInteger(MediaFormat.KEY_COLOR_RANGE,
+                                    val >= 0 ? val : MediaFormat.COLOR_RANGE_LIMITED);
+                            val = encoder.getOutputFormatKeyValueInt(
+                                    MediaFormat.KEY_COLOR_STANDARD);
+                            decFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD,
+                                    val >= 0 ? val : MediaFormat.COLOR_STANDARD_BT601_PAL);
+                            val = encoder.getOutputFormatKeyValueInt(
+                                    MediaFormat.KEY_COLOR_TRANSFER);
+                            decFormat.setInteger(MediaFormat.KEY_COLOR_TRANSFER,
+                                    val >= 0 ? val : MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+                            decoder.configure(decFormat, outputSurface.getSurface(), null, 0);
+                            decoder.start();
+                            if (VERBOSE)
+                                Log.d(TAG, "decoder configured with format: " + decFormat);
+                            decoderConfigured = true;
+                            decoderInputBuffers = decoder.getInputBuffers();
                         }
 
                         // Get a decoder input buffer, blocking until it's available.  We just

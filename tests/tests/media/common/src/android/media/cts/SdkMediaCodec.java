@@ -106,6 +106,12 @@ public class SdkMediaCodec implements MediaCodecWrapper {
     }
 
     @Override
+    public int getOutputFormatKeyValueInt(String key) {
+         MediaFormat format = mCodec.getOutputFormat();
+         return format.getInteger(key, -1);
+    }
+
+    @Override
     public final MediaFormat getOutputFormat(int index) {
         return mCodec.getOutputFormat(index);
     }

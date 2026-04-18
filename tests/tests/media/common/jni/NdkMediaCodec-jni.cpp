@@ -219,6 +219,25 @@ extern "C" jstring Java_android_media_cts_NdkMediaCodec_AMediaCodecGetOutputForm
 
 }
 
+extern "C" jint Java_android_media_cts_NdkMediaCodec_AMediaCodecGetOutputFormatKeyValInt(
+        JNIEnv* env, jclass /*clazz*/, jlong codec, jstring jkey) {
+    AMediaFormat* format =
+            AMediaCodec_getOutputFormat(reinterpret_cast<AMediaCodec*>(codec));
+    if (format == NULL) {
+        return -1;
+    }
+    int32_t value = -1;
+    const char* key = env->GetStringUTFChars(jkey, NULL);
+    if (key == NULL) {
+        AMediaFormat_delete(format);
+        return -1;
+    }
+    AMediaFormat_getInt32(format, key, &value);
+    env->ReleaseStringUTFChars(jkey, key);
+    AMediaFormat_delete(format);
+    return value;
+}
+
 extern "C" jint Java_android_media_cts_NdkMediaCodec_AMediaCodecGetOutputFormatInt(
         JNIEnv* env, jclass /*clazz*/, jlong codec, jint index, jstring jkey) {
     AMediaFormat* format =
