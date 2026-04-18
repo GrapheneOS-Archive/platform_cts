@@ -286,7 +286,7 @@ class InputAtomsTest : DeviceTestCase() {
             member(
                 "productId",
                 { productId },
-                equalTo(0xabcd)
+                equalTo(0xabcc)
             ),
         )
 
@@ -329,7 +329,7 @@ class InputAtomsTest : DeviceTestCase() {
             member(
                 "productId",
                 { productId },
-                equalTo(0xabcd)
+                equalTo(0xabcc)
             ),
             member(
                 "keyboardSystemsEvent",
