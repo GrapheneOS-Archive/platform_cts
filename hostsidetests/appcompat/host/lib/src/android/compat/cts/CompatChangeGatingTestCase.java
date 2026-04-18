@@ -352,8 +352,7 @@ public class CompatChangeGatingTestCase extends DeviceTestCase implements IBuild
      * Remove statsd config for a given id.
      */
     private void removeStatsdConfig(long configId) throws DeviceNotAvailableException {
-        getDevice().executeShellCommand(
-                String.join(" ", REMOVE_CONFIG_CMD, String.valueOf(configId)));
+        getDevice().executeShellCommand(String.format(REMOVE_CONFIG_CMD, configId));
     }
 
     /**
