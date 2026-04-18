@@ -35,7 +35,6 @@ import static com.android.cts.mockime.ImeEventStreamTestUtils.expectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.notExpectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.withDescription;
 import static com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS;
-import static com.android.text.flags.Flags.FLAG_HANDWRITING_END_OF_LINE_TAP;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_TRACK_DISABLED;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_UNSUPPORTED_MESSAGE;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_UNSUPPORTED_SHOW_SOFT_INPUT_FIX;
@@ -653,7 +652,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * Inject stylus tap on a focused non-empty EditText and verify that handwriting is started.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_HANDWRITING_END_OF_LINE_TAP)
     public void testHandwriting_endOfLineTap() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
                 InstrumentationRegistry.getInstrumentation().getContext(),
