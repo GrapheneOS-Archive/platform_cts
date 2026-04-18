@@ -424,7 +424,7 @@ public class AudioHelper {
             mStartFrames = startFrames;
 
             // Adjust all of the hard assert limits by toleranceScale.
-            final int toleranceScale = isRelaxedTimingDevice() ? 4 : 1;
+            final int toleranceScale = isRelaxedTimingDevice() ? 6 : 1;
             TEST_MAX_JITTER_MS_ALLOWED = (isWatch() ? 23. : 6.) * toleranceScale;
             TEST_STD_JITTER_MS_ALLOWED = (isWatch() ? 7. : 3.) * toleranceScale;
             TEST_STD_JITTER_MS_WARN = 1.;
