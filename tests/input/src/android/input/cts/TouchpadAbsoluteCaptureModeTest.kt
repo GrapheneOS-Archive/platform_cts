@@ -879,9 +879,6 @@ class TouchpadAbsoluteCaptureModeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-        com.android.input.flags.Flags.FLAG_CANCEL_TOUCHES_ON_ABSOLUTE_CAPTURE_RELEASE
-    )
     fun testExitingCaptureCancelsFingers() {
         val pointer0 = Point(500, 500)
         val pointer1 = Point(500, 800)
