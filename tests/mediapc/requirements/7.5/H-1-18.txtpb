@@ -17,12 +17,13 @@
 id: "7.5/H-1-18"
 group: GROUP_CAMERA
 name: "Camera JPEG R"
+abbreviated_spec: "JPEG_R support on primary cameras"
 description: "JPEG R support for primary cameras"
+specification: "MUST support JPEG_R for the primary rear and primary front cameras."
 specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification: "MUST support JPEG_R for the primary rear and primary front cameras."
     required_values {
       key: "primary_front_camera_jpeg_r_supported"
       value {
@@ -41,7 +42,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification: "MUST support JPEG_R for the primary rear and primary front cameras."
     required_values {
       key: "primary_front_camera_jpeg_r_supported"
       value {
