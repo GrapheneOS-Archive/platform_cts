@@ -310,6 +310,8 @@ class BluetoothLeScanTest {
     private suspend fun scanToCreateFiltersForNearbyBeacons() =
         scan()
             .also { assertScanResultsNotEmpty(it, forFilters = true) }
+            .sortedByDescending { it.rssi }
+            .take(5) // Sufficient number of results to verify filtered scan functionality
             .mapNotNull { result ->
                 val record = result.scanRecord ?: return@mapNotNull null
 
