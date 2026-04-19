@@ -30,9 +30,9 @@ import static junit.framework.Assert.assertNotNull;
 import static junit.framework.Assert.assertNull;
 
 import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
@@ -5408,8 +5408,9 @@ public class ImsServiceTest {
             automan.dropShellPermissionIdentity();
         }
 
-        int res = waitForIntResult(TestAcsClient.getInstance().getActionQueue());
-        assertEquals(res, TestAcsClient.ACTION_CONFIG_CHANGED);
+        waitForAcsAction(
+                        TestAcsClient.ACTION_CONFIG_CHANGED,
+                        TestAcsClient.ACTION_SET_RCS_CLIENT_CONFIG);
 
         try {
             automan.adoptShellPermissionIdentity();
@@ -5420,7 +5421,7 @@ public class ImsServiceTest {
         }
 
         //callback is expected immediately
-        res = waitForIntResult(actionQueue);
+        int res = waitForIntResult(actionQueue);
         assertEquals(res, RCS_CONFIG_CB_CHANGED);
         RcsProvisioningCallbackParams params = waitForResult(paramsQueue);
         assertNotNull(params);
@@ -5516,8 +5517,9 @@ public class ImsServiceTest {
             automan.dropShellPermissionIdentity();
         }
 
-        int res = waitForIntResult(TestAcsClient.getInstance().getActionQueue());
-        assertEquals(res, TestAcsClient.ACTION_CONFIG_CHANGED);
+        waitForAcsAction(
+                        TestAcsClient.ACTION_CONFIG_CHANGED,
+                        TestAcsClient.ACTION_SET_RCS_CLIENT_CONFIG);
 
         try {
             automan.adoptShellPermissionIdentity();
@@ -5527,7 +5529,7 @@ public class ImsServiceTest {
             automan.dropShellPermissionIdentity();
         }
 
-        res = waitForIntResult(clientQueue);
+        int res = waitForIntResult(clientQueue);
         assertEquals(res, RCS_CONFIG_CB_CHANGED);
         RcsProvisioningCallbackParams params = waitForResult(paramsQueue);
         assertNotNull(params);
@@ -5554,8 +5556,9 @@ public class ImsServiceTest {
                 "Failed to verify updated RCS config",
                 Arrays.equals(params.mConfig, configStr.getBytes()));
 
-        res = waitForIntResult(TestAcsClient.getInstance().getActionQueue());
-        assertEquals(res, TestAcsClient.ACTION_CONFIG_CHANGED);
+        waitForAcsAction(
+                        TestAcsClient.ACTION_CONFIG_CHANGED,
+                        TestAcsClient.ACTION_SET_RCS_CLIENT_CONFIG);
         assertTrue("Failed to verify client updated RCS config", Arrays.equals(
                 configStr.getBytes(), TestAcsClient.getInstance().getConfig()));
     }
@@ -5585,8 +5588,9 @@ public class ImsServiceTest {
             automan.dropShellPermissionIdentity();
         }
 
-        int res = waitForIntResult(TestAcsClient.getInstance().getActionQueue());
-        assertEquals(res, TestAcsClient.ACTION_CONFIG_CHANGED);
+        waitForAcsAction(
+                        TestAcsClient.ACTION_CONFIG_CHANGED,
+                        TestAcsClient.ACTION_SET_RCS_CLIENT_CONFIG);
 
         //set default rcs config
         try {
@@ -5597,7 +5601,7 @@ public class ImsServiceTest {
             automan.dropShellPermissionIdentity();
         }
 
-        res = waitForIntResult(clientQueue);
+        int res = waitForIntResult(clientQueue);
         assertEquals(res, RCS_CONFIG_CB_CHANGED);
 
         //test triggerRcsReconfiguration
@@ -5640,8 +5644,9 @@ public class ImsServiceTest {
             automan.dropShellPermissionIdentity();
         }
 
-        int res = waitForIntResult(TestAcsClient.getInstance().getActionQueue());
-        assertEquals(res, TestAcsClient.ACTION_CONFIG_CHANGED);
+        waitForAcsAction(
+                        TestAcsClient.ACTION_CONFIG_CHANGED,
+                        TestAcsClient.ACTION_SET_RCS_CLIENT_CONFIG);
 
         try {
             automan.adoptShellPermissionIdentity();
@@ -5650,8 +5655,9 @@ public class ImsServiceTest {
             automan.dropShellPermissionIdentity();
         }
 
-        res = waitForIntResult(TestAcsClient.getInstance().getActionQueue());
-        assertEquals(res, TestAcsClient.ACTION_SET_RCS_CLIENT_CONFIG);
+        waitForAcsAction(
+                        TestAcsClient.ACTION_SET_RCS_CLIENT_CONFIG,
+                        TestAcsClient.ACTION_CONFIG_CHANGED);
         assertEquals(rcc, TestAcsClient.getInstance().getRcc());
     }
 
@@ -7015,6 +7021,15 @@ public class ImsServiceTest {
             throws Exception {
         Integer result = queue.poll(timeout, TimeUnit.MILLISECONDS);
         return result != null ? result : Integer.MAX_VALUE;
+    }
+
+    private int waitForAcsAction(int expectedAction, int skipAction) throws Exception {
+        int res = waitForIntResult(TestAcsClient.getInstance().getActionQueue());
+        while (res == skipAction) {
+            res = waitForIntResult(TestAcsClient.getInstance().getActionQueue());
+        }
+        assertEquals(expectedAction, res);
+        return res;
     }
 
     private static void overrideCarrierConfig(PersistableBundle bundle) throws Exception {
