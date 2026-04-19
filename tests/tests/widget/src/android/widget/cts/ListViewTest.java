@@ -17,7 +17,6 @@
 package android.widget.cts;
 
 import static android.widget.cts.util.StretchEdgeUtil.fling;
-import static android.widget.flags.Flags.FLAG_LIST_VIEW_COUNT_FOR_ACCESSIBILITY;
 
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
@@ -1785,7 +1784,6 @@ public class ListViewTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_LIST_VIEW_COUNT_FOR_ACCESSIBILITY)
     public void testAccessibilityInfo_listViewCount() throws Throwable {
         WidgetTestUtils.runOnMainAndDrawSync(
                 mActivityRule,
@@ -1806,7 +1804,6 @@ public class ListViewTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_LIST_VIEW_COUNT_FOR_ACCESSIBILITY)
     public void testAccessibilityInfo_listViewCountWithTwoItemsDisabled() throws Throwable {
         mAdapterColors.markColorAsUnavailable(Color.CYAN);
         mAdapterColors.markColorAsUnavailable(Color.RED);
