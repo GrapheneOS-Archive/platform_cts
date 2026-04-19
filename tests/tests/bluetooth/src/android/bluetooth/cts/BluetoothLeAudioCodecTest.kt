@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,384 +14,337 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static com.google.common.truth.Truth.assertThat;
+import android.bluetooth.BluetoothLeAudioCodecConfig
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.os.Parcel
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.flags.Flags
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static org.junit.Assert.assertThrows;
+@RunWith(AndroidJUnit4::class)
+class BluetoothLeAudioCodecTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-import android.bluetooth.BluetoothLeAudioCodecConfig;
-import android.bluetooth.test_utils.TestUtil;
-import android.os.Parcel;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+    private val codecTypeArray =
+        intArrayOf(
+            BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3,
+            BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID,
+        )
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
+    private val codecPriorityArray =
+        intArrayOf(
+            BluetoothLeAudioCodecConfig.CODEC_PRIORITY_DISABLED,
+            BluetoothLeAudioCodecConfig.CODEC_PRIORITY_DEFAULT,
+            BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST,
+        )
 
-import com.android.bluetooth.flags.Flags;
-import com.android.compatibility.common.util.CddTest;
+    private val sampleRateArray =
+        intArrayOf(
+            BluetoothLeAudioCodecConfig.SAMPLE_RATE_NONE,
+            BluetoothLeAudioCodecConfig.SAMPLE_RATE_8000,
+            BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000,
+            BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000,
+            BluetoothLeAudioCodecConfig.SAMPLE_RATE_32000,
+            BluetoothLeAudioCodecConfig.SAMPLE_RATE_44100,
+            BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000,
+        )
 
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+    private val bitsPerSampleArray =
+        intArrayOf(
+            BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_NONE,
+            BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_16,
+            BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24,
+            BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_32,
+        )
 
-@RunWith(AndroidJUnit4.class)
-public class BluetoothLeAudioCodecTest {
-    private int[] mCodecTypeArray =
-            new int[] {
-                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3,
-                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID,
-            };
+    private val channelCountArray =
+        intArrayOf(
+            BluetoothLeAudioCodecConfig.CHANNEL_COUNT_NONE,
+            BluetoothLeAudioCodecConfig.CHANNEL_COUNT_1,
+            BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2,
+        )
 
-    private int[] mCodecPriorityArray =
-            new int[] {
-                BluetoothLeAudioCodecConfig.CODEC_PRIORITY_DISABLED,
-                BluetoothLeAudioCodecConfig.CODEC_PRIORITY_DEFAULT,
-                BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST
-            };
-
-    private int[] mSampleRateArray =
-            new int[] {
-                BluetoothLeAudioCodecConfig.SAMPLE_RATE_NONE,
-                BluetoothLeAudioCodecConfig.SAMPLE_RATE_8000,
-                BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000,
-                BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000,
-                BluetoothLeAudioCodecConfig.SAMPLE_RATE_32000,
-                BluetoothLeAudioCodecConfig.SAMPLE_RATE_44100,
-                BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000
-            };
-
-    private int[] mBitsPerSampleArray =
-            new int[] {
-                BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_NONE,
-                BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_16,
-                BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24,
-                BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_32
-            };
-
-    private int[] mChannelCountArray =
-            new int[] {
-                BluetoothLeAudioCodecConfig.CHANNEL_COUNT_NONE,
-                BluetoothLeAudioCodecConfig.CHANNEL_COUNT_1,
-                BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2
-            };
-
-    private int[] mFrameDurationArray =
-            new int[] {
-                BluetoothLeAudioCodecConfig.FRAME_DURATION_NONE,
-                BluetoothLeAudioCodecConfig.FRAME_DURATION_7500,
-                BluetoothLeAudioCodecConfig.FRAME_DURATION_10000
-            };
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+    private val frameDurationArray =
+        intArrayOf(
+            BluetoothLeAudioCodecConfig.FRAME_DURATION_NONE,
+            BluetoothLeAudioCodecConfig.FRAME_DURATION_7500,
+            BluetoothLeAudioCodecConfig.FRAME_DURATION_10000,
+        )
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(
-                TestUtil.isBleSupported(InstrumentationRegistry.getInstrumentation().getContext()));
+    fun setUp() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        assumeTrue(context.isBleSupported())
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getCodecNameAndType() {
-        for (int codecIdx = 0; codecIdx < mCodecTypeArray.length; codecIdx++) {
-            int codecType = mCodecTypeArray[codecIdx];
+    fun getCodecNameAndType() {
+        for (codecType in codecTypeArray) {
+            val leAudioCodecConfig =
+                BluetoothLeAudioCodecConfig.Builder().setCodecType(codecType).build()
 
-            BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                    new BluetoothLeAudioCodecConfig.Builder().setCodecType(codecType).build();
-
-            if (codecType == BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3) {
-                assertThat(leAudioCodecConfig.getCodecName()).isEqualTo("LC3");
-            }
-            if (codecType == BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID) {
-                assertThat(leAudioCodecConfig.getCodecName()).isEqualTo("INVALID CODEC");
+            when (codecType) {
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3 ->
+                    assertThat(leAudioCodecConfig.codecName).isEqualTo("LC3")
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID ->
+                    assertThat(leAudioCodecConfig.codecName).isEqualTo("INVALID CODEC")
             }
 
-            assertThat(leAudioCodecConfig.getCodecType()).isEqualTo(codecType);
+            assertThat(leAudioCodecConfig.codecType).isEqualTo(codecType)
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getExtendedCodecNameAndType() {
-        final int[] mExtendedCodecTypeArray =
-                new int[] {
-                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3,
-                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS,
-                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS_HI_RES,
-                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID,
-                };
-        for (int codecIdx = 0; codecIdx < mExtendedCodecTypeArray.length; codecIdx++) {
-            int codecType = mExtendedCodecTypeArray[codecIdx];
+    fun getExtendedCodecNameAndType() {
+        val extendedCodecTypeArray =
+            intArrayOf(
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3,
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS,
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS_HI_RES,
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID,
+            )
+        for (codecType in extendedCodecTypeArray) {
+            val leAudioCodecConfig =
+                BluetoothLeAudioCodecConfig.Builder().setCodecType(codecType).build()
 
-            BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                    new BluetoothLeAudioCodecConfig.Builder().setCodecType(codecType).build();
-
-            if (codecType == BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3) {
-                assertThat(leAudioCodecConfig.getCodecName()).isEqualTo("LC3");
-            }
-            if (codecType == BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS) {
-                assertThat(leAudioCodecConfig.getCodecName()).isEqualTo("Opus");
-            }
-            if (codecType == BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS_HI_RES) {
-                assertThat(leAudioCodecConfig.getCodecName()).isEqualTo("Opus Hi-Res");
-            }
-            if (codecType == BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID) {
-                assertThat(leAudioCodecConfig.getCodecName()).isEqualTo("INVALID CODEC");
+            when (codecType) {
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3 ->
+                    assertThat(leAudioCodecConfig.codecName).isEqualTo("LC3")
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS ->
+                    assertThat(leAudioCodecConfig.codecName).isEqualTo("Opus")
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS_HI_RES ->
+                    assertThat(leAudioCodecConfig.codecName).isEqualTo("Opus Hi-Res")
+                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID ->
+                    assertThat(leAudioCodecConfig.codecName).isEqualTo("INVALID CODEC")
             }
 
-            assertThat(leAudioCodecConfig.getCodecType()).isEqualTo(codecType);
+            assertThat(leAudioCodecConfig.codecType).isEqualTo(codecType)
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getCodecPriority() {
-        for (int priorityIdx = 0; priorityIdx < mCodecPriorityArray.length; priorityIdx++) {
-            int codecPriority = mCodecPriorityArray[priorityIdx];
+    fun getCodecPriority() {
+        for (codecPriority in codecPriorityArray) {
+            val leAudioCodecConfig =
+                BluetoothLeAudioCodecConfig.Builder().setCodecPriority(codecPriority).build()
 
-            BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                    new BluetoothLeAudioCodecConfig.Builder()
-                            .setCodecPriority(codecPriority)
-                            .build();
-
-            assertThat(leAudioCodecConfig.getCodecPriority()).isEqualTo(codecPriority);
+            assertThat(leAudioCodecConfig.codecPriority).isEqualTo(codecPriority)
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getSampleRate() {
-        for (int sampleRateIdx = 0; sampleRateIdx < mSampleRateArray.length; sampleRateIdx++) {
-            int sampleRate = mSampleRateArray[sampleRateIdx];
+    fun getSampleRate() {
+        for (sampleRate in sampleRateArray) {
+            val leAudioCodecConfig =
+                BluetoothLeAudioCodecConfig.Builder().setSampleRate(sampleRate).build()
 
-            BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                    new BluetoothLeAudioCodecConfig.Builder().setSampleRate(sampleRate).build();
-
-            assertThat(leAudioCodecConfig.getSampleRate()).isEqualTo(sampleRate);
+            assertThat(leAudioCodecConfig.sampleRate).isEqualTo(sampleRate)
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getBitsPerSample() {
-        for (int bitsPerSampleIdx = 0;
-                bitsPerSampleIdx < mBitsPerSampleArray.length;
-                bitsPerSampleIdx++) {
-            int bitsPerSample = mBitsPerSampleArray[bitsPerSampleIdx];
+    fun getBitsPerSample() {
+        for (bitsPerSampleIdx in bitsPerSampleArray.indices) {
+            val leAudioCodecConfig =
+                BluetoothLeAudioCodecConfig.Builder().setBitsPerSample(bitsPerSampleIdx).build()
 
-            BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                    new BluetoothLeAudioCodecConfig.Builder()
-                            .setBitsPerSample(bitsPerSampleIdx)
-                            .build();
-
-            assertThat(leAudioCodecConfig.getBitsPerSample()).isEqualTo(bitsPerSampleIdx);
+            assertThat(leAudioCodecConfig.bitsPerSample).isEqualTo(bitsPerSampleIdx)
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getChannelCount() {
-        for (int channelCountIdx = 0;
-                channelCountIdx < mChannelCountArray.length;
-                channelCountIdx++) {
-            int channelCount = mChannelCountArray[channelCountIdx];
+    fun getChannelCount() {
+        for (channelCount in channelCountArray) {
+            val leAudioCodecConfig =
+                BluetoothLeAudioCodecConfig.Builder().setChannelCount(channelCount).build()
 
-            BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                    new BluetoothLeAudioCodecConfig.Builder().setChannelCount(channelCount).build();
-
-            assertThat(leAudioCodecConfig.getChannelCount()).isEqualTo(channelCount);
+            assertThat(leAudioCodecConfig.channelCount).isEqualTo(channelCount)
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getFrameDuration() {
-        for (int frameDurationIdx = 0;
-                frameDurationIdx < mFrameDurationArray.length;
-                frameDurationIdx++) {
-            int frameDuration = mFrameDurationArray[frameDurationIdx];
+    fun getFrameDuration() {
+        for (frameDurationIdx in frameDurationArray.indices) {
+            val leAudioCodecConfig =
+                BluetoothLeAudioCodecConfig.Builder().setFrameDuration(frameDurationIdx).build()
 
-            BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                    new BluetoothLeAudioCodecConfig.Builder()
-                            .setFrameDuration(frameDurationIdx)
-                            .build();
-
-            assertThat(leAudioCodecConfig.getFrameDuration()).isEqualTo(frameDuration);
+            assertThat(leAudioCodecConfig.frameDuration)
+                .isEqualTo(frameDurationArray[frameDurationIdx])
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getOctetsPerFrame() {
-        final int octetsPerFrame = 100;
-        BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder().setOctetsPerFrame(octetsPerFrame).build();
+    fun getOctetsPerFrame() {
+        val octetsPerFrame = 100
+        val leAudioCodecConfig =
+            BluetoothLeAudioCodecConfig.Builder().setOctetsPerFrame(octetsPerFrame).build()
 
-        assertThat(leAudioCodecConfig.getOctetsPerFrame()).isEqualTo(octetsPerFrame);
+        assertThat(leAudioCodecConfig.octetsPerFrame).isEqualTo(octetsPerFrame)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getMinOctetsPerFrame() {
-        final int minOctetsPerFrame = 100;
-        BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder()
-                        .setMinOctetsPerFrame(minOctetsPerFrame)
-                        .build();
+    fun getMinOctetsPerFrame() {
+        val minOctetsPerFrame = 100
+        val leAudioCodecConfig =
+            BluetoothLeAudioCodecConfig.Builder().setMinOctetsPerFrame(minOctetsPerFrame).build()
 
-        assertThat(leAudioCodecConfig.getMinOctetsPerFrame()).isEqualTo(minOctetsPerFrame);
+        assertThat(leAudioCodecConfig.minOctetsPerFrame).isEqualTo(minOctetsPerFrame)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getMaxOctetsPerFrame() {
-        final int maxOctetsPerFrame = 100;
-        BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder()
-                        .setMaxOctetsPerFrame(maxOctetsPerFrame)
-                        .build();
+    fun getMaxOctetsPerFrame() {
+        val maxOctetsPerFrame = 100
+        val leAudioCodecConfig =
+            BluetoothLeAudioCodecConfig.Builder().setMaxOctetsPerFrame(maxOctetsPerFrame).build()
 
-        assertThat(leAudioCodecConfig.getMaxOctetsPerFrame()).isEqualTo(maxOctetsPerFrame);
+        assertThat(leAudioCodecConfig.maxOctetsPerFrame).isEqualTo(maxOctetsPerFrame)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void describeContents() {
-        BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder().build();
-        assertThat(leAudioCodecConfig.describeContents()).isEqualTo(0);
+    fun describeContents() {
+        val leAudioCodecConfig = BluetoothLeAudioCodecConfig.Builder().build()
+        assertThat(leAudioCodecConfig.describeContents()).isEqualTo(0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void readWriteParcel() {
-        final int octetsPerFrame = 100;
-        Parcel parcel = Parcel.obtain();
-        BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder()
-                        .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
-                        .setCodecPriority(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST)
-                        .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000)
-                        .setBitsPerSample(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24)
-                        .setChannelCount(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2)
-                        .setFrameDuration(BluetoothLeAudioCodecConfig.FRAME_DURATION_7500)
-                        .setOctetsPerFrame(octetsPerFrame)
-                        .build();
-        leAudioCodecConfig.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        BluetoothLeAudioCodecConfig leAudioCodecConfigFromParcel =
-                BluetoothLeAudioCodecConfig.CREATOR.createFromParcel(parcel);
-        assertThat(leAudioCodecConfigFromParcel.getCodecType())
-                .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3);
-        assertThat(leAudioCodecConfigFromParcel.getCodecPriority())
-                .isEqualTo(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST);
-        assertThat(leAudioCodecConfigFromParcel.getSampleRate())
-                .isEqualTo(BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000);
-        assertThat(leAudioCodecConfigFromParcel.getBitsPerSample())
-                .isEqualTo(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24);
-        assertThat(leAudioCodecConfigFromParcel.getChannelCount())
-                .isEqualTo(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2);
-        assertThat(leAudioCodecConfigFromParcel.getFrameDuration())
-                .isEqualTo(BluetoothLeAudioCodecConfig.FRAME_DURATION_7500);
-        assertThat(leAudioCodecConfigFromParcel.getOctetsPerFrame()).isEqualTo(octetsPerFrame);
+    fun readWriteParcel() {
+        val octetsPerFrame = 100
+        val parcel = Parcel.obtain()
+        val leAudioCodecConfig =
+            BluetoothLeAudioCodecConfig.Builder()
+                .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                .setCodecPriority(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST)
+                .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000)
+                .setBitsPerSample(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24)
+                .setChannelCount(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2)
+                .setFrameDuration(BluetoothLeAudioCodecConfig.FRAME_DURATION_7500)
+                .setOctetsPerFrame(octetsPerFrame)
+                .build()
+        leAudioCodecConfig.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val leAudioCodecConfigFromParcel =
+            BluetoothLeAudioCodecConfig.CREATOR.createFromParcel(parcel)
+        assertThat(leAudioCodecConfigFromParcel.codecType)
+            .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+        assertThat(leAudioCodecConfigFromParcel.codecPriority)
+            .isEqualTo(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST)
+        assertThat(leAudioCodecConfigFromParcel.sampleRate)
+            .isEqualTo(BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000)
+        assertThat(leAudioCodecConfigFromParcel.bitsPerSample)
+            .isEqualTo(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24)
+        assertThat(leAudioCodecConfigFromParcel.channelCount)
+            .isEqualTo(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2)
+        assertThat(leAudioCodecConfigFromParcel.frameDuration)
+            .isEqualTo(BluetoothLeAudioCodecConfig.FRAME_DURATION_7500)
+        assertThat(leAudioCodecConfigFromParcel.octetsPerFrame).isEqualTo(octetsPerFrame)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void builderWithExistingObject() {
-        final int octetsPerFrame = 100;
-        final int minOctetsPerFrame = 50;
-        final int maxOctetsPerFrame = 150;
-        BluetoothLeAudioCodecConfig oriLeAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder()
-                        .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
-                        .setCodecPriority(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST)
-                        .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000)
-                        .setBitsPerSample(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24)
-                        .setChannelCount(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2)
-                        .setFrameDuration(BluetoothLeAudioCodecConfig.FRAME_DURATION_7500)
-                        .setOctetsPerFrame(octetsPerFrame)
-                        .setMinOctetsPerFrame(minOctetsPerFrame)
-                        .setMaxOctetsPerFrame(maxOctetsPerFrame)
-                        .build();
-        BluetoothLeAudioCodecConfig toBuilderCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder(oriLeAudioCodecConfig).build();
-        assertThat(toBuilderCodecConfig.getCodecType())
-                .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3);
-        assertThat(toBuilderCodecConfig.getCodecPriority())
-                .isEqualTo(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST);
-        assertThat(toBuilderCodecConfig.getSampleRate())
-                .isEqualTo(BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000);
-        assertThat(toBuilderCodecConfig.getBitsPerSample())
-                .isEqualTo(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24);
-        assertThat(toBuilderCodecConfig.getChannelCount())
-                .isEqualTo(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2);
-        assertThat(toBuilderCodecConfig.getFrameDuration())
-                .isEqualTo(BluetoothLeAudioCodecConfig.FRAME_DURATION_7500);
-        assertThat(toBuilderCodecConfig.getOctetsPerFrame()).isEqualTo(octetsPerFrame);
-        assertThat(toBuilderCodecConfig.getMinOctetsPerFrame()).isEqualTo(minOctetsPerFrame);
-        assertThat(toBuilderCodecConfig.getMaxOctetsPerFrame()).isEqualTo(maxOctetsPerFrame);
+    fun builderWithExistingObject() {
+        val octetsPerFrame = 100
+        val minOctetsPerFrame = 50
+        val maxOctetsPerFrame = 150
+        val oriLeAudioCodecConfig =
+            BluetoothLeAudioCodecConfig.Builder()
+                .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                .setCodecPriority(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST)
+                .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000)
+                .setBitsPerSample(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24)
+                .setChannelCount(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2)
+                .setFrameDuration(BluetoothLeAudioCodecConfig.FRAME_DURATION_7500)
+                .setOctetsPerFrame(octetsPerFrame)
+                .setMinOctetsPerFrame(minOctetsPerFrame)
+                .setMaxOctetsPerFrame(maxOctetsPerFrame)
+                .build()
+        val toBuilderCodecConfig =
+            BluetoothLeAudioCodecConfig.Builder(oriLeAudioCodecConfig).build()
+        assertThat(toBuilderCodecConfig.codecType)
+            .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+        assertThat(toBuilderCodecConfig.codecPriority)
+            .isEqualTo(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_HIGHEST)
+        assertThat(toBuilderCodecConfig.sampleRate)
+            .isEqualTo(BluetoothLeAudioCodecConfig.SAMPLE_RATE_24000)
+        assertThat(toBuilderCodecConfig.bitsPerSample)
+            .isEqualTo(BluetoothLeAudioCodecConfig.BITS_PER_SAMPLE_24)
+        assertThat(toBuilderCodecConfig.channelCount)
+            .isEqualTo(BluetoothLeAudioCodecConfig.CHANNEL_COUNT_2)
+        assertThat(toBuilderCodecConfig.frameDuration)
+            .isEqualTo(BluetoothLeAudioCodecConfig.FRAME_DURATION_7500)
+        assertThat(toBuilderCodecConfig.octetsPerFrame).isEqualTo(octetsPerFrame)
+        assertThat(toBuilderCodecConfig.minOctetsPerFrame).isEqualTo(minOctetsPerFrame)
+        assertThat(toBuilderCodecConfig.maxOctetsPerFrame).isEqualTo(maxOctetsPerFrame)
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_CODEC_ID_SUPPORT)
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getCodecId() {
-        final long lc3CodecId = 0x0000_0000_06L;
-        final long vendorSpecificCodecId = 0x0111_2222_ffL;
+    fun getCodecId() {
+        val lc3CodecId = 0x0000_0000_06L
+        val vendorSpecificCodecId = 0x0111_2222_ffL
 
-        BluetoothLeAudioCodecConfig leAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder()
-                        .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
-                        .build();
-        assertThat(leAudioCodecConfig.getCodecId()).isEqualTo(lc3CodecId);
+        var leAudioCodecConfig =
+            BluetoothLeAudioCodecConfig.Builder()
+                .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                .build()
+        assertThat(leAudioCodecConfig.codecId).isEqualTo(lc3CodecId)
+
+        leAudioCodecConfig = BluetoothLeAudioCodecConfig.Builder().setCodecId(lc3CodecId).build()
+        assertThat(leAudioCodecConfig.codecId).isEqualTo(lc3CodecId)
+        assertThat(leAudioCodecConfig.codecType)
+            .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
 
         leAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder().setCodecId(lc3CodecId).build();
-        assertThat(leAudioCodecConfig.getCodecId()).isEqualTo(lc3CodecId);
-        assertThat(leAudioCodecConfig.getCodecType())
-                .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3);
-
-        leAudioCodecConfig =
-                new BluetoothLeAudioCodecConfig.Builder().setCodecId(vendorSpecificCodecId).build();
-        assertThat(leAudioCodecConfig.getCodecId()).isEqualTo(vendorSpecificCodecId);
-        assertThat(leAudioCodecConfig.getCodecType())
-                .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_VENDOR_SPECIFIC);
+            BluetoothLeAudioCodecConfig.Builder().setCodecId(vendorSpecificCodecId).build()
+        assertThat(leAudioCodecConfig.codecId).isEqualTo(vendorSpecificCodecId)
+        assertThat(leAudioCodecConfig.codecType)
+            .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_VENDOR_SPECIFIC)
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_CODEC_ID_SUPPORT)
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setInvalidCodecId() {
+    fun setInvalidCodecId() {
         // Invalid codec id 0x7
-        final long invalidStandardCodecId = 0x0000_0000_07L;
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    new BluetoothLeAudioCodecConfig.Builder().setCodecId(invalidStandardCodecId);
-                });
+        val invalidStandardCodecId = 0x0000_0000_07L
+        assertFailsWith<IllegalArgumentException> {
+            BluetoothLeAudioCodecConfig.Builder().setCodecId(invalidStandardCodecId)
+        }
 
         // Invalid codec id 0xfe
-        final long invalidVendorSpecificCodecId = 0x0001_00e0_feL;
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    new BluetoothLeAudioCodecConfig.Builder()
-                            .setCodecId(invalidVendorSpecificCodecId);
-                });
+        val invalidVendorSpecificCodecId = 0x0001_00e0_feL
+        assertFailsWith<IllegalArgumentException> {
+            BluetoothLeAudioCodecConfig.Builder().setCodecId(invalidVendorSpecificCodecId)
+        }
 
         // Invalid codec id longer than 40 bits
-        final long invalidLongCodecId = 0x1_0001_00e0_ffL;
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    new BluetoothLeAudioCodecConfig.Builder().setCodecId(invalidLongCodecId);
-                });
+        val invalidLongCodecId = 0x1_0001_00e0_ffL
+        assertFailsWith<IllegalArgumentException> {
+            BluetoothLeAudioCodecConfig.Builder().setCodecId(invalidLongCodecId)
+        }
     }
 }
