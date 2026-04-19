@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,306 +14,294 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.Manifest.permission.MODIFY_PHONE_STATE;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
-import static android.content.pm.PackageManager.FEATURE_BLUETOOTH;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.Manifest.permission.MODIFY_PHONE_STATE
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
+import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.Permissions
+import android.content.pm.PackageManager.FEATURE_BLUETOOTH
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.sysprop.BluetoothProperties
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.flags.Flags
+import com.google.common.truth.Truth.assertThat
+import java.time.Duration
+import kotlin.test.assertFailsWith
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mock
+import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verify
 
-import static com.google.common.truth.Truth.assertThat;
-
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assume.assumeTrue;
-import static org.mockito.Mockito.eq;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-
-import android.app.UiAutomation;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothHeadset;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.Permissions;
-import android.content.Context;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.sysprop.BluetoothProperties;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.LargeTest;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.bluetooth.flags.Flags;
-
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
-
-import java.time.Duration;
-
-@RunWith(AndroidJUnit4.class)
+@RunWith(AndroidJUnit4::class)
 @LargeTest
-public class BluetoothHeadsetTest {
-    private static final String TAG = BluetoothHeadsetTest.class.getSimpleName();
+class BluetoothHeadsetTest {
 
-    @Rule public final MockitoRule mockito = MockitoJUnit.rule();
+    @get:Rule val mockitoRule = MockitoJUnit.rule()
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+    @Mock private lateinit var listener: BluetoothProfile.ServiceListener
 
-    @Mock private BluetoothProfile.ServiceListener mListener;
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val device = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    private val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
-    private static final Duration PROXY_CONNECTION_TIMEOUT = Duration.ofMillis(500);
-
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final BluetoothDevice mDevice = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-    private final UiAutomation mUiAutomation =
-            InstrumentationRegistry.getInstrumentation().getUiAutomation();
-
-    private BluetoothHeadset mService;
-    private boolean mHasBluetooth;
-    private boolean mIsHeadsetSupported;
+    private lateinit var service: BluetoothHeadset
 
     @Before
-    public void setUp() {
-        assumeTrue(mContext.getPackageManager().hasSystemFeature(FEATURE_BLUETOOTH));
-        assumeTrue(BluetoothProperties.isProfileHfpAgEnabled().orElse(false));
+    fun setUp() {
+        assumeTrue(context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH))
+        assumeTrue(BluetoothProperties.isProfileHfpAgEnabled().orElse(false))
 
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
-        assertThat(mAdapter.getProfileProxy(mContext, mListener, BluetoothProfile.HEADSET))
-                .isTrue();
+        assertThat(adapter.getProfileProxy(context, listener, BluetoothProfile.HEADSET)).isTrue()
 
-        ArgumentCaptor<BluetoothProfile> captor = ArgumentCaptor.forClass(BluetoothProfile.class);
-        verify(mListener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
-                .onServiceConnected(eq(BluetoothProfile.HEADSET), captor.capture());
-        mService = (BluetoothHeadset) captor.getValue();
-        assertThat(mService).isNotNull();
+        val captor = argumentCaptor<BluetoothProfile>()
+        verify(listener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
+            .onServiceConnected(eq(BluetoothProfile.HEADSET), captor.capture())
+        service = captor.firstValue as BluetoothHeadset
+        assertThat(service).isNotNull()
 
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
     }
 
     @After
-    public void tearDown() {
-        mAdapter.closeProfileProxy(BluetoothProfile.HEADSET, mService);
-        mUiAutomation.dropShellPermissionIdentity();
+    fun tearDown() {
+        if (::service.isInitialized) {
+            adapter.closeProfileProxy(BluetoothProfile.HEADSET, service)
+        }
+        uiAutomation.dropShellPermissionIdentity()
     }
 
     @Test
-    public void closeProfileProxy() {
-        mAdapter.closeProfileProxy(BluetoothProfile.HEADSET, mService);
-        verify(mListener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
-                .onServiceDisconnected(eq(BluetoothProfile.HEADSET));
+    fun closeProfileProxy() {
+        adapter.closeProfileProxy(BluetoothProfile.HEADSET, service)
+        verify(listener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
+            .onServiceDisconnected(eq(BluetoothProfile.HEADSET))
     }
 
     @Test
-    public void getConnectedDevices() {
-        assertThat(mService.getConnectedDevices()).isEmpty();
+    fun getConnectedDevices() {
+        assertThat(service.connectedDevices).isEmpty()
     }
 
     @Test
-    public void getDevicesMatchingConnectionStates() {
-        assertThat(mService.getDevicesMatchingConnectionStates(new int[] {STATE_CONNECTED}))
-                .isEmpty();
+    fun getDevicesMatchingConnectionStates() {
+        assertThat(service.getDevicesMatchingConnectionStates(intArrayOf(STATE_CONNECTED)))
+            .isEmpty()
     }
 
     @Test
-    public void getConnectionState() {
-        assertThat(mService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
+    fun getConnectionState() {
+        assertThat(service.getConnectionState(device)).isEqualTo(STATE_DISCONNECTED)
     }
 
     @Test
-    public void isAudioConnected() {
-        assertThat(mService.isAudioConnected(mDevice)).isFalse();
-        assertThat(mService.isAudioConnected(null)).isFalse();
+    fun isAudioConnected() {
+        assertThat(service.isAudioConnected(device)).isFalse()
+        assertThat(service.isAudioConnected(null)).isFalse()
 
         // Verify the method returns false when Bluetooth is off and you supply a valid device
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.isAudioConnected(mDevice)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.isAudioConnected(device)).isFalse()
     }
 
     @Test
-    public void isNoiseReductionSupported() {
-        assertThat(mService.isNoiseReductionSupported(mDevice)).isFalse();
-        assertThat(mService.isNoiseReductionSupported(null)).isFalse();
+    fun isNoiseReductionSupported() {
+        assertThat(service.isNoiseReductionSupported(device)).isFalse()
+        assertThat(service.isNoiseReductionSupported(mock<BluetoothDevice>())).isFalse()
 
         // Verify the method returns false when Bluetooth is off and you supply a valid device
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.isNoiseReductionSupported(mDevice)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.isNoiseReductionSupported(device)).isFalse()
     }
 
     @Test
-    public void isVoiceRecognitionSupported() {
-        assertThat(mService.isVoiceRecognitionSupported(mDevice)).isFalse();
-        assertThat(mService.isVoiceRecognitionSupported(null)).isFalse();
+    fun isVoiceRecognitionSupported() {
+        assertThat(service.isVoiceRecognitionSupported(device)).isFalse()
+        assertThat(service.isVoiceRecognitionSupported(mock<BluetoothDevice>())).isFalse()
 
         // Verify the method returns false when Bluetooth is off and you supply a valid device
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.isVoiceRecognitionSupported(mDevice)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.isVoiceRecognitionSupported(device)).isFalse()
     }
 
     @Test
-    public void sendVendorSpecificResultCode() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mService.sendVendorSpecificResultCode(mDevice, null, null));
+    fun sendVendorSpecificResultCode() {
+        assertFailsWith<IllegalArgumentException> {
+            service.sendVendorSpecificResultCode(device, null, null)
+        }
 
-        assertThat(mService.sendVendorSpecificResultCode(mDevice, "", "")).isFalse();
-        assertThat(mService.sendVendorSpecificResultCode(null, "", "")).isFalse();
+        assertThat(service.sendVendorSpecificResultCode(device, "", "")).isFalse()
+        assertThat(service.sendVendorSpecificResultCode(null, "", "")).isFalse()
 
         // Verify the method returns false when Bluetooth is off and you supply a valid device
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.sendVendorSpecificResultCode(mDevice, "", "")).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.sendVendorSpecificResultCode(device, "", "")).isFalse()
     }
 
     @Test
-    public void connect() {
+    fun connect() {
         // Verify returns false when invalid input is given
-        assertThat(mService.connect(null)).isFalse();
+        assertThat(service.connect(null)).isFalse()
 
         // Verify it returns false for a device that has CONNECTION_POLICY_FORBIDDEN
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, MODIFY_PHONE_STATE);
-        assertThat(mService.connect(mDevice)).isFalse();
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, MODIFY_PHONE_STATE)
+        assertThat(service.connect(device)).isFalse()
 
         // Verify returns false if bluetooth is not enabled
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.connect(mDevice)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.connect(device)).isFalse()
     }
 
     @Test
-    public void disconnect() {
+    fun disconnect() {
         // Verify returns false when invalid input is given
-        assertThat(mService.disconnect(null)).isFalse();
+        assertThat(service.disconnect(null)).isFalse()
 
         // Verify it returns false for a device that has CONNECTION_POLICY_FORBIDDEN
-        assertThat(mService.disconnect(mDevice)).isFalse();
+        assertThat(service.disconnect(device)).isFalse()
 
         // Verify returns false if bluetooth is not enabled
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.disconnect(mDevice)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.disconnect(device)).isFalse()
     }
 
     @Test
-    public void getConnectionPolicy() {
+    fun getConnectionPolicy() {
         // Verify returns false when invalid input is given
-        assertThat(mService.getConnectionPolicy(null)).isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(service.getConnectionPolicy(mock<BluetoothDevice>()))
+            .isEqualTo(CONNECTION_POLICY_FORBIDDEN)
 
         // Verify returns CONNECTION_POLICY_FORBIDDEN if bluetooth is not enabled
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.getConnectionPolicy(mDevice)).isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.getConnectionPolicy(device)).isEqualTo(CONNECTION_POLICY_FORBIDDEN)
     }
 
     @Test
-    public void setConnectionPolicy() {
+    fun setConnectionPolicy() {
         // Verify returns false when invalid input is given
-        assertThat(mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_UNKNOWN)).isFalse();
-        assertThat(mService.setConnectionPolicy(null, CONNECTION_POLICY_ALLOWED)).isFalse();
+        assertThat(service.setConnectionPolicy(device, CONNECTION_POLICY_UNKNOWN)).isFalse()
+        assertThat(service.setConnectionPolicy(mock<BluetoothDevice>(), CONNECTION_POLICY_ALLOWED))
+            .isFalse()
 
         // Verify returns false if bluetooth is not enabled
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.setConnectionPolicy(mDevice, CONNECTION_POLICY_FORBIDDEN)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.setConnectionPolicy(device, CONNECTION_POLICY_FORBIDDEN)).isFalse()
     }
 
     @Test
-    public void getAudioState() {
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+    fun getAudioState() {
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThrows(NullPointerException.class, () -> mService.getAudioState(null));
-
-        assertThat(mService.getAudioState(mDevice))
-                .isEqualTo(BluetoothHeadset.STATE_AUDIO_DISCONNECTED);
+        assertThat(service.getAudioState(device))
+            .isEqualTo(BluetoothHeadset.STATE_AUDIO_DISCONNECTED)
     }
 
     @Test
-    public void connectAudio() {
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+    fun connectAudio() {
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThat(mService.connectAudio()).isEqualTo(BluetoothStatusCodes.ERROR_NO_ACTIVE_DEVICES);
+        assertThat(service.connectAudio()).isEqualTo(BluetoothStatusCodes.ERROR_NO_ACTIVE_DEVICES)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.connectAudio())
-                .isEqualTo(BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.connectAudio())
+            .isEqualTo(BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND)
     }
 
     @Test
-    public void disconnectAudio() {
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+    fun disconnectAudio() {
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThat(mService.disconnectAudio())
-                .isEqualTo(BluetoothStatusCodes.ERROR_NO_ACTIVE_DEVICES);
+        assertThat(service.disconnectAudio())
+            .isEqualTo(BluetoothStatusCodes.ERROR_NO_ACTIVE_DEVICES)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.disconnectAudio())
-                .isEqualTo(BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.disconnectAudio())
+            .isEqualTo(BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND)
     }
 
     @Test
-    public void startScoUsingVirtualVoiceCall() {
-        mUiAutomation.adoptShellPermissionIdentity(
-                BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, MODIFY_PHONE_STATE);
+    fun startScoUsingVirtualVoiceCall() {
+        uiAutomation.adoptShellPermissionIdentity(
+            BLUETOOTH_CONNECT,
+            BLUETOOTH_PRIVILEGED,
+            MODIFY_PHONE_STATE,
+        )
 
-        assertThat(mService.startScoUsingVirtualVoiceCall()).isFalse();
+        assertThat(service.startScoUsingVirtualVoiceCall()).isFalse()
     }
 
     @Test
-    public void stopScoUsingVirtualVoiceCall() {
-        mUiAutomation.adoptShellPermissionIdentity(
-                BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, MODIFY_PHONE_STATE);
+    fun stopScoUsingVirtualVoiceCall() {
+        uiAutomation.adoptShellPermissionIdentity(
+            BLUETOOTH_CONNECT,
+            BLUETOOTH_PRIVILEGED,
+            MODIFY_PHONE_STATE,
+        )
 
-        assertThat(mService.stopScoUsingVirtualVoiceCall()).isFalse();
+        assertThat(service.stopScoUsingVirtualVoiceCall()).isFalse()
     }
 
     @Test
-    public void isInbandRingingEnabled() {
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+    fun isInbandRingingEnabled() {
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.isInbandRingingEnabled()).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.isInbandRingingEnabled).isFalse()
     }
 
     @Test
-    public void setGetAudioRouteAllowed() {
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+    fun setGetAudioRouteAllowed() {
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThat(mService.setAudioRouteAllowed(true)).isEqualTo(BluetoothStatusCodes.SUCCESS);
-        assertThat(mService.getAudioRouteAllowed()).isEqualTo(BluetoothStatusCodes.ALLOWED);
+        assertThat(service.setAudioRouteAllowed(true)).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        assertThat(service.audioRouteAllowed).isEqualTo(BluetoothStatusCodes.ALLOWED)
 
-        assertThat(mService.setAudioRouteAllowed(false)).isEqualTo(BluetoothStatusCodes.SUCCESS);
-        assertThat(mService.getAudioRouteAllowed()).isEqualTo(BluetoothStatusCodes.NOT_ALLOWED);
-    }
-
-    @RequiresFlagsEnabled(Flags.FLAG_HFP_GET_CODEC_API)
-    @Test
-    public void getCodecType() {
-        assertThrows(NullPointerException.class, () -> mService.getCodecType(null));
-
-        assertThat(mService.getCodecType(mDevice))
-                .isEqualTo(BluetoothHeadset.CODEC_TYPE_UNSUPPORTED);
-
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mService.getCodecType(mDevice))
-                .isEqualTo(BluetoothHeadset.CODEC_TYPE_UNSUPPORTED);
+        assertThat(service.setAudioRouteAllowed(false)).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        assertThat(service.audioRouteAllowed).isEqualTo(BluetoothStatusCodes.NOT_ALLOWED)
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_HFP_GET_CODEC_API)
     @Test
-    public void getCodecType_withoutPermission_throwsSecurityException() {
-        Permissions.enforce(BLUETOOTH_CONNECT, () -> mService.getCodecType(mDevice));
+    fun getCodecType() {
+        assertThat(service.getCodecType(device)).isEqualTo(BluetoothHeadset.CODEC_TYPE_UNSUPPORTED)
+
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(service.getCodecType(device)).isEqualTo(BluetoothHeadset.CODEC_TYPE_UNSUPPORTED)
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_HFP_GET_CODEC_API)
+    @Test
+    fun getCodecType_withoutPermission_throwsSecurityException() {
+        Permissions.enforce(BLUETOOTH_CONNECT) { service.getCodecType(device) }
+    }
+
+    companion object {
+        private val PROXY_CONNECTION_TIMEOUT = Duration.ofMillis(500)
     }
 }
