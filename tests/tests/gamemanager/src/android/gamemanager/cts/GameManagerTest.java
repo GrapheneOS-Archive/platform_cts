@@ -21,6 +21,7 @@ import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentat
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
@@ -40,6 +41,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.support.test.uiautomator.UiDevice;
 
+import androidx.annotation.NonNull;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.runner.AndroidJUnit4;
 
@@ -142,6 +144,24 @@ public class GameManagerTest {
         TestUtil.uninstallPackage(GAME_TEST_APP_WITH_TIRAMISU_TARGET_PACKAGE_NAME);
     }
 
+    private void installGamePackage(@NonNull String apkPath, @NonNull String packageName) {
+        TestUtil.installPackage(apkPath);
+        // There is a delay between the package being installed and the configuration propagating.
+        // Since all game packages have game modes set in game_mode_config, we can wait for this
+        // information to be available from gameManager.
+        PollingCheck.waitFor(
+                5000,
+                () -> {
+                    GameModeInfo info =
+                            ShellIdentityUtils.invokeMethodWithShellPermissions(
+                                    mGameManager,
+                                    gameManager -> gameManager.getGameModeInfo(packageName),
+                                    "android.permission.MANAGE_GAME_MODE");
+                    return info != null && info.getAvailableGameModes().length > 2;
+                },
+                "Timed out waiting for game package to be registered");
+    }
+
     protected void assumeMobileDeviceFormFactor() {
         final PackageManager pm = mContext.getPackageManager();
         assumeFalse(pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
@@ -173,7 +193,7 @@ public class GameManagerTest {
     @Test
     public void testIsAngleEnabled() throws Exception {
         final String packageName = GAME_TEST_APP_WITH_PERFORMANCE_PACKAGE_NAME;
-        TestUtil.installPackage(GAME_TEST_APP_WITH_PERFORMANCE_APK_PATH);
+        installGamePackage(GAME_TEST_APP_WITH_PERFORMANCE_APK_PATH, packageName);
 
         // enable Angle for BATTERY mode.
         runShellCommand("device_config put game_overlay " + packageName
@@ -182,34 +202,21 @@ public class GameManagerTest {
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mGameManager,
                 (gameManager) -> gameManager.setGameMode(packageName,
                         GameManager.GAME_MODE_BATTERY), "android.permission.MANAGE_GAME_MODE");
-
-        // Poll until isAngleEnabled returns true.
-        PollingCheck.waitFor(
-                5000,
-                () ->
-                        ShellIdentityUtils.invokeMethodWithShellPermissions(
-                                mGameManager,
-                                (gameManager) -> gameManager.isAngleEnabled(packageName),
-                                "android.permission.MANAGE_GAME_MODE"),
-                "Timed out waiting for ANGLE to be enabled");
-
-        // Check default status of Angle mode for PERFORMANCE (disabled).
+        assertTrue(
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        mGameManager,
+                        gameManager -> gameManager.isAngleEnabled(packageName),
+                        "android.permission.MANAGE_GAME_MODE"));
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                 mGameManager,
-                (gameManager) ->
+                gameManager ->
                         gameManager.setGameMode(packageName, GameManager.GAME_MODE_PERFORMANCE),
                 "android.permission.MANAGE_GAME_MODE");
-
-        // A poll is used because there can be a delay in a game status being available after a
-        // package is installed.
-        PollingCheck.waitFor(
-                5000,
-                () ->
-                        ShellIdentityUtils.invokeMethodWithShellPermissions(
-                                mGameManager,
-                                (gameManager) -> !gameManager.isAngleEnabled(packageName),
-                                "android.permission.MANAGE_GAME_MODE"),
-                "Timed out waiting for ANGLE to be disabled");
+        assertFalse(
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        mGameManager,
+                        gameManager -> gameManager.isAngleEnabled(packageName),
+                        "android.permission.MANAGE_GAME_MODE"));
 
         TestUtil.uninstallPackage(packageName);
     }
@@ -220,8 +227,6 @@ public class GameManagerTest {
     @Test
     public void testGetGameModeUnsupportedOnNotGame() throws InterruptedException {
         TestUtil.installPackage(NOT_GAME_TEST_APP_APK_PATH);
-        Thread.sleep(1000);
-
         int gameMode =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(mGameManager,
                         (gameManager) -> gameManager.getGameMode(NOT_GAME_TEST_APP_PACKAGE_NAME),
@@ -338,8 +343,8 @@ public class GameManagerTest {
     }
 
     /**
-     * Test that GameManager::setGameState() with an 'isLoading' state does not invokes the mode
-     * on the PowerHAL when performance mode is not invoked.
+     * Test that GameManager::setGameState() with an 'isLoading' state does not invoke the mode on
+     * the PowerHAL when performance mode is not invoked.
      */
     @Test
     public void testSetGameStateStandardMode() throws IOException, InterruptedException {
@@ -354,28 +359,29 @@ public class GameManagerTest {
     }
 
     /**
-     * Test that GameManager::setGameState() with an 'isLoading' state actually invokes the mode
-     * on the PowerHAL when performance mode is invoked.
+     * Test that GameManager::setGameState() with an 'isLoading' state actually invokes the mode on
+     * the PowerHAL when performance mode is invoked.
      */
     @Test
-    public void testSetGameStatePerformanceMode() throws IOException, InterruptedException {
+    public void testSetGameStatePerformanceMode() throws Exception {
         final int gameLoadingCountBefore = getGameLoadingCount();
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mGameManager,
                 (gameManager) -> gameManager.setGameMode(mActivity.getPackageName(),
                 GameManager.GAME_MODE_PERFORMANCE));
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mGameManager, (gameManager) ->
                 gameManager.setGameState(new GameState(true, GameState.MODE_NONE)));
-        Thread.sleep(1000);  // Wait for change to take effect.
-        assertEquals(gameLoadingCountBefore + 1, getGameLoadingCount());
+        PollingCheck.check(
+                "Timed out waiting for game loading count to increase",
+                5000,
+                () -> gameLoadingCountBefore + 1 == getGameLoadingCount());
     }
 
     /**
-     * Test that GameManager::setGameState() with an 'isLoading' state and labels
-     * actually invokes the mode on the PowerHAL when performance mode is invoked.
+     * Test that GameManager::setGameState() with an 'isLoading' state and labels actually invokes
+     * the mode on the PowerHAL when performance mode is invoked.
      */
     @Test
-    public void testSetGameStatePerformanceMode_withParams()
-            throws IOException, InterruptedException {
+    public void testSetGameStatePerformanceMode_withParams() throws Exception {
         final int gameLoadingCountBefore = getGameLoadingCount();
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mGameManager,
                 (gameManager) -> gameManager.setGameMode(mActivity.getPackageName(),
@@ -383,8 +389,10 @@ public class GameManagerTest {
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mGameManager, (gameManager) ->
                 gameManager.setGameState(
                         new GameState(true, GameState.MODE_NONE, TEST_LABEL, TEST_QUALITY)));
-        Thread.sleep(1000);  // Wait for change to take effect.
-        assertEquals(gameLoadingCountBefore + 1, getGameLoadingCount());
+        PollingCheck.check(
+                "Timed out waiting for game loading count to increase",
+                5000,
+                () -> gameLoadingCountBefore + 1 == getGameLoadingCount());
     }
 
     /**
@@ -392,10 +400,7 @@ public class GameManagerTest {
      */
     @Test
     public void testGetGameModeInfoWithTwoGameModes() throws InterruptedException {
-        TestUtil.installPackage(GAME_TEST_APP_APK_PATH);
-        // When an app is installed, some propagation work for the configuration will
-        // be set up asynchronously, hence wait for 1000ms here.
-        Thread.sleep(1000);
+        installGamePackage(GAME_TEST_APP_APK_PATH, GAME_TEST_APP_PACKAGE_NAME);
 
         GameModeInfo gameModeInfo =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(mGameManager,
@@ -458,11 +463,7 @@ public class GameManagerTest {
     @Test
     public void testGetGameModeInfoWithBatteryMode() throws InterruptedException {
         final String packageName = GAME_TEST_APP_WITH_BATTERY_PACKAGE_NAME;
-        TestUtil.installPackage(GAME_TEST_APP_WITH_BATTERY_APK_PATH);
-        // When an app is installed, some propagation work for the configuration will
-        // be set up asynchronously, hence wait for 1000ms here.
-        Thread.sleep(1000);
-
+        installGamePackage(GAME_TEST_APP_WITH_BATTERY_APK_PATH, packageName);
         GameModeInfo gameModeInfo =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(mGameManager,
                         (gameManager) -> gameManager.getGameModeInfo(packageName),
@@ -490,7 +491,7 @@ public class GameManagerTest {
     @AppModeFull
     public void testCustomGameMode() throws Exception {
         final String packageName = GAME_TEST_APP_PACKAGE_NAME;
-        TestUtil.installPackage(GAME_TEST_APP_APK_PATH);
+        installGamePackage(GAME_TEST_APP_APK_PATH, packageName);
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mGameManager,
                 (gameManager) -> gameManager.setGameMode(packageName,
                         GameManager.GAME_MODE_CUSTOM));
@@ -512,7 +513,7 @@ public class GameManagerTest {
     @AppModeFull
     public void testCustomGameModeBackwardCompatibility() throws Exception {
         final String packageName = GAME_TEST_APP_WITH_TIRAMISU_TARGET_PACKAGE_NAME;
-        TestUtil.installPackage(GAME_TEST_APP_WITH_TIRAMISU_TARGET_APK_PATH);
+        installGamePackage(GAME_TEST_APP_WITH_TIRAMISU_TARGET_APK_PATH, packageName);
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mGameManager,
                 (gameManager) -> gameManager.setGameMode(packageName,
                         GameManager.GAME_MODE_CUSTOM));
@@ -533,7 +534,7 @@ public class GameManagerTest {
     @Test
     public void testUpdateCustomGameModeConfiguration() throws Exception {
         final String packageName = GAME_TEST_APP_PACKAGE_NAME;
-        TestUtil.installPackage(GAME_TEST_APP_APK_PATH);
+        installGamePackage(GAME_TEST_APP_APK_PATH, packageName);
         final GameModeConfiguration gameModeConfiguration = new GameModeConfiguration.Builder()
                 .setFpsOverride(60)
                 .setScalingFactor(0.8f).build();
