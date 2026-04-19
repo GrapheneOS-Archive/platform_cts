@@ -565,10 +565,10 @@ public final class ImeEventStreamTestUtils {
      * check if it's still alive and verify the number of create/destroy callback should be paired.
      *
      * @param session {@link MockImeSession} to be checked.
-     * @param timeout timeout in millisecond to check if {@link MockIme} is still alive.
+     * @param timeout timeout duration to check if {@link MockIme} is still alive.
      * @throws Exception
      */
-    public static void expectNoImeCrash(@NonNull MockImeSession session, long timeout)
+    public static void expectNoImeCrash(@NonNull MockImeSession session, Duration timeout)
             throws Exception {
         // Issue any trivial command to make sure that the MockIme is still alive.
         final ImeCommand command = session.callGetDisplayId();
