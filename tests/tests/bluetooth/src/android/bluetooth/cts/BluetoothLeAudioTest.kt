@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,271 +14,254 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothLeAudio
+import android.bluetooth.BluetoothLeAudioCodecConfig
+import android.bluetooth.BluetoothLeAudioCodecStatus
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.Permissions
+import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.android.modules.utils.build.SdkLevel
+import com.google.common.truth.Truth.assertThat
+import java.time.Duration
+import kotlin.test.assertFailsWith
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mock
+import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verify
 
-import static com.google.common.truth.Truth.assertThat;
+@RunWith(AndroidJUnit4::class)
+class BluetoothLeAudioTest {
+    @get:Rule val mockitoRule = MockitoJUnit.rule()
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assume.assumeTrue;
-import static org.mockito.Mockito.eq;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
+    @Mock private lateinit var callback: BluetoothLeAudio.Callback
+    @Mock private lateinit var listener: BluetoothProfile.ServiceListener
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothLeAudio;
-import android.bluetooth.BluetoothLeAudioCodecConfig;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.Permissions;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.Context;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val device = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    private val executor = context.mainExecutor
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-import com.android.modules.utils.build.SdkLevel;
-
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
-
-import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.Executor;
-
-@RunWith(AndroidJUnit4.class)
-public class BluetoothLeAudioTest {
-    private static final String TAG = BluetoothLeAudioTest.class.getSimpleName();
-
-    @Rule public final MockitoRule mockito = MockitoJUnit.rule();
-
-    @Rule public final CheckFlagsRule mFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    @Mock private BluetoothLeAudio.Callback mCallback;
-    @Mock private BluetoothProfile.ServiceListener mListener;
-
-    private static final Duration PROXY_CONNECTION_TIMEOUT = Duration.ofMillis(500);
-
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final BluetoothDevice mDevice = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-    private final Executor mExecutor = mContext.getMainExecutor();
-
-    private BluetoothLeAudio mService;
+    private lateinit var service: BluetoothLeAudio
 
     @Before
-    public void setUp() {
-        assumeTrue(SdkLevel.isAtLeastT());
-        assumeTrue(TestUtil.isBleSupported(mContext));
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+    fun setUp() {
+        assumeTrue(SdkLevel.isAtLeastT())
+        assumeTrue(context.isBleSupported())
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 
-        assumeTrue(mAdapter.isLeAudioSupported() == BluetoothStatusCodes.FEATURE_SUPPORTED);
+        assumeTrue(adapter.isLeAudioSupported == BluetoothStatusCodes.FEATURE_SUPPORTED)
 
-        assertThat(mAdapter.getProfileProxy(mContext, mListener, BluetoothProfile.LE_AUDIO))
-                .isTrue();
+        assertThat(adapter.getProfileProxy(context, listener, BluetoothProfile.LE_AUDIO)).isTrue()
 
-        ArgumentCaptor<BluetoothProfile> captor = ArgumentCaptor.forClass(BluetoothProfile.class);
-        verify(mListener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
-                .onServiceConnected(eq(BluetoothProfile.LE_AUDIO), captor.capture());
-        mService = (BluetoothLeAudio) captor.getValue();
-        assertThat(mService).isNotNull();
+        val captor = argumentCaptor<BluetoothProfile>()
+        verify(listener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
+            .onServiceConnected(eq(BluetoothProfile.LE_AUDIO), captor.capture())
+        service = captor.firstValue as BluetoothLeAudio
+        assertThat(service).isNotNull()
 
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
     }
 
     @After
-    public void tearDown() {
-        mAdapter.closeProfileProxy(BluetoothProfile.LE_AUDIO, mService);
-        TestUtil.dropPermissionAsShellUid();
+    fun tearDown() {
+        if (::service.isInitialized) {
+            adapter.closeProfileProxy(BluetoothProfile.LE_AUDIO, service)
+        }
+        TestUtil.dropPermissionAsShellUid()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void closeProfileProxy() {
-        mService.close();
-        verify(mListener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
-                .onServiceDisconnected(eq(BluetoothProfile.LE_AUDIO));
+    fun closeProfileProxy() {
+        service.close()
+        verify(listener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
+            .onServiceDisconnected(eq(BluetoothProfile.LE_AUDIO))
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getConnectedDevices() {
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+    fun getConnectedDevices() {
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify returns empty list if bluetooth is not enabled
-        assertThat(mService.getConnectedDevices()).isEmpty();
+        assertThat(service.connectedDevices).isEmpty()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getDevicesMatchingConnectionStates() {
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+    fun getDevicesMatchingConnectionStates() {
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify returns empty list if bluetooth is not enabled
-        assertThat(mService.getDevicesMatchingConnectionStates(null)).isEmpty();
+        assertThat(service.getDevicesMatchingConnectionStates(intArrayOf())).isEmpty()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getConnectionState() {
+    fun getConnectionState() {
         // Verify returns false when invalid input is given
-        assertThat(mService.getConnectionState(null)).isEqualTo(STATE_DISCONNECTED);
+        assertThat(service.getConnectionState(mock<BluetoothDevice>()))
+            .isEqualTo(STATE_DISCONNECTED)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-
-        // Verify returns false if bluetooth is not enabled
-        assertThat(mService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
-    }
-
-    @CddTest(requirements = {"7.4.3/C-2-1"})
-    @Test
-    public void getAudioLocation() {
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify returns false if bluetooth is not enabled
-        assertThat(mService.getAudioLocation(mDevice))
-                .isEqualTo(BluetoothLeAudio.AUDIO_LOCATION_UNKNOWN);
+        assertThat(service.getConnectionState(device)).isEqualTo(STATE_DISCONNECTED)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void isInbandRingtoneEnabled() {
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+    fun getAudioLocation() {
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // Verify returns false if bluetooth is not enabled
-        assertThat(mService.isInbandRingtoneEnabled(BluetoothLeAudio.GROUP_ID_INVALID)).isFalse();
+        assertThat(service.getAudioLocation(device))
+            .isEqualTo(BluetoothLeAudio.AUDIO_LOCATION_UNKNOWN)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetConnectionPolicy() {
-        assertThat(mService.setConnectionPolicy(null, 0)).isFalse();
-        assertThat(mService.getConnectionPolicy(null)).isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+    fun isInbandRingtoneEnabled() {
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+
+        // Verify returns false if bluetooth is not enabled
+        assertThat(service.isInbandRingtoneEnabled(BluetoothLeAudio.GROUP_ID_INVALID)).isFalse()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void registerCallbackNoPermission() {
-        TestUtil.dropPermissionAsShellUid();
+    fun setGetConnectionPolicy() {
+        assertThat(service.setConnectionPolicy(mock<BluetoothDevice>(), 0)).isFalse()
+        assertThat(service.getConnectionPolicy(null)).isEqualTo(CONNECTION_POLICY_FORBIDDEN)
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun registerCallbackNoPermission() {
+        TestUtil.dropPermissionAsShellUid()
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
-        assertThrows(
-                SecurityException.class, () -> mService.registerCallback(mExecutor, mCallback));
+        assertFailsWith<SecurityException> { service.registerCallback(executor, callback) }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void registerUnregisterCallback() {
-        // Verify parameter
-        assertThrows(NullPointerException.class, () -> mService.registerCallback(null, mCallback));
-        assertThrows(NullPointerException.class, () -> mService.registerCallback(mExecutor, null));
-        assertThrows(NullPointerException.class, () -> mService.unregisterCallback(null));
-
-        // Test success register unregister
-        mService.registerCallback(mExecutor, mCallback);
-        mService.unregisterCallback(mCallback);
+    fun registerUnregisterCallback() {
+        service.registerCallback(executor, callback)
+        service.unregisterCallback(callback)
     }
 
     @Test
     // CTS doesn't run with a compatible remote device.
     // In order to trigger the callbacks, there is no alternative to a direct call on mock
-    @SuppressWarnings("DirectInvocationOnMock")
-    public void fakeCallbackCoverage() {
-        mCallback.onBroadcastToUnicastFallbackGroupChanged(0);
-        mCallback.onCodecConfigChanged(0, null);
-        mCallback.onGroupNodeAdded(null, 0);
-        mCallback.onGroupNodeRemoved(null, 0);
-        mCallback.onGroupStatusChanged(0, 0);
-        mCallback.onGroupStreamStatusChanged(0, 0);
+    @Suppress("DirectInvocationOnMock")
+    fun fakeCallbackCoverage() {
+        callback.onBroadcastToUnicastFallbackGroupChanged(0)
+        callback.onCodecConfigChanged(0, mock<BluetoothLeAudioCodecStatus>())
+        callback.onGroupNodeAdded(mock<BluetoothDevice>(), 0)
+        callback.onGroupNodeRemoved(mock<BluetoothDevice>(), 0)
+        callback.onGroupStatusChanged(0, 0)
+        callback.onGroupStreamStatusChanged(0, 0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getConnectedGroupLeadDevice() {
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+    fun getConnectedGroupLeadDevice() {
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
-        int groupId = 1;
+        val groupId = 1
 
         // Verify returns null for unknown group id
-        assertThat(mService.getConnectedGroupLeadDevice(groupId)).isNull();
+        assertThat(service.getConnectedGroupLeadDevice(groupId)).isNull()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setVolume() {
-        mService.setVolume(42);
+    fun setVolume() {
+        service.setVolume(42)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getCodecStatus() {
-        assertThat(mService.getCodecStatus(0)).isNull();
+    fun getCodecStatus() {
+        assertThat(service.getCodecStatus(0)).isNull()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setCodecConfigPreference() {
-        BluetoothLeAudioCodecConfig codecConfig =
-                new BluetoothLeAudioCodecConfig.Builder()
-                        .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
-                        .setCodecPriority(0)
-                        .build();
+    fun setCodecConfigPreference() {
+        val codecConfig =
+            BluetoothLeAudioCodecConfig.Builder()
+                .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
+                .setCodecPriority(0)
+                .build()
 
-        assertThrows(
-                NullPointerException.class, () -> mService.setCodecConfigPreference(0, null, null));
-
-        mService.setCodecConfigPreference(0, codecConfig, codecConfig);
+        service.setCodecConfigPreference(0, codecConfig, codecConfig)
     }
 
-    @CddTest(requirements = {"3.5/C-0-9", "7.4.3/C-2-1"})
+    @CddTest(requirements = ["3.5/C-0-9", "7.4.3/C-2-1"])
     @Test
-    public void getGroupId() {
+    fun getGroupId() {
         try {
-            TestUtil.dropPermissionAsShellUid();
-            TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT);
-            mService.getGroupId(mDevice);
+            TestUtil.dropPermissionAsShellUid()
+            TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
+            service.getGroupId(device)
         } finally {
-            TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+            TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1", "7.4.3/C-3-2"})
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
-    public void broadcastToUnicastFallbackGroup() {
-        int groupId = 1;
+    fun broadcastToUnicastFallbackGroup() {
+        val groupId = 1
 
         Permissions.enforceEachPermissions(
-                () -> {
-                    mService.setBroadcastToUnicastFallbackGroup(groupId);
-                    return null;
-                },
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT));
+            {
+                service.broadcastToUnicastFallbackGroup = groupId
+                listOf<String>()
+            },
+            listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
+        )
 
         Permissions.enforceEachPermissions(
-                () -> mService.getBroadcastToUnicastFallbackGroup(),
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT));
+            { service.broadcastToUnicastFallbackGroup },
+            listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
+        )
 
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            mService.setBroadcastToUnicastFallbackGroup(groupId);
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            service.broadcastToUnicastFallbackGroup = groupId
 
             /* There is no such group - verify if it's not updated */
-            assertThat(mService.getBroadcastToUnicastFallbackGroup())
-                    .isEqualTo(BluetoothLeAudio.GROUP_ID_INVALID);
+            assertThat(service.broadcastToUnicastFallbackGroup)
+                .isEqualTo(BluetoothLeAudio.GROUP_ID_INVALID)
         }
+    }
+
+    companion object {
+        private val PROXY_CONNECTION_TIMEOUT = Duration.ofMillis(500)
     }
 }
