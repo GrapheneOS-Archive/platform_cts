@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,277 +14,249 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static com.google.common.truth.Truth.assertThat;
-
-import android.bluetooth.le.AdvertiseData;
-import android.bluetooth.le.TransportBlock;
-import android.bluetooth.le.TransportDiscoveryData;
-import android.bluetooth.test_utils.TestUtil;
-import android.os.Parcel;
-import android.os.ParcelUuid;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.SmallTest;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-import java.util.ArrayList;
-import java.util.List;
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.TransportBlock
+import android.bluetooth.le.TransportDiscoveryData
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.os.Parcel
+import android.os.ParcelUuid
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SmallTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /** Unit test cases for {@link AdvertiseData}. */
-@RunWith(AndroidJUnit4.class)
-public class AdvertiseDataTest {
+@RunWith(AndroidJUnit4::class)
+class AdvertiseDataTest {
 
-    private AdvertiseData.Builder mAdvertiseDataBuilder;
+    private lateinit var advertiseDataBuilder: AdvertiseData.Builder
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(
-                TestUtil.isBleSupported(
-                        InstrumentationRegistry.getInstrumentation().getTargetContext()));
-        mAdvertiseDataBuilder = new AdvertiseData.Builder();
+    fun setUp() {
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(targetContext.isBleSupported())
+        advertiseDataBuilder = AdvertiseData.Builder()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void emptyData() {
-        Parcel parcel = Parcel.obtain();
-        AdvertiseData data = mAdvertiseDataBuilder.build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
-        assertThat(dataFromParcel.getIncludeDeviceName()).isFalse();
-        assertThat(dataFromParcel.getIncludeTxPowerLevel()).isFalse();
-        assertThat(dataFromParcel.getManufacturerSpecificData().size()).isEqualTo(0);
-        assertThat(dataFromParcel.getServiceData()).isEmpty();
-        assertThat(dataFromParcel.getServiceUuids()).isEmpty();
+    fun emptyData() {
+        val parcel = Parcel.obtain()
+        val data = advertiseDataBuilder.build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
+        assertThat(dataFromParcel.includeDeviceName).isFalse()
+        assertThat(dataFromParcel.includeTxPowerLevel).isFalse()
+        assertThat(dataFromParcel.manufacturerSpecificData.size()).isEqualTo(0)
+        assertThat(dataFromParcel.serviceData).isEmpty()
+        assertThat(dataFromParcel.serviceUuids).isEmpty()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void emptyServiceUuid() {
-        Parcel parcel = Parcel.obtain();
-        AdvertiseData data = mAdvertiseDataBuilder.setIncludeDeviceName(true).build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
-        assertThat(dataFromParcel.getIncludeDeviceName()).isTrue();
-        assertThat(dataFromParcel.getServiceUuids()).isEmpty();
+    fun emptyServiceUuid() {
+        val parcel = Parcel.obtain()
+        val data = advertiseDataBuilder.setIncludeDeviceName(true).build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
+        assertThat(dataFromParcel.includeDeviceName).isTrue()
+        assertThat(dataFromParcel.serviceUuids).isEmpty()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void emptyManufacturerData() {
-        Parcel parcel = Parcel.obtain();
-        int manufacturerId = 50;
-        byte[] manufacturerData = new byte[0];
-        AdvertiseData data =
-                mAdvertiseDataBuilder
-                        .setIncludeDeviceName(true)
-                        .addManufacturerData(manufacturerId, manufacturerData)
-                        .build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
-        assertThat(dataFromParcel.getManufacturerSpecificData().get(manufacturerId)).isEmpty();
+    fun emptyManufacturerData() {
+        val parcel = Parcel.obtain()
+        val manufacturerId = 50
+        val manufacturerData = byteArrayOf()
+        val data =
+            advertiseDataBuilder
+                .setIncludeDeviceName(true)
+                .addManufacturerData(manufacturerId, manufacturerData)
+                .build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
+        assertThat(dataFromParcel.manufacturerSpecificData.get(manufacturerId)).isEmpty()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void emptyServiceData() {
-        Parcel parcel = Parcel.obtain();
-        ParcelUuid uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB");
-        byte[] serviceData = new byte[0];
-        AdvertiseData data =
-                mAdvertiseDataBuilder
-                        .setIncludeDeviceName(true)
-                        .addServiceData(uuid, serviceData)
-                        .build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
-        assertThat(dataFromParcel.getServiceData().get(uuid)).isEmpty();
+    fun emptyServiceData() {
+        val parcel = Parcel.obtain()
+        val uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB")
+        val serviceData = byteArrayOf()
+        val data =
+            advertiseDataBuilder
+                .setIncludeDeviceName(true)
+                .addServiceData(uuid, serviceData)
+                .build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
+        assertThat(dataFromParcel.serviceData[uuid]).isEmpty()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void serviceUuid() {
-        Parcel parcel = Parcel.obtain();
-        ParcelUuid uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB");
-        ParcelUuid uuid2 = ParcelUuid.fromString("0000110B-0000-1000-8000-00805F9B34FB");
+    fun serviceUuid() {
+        val parcel = Parcel.obtain()
+        val uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB")
+        val uuid2 = ParcelUuid.fromString("0000110B-0000-1000-8000-00805F9B34FB")
 
-        AdvertiseData data =
-                mAdvertiseDataBuilder
-                        .setIncludeDeviceName(true)
-                        .addServiceUuid(uuid)
-                        .addServiceUuid(uuid2)
-                        .build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
-        assertThat(dataFromParcel.getServiceUuids()).contains(uuid);
-        assertThat(dataFromParcel.getServiceUuids()).contains(uuid2);
+        val data =
+            advertiseDataBuilder
+                .setIncludeDeviceName(true)
+                .addServiceUuid(uuid)
+                .addServiceUuid(uuid2)
+                .build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
+        assertThat(dataFromParcel.serviceUuids).contains(uuid)
+        assertThat(dataFromParcel.serviceUuids).contains(uuid2)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void serviceSolicitationUuids() {
-        AdvertiseData emptyData = mAdvertiseDataBuilder.build();
-        assertThat(emptyData.getServiceSolicitationUuids()).isEmpty();
+    fun serviceSolicitationUuids() {
+        val emptyData = advertiseDataBuilder.build()
+        assertThat(emptyData.serviceSolicitationUuids).isEmpty()
 
-        Parcel parcel = Parcel.obtain();
-        ParcelUuid uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB");
-        ParcelUuid uuid2 = ParcelUuid.fromString("0000110B-0000-1000-8000-00805F9B34FB");
+        val parcel = Parcel.obtain()
+        val uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB")
+        val uuid2 = ParcelUuid.fromString("0000110B-0000-1000-8000-00805F9B34FB")
 
-        AdvertiseData data =
-                mAdvertiseDataBuilder
-                        .setIncludeDeviceName(true)
-                        .addServiceSolicitationUuid(uuid)
-                        .addServiceSolicitationUuid(uuid2)
-                        .build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
-        assertThat(dataFromParcel.getServiceSolicitationUuids()).contains(uuid);
-        assertThat(dataFromParcel.getServiceSolicitationUuids()).contains(uuid2);
+        val data =
+            advertiseDataBuilder
+                .setIncludeDeviceName(true)
+                .addServiceSolicitationUuid(uuid)
+                .addServiceSolicitationUuid(uuid2)
+                .build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
+        assertThat(dataFromParcel.serviceSolicitationUuids).contains(uuid)
+        assertThat(dataFromParcel.serviceSolicitationUuids).contains(uuid2)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void manufacturerData() {
-        Parcel parcel = Parcel.obtain();
-        ParcelUuid uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB");
-        ParcelUuid uuid2 = ParcelUuid.fromString("0000110B-0000-1000-8000-00805F9B34FB");
+    fun manufacturerData() {
+        val parcel = Parcel.obtain()
+        val uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB")
+        val uuid2 = ParcelUuid.fromString("0000110B-0000-1000-8000-00805F9B34FB")
 
-        int manufacturerId = 50;
-        byte[] manufacturerData = new byte[] {(byte) 0xF0, 0x00, 0x02, 0x15};
-        AdvertiseData data =
-                mAdvertiseDataBuilder
-                        .setIncludeDeviceName(true)
-                        .addServiceUuid(uuid)
-                        .addServiceUuid(uuid2)
-                        .addManufacturerData(manufacturerId, manufacturerData)
-                        .build();
+        val manufacturerId = 50
+        val manufacturerData = byteArrayOf(0xF0.toByte(), 0x00, 0x02, 0x15)
+        val data =
+            advertiseDataBuilder
+                .setIncludeDeviceName(true)
+                .addServiceUuid(uuid)
+                .addServiceUuid(uuid2)
+                .addManufacturerData(manufacturerId, manufacturerData)
+                .build()
 
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
-        assertThat(dataFromParcel.getManufacturerSpecificData().get(manufacturerId))
-                .isEqualTo(manufacturerData);
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
+        assertThat(dataFromParcel.manufacturerSpecificData.get(manufacturerId))
+            .isEqualTo(manufacturerData)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void serviceData() {
-        Parcel parcel = Parcel.obtain();
-        ParcelUuid uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB");
-        byte[] serviceData = new byte[] {(byte) 0xF0, 0x00, 0x02, 0x15};
-        AdvertiseData data =
-                mAdvertiseDataBuilder
-                        .setIncludeDeviceName(true)
-                        .addServiceData(uuid, serviceData)
-                        .build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel).isEqualTo(data);
-        assertThat(dataFromParcel.getServiceData().get(uuid)).isEqualTo(serviceData);
+    fun serviceData() {
+        val parcel = Parcel.obtain()
+        val uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB")
+        val serviceData = byteArrayOf(0xF0.toByte(), 0x00, 0x02, 0x15)
+        val data =
+            advertiseDataBuilder
+                .setIncludeDeviceName(true)
+                .addServiceData(uuid, serviceData)
+                .build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel).isEqualTo(data)
+        assertThat(dataFromParcel.serviceData[uuid]).isEqualTo(serviceData)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void transportDiscoveryData() {
-        Parcel parcel = Parcel.obtain();
-        ParcelUuid uuid = ParcelUuid.fromString("0000110A-0000-1000-8000-00805F9B34FB");
-        List<TransportBlock> transportBlocks = new ArrayList();
-        transportBlocks.add(
-                new TransportBlock(1, 0, 4, new byte[] {(byte) 0xF0, 0x00, 0x02, 0x15}));
-        TransportDiscoveryData discoveryData = new TransportDiscoveryData(0, transportBlocks);
-        AdvertiseData data =
-                mAdvertiseDataBuilder
-                        .setIncludeDeviceName(true)
-                        .addTransportDiscoveryData(discoveryData)
-                        .build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
+    fun transportDiscoveryData() {
+        val parcel = Parcel.obtain()
+        val transportBlocks = mutableListOf<TransportBlock>()
+        transportBlocks.add(TransportBlock(1, 0, 4, byteArrayOf(0xF0.toByte(), 0x00, 0x02, 0x15)))
+        val discoveryData = TransportDiscoveryData(0, transportBlocks)
+        val data =
+            advertiseDataBuilder
+                .setIncludeDeviceName(true)
+                .addTransportDiscoveryData(discoveryData)
+                .build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
 
-        assertThat(dataFromParcel.getTransportDiscoveryData().get(0).getTransportDataType())
-                .isEqualTo(discoveryData.getTransportDataType());
+        assertThat(dataFromParcel.transportDiscoveryData[0].transportDataType)
+            .isEqualTo(discoveryData.transportDataType)
 
-        assertThat(
-                        dataFromParcel
-                                .getTransportDiscoveryData()
-                                .get(0)
-                                .getTransportBlocks()
-                                .get(0)
-                                .getOrgId())
-                .isEqualTo(discoveryData.getTransportBlocks().get(0).getOrgId());
+        assertThat(dataFromParcel.transportDiscoveryData[0].transportBlocks[0].orgId)
+            .isEqualTo(discoveryData.transportBlocks[0].orgId)
 
-        assertThat(
-                        dataFromParcel
-                                .getTransportDiscoveryData()
-                                .get(0)
-                                .getTransportBlocks()
-                                .get(0)
-                                .getTdsFlags())
-                .isEqualTo(discoveryData.getTransportBlocks().get(0).getTdsFlags());
+        assertThat(dataFromParcel.transportDiscoveryData[0].transportBlocks[0].tdsFlags)
+            .isEqualTo(discoveryData.transportBlocks[0].tdsFlags)
 
-        assertThat(
-                        dataFromParcel
-                                .getTransportDiscoveryData()
-                                .get(0)
-                                .getTransportBlocks()
-                                .get(0)
-                                .totalBytes())
-                .isEqualTo(discoveryData.getTransportBlocks().get(0).totalBytes());
+        assertThat(dataFromParcel.transportDiscoveryData[0].transportBlocks[0].totalBytes())
+            .isEqualTo(discoveryData.transportBlocks[0].totalBytes())
 
-        assertThat(dataFromParcel.getTransportDiscoveryData()).containsExactly(discoveryData);
+        assertThat(dataFromParcel.transportDiscoveryData).containsExactly(discoveryData)
 
-        assertThat(dataFromParcel).isEqualTo(data);
+        assertThat(dataFromParcel).isEqualTo(data)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void includeTxPower() {
-        Parcel parcel = Parcel.obtain();
-        AdvertiseData data = mAdvertiseDataBuilder.setIncludeTxPowerLevel(true).build();
-        data.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        AdvertiseData dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel);
-        assertThat(dataFromParcel.getIncludeTxPowerLevel()).isTrue();
+    fun includeTxPower() {
+        val parcel = Parcel.obtain()
+        val data = advertiseDataBuilder.setIncludeTxPowerLevel(true).build()
+        data.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val dataFromParcel = AdvertiseData.CREATOR.createFromParcel(parcel)
+        assertThat(dataFromParcel.includeTxPowerLevel).isTrue()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @SmallTest
     @Test
-    public void describeContents() {
-        AdvertiseData data = new AdvertiseData.Builder().build();
-        assertThat(data.describeContents()).isEqualTo(0);
+    fun describeContents() {
+        val data = AdvertiseData.Builder().build()
+        assertThat(data.describeContents()).isEqualTo(0)
     }
 }
