@@ -84,6 +84,8 @@ public class Constants {
     public static final int PROVIDER_RESULT_URI_TYPE = 0;
     public static final int NO_PERMISSION_URI_TYPE = 1;
     public static final int READ_PERMISSION_URI_TYPE = 2;
+    public static final int EXTERNAL_URI_TYPE = 3;
+    public static final String EXTRA_EXTERNAL_URI = "externalUri";
     public static final String PUT_MODE_FLAGS = "putModeFlags";
     public static final String GRANT_MODE_FLAGS = "grantModeFlags";
     public static final String RESULT_NON_URI_EXTRA_STREAM = "resultNonUriExtraStream";
