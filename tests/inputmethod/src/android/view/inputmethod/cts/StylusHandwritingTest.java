@@ -38,7 +38,6 @@ import static com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_END_OF_LINE_TAP;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_TRACK_DISABLED;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_UNSUPPORTED_MESSAGE;
-import static com.android.text.flags.Flags.FLAG_HANDWRITING_UNSUPPORTED_SHOW_SOFT_INPUT_FIX;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -1085,8 +1084,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * started.
      */
     @Test
-    @RequiresFlagsEnabled({FLAG_HANDWRITING_UNSUPPORTED_MESSAGE,
-            FLAG_HANDWRITING_UNSUPPORTED_SHOW_SOFT_INPUT_FIX})
+    @RequiresFlagsEnabled(FLAG_HANDWRITING_UNSUPPORTED_MESSAGE)
     public void testHandwriting_unfocusedEditText_password_showSoftInputOnFocusFalse()
             throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
