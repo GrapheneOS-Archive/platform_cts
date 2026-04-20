@@ -53,6 +53,29 @@
         <option name="run-command" value="logpersist.stop"/>
         <option name="run-command" value="dumpsys batterystats disable full-history"/>
         <option name="run-command" value="dumpsys batterystats disable no-auto-reset"/>
+
+        <option name="teardown-command" value="settings put system screen_off_timeout 60000"/>
+        <option name="teardown-command" value="am broadcast -a com.google.gservices.intent.action.GSERVICES_OVERRIDE -e finsky.play_services_auto_update_enabled true"/>
+        <option name="teardown-command" value="cmd notification set_dnd off"/>
+        <option name="teardown-command" value="settings put global heads_up_notifications_enabled 1"/>
+        <option name="teardown-command" value="settings put system accelerometer_rotation 1"/>
+        <option name="teardown-command" value="settings put secure assist_gesture_enabled 1"/>
+        <option name="teardown-command" value="settings put secure assist_gesture_wake_enabled 1"/>
+        <option name="teardown-command" value="settings put secure aware_enabled 1"/>
+        <option name="teardown-command" value="settings put secure camera_lift_trigger_enabled 1"/>
+        <option name="teardown-command" value="settings put secure doze_pulse_on_pick_up 1"/>
+        <option name="teardown-command" value="settings put secure location_mode 3"/>
+        <option name="teardown-command" value="settings put secure system_navigation_keys_enabled 1"/>
+        <option name="teardown-command" value="setprop persist.vendor.sys.modem.logging.enable true"/>
+        <option name="teardown-command" value="svc nfc enable"/>
+        <option name="teardown-command" value="svc bluetooth enable"/>
+        <option name="teardown-command" value="am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false"/>
+        <option name="teardown-command" value="settings put global airplane_mode_on 0"/>
+        <option name="teardown-command" value="settings put global wifi_on 1"/>
+        <option name="teardown-command" value="svc wifi enable"/>
+        <option name="teardown-command" value="logpersist.start"/>
+        <option name="teardown-command" value="dumpsys batterystats enable full-history"/>
+        <option name="teardown-command" value="dumpsys batterystats enable no-auto-reset"/>
     </target_preparer>
 
     <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
