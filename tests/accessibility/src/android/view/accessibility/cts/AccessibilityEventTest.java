@@ -27,7 +27,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
-import android.accessibility.cts.common.InstrumentedAccessibilityServiceTestRule;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.Context;
@@ -91,10 +90,6 @@ public class AccessibilityEventTest {
             new ActivityScenarioRule<>(DummyActivity.class);
     private final AccessibilityDumpOnFailureRule mDumpOnFailureRule =
             new AccessibilityDumpOnFailureRule();
-    private InstrumentedAccessibilityServiceTestRule<SpeakingAccessibilityService>
-            mInstrumentedAccessibilityServiceRule =
-                    new InstrumentedAccessibilityServiceTestRule<>(
-                            SpeakingAccessibilityService.class, false);
 
     private final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -102,7 +97,6 @@ public class AccessibilityEventTest {
     @Rule
     public final RuleChain mRuleChain =
             RuleChain.outerRule(mActivityRule)
-                    .around(mInstrumentedAccessibilityServiceRule)
                     .around(mDumpOnFailureRule)
                     .around(mCheckFlagsRule);
 
@@ -116,7 +110,6 @@ public class AccessibilityEventTest {
                 .onActivity(
                         activity ->
                                 mPackageName = activity.getApplicationContext().getPackageName());
-        mInstrumentedAccessibilityServiceRule.enableService();
         sUiAutomation.executeAndWaitForEvent(
                 () -> {
                     try {
