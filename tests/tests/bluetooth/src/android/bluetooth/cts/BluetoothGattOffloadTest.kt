@@ -58,6 +58,10 @@ import org.mockito.kotlin.verify
  */
 @RunWith(AndroidJUnit4::class)
 class BluetoothGattOffloadTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule val mockito = MockitoJUnit.rule()
+
+    @Mock private lateinit var mockGattServerCallback: BluetoothGattServerCallback
 
     private val adapter = BlockingBluetoothAdapter.adapter
     private val manager = BlockingBluetoothAdapter.manager
@@ -69,12 +73,6 @@ class BluetoothGattOffloadTest {
     private lateinit var bluetoothGatt: BluetoothGatt
     private lateinit var bluetoothGattServer: BluetoothGattServer
     private lateinit var bluetoothGattService: BluetoothGattService
-
-    @Mock private lateinit var mockGattServerCallback: BluetoothGattServerCallback
-
-    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
-    @get:Rule val mockito = MockitoJUnit.rule()
 
     @Before
     fun setUp() {

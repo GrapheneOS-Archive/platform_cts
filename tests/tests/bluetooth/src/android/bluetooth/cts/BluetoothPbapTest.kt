@@ -51,6 +51,7 @@ import org.mockito.kotlin.mock
 @LargeTest
 class BluetoothPbapTest {
     @get:Rule val mockitoRule = MockitoJUnit.rule()
+
     @Mock private lateinit var listener: BluetoothProfile.ServiceListener
 
     private val adapter = BlockingBluetoothAdapter.adapter
