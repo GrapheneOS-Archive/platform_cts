@@ -26,6 +26,7 @@ import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.pdf.PdfRendererPreV;
+import android.graphics.pdf.flags.Flags;
 import android.graphics.pdf.models.FormEditRecord;
 import android.graphics.pdf.models.FormWidgetInfo;
 import android.graphics.pdf.models.ListItem;
@@ -70,46 +71,126 @@ public class PdfFormFillingPreVTest {
         return true;
     }
 
-    private static FormWidgetInfo makeCheckbox(int widgetIndex, Rect widgetRect, boolean readOnly,
-            String textValue, String accessibilityLabel) {
-        return new FormWidgetInfo.Builder(FormWidgetInfo.WIDGET_TYPE_CHECKBOX, widgetIndex,
-                widgetRect, textValue, accessibilityLabel).setReadOnly(readOnly).build();
+    private static FormWidgetInfo makeCheckbox(
+            int widgetIndex,
+            Rect widgetRect,
+            boolean readOnly,
+            String textValue,
+            String accessibilityLabel,
+            String widgetName) {
+        FormWidgetInfo.Builder builder =
+                new FormWidgetInfo.Builder(
+                                FormWidgetInfo.WIDGET_TYPE_CHECKBOX,
+                                widgetIndex,
+                                widgetRect,
+                                textValue,
+                                accessibilityLabel)
+                        .setReadOnly(readOnly);
+        if (Flags.enableFormWidgetName()) {
+            builder.setWidgetName(widgetName);
+        }
+        return builder.build();
     }
 
-    private static FormWidgetInfo makeRadioButton(int widgetIndex, Rect widgetRect,
-            boolean readOnly, String textValue, String accessibilityLabel) {
-        return new FormWidgetInfo.Builder(FormWidgetInfo.WIDGET_TYPE_RADIOBUTTON, widgetIndex,
-                widgetRect, textValue, accessibilityLabel).setReadOnly(readOnly).build();
+    private static FormWidgetInfo makeRadioButton(
+            int widgetIndex,
+            Rect widgetRect,
+            boolean readOnly,
+            String textValue,
+            String accessibilityLabel,
+            String widgetName) {
+        FormWidgetInfo.Builder builder =
+                new FormWidgetInfo.Builder(
+                                FormWidgetInfo.WIDGET_TYPE_RADIOBUTTON,
+                                widgetIndex,
+                                widgetRect,
+                                textValue,
+                                accessibilityLabel)
+                        .setReadOnly(readOnly);
+        if (Flags.enableFormWidgetName()) {
+            builder.setWidgetName(widgetName);
+        }
+        return builder.build();
     }
 
-    private static FormWidgetInfo makeCombobox(int widgetIndex, Rect widgetRect, boolean readOnly,
-            String textValue, String accessibilityLabel, boolean editableText, float fontSize,
+    private static FormWidgetInfo makeCombobox(
+            int widgetIndex,
+            Rect widgetRect,
+            boolean readOnly,
+            String textValue,
+            String accessibilityLabel,
+            String widgetName,
+            boolean editableText,
+            float fontSize,
             List<ListItem> listItems) {
-        FormWidgetInfo.Builder builder = new FormWidgetInfo.Builder(
-                FormWidgetInfo.WIDGET_TYPE_COMBOBOX, widgetIndex, widgetRect, textValue,
-                accessibilityLabel).setReadOnly(readOnly).setEditableText(
-                editableText).setListItems(listItems);
+        FormWidgetInfo.Builder builder =
+                new FormWidgetInfo.Builder(
+                                FormWidgetInfo.WIDGET_TYPE_COMBOBOX,
+                                widgetIndex,
+                                widgetRect,
+                                textValue,
+                                accessibilityLabel)
+                        .setReadOnly(readOnly)
+                        .setEditableText(editableText)
+                        .setListItems(listItems);
+        if (Flags.enableFormWidgetName()) {
+            builder.setWidgetName(widgetName);
+        }
         if (fontSize > 0) {
             builder.setFontSize(fontSize);
         }
         return builder.build();
     }
 
-    private static FormWidgetInfo makeListbox(int widgetIndex, Rect widgetRect, boolean readOnly,
-            String textValue, String accessibilityLabel, boolean multiSelect,
+    private static FormWidgetInfo makeListbox(
+            int widgetIndex,
+            Rect widgetRect,
+            boolean readOnly,
+            String textValue,
+            String accessibilityLabel,
+            String widgetName,
+            boolean multiSelect,
             List<ListItem> listItems) {
-        return new FormWidgetInfo.Builder(FormWidgetInfo.WIDGET_TYPE_LISTBOX, widgetIndex,
-                widgetRect, textValue, accessibilityLabel).setReadOnly(readOnly).setMultiSelect(
-                multiSelect).setListItems(listItems).build();
+        FormWidgetInfo.Builder builder =
+                new FormWidgetInfo.Builder(
+                                FormWidgetInfo.WIDGET_TYPE_LISTBOX,
+                                widgetIndex,
+                                widgetRect,
+                                textValue,
+                                accessibilityLabel)
+                        .setReadOnly(readOnly)
+                        .setMultiSelect(multiSelect)
+                        .setListItems(listItems);
+        if (Flags.enableFormWidgetName()) {
+            builder.setWidgetName(widgetName);
+        }
+        return builder.build();
     }
 
-    private static FormWidgetInfo makeTextField(int widgetIndex, Rect widgetRect, boolean readOnly,
-            String textValue, String accessibilityLabel, boolean editableText,
-            boolean multiLineText, int maxLength, float fontSize) {
-        FormWidgetInfo.Builder builder = new FormWidgetInfo.Builder(
-                FormWidgetInfo.WIDGET_TYPE_TEXTFIELD, widgetIndex, widgetRect, textValue,
-                accessibilityLabel).setReadOnly(readOnly).setEditableText(
-                editableText).setMultiLineText(multiLineText);
+    private static FormWidgetInfo makeTextField(
+            int widgetIndex,
+            Rect widgetRect,
+            boolean readOnly,
+            String textValue,
+            String accessibilityLabel,
+            String widgetName,
+            boolean editableText,
+            boolean multiLineText,
+            int maxLength,
+            float fontSize) {
+        FormWidgetInfo.Builder builder =
+                new FormWidgetInfo.Builder(
+                                FormWidgetInfo.WIDGET_TYPE_TEXTFIELD,
+                                widgetIndex,
+                                widgetRect,
+                                textValue,
+                                accessibilityLabel)
+                        .setReadOnly(readOnly)
+                        .setEditableText(editableText)
+                        .setMultiLineText(multiLineText);
+        if (Flags.enableFormWidgetName()) {
+            builder.setWidgetName(widgetName);
+        }
         if (fontSize > 0) {
             builder.setFontSize(fontSize);
         }
@@ -147,48 +228,56 @@ public class PdfFormFillingPreVTest {
     // getFormWidgetInfo
     @Test
     public void getFormWidgetInfo_checkbox() throws Exception {
-        FormWidgetInfo expected = makeCheckbox(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ new Rect(135, 70, 155, 90),
-                /* readOnly= */ false,
-                /* textValue= */ "false",
-                /* accessibilityLabel= */ "checkbox");
+        FormWidgetInfo expected =
+                makeCheckbox(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ new Rect(135, 70, 155, 90),
+                        /* readOnly= */ false,
+                        /* textValue= */ "false",
+                        /* accessibilityLabel= */ "checkbox",
+                        /* widgetName= */ "checkbox");
 
         verifyFormWidgetInfo(CLICK_FORM, 0, new Point(145, 80), expected);
     }
 
     @Test
     public void getFormWidgetInfo_radioButton() throws Exception {
-        FormWidgetInfo expected = makeRadioButton(
-                /* widgetIndex= */ 5,
-                /* widgetRect= */ new Rect(85, 230, 105, 250),
-                /* readOnly= */ false,
-                /* textValue= */ "false",
-                /* accessibilityLabel= */ "");
+        FormWidgetInfo expected =
+                makeRadioButton(
+                        /* widgetIndex= */ 5,
+                        /* widgetRect= */ new Rect(85, 230, 105, 250),
+                        /* readOnly= */ false,
+                        /* textValue= */ "false",
+                        /* accessibilityLabel= */ "",
+                        /* widgetName= */ "radioButton");
 
         verifyFormWidgetInfo(CLICK_FORM, 0, new Point(95, 240), expected);
     }
 
     @Test
     public void getFormWidgetInfo_readOnlyCheckbox() throws Exception {
-        FormWidgetInfo expected = makeCheckbox(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ new Rect(135, 30, 155, 50),
-                /* readOnly= */ true,
-                /* textValue= */ "true",
-                /* accessibilityLabel= */ "readOnlyCheckbox");
+        FormWidgetInfo expected =
+                makeCheckbox(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ new Rect(135, 30, 155, 50),
+                        /* readOnly= */ true,
+                        /* textValue= */ "true",
+                        /* accessibilityLabel= */ "readOnlyCheckbox",
+                        /* widgetName= */ "readOnlyCheckbox");
 
         verifyFormWidgetInfo(CLICK_FORM, 0, new Point(145, 40), expected);
     }
 
     @Test
     public void getFormWidgetInfo_readOnlyRadioButton() throws Exception {
-        FormWidgetInfo expected = makeRadioButton(
-                /* widgetIndex= */ 2,
-                /* widgetRect= */ new Rect(85, 180, 105, 200),
-                /* readOnly= */ true,
-                /* textValue= */ "false",
-                /* accessibilityLabel= */ "");
+        FormWidgetInfo expected =
+                makeRadioButton(
+                        /* widgetIndex= */ 2,
+                        /* widgetRect= */ new Rect(85, 180, 105, 200),
+                        /* readOnly= */ true,
+                        /* textValue= */ "false",
+                        /* accessibilityLabel= */ "",
+                        /* widgetName= */ "readOnlyRadioButton");
 
         verifyFormWidgetInfo(CLICK_FORM, 0, new Point(95, 190), expected);
     }
@@ -199,15 +288,17 @@ public class PdfFormFillingPreVTest {
                 new ListItem(/* label= */ "Foo", /* selected= */ false),
                 new ListItem(/* label= */ "Bar", /* selected= */ false),
                 new ListItem(/* label= */ "Qux", /* selected= */ false));
-        FormWidgetInfo expected = makeCombobox(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ new Rect(100, 220, 200, 250),
-                /* readOnly= */ false,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Combo_Editable",
-                /* editableText= */ true,
-                /* fontSize= */ 12.0f,
-                /* listItems= */ expectedChoices);
+        FormWidgetInfo expected =
+                makeCombobox(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ new Rect(100, 220, 200, 250),
+                        /* readOnly= */ false,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Combo_Editable",
+                        /* widgetName= */ "Combo_Editable",
+                        /* editableText= */ true,
+                        /* fontSize= */ 12.0f,
+                        /* listItems= */ expectedChoices);
 
         verifyFormWidgetInfo(COMBOBOX_FORM, 0, new Point(150, 235), expected);
     }
@@ -241,15 +332,17 @@ public class PdfFormFillingPreVTest {
                 new ListItem(/* label= */ "Xigua", /* selected= */ false),
                 new ListItem(/* label= */ "Yangmei", /* selected= */ false),
                 new ListItem(/* label= */ "Zucchini", /* selected= */ false));
-        FormWidgetInfo expected = makeCombobox(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ new Rect(100, 170, 200, 200),
-                /* readOnly= */ false,
-                /* textValue= */ "Banana",
-                /* accessibilityLabel= */ "Combo1",
-                /* editableText= */ false,
-                /* fontSize= */ 0f,
-                /* listItems= */ expectedChoices);
+        FormWidgetInfo expected =
+                makeCombobox(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ new Rect(100, 170, 200, 200),
+                        /* readOnly= */ false,
+                        /* textValue= */ "Banana",
+                        /* accessibilityLabel= */ "Combo1",
+                        /* widgetName= */ "Combo1",
+                        /* editableText= */ false,
+                        /* fontSize= */ 0f,
+                        /* listItems= */ expectedChoices);
 
         verifyFormWidgetInfo(COMBOBOX_FORM, 0, new Point(150, 185), expected);
     }
@@ -257,15 +350,17 @@ public class PdfFormFillingPreVTest {
     @Test
     public void getFormWidgetInfo_readOnlyCombobox() throws Exception {
         // Notably, choice options are not populated for read-only Comboboxes
-        FormWidgetInfo expected = makeCombobox(
-                /* widgetIndex= */ 2,
-                /* widgetRect= */ new Rect(100, 70, 200, 100),
-                /* readOnly= */ true,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Combo_ReadOnly",
-                /* editableText= */ false,
-                /* fontSize= */ 0f,
-                /* listItems= */ List.of());
+        FormWidgetInfo expected =
+                makeCombobox(
+                        /* widgetIndex= */ 2,
+                        /* widgetRect= */ new Rect(100, 70, 200, 100),
+                        /* readOnly= */ true,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Combo_ReadOnly",
+                        /* widgetName= */ "Combo_ReadOnly",
+                        /* editableText= */ false,
+                        /* fontSize= */ 0f,
+                        /* listItems= */ List.of());
 
         verifyFormWidgetInfo(COMBOBOX_FORM, 0, new Point(150, 85), expected);
     }
@@ -284,14 +379,16 @@ public class PdfFormFillingPreVTest {
                         /* label= */ "Prince Edward Island", /* selected= */ false),
                 new ListItem(/* label= */ "Quebec", /* selected= */ false),
                 new ListItem(/* label= */ "Saskatchewan", /* selected= */ true));
-        FormWidgetInfo expected = makeListbox(
-                /* widgetIndex= */ 6,
-                /* widgetRect= */ new Rect(100, 470, 200, 500),
-                /* readOnly= */ false,
-                /* textValue= */ "Saskatchewan",
-                /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
-                /* multiSelect= */ false,
-                /* listItems= */ expectedChoices);
+        FormWidgetInfo expected =
+                makeListbox(
+                        /* widgetIndex= */ 6,
+                        /* widgetRect= */ new Rect(100, 470, 200, 500),
+                        /* readOnly= */ false,
+                        /* textValue= */ "Saskatchewan",
+                        /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
+                        /* widgetName= */ "Listbox_SingleSelectLastSelected",
+                        /* multiSelect= */ false,
+                        /* listItems= */ expectedChoices);
 
         verifyFormWidgetInfo(LISTBOX_FORM, 0, new Point(150, 485), expected);
     }
@@ -310,14 +407,16 @@ public class PdfFormFillingPreVTest {
                         /* label= */ "Prince Edward Island", /* selected= */ false),
                 new ListItem(/* label= */ "Quebec", /* selected= */ false),
                 new ListItem(/* label= */ "Saskatchewan", /* selected= */ true));
-        FormWidgetInfo expected = makeListbox(
-                /* widgetIndex= */ 6,
-                /* widgetRect= */ new Rect(100, 470, 200, 500),
-                /* readOnly= */ false,
-                /* textValue= */ "Saskatchewan",
-                /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
-                /* multiSelect= */ false,
-                /* listItems= */ expectedChoices);
+        FormWidgetInfo expected =
+                makeListbox(
+                        /* widgetIndex= */ 6,
+                        /* widgetRect= */ new Rect(100, 470, 200, 500),
+                        /* readOnly= */ false,
+                        /* textValue= */ "Saskatchewan",
+                        /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
+                        /* widgetName= */ "Listbox_SingleSelectLastSelected",
+                        /* multiSelect= */ false,
+                        /* listItems= */ expectedChoices);
 
         verifyFormWidgetInfo(LISTBOX_FORM, 0, new Point(150, 485), expected);
     }
@@ -325,62 +424,70 @@ public class PdfFormFillingPreVTest {
     @Test
     public void getFormWidgetInfo_readOnlyListbox() throws Exception {
         // Notably, choice options are not populated for read-only Listboxes
-        FormWidgetInfo expected = makeListbox(
-                /* widgetIndex= */ 2,
-                /* widgetRect= */ new Rect(100, 70, 200, 100),
-                /* readOnly= */ true,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Listbox_ReadOnly",
-                /* multiSelect= */ false,
-                /* listItems= */ List.of());
+        FormWidgetInfo expected =
+                makeListbox(
+                        /* widgetIndex= */ 2,
+                        /* widgetRect= */ new Rect(100, 70, 200, 100),
+                        /* readOnly= */ true,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Listbox_ReadOnly",
+                        /* widgetName= */ "Listbox_ReadOnly",
+                        /* multiSelect= */ false,
+                        /* listItems= */ List.of());
 
         verifyFormWidgetInfo(LISTBOX_FORM, 0, new Point(150, 85), expected);
     }
 
     @Test
     public void getFormWidgetInfo_textField() throws Exception {
-        FormWidgetInfo expected = makeTextField(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ new Rect(100, 170, 200, 200),
-                /* readOnly= */ false,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Text Box",
-                /* editableText= */ true,
-                /* multiLineText= */ false,
-                /* maxLength= */ -1,
-                /* fontSize= */ 12.0f);
+        FormWidgetInfo expected =
+                makeTextField(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ new Rect(100, 170, 200, 200),
+                        /* readOnly= */ false,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Text Box",
+                        /* widgetName= */ "Text Box",
+                        /* editableText= */ true,
+                        /* multiLineText= */ false,
+                        /* maxLength= */ -1,
+                        /* fontSize= */ 12.0f);
 
         verifyFormWidgetInfo(TEXT_FORM, 0, new Point(150, 185), expected);
     }
 
     @Test
     public void getFormWidgetInfo_charLimitTextField() throws Exception {
-        FormWidgetInfo expected = makeTextField(
-                /* widgetIndex= */ 2,
-                /* widgetRect= */ new Rect(100, 225, 200, 250),
-                /* readOnly= */ false,
-                /* textValue= */ "Elephant",
-                /* accessibilityLabel= */ "CharLimit",
-                /* editableText= */ true,
-                /* multiLineText= */ false,
-                /* maxLength= */ 10,
-                /* fontSize= */ 12.0f);
+        FormWidgetInfo expected =
+                makeTextField(
+                        /* widgetIndex= */ 2,
+                        /* widgetRect= */ new Rect(100, 225, 200, 250),
+                        /* readOnly= */ false,
+                        /* textValue= */ "Elephant",
+                        /* accessibilityLabel= */ "CharLimit",
+                        /* widgetName= */ "CharLimit",
+                        /* editableText= */ true,
+                        /* multiLineText= */ false,
+                        /* maxLength= */ 10,
+                        /* fontSize= */ 12.0f);
 
         verifyFormWidgetInfo(TEXT_FORM, 0, new Point(150, 235), expected);
     }
 
     @Test
     public void getFormWidgetInfo_readOnlyTextField() throws Exception {
-        FormWidgetInfo expected = makeTextField(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ new Rect(100, 70, 200, 100),
-                /* readOnly= */ true,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "ReadOnly",
-                /* editableText= */ false,
-                /* multiLineText= */ false,
-                /* maxLength= */ -1,
-                /* fontSize= */ 0f);
+        FormWidgetInfo expected =
+                makeTextField(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ new Rect(100, 70, 200, 100),
+                        /* readOnly= */ true,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "ReadOnly",
+                        /* widgetName= */ "read_only_text_field",
+                        /* editableText= */ false,
+                        /* multiLineText= */ false,
+                        /* maxLength= */ -1,
+                        /* fontSize= */ 0f);
 
         verifyFormWidgetInfo(TEXT_FORM, 0, new Point(150, 85), expected);
     }
@@ -388,15 +495,17 @@ public class PdfFormFillingPreVTest {
     @Test
     public void getFormWidgetInfo_noFiltering() throws Exception {
         // Notably, choice options are not populated for read-only Comboboxes
-        FormWidgetInfo readOnly = makeCombobox(
-                /* widgetIndex= */ 2,
-                /* widgetRect= */ new Rect(100, 70, 200, 100),
-                /* readOnly= */ true,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Combo_ReadOnly",
-                /* editableText= */ false,
-                /* fontSize= */ 0f,
-                /* listItems= */ List.of());
+        FormWidgetInfo readOnly =
+                makeCombobox(
+                        /* widgetIndex= */ 2,
+                        /* widgetRect= */ new Rect(100, 70, 200, 100),
+                        /* readOnly= */ true,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Combo_ReadOnly",
+                        /* widgetName= */ "Combo_ReadOnly",
+                        /* editableText= */ false,
+                        /* fontSize= */ 0f,
+                        /* listItems= */ List.of());
         List<ListItem> combo1Choices = Arrays.asList(
                 new ListItem(/* label= */ "Apple", /* selected= */ false),
                 new ListItem(/* label= */ "Banana", /* selected= */ true),
@@ -424,28 +533,32 @@ public class PdfFormFillingPreVTest {
                 new ListItem(/* label= */ "Xigua", /* selected= */ false),
                 new ListItem(/* label= */ "Yangmei", /* selected= */ false),
                 new ListItem(/* label= */ "Zucchini", /* selected= */ false));
-        FormWidgetInfo combo1 = makeCombobox(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ new Rect(100, 170, 200, 200),
-                /* readOnly= */ false,
-                /* textValue= */ "Banana",
-                /* accessibilityLabel= */ "Combo1",
-                /* editableText= */ false,
-                /* fontSize= */ 0f,
-                /* listItems= */ combo1Choices);
+        FormWidgetInfo combo1 =
+                makeCombobox(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ new Rect(100, 170, 200, 200),
+                        /* readOnly= */ false,
+                        /* textValue= */ "Banana",
+                        /* accessibilityLabel= */ "Combo1",
+                        /* widgetName= */ "Combo1",
+                        /* editableText= */ false,
+                        /* fontSize= */ 0f,
+                        /* listItems= */ combo1Choices);
         List<ListItem> editableChoices = Arrays.asList(
                 new ListItem(/* label= */ "Foo", /* selected= */ false),
                 new ListItem(/* label= */ "Bar", /* selected= */ false),
                 new ListItem(/* label= */ "Qux", /* selected= */ false));
-        FormWidgetInfo editable = makeCombobox(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ new Rect(100, 220, 200, 250),
-                /* readOnly= */ false,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Combo_Editable",
-                /* editableText= */ true,
-                /* fontSize= */ 12.0f,
-                /* listItems= */ editableChoices);
+        FormWidgetInfo editable =
+                makeCombobox(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ new Rect(100, 220, 200, 250),
+                        /* readOnly= */ false,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Combo_Editable",
+                        /* widgetName= */ "Combo_Editable",
+                        /* editableText= */ true,
+                        /* fontSize= */ 12.0f,
+                        /* listItems= */ editableChoices);
 
         verifyFormWidgetInfos(COMBOBOX_FORM, 0, new int[0],
                 Arrays.asList(editable, combo1, readOnly));
@@ -453,18 +566,22 @@ public class PdfFormFillingPreVTest {
 
     @Test
     public void getFormWidgetInfo_filtering() throws Exception {
-        FormWidgetInfo checkbox = makeCheckbox(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ new Rect(135, 70, 155, 90),
-                /* readOnly= */ false,
-                /* textValue= */ "false",
-                /* accessibilityLabel= */ "checkbox");
-        FormWidgetInfo readOnlyCheckbox = makeCheckbox(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ new Rect(135, 30, 155, 50),
-                /* readOnly= */ true,
-                /* textValue= */ "true",
-                /* accessibilityLabel= */ "readOnlyCheckbox");
+        FormWidgetInfo checkbox =
+                makeCheckbox(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ new Rect(135, 70, 155, 90),
+                        /* readOnly= */ false,
+                        /* textValue= */ "false",
+                        /* accessibilityLabel= */ "checkbox",
+                        /* widgetName= */ "checkbox");
+        FormWidgetInfo readOnlyCheckbox =
+                makeCheckbox(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ new Rect(135, 30, 155, 50),
+                        /* readOnly= */ true,
+                        /* textValue= */ "true",
+                        /* accessibilityLabel= */ "readOnlyCheckbox",
+                        /* widgetName= */ "readOnlyCheckbox");
 
         verifyFormWidgetInfos(CLICK_FORM, 0, new int[] { FormWidgetInfo.WIDGET_TYPE_CHECKBOX },
                 Arrays.asList(readOnlyCheckbox, checkbox));
@@ -496,22 +613,26 @@ public class PdfFormFillingPreVTest {
     @Test
     public void applyEdit_clickOnCheckbox() throws Exception {
         Rect widgetArea = new Rect(135, 70, 155, 90);
-        FormWidgetInfo before = makeCheckbox(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "false",
-                /* accessibilityLabel= */ "checkbox");
+        FormWidgetInfo before =
+                makeCheckbox(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "false",
+                        /* accessibilityLabel= */ "checkbox",
+                        /* widgetName= */ "checkbox");
         Point clickPoint = new Point(145, 80);
         FormEditRecord click = new FormEditRecord.Builder(FormEditRecord.EDIT_TYPE_CLICK,
                 /* pageNumber= */ 0,
                 /* widgetIndex= */ 1).setClickPoint(clickPoint).build();
-        FormWidgetInfo after = makeCheckbox(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "true",
-                /* accessibilityLabel= */ "checkbox");
+        FormWidgetInfo after =
+                makeCheckbox(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "true",
+                        /* accessibilityLabel= */ "checkbox",
+                        /* widgetName= */ "checkbox");
 
         verifyApplyEdit(CLICK_FORM, 0, clickPoint, before, click, after, List.of(widgetArea));
     }
@@ -519,22 +640,26 @@ public class PdfFormFillingPreVTest {
     @Test
     public void applyEdit_clickOnRadioButton() throws Exception {
         Rect widgetArea = new Rect(85, 230, 105, 250);
-        FormWidgetInfo before = makeRadioButton(
-                /* widgetIndex= */ 5,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "false",
-                /* accessibilityLabel= */ "");
+        FormWidgetInfo before =
+                makeRadioButton(
+                        /* widgetIndex= */ 5,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "false",
+                        /* accessibilityLabel= */ "",
+                        /* widgetName= */ "radioButton");
         Point clickPoint = new Point(95, 240);
         FormEditRecord click = new FormEditRecord.Builder(FormEditRecord.EDIT_TYPE_CLICK,
                 /* pageNumber= */ 0,
                 /* widgetIndex= */ 5).setClickPoint(clickPoint).build();
-        FormWidgetInfo after = makeRadioButton(
-                /* widgetIndex= */ 5,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "true",
-                /* accessibilityLabel= */ "");
+        FormWidgetInfo after =
+                makeRadioButton(
+                        /* widgetIndex= */ 5,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "true",
+                        /* accessibilityLabel= */ "",
+                        /* widgetName= */ "radioButton");
 
         verifyApplyEdit(CLICK_FORM, 0, clickPoint, before, click, after, List.of(widgetArea));
     }
@@ -547,15 +672,17 @@ public class PdfFormFillingPreVTest {
                 new ListItem(/* label= */ "Foo", /* selected= */ false),
                 new ListItem(/* label= */ "Bar", /* selected= */ false),
                 new ListItem(/* label= */ "Qux", /* selected= */ false));
-        FormWidgetInfo widgetBefore = makeCombobox(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ comboboxArea,
-                /* readOnly= */ false,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Combo_Editable",
-                /* editableText= */ true,
-                /* fontSize= */ 12.0f,
-                /* listItems= */ choicesBefore);
+        FormWidgetInfo widgetBefore =
+                makeCombobox(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ comboboxArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Combo_Editable",
+                        /* widgetName= */ "Combo_Editable",
+                        /* editableText= */ true,
+                        /* fontSize= */ 12.0f,
+                        /* listItems= */ choicesBefore);
         FormEditRecord selectBar = new FormEditRecord.Builder(FormEditRecord.EDIT_TYPE_SET_INDICES,
                 /* pageNumber= */ 0,
                 /* widgetIndex= */ 0).setSelectedIndices(new int[]{1}).build();
@@ -563,15 +690,17 @@ public class PdfFormFillingPreVTest {
                 new ListItem(/* label= */ "Foo", /* selected= */ false),
                 new ListItem(/* label= */ "Bar", /* selected= */ true),
                 new ListItem(/* label= */ "Qux", /* selected= */ false));
-        FormWidgetInfo widgetAfter = makeCombobox(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ comboboxArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Bar",
-                /* accessibilityLabel= */ "Combo_Editable",
-                /* editableText= */ true,
-                /* fontSize= */ 12.0f,
-                /* listItems= */ choicesAfter);
+        FormWidgetInfo widgetAfter =
+                makeCombobox(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ comboboxArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Bar",
+                        /* accessibilityLabel= */ "Combo_Editable",
+                        /* widgetName= */ "Combo_Editable",
+                        /* editableText= */ true,
+                        /* fontSize= */ 12.0f,
+                        /* listItems= */ choicesAfter);
 
         verifyApplyEdit(COMBOBOX_FORM, 0, new Point(150, 235), widgetBefore, selectBar, widgetAfter,
                 List.of(comboboxArea));
@@ -584,27 +713,31 @@ public class PdfFormFillingPreVTest {
                 new ListItem(/* label= */ "Foo", /* selected= */ false),
                 new ListItem(/* label= */ "Bar", /* selected= */ false),
                 new ListItem(/* label= */ "Qux", /* selected= */ false));
-        FormWidgetInfo widgetBefore = makeCombobox(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ comboboxArea,
-                /* readOnly= */ false,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Combo_Editable",
-                /* editableText= */ true,
-                /* fontSize= */ 12.0f,
-                /* listItems= */ choicesBefore);
+        FormWidgetInfo widgetBefore =
+                makeCombobox(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ comboboxArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Combo_Editable",
+                        /* widgetName= */ "Combo_Editable",
+                        /* editableText= */ true,
+                        /* fontSize= */ 12.0f,
+                        /* listItems= */ choicesBefore);
         FormEditRecord setText = new FormEditRecord.Builder(FormEditRecord.EDIT_TYPE_SET_TEXT,
                 /* pageNumber= */ 0,
                 /* widgetIndex= */ 0).setText("Gecko tail").build();
-        FormWidgetInfo widgetAfter = makeCombobox(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ comboboxArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Gecko tail",
-                /* accessibilityLabel= */ "Combo_Editable",
-                /* editableText= */ true,
-                /* fontSize= */ 12.0f,
-                /* listItems= */ choicesBefore);
+        FormWidgetInfo widgetAfter =
+                makeCombobox(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ comboboxArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Gecko tail",
+                        /* accessibilityLabel= */ "Combo_Editable",
+                        /* widgetName= */ "Combo_Editable",
+                        /* editableText= */ true,
+                        /* fontSize= */ 12.0f,
+                        /* listItems= */ choicesBefore);
 
         verifyApplyEdit(COMBOBOX_FORM, 0, new Point(150, 235), widgetBefore, setText, widgetAfter,
                 List.of(comboboxArea));
@@ -626,14 +759,16 @@ public class PdfFormFillingPreVTest {
                         /* label= */ "Prince Edward Island", /* selected= */ false),
                 new ListItem(/* label= */ "Quebec", /* selected= */ false),
                 new ListItem(/* label= */ "Saskatchewan", /* selected= */ true));
-        FormWidgetInfo widgetBefore = makeListbox(
-                /* widgetIndex= */ 6,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Saskatchewan",
-                /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
-                /* multiSelect= */ false,
-                /* listItems= */ choicesBefore);
+        FormWidgetInfo widgetBefore =
+                makeListbox(
+                        /* widgetIndex= */ 6,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Saskatchewan",
+                        /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
+                        /* widgetName= */ "Listbox_SingleSelectLastSelected",
+                        /* multiSelect= */ false,
+                        /* listItems= */ choicesBefore);
         FormEditRecord clearSelection = new FormEditRecord.Builder(
                 FormEditRecord.EDIT_TYPE_SET_INDICES,
                 /* pageNumber= */ 0,
@@ -650,14 +785,16 @@ public class PdfFormFillingPreVTest {
                         /* label= */ "Prince Edward Island", /* selected= */ false),
                 new ListItem(/* label= */ "Quebec", /* selected= */ false),
                 new ListItem(/* label= */ "Saskatchewan", /* selected= */ false));
-        FormWidgetInfo widgetAfter = makeListbox(
-                /* widgetIndex= */ 6,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Alberta",
-                /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
-                /* multiSelect= */ false,
-                /* listItems= */ choicesAfter);
+        FormWidgetInfo widgetAfter =
+                makeListbox(
+                        /* widgetIndex= */ 6,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Alberta",
+                        /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
+                        /* widgetName= */ "Listbox_SingleSelectLastSelected",
+                        /* multiSelect= */ false,
+                        /* listItems= */ choicesAfter);
 
         verifyApplyEdit(LISTBOX_FORM, 0, new Point(150, 485), widgetBefore, clearSelection,
                 widgetAfter, List.of(widgetArea));
@@ -693,14 +830,16 @@ public class PdfFormFillingPreVTest {
                 new ListItem(/* label= */ "Xigua", /* selected= */ false),
                 new ListItem(/* label= */ "Yangmei", /* selected= */ false),
                 new ListItem(/* label= */ "Zucchini", /* selected= */ false));
-        FormWidgetInfo widgetBefore = makeListbox(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Banana",
-                /* accessibilityLabel= */ "Listbox_MultiSelect",
-                /* multiSelect= */ true,
-                /* listItems= */ choicesBefore);
+        FormWidgetInfo widgetBefore =
+                makeListbox(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Banana",
+                        /* accessibilityLabel= */ "Listbox_MultiSelect",
+                        /* widgetName= */ "Listbox_MultiSelect",
+                        /* multiSelect= */ true,
+                        /* listItems= */ choicesBefore);
         FormEditRecord selectMultiple = new FormEditRecord.Builder(
                 FormEditRecord.EDIT_TYPE_SET_INDICES,
                 /* pageNumber= */ 0,
@@ -732,14 +871,16 @@ public class PdfFormFillingPreVTest {
                 new ListItem(/* label= */ "Xigua", /* selected= */ false),
                 new ListItem(/* label= */ "Yangmei", /* selected= */ false),
                 new ListItem(/* label= */ "Zucchini", /* selected= */ false));
-        FormWidgetInfo widgetAfter = makeListbox(
-                /* widgetIndex= */ 1,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Banana",
-                /* accessibilityLabel= */ "Listbox_MultiSelect",
-                /* multiSelect= */ true,
-                /* listItems= */ choicesAfter);
+        FormWidgetInfo widgetAfter =
+                makeListbox(
+                        /* widgetIndex= */ 1,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Banana",
+                        /* accessibilityLabel= */ "Listbox_MultiSelect",
+                        /* widgetName= */ "Listbox_MultiSelect",
+                        /* multiSelect= */ true,
+                        /* listItems= */ choicesAfter);
 
         verifyApplyEdit(LISTBOX_FORM, 0, new Point(150, 185), widgetBefore, selectMultiple,
                 widgetAfter, List.of(widgetArea));
@@ -760,14 +901,16 @@ public class PdfFormFillingPreVTest {
                         /* label= */ "Prince Edward Island", /* selected= */ false),
                 new ListItem(/* label= */ "Quebec", /* selected= */ false),
                 new ListItem(/* label= */ "Saskatchewan", /* selected= */ true));
-        FormWidgetInfo widgetBefore = makeListbox(
-                /* widgetIndex= */ 6,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Saskatchewan",
-                /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
-                /* multiSelect= */ false,
-                /* listItems= */ choicesBefore);
+        FormWidgetInfo widgetBefore =
+                makeListbox(
+                        /* widgetIndex= */ 6,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Saskatchewan",
+                        /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
+                        /* widgetName= */ "Listbox_SingleSelectLastSelected",
+                        /* multiSelect= */ false,
+                        /* listItems= */ choicesBefore);
         FormEditRecord clearSelection = new FormEditRecord.Builder(
                 FormEditRecord.EDIT_TYPE_SET_INDICES,
                 /* pageNumber= */ 0,
@@ -784,14 +927,16 @@ public class PdfFormFillingPreVTest {
                         /* label= */ "Prince Edward Island", /* selected= */ false),
                 new ListItem(/* label= */ "Quebec", /* selected= */ false),
                 new ListItem(/* label= */ "Saskatchewan", /* selected= */ false));
-        FormWidgetInfo widgetAfter = makeListbox(
-                /* widgetIndex= */ 6,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
-                /* multiSelect= */ false,
-                /* listItems= */ choicesAfter);
+        FormWidgetInfo widgetAfter =
+                makeListbox(
+                        /* widgetIndex= */ 6,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Listbox_SingleSelectLastSelected",
+                        /* widgetName= */ "Listbox_SingleSelectLastSelected",
+                        /* multiSelect= */ false,
+                        /* listItems= */ choicesAfter);
 
         verifyApplyEdit(LISTBOX_FORM, 0, new Point(150, 485), widgetBefore, clearSelection,
                 widgetAfter, List.of(widgetArea));
@@ -801,29 +946,33 @@ public class PdfFormFillingPreVTest {
     @Test
     public void applyEdit_setTextOnTextField() throws Exception {
         Rect widgetArea = new Rect(100, 170, 200, 200);
-        FormWidgetInfo widgetBefore = makeTextField(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "Text Box",
-                /* editableText= */ true,
-                /* multiLineText= */ false,
-                /* maxLength= */ -1,
-                /* fontSize= */ 12.0f);
+        FormWidgetInfo widgetBefore =
+                makeTextField(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "Text Box",
+                        /* widgetName= */ "Text Box",
+                        /* editableText= */ true,
+                        /* multiLineText= */ false,
+                        /* maxLength= */ -1,
+                        /* fontSize= */ 12.0f);
         FormEditRecord setText = new FormEditRecord.Builder(FormEditRecord.EDIT_TYPE_SET_TEXT,
                 /* pageNumber= */ 0,
                 /* widgetIndex= */ 0).setText("Gecko tail").build();
-        FormWidgetInfo widgetAfter = makeTextField(
-                /* widgetIndex= */ 0,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Gecko tail",
-                /* accessibilityLabel= */ "Text Box",
-                /* editableText= */ true,
-                /* multiLineText= */ false,
-                /* maxLength= */ -1,
-                /* fontSize= */ 12.0f);
+        FormWidgetInfo widgetAfter =
+                makeTextField(
+                        /* widgetIndex= */ 0,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Gecko tail",
+                        /* accessibilityLabel= */ "Text Box",
+                        /* widgetName= */ "Text Box",
+                        /* editableText= */ true,
+                        /* multiLineText= */ false,
+                        /* maxLength= */ -1,
+                        /* fontSize= */ 12.0f);
 
         verifyApplyEdit(TEXT_FORM, 0, new Point(150, 185), widgetBefore, setText, widgetAfter,
                 List.of(widgetArea));
@@ -832,29 +981,33 @@ public class PdfFormFillingPreVTest {
     @Test
     public void applyEdit_clearTextOnTextField() throws Exception {
         Rect widgetArea = new Rect(100, 225, 200, 250);
-        FormWidgetInfo widgetBefore = makeTextField(
-                /* widgetIndex= */ 2,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "Elephant",
-                /* accessibilityLabel= */ "CharLimit",
-                /* editableText= */ true,
-                /* multiLineText= */ false,
-                /* maxLength= */ 10,
-                /* fontSize= */ 12.0f);
+        FormWidgetInfo widgetBefore =
+                makeTextField(
+                        /* widgetIndex= */ 2,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "Elephant",
+                        /* accessibilityLabel= */ "CharLimit",
+                        /* widgetName= */ "CharLimit",
+                        /* editableText= */ true,
+                        /* multiLineText= */ false,
+                        /* maxLength= */ 10,
+                        /* fontSize= */ 12.0f);
         FormEditRecord clearText = new FormEditRecord.Builder(FormEditRecord.EDIT_TYPE_SET_TEXT,
                 /* pageNumber= */ 0,
                 /* widgetIndex= */ 2).setText("").build();
-        FormWidgetInfo widgetAfter = makeTextField(
-                /* widgetIndex= */ 2,
-                /* widgetRect= */ widgetArea,
-                /* readOnly= */ false,
-                /* textValue= */ "",
-                /* accessibilityLabel= */ "CharLimit",
-                /* editableText= */ true,
-                /* multiLineText= */ false,
-                /* maxLength= */ 10,
-                /* fontSize= */ 12.0f);
+        FormWidgetInfo widgetAfter =
+                makeTextField(
+                        /* widgetIndex= */ 2,
+                        /* widgetRect= */ widgetArea,
+                        /* readOnly= */ false,
+                        /* textValue= */ "",
+                        /* accessibilityLabel= */ "CharLimit",
+                        /* widgetName= */ "CharLimit",
+                        /* editableText= */ true,
+                        /* multiLineText= */ false,
+                        /* maxLength= */ 10,
+                        /* fontSize= */ 12.0f);
 
         verifyApplyEdit(TEXT_FORM, 0, new Point(150, 238), widgetBefore, clearText, widgetAfter,
                 List.of(widgetArea));
