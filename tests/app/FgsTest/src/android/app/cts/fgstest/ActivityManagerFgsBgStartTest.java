@@ -86,7 +86,6 @@ import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.TestUtils;
 import com.android.compatibility.common.util.UserHelper;
-import com.android.server.am.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -3146,7 +3145,6 @@ public final class ActivityManagerFgsBgStartTest {
      */
     @Presubmit
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_FGS_WIU_QS_TILE_CLICKED)
     public void testTempAllowListReasonCodeTileOnClick() throws Exception {
         PermissionUtils.grantPermission(PACKAGE_NAME_APP1, android.Manifest.permission.CAMERA);
         PermissionUtils.grantPermission(PACKAGE_NAME_APP1,
