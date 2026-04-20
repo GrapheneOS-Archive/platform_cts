@@ -40,6 +40,8 @@ java_test_host {
         ":hotspot",
         ":Bug_487147249_victimApp",
         ":Bug_487147249_maliciousApp",
+        ":BUG-475542441-attacker",
+        ":BUG-475542441-redirector",
     ],
     data_device_bins_both: [
         "Bug-115739809",
