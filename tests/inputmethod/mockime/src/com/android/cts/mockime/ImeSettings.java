@@ -82,7 +82,7 @@ public class ImeSettings {
     private static final String USE_CUSTOM_EXTRACT_TEXT_VIEW = "useCustomExtractTextView";
 
     private static final String ZERO_INSETS = "zeroInsets";
-    private static final String CAN_CONTROL_TOUCH_MODE = "canControlTouchMode";
+    private static final String CAN_CHANGE_GLOBAL_TOUCH_MODE = "canChangeGlobalTouchMode";
 
     @NonNull
     private final PersistableBundle mBundle;
@@ -262,9 +262,9 @@ public class ImeSettings {
         return mBundle.getBoolean(ZERO_INSETS, false);
     }
 
-    /** Whether the IME window can control touch mode. */
-    public boolean getCanControlTouchMode(boolean defaultValue) {
-        return mBundle.getBoolean(CAN_CONTROL_TOUCH_MODE, defaultValue);
+    /** Whether the IME window can change the global touch mode. */
+    public boolean getCanChangeGlobalTouchMode(boolean defaultValue) {
+        return mBundle.getBoolean(CAN_CHANGE_GLOBAL_TOUCH_MODE, defaultValue);
     }
 
     /**
@@ -638,9 +638,9 @@ public class ImeSettings {
             return this;
         }
 
-        /** Sets whether the IME window can control touch mode. */
-        public Builder setCanControlTouchMode(boolean canControlTouchMode) {
-            mBundle.putBoolean(CAN_CONTROL_TOUCH_MODE, canControlTouchMode);
+        /** Sets whether the IME window can change the global touch mode. */
+        public Builder setCanChangeGlobalTouchMode(boolean canChangeGlobalTouchMode) {
+            mBundle.putBoolean(CAN_CHANGE_GLOBAL_TOUCH_MODE, canChangeGlobalTouchMode);
             return this;
         }
 

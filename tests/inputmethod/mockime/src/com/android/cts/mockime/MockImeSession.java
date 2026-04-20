@@ -2065,9 +2065,9 @@ public class MockImeSession implements AutoCloseable {
         return callCommandInternal("getPid", new Bundle());
     }
 
-    /** Calls {@link WindowManager.LayoutParams#canControlTouchMode} */
+    /** Calls {@link WindowManager.LayoutParams#canChangeGlobalTouchMode} */
     @NonNull
-    public ImeCommand callCanControlTouchMode() {
-        return callCommandInternal("canControlTouchMode", new Bundle());
+    public ImeCommand callCanChangeGlobalTouchMode() {
+        return callCommandInternal("canChangeGlobalTouchMode", new Bundle());
     }
 }

@@ -29,7 +29,6 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.server.wm.ActivityManagerTestBase
 import android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER
 import android.server.wm.CtsWindowInfoUtils
-import android.view.Display.DEFAULT_DISPLAY
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -59,11 +58,11 @@ import org.junit.Test
 
 @MediumTest
 @ApiTest(
-    apis = ["android.view.WindowManager.LayoutParams#setCanControlTouchMode",
-    "android.view.WindowManager.LayoutParams#canControlTouchMode"]
+    apis = ["android.view.WindowManager.LayoutParams#setCanChangeGlobalTouchMode",
+    "android.view.WindowManager.LayoutParams#canChangeGlobalTouchMode"]
 )
 @RequiresFlagsEnabled(Flags.FLAG_CAN_CONTROL_TOUCH_MODE_API)
-class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
+class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
     @get:Rule
     val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
@@ -73,7 +72,7 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     fun setup() {
         val displayManager =
             context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        val display = displayManager.getDisplay(DEFAULT_DISPLAY)!!
+        val display = displayManager.getDisplay(mainDisplayId)!!
         touchScreen = UinputTouchScreen(instrumentation, display)
     }
 
@@ -86,8 +85,8 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     }
 
     @Test
-    fun canControlTouchModeFalse_touchModeInitiallyDisabled_ImeDoesNotChangeTouchMode() {
-        launchActivityWithMockImeControllingTouchMode(false, uiAutomation) {
+    fun canChangeGlobalTouchModeFalse_touchModeInitiallyDisabled_ImeDoesNotChangeTouchMode() {
+        launchActivityWithMockImeChangingGlobalTouchMode(false, uiAutomation) {
             activity ->
                 // Set touch mode to false.
                 setInitialTouchModeState(activity, false)
@@ -100,8 +99,8 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     }
 
     @Test
-    fun canControlTouchModeFalse_touchModeInitiallyEnabled_ImeDoesNotChangeTouchMode() {
-        launchActivityWithMockImeControllingTouchMode(false, uiAutomation) {
+    fun canChangeGlobalTouchModeFalse_touchModeInitiallyEnabled_ImeDoesNotChangeTouchMode() {
+        launchActivityWithMockImeChangingGlobalTouchMode(false, uiAutomation) {
             activity ->
                 setInitialTouchModeState(activity, true)
 
@@ -113,8 +112,8 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     }
 
     @Test
-    fun canControlTouchModeTrue_touchModeInitiallyDisabled_ImeChangesTouchMode() {
-        launchActivityWithMockImeControllingTouchMode(true, uiAutomation) {
+    fun canChangeGlobalTouchModeTrue_touchModeInitiallyDisabled_ImeChangesTouchMode() {
+        launchActivityWithMockImeChangingGlobalTouchMode(true, uiAutomation) {
             activity ->
                 setInitialTouchModeState(activity, false)
 
@@ -129,8 +128,8 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     }
 
     @Test
-    fun canControlTouchModeTrue_touchModeInitiallyEnabled_staysInTouchMode() {
-        launchActivityWithMockImeControllingTouchMode(true, uiAutomation) {
+    fun canChangeGlobalTouchModeTrue_touchModeInitiallyEnabled_staysInTouchMode() {
+        launchActivityWithMockImeChangingGlobalTouchMode(true, uiAutomation) {
             activity ->
                 setInitialTouchModeState(activity, true)
 
@@ -141,7 +140,7 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     }
 
     @Test
-    fun nonImeWindow_canControlTouchModeFalse_alwaysControlsTouchMode() {
+    fun nonImeWindow_canChangeGlobalTouchModeFalse_alwaysChangesGlobalTouchMode() {
         val bundle = ActivityOptions.makeBasic().setLaunchDisplayId(mainDisplayId).toBundle()
         SystemUtil.runWithShellPermissionIdentity({
             ActivityScenario.launch(Activity::class.java, bundle).use { activityScenario ->
@@ -155,10 +154,10 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
                     )
                     var layoutParams: WindowManager.LayoutParams = it.window.attributes
                     // For non-ime windows, this will no-op and touch mode will still be modified.
-                    layoutParams.setCanControlTouchMode(false)
+                    layoutParams.setCanChangeGlobalTouchMode(false)
                     it.window.attributes = layoutParams
                     // Should return true since the window type is not INPUT_METHOD.
-                    Assert.assertTrue(it.window.attributes.canControlTouchMode())
+                    Assert.assertTrue(it.window.attributes.canChangeGlobalTouchMode())
                     touchActivityCenterOfDisplay(it)
                 }
 
@@ -175,7 +174,7 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     }
 
     @Test
-    fun nonImeWindow_canControlTouchModeTrue_alwaysControlsTouchMode() {
+    fun nonImeWindow_canChangeGlobalTouchModeTrue_alwaysChangesGlobalTouchMode() {
         val bundle = ActivityOptions.makeBasic().setLaunchDisplayId(mainDisplayId).toBundle()
         SystemUtil.runWithShellPermissionIdentity({
             ActivityScenario.launch(Activity::class.java, bundle).use { activityScenario ->
@@ -189,10 +188,10 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
                     )
                     var layoutParams: WindowManager.LayoutParams = it.window.attributes
                     // For non-ime windows, this will no-op and touch mode will still be modified.
-                    layoutParams.setCanControlTouchMode(true)
+                    layoutParams.setCanChangeGlobalTouchMode(true)
                     it.window.attributes = layoutParams
                     // Should return true since the window type is not INPUT_METHOD.
-                    Assert.assertTrue(it.window.attributes.canControlTouchMode())
+                    Assert.assertTrue(it.window.attributes.canChangeGlobalTouchMode())
                     touchActivityCenterOfDisplay(it)
                 }
 
@@ -221,8 +220,8 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
         pointer.close()
     }
 
-    private fun launchActivityWithMockImeControllingTouchMode(
-        canControlTouchMode: Boolean,
+    private fun launchActivityWithMockImeChangingGlobalTouchMode(
+        canChangeGlobalTouchMode: Boolean,
         uiAutomation: UiAutomation,
         action: (
             activity: ImeTestActivity,
@@ -231,7 +230,7 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
         MockImeSession.create(
             context,
             uiAutomation,
-            ImeSettings.Builder().setCanControlTouchMode(canControlTouchMode)
+            ImeSettings.Builder().setCanChangeGlobalTouchMode(canChangeGlobalTouchMode)
                 .setFullscreenModePolicy(ImeSettings.FullscreenModePolicy.FORCE_FULLSCREEN)
         ).use { imeSession ->
             createManagedTestActivitySession<ImeTestActivity>().use { activitySession ->
@@ -262,13 +261,13 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
                 showSoftInputAndAssertImeShownOnDisplay(mainDisplayId, activitySession, stream)
                 instrumentation.waitForIdleSync()
 
-                // Verify that the IME can control touch mode state matches the expected state.
-                val canControlTouchModeEvent =
-                    expectCommand(stream, imeSession.callCanControlTouchMode(), TIMEOUT)
+                // Verify that the IME can change touch mode state matches the expected state.
+                val canChangeGlobalTouchModeEvent =
+                    expectCommand(stream, imeSession.callCanChangeGlobalTouchMode(), TIMEOUT)
                 Assert.assertEquals(
-                    "MockIme canControlTouchMode should match the requested value",
-                    canControlTouchMode,
-                    canControlTouchModeEvent.returnBooleanValue
+                    "MockIme canChangeGlobalTouchMode should match the requested value",
+                    canChangeGlobalTouchMode,
+                    canChangeGlobalTouchModeEvent.returnBooleanValue
                 )
                 action(activity)
             }
@@ -308,16 +307,14 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     // The activity may be launched with either TouchMode enabled or disabled by default, so this
     // handles the case when the tests initially sets the TouchMode state.
     private fun setInitialTouchModeState(activity: Activity, enableTouchMode: Boolean) {
+        val prevIsInTouchMode = activity.window.decorView.isInTouchMode
         instrumentation.setInTouchMode(enableTouchMode)
         if (enableTouchMode) {
-            // If TouchMode is enabled by default, there should be no state change so poll to
-            // confirm.
-            if (DEFAULT_IN_TOUCHMODE) {
+            // There is some delay with the IPC calls when setting the global TouchMode state,
+            // so either poll for a state change or assert the state does not change based on the
+            // previous TouchMode state.
+            if (prevIsInTouchMode) {
                 assertConditionStays{activity.window.decorView.isInTouchMode}
-                Assert.assertTrue(
-                    "Activity should be in touch mode",
-                    activity.window.decorView.isInTouchMode
-                )
             } else {
                 // We expect a state change, so poll until the state is changed.
                 PollingCheck.waitFor(
@@ -326,8 +323,9 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
                 )
             }
         } else {
-            // If TouchMode is enabled by default, poll until the state change.
-            if (DEFAULT_IN_TOUCHMODE) {
+            // There may be some delay with the IPC calls when setting the global TouchMode state,
+            // so either poll for a state change or assert the state does not change.
+            if (prevIsInTouchMode) {
                 PollingCheck.waitFor(
                     { !activity.window.decorView.isInTouchMode },
                     "Activity should not be in touch mode"
@@ -335,10 +333,6 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
             } else {
                 // No state change to be expected, so poll to confirm.
                 assertConditionStays{!activity.window.decorView.isInTouchMode}
-                Assert.assertTrue(
-                    "Activity should not be in touch mode",
-                    !activity.window.decorView.isInTouchMode
-                )
             }
         }
     }
@@ -348,8 +342,15 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
     private fun setInitialTouchModeStateDisabledWithActivityScenario(
         scenario: ActivityScenario<Activity>
     ) {
+        var prevIsInTouchMode = false
+        scenario.onActivity {
+            prevIsInTouchMode = it.window.decorView.isInTouchMode
+        }
         instrumentation.setInTouchMode(false)
-        if (DEFAULT_IN_TOUCHMODE) {
+        // There is some delay with the IPC calls when setting the global TouchMode state,
+        // so either poll for a state change or assert the state does not change based on the
+        // previous TouchMode state.
+        if (prevIsInTouchMode) {
             PollingCheck.waitFor{
                 var result = false
                 scenario.onActivity {
@@ -422,10 +423,6 @@ class ImeWindowControlTouchModeTests : ActivityManagerTestBase() {
         private val uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation()
 
         private val context: Context = instrumentation.targetContext
-        private val DEFAULT_IN_TOUCHMODE: Boolean =
-            context.resources.getBoolean(
-                context.resources.getIdentifier("config_defaultInTouchMode", "bool", "android")
-            )
         private val TIMEOUT = Duration.ofSeconds(5L * HW_TIMEOUT_MULTIPLIER)
         private val TIME_SLICE = Duration.ofMillis(50)
     }

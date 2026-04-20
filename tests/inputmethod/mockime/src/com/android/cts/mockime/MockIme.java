@@ -216,9 +216,10 @@ public final class MockIme extends InputMethodService {
                         mSuspendCreateSession = false;
                         return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                     }
-                    case "canControlTouchMode": {
+                    case "canChangeGlobalTouchMode": {
                         if (com.android.window.flags.Flags.canControlTouchModeApi()) {
-                            return getWindow().getWindow().getAttributes().canControlTouchMode();
+                            return getWindow().getWindow().getAttributes()
+                                    .canChangeGlobalTouchMode();
                         }
                         return true;
                     }
@@ -873,7 +874,7 @@ public final class MockIme extends InputMethodService {
 
             if (com.android.window.flags.Flags.canControlTouchModeApi()) {
                 WindowManager.LayoutParams lp = getWindow().getWindow().getAttributes();
-                lp.setCanControlTouchMode(mSettings.getCanControlTouchMode(true));
+                lp.setCanChangeGlobalTouchMode(mSettings.getCanChangeGlobalTouchMode(true));
                 getWindow().getWindow().setAttributes(lp);
             }
 
