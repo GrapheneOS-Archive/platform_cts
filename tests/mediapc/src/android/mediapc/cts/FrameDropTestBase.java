@@ -165,8 +165,8 @@ public class FrameDropTestBase {
                             "Test requires h/w avc encoder",
                             FrameDropTestBase::initHwAvcDecoderName),
                     Precondition.create(
-                            "The device doesn't support running at least four 1920x1080 avc"
-                                    + " instances concurrently",
+                            "The device doesn't support running the required concurrent avc"
+                                    + " instances according to MPC",
                             Utils.meetsAvcCodecPreconditions()));
 
     @Rule(order = 2)

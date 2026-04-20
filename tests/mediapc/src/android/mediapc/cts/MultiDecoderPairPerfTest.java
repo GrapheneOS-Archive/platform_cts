@@ -112,7 +112,8 @@ public class MultiDecoderPairPerfTest extends MultiCodecPerfTestBase {
 
     /**
      * This test calculates the number of 720p 30 fps decoder instances that the given two
-     * (mediaType - decoder) pairs can support. Assigns the same number of instances to the two
+     * (mediaType - decoder) pairs can support based on the Media Performance Class (e.g., 2 for MPC
+     * 10, 4 for MPC 20, 6 for MPC 30 and above). Assigns the same number of instances to the two
      * pairs (if max instances are even), or one more to one pair (if odd) and ensures that all the
      * concurrent sessions succeed in decoding with meeting the expected frame rate.
      */

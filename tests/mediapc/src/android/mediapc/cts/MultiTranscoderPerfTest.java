@@ -123,11 +123,12 @@ public class MultiTranscoderPerfTest extends MultiCodecPerfTestBase {
     }
 
     /**
-     * This test calculates the validates number of concurrent 720p Transcode sessions that
-     * it can support by the (mediaType, decoder - mediaType, encoder) pairs. Creates
-     * maxInstances / 2 Transcode sessions. If maximum instances is odd, creates one additional
-     * decoder which decodes to surface and render. And ensures that all the supported sessions
-     * succeed in transcoding/decoding with meeting the expected frame rate.
+     * This test calculates and validates the number of concurrent 720p Transcode sessions that it
+     * can support based on the Media Performance Class (e.g., 2 instances for MPC 10, 4 instances
+     * for MPC 20 and 6 instances for MPC 30 and above). Creates maxInstances / 2 Transcode
+     * sessions. If maximum instances is odd, creates one additional decoder which decodes to
+     * surface and render. And ensures that all the supported sessions succeed in
+     * transcoding/decoding with meeting the expected frame rate.
      */
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
