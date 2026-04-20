@@ -53,7 +53,6 @@ import org.mockito.kotlin.verify
 @LargeTest
 class BluetoothHidHostTest {
     @get:Rule val mockito = MockitoJUnit.rule()
-
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Mock private lateinit var listener: BluetoothProfile.ServiceListener

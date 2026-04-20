@@ -38,9 +38,9 @@ import org.mockito.junit.MockitoJUnit
 /** Test for Bluetooth Socket Settings [BluetoothGattConnectionSettingsTest]. */
 @SmallTest
 class BluetoothGattConnectionSettingsTest {
-    @JvmField @Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-    @JvmField @Rule val expect = Expect.create()
-    @JvmField @Rule val mockito = MockitoJUnit.rule()
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule val expect = Expect.create()
+    @get:Rule val mockito = MockitoJUnit.rule()
 
     @Mock private lateinit var executor: Executor
     @Mock private lateinit var callback: BluetoothGattCallback

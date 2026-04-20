@@ -51,7 +51,6 @@ import org.mockito.kotlin.verify
 
 @RunWith(AndroidJUnit4::class)
 class BluetoothLeAdvertiserTest {
-
     @get:Rule val mockito = MockitoJUnit.rule()
 
     @Mock private lateinit var callback: AdvertisingSetCallback

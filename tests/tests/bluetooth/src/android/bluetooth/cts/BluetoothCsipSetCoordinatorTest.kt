@@ -53,7 +53,6 @@ import org.mockito.kotlin.verify
 
 @RunWith(AndroidJUnit4::class)
 class BluetoothCsipSetCoordinatorTest {
-
     @get:Rule val mockito = MockitoJUnit.rule()
 
     @Mock private lateinit var callback: BluetoothCsipSetCoordinator.ClientLockCallback
