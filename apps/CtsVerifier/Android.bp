@@ -105,6 +105,7 @@ android_library {
         "com_android_wm_shell_flags_lib",
         "its-service",
         "cts-verifier-usb-common",
+        "audio_sts_api_proto_java",
     ],
 
     libs: [

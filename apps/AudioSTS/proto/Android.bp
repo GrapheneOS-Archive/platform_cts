@@ -1,0 +1,82 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// Generates Python sources from the .proto file
+genrule {
+    name: "audio_sts_api_proto_py_gen",
+    srcs: [
+        "audio_sts_api.proto",
+    ],
+    out: [
+        "audio_sts_api_pb2.py",
+        "audio_sts_api_pb2_grpc.py",
+    ],
+    tools: [
+        "aprotoc",
+        "protoc-gen-grpc-python-plugin",
+    ],
+    cmd: "$(location aprotoc) " +
+        "-I$$(dirname $(in)) " +
+        "--python_out=$(genDir) " +
+        "--grpc_python_out=$(genDir) " +
+        "--plugin=protoc-gen-grpc_python=$(location protoc-gen-grpc-python-plugin) " +
+        "$(in)",
+}
+
+// Compiles the generated Python sources into a library
+python_library_host {
+    name: "audio_sts_api_proto_py",
+    srcs: [":audio_sts_api_proto_py_gen"],
+}
+
+// Generates Java sources (messages and gRPC stubs) from the .proto file
+java_genrule {
+    name: "audio_sts_api_proto_java_gen",
+    host_supported: true,
+    srcs: ["audio_sts_api.proto"],
+    out: ["audio_sts_api_proto.srcjar"],
+    tools: [
+        "aprotoc",
+        "protoc-gen-grpc-java-plugin",
+        "soong_zip",
+    ],
+    cmd: "mkdir -p $(genDir)/gen && " +
+        "$(location aprotoc) --java_opt=annotate_code=false -I$$(dirname $(in)) " +
+        "--java_out=lite:$(genDir)/gen " +
+        "--plugin=protoc-gen-grpc-java=$(location protoc-gen-grpc-java-plugin) " +
+        "--grpc-java_out=lite:$(genDir)/gen " +
+        "$(in) && " +
+        "$(location soong_zip) -o $(out) -C $(genDir)/gen -D $(genDir)/gen",
+}
+
+java_library {
+    name: "audio_sts_api_proto_java",
+    host_supported: true,
+    srcs: [":audio_sts_api_proto_java_gen"],
+    libs: [
+        "javax_annotation-api_1.3.2",
+    ],
+    static_libs: [
+        "libprotobuf-java-lite",
+        "grpc-java-okhttp-client-lite",
+        "opencensus-java-api",
+        "opencensus-java-contrib-grpc-metrics",
+        "guava",
+    ],
+    sdk_version: "current",
+}
