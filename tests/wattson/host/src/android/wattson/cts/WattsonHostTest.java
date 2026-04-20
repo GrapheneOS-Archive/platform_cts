@@ -59,7 +59,8 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
 
     protected static final String REMOTE_TRACE_DIR = "/data/misc/perfetto-traces";
     protected static final String REMOTE_TRACE_PATH = REMOTE_TRACE_DIR + "/trace";
-    protected static final String DYNAMIC_CONFIG_PATH = "/data/local/tmp/wattson_dynamic.cfg";
+    protected static final String DYNAMIC_CONFIG_DIR = "/data/misc/perfetto-configs";
+    protected static final String DYNAMIC_CONFIG_PATH = DYNAMIC_CONFIG_DIR + "/wattson_dynamic.cfg";
 
     protected static final List<String> DSU_EVENTS = Arrays.asList("l3d_cache", "bus_access");
 
