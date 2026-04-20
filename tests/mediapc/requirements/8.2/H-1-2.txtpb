@@ -17,12 +17,15 @@
 id: "8.2/H-1-2"
 group: GROUP_PERFORMANCE
 name: "Random Write"
-description: "- Random write"
+abbreviated_spec: "≥{{.filesystem_io_rate_mbps}} MB/s"
+description: "Random write performance"
+specification: 
+  "MUST ensure a random write performance of at least "
+  "{{.filesystem_io_rate_mbps}} MB/s."
 specs {
   key: 1
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_1
-    specification: "MUST ensure a random write performance of at least 4 MB/s."
     required_values {
       key: "filesystem_io_rate_mbps"
       value {
@@ -35,8 +38,7 @@ specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification: "MUST ensure a random write performance of at least 5 MB/s."
-    required_values {
+     required_values {
       key: "filesystem_io_rate_mbps"
       value {
         double_value: 5.0
@@ -48,7 +50,6 @@ specs {
   key: 20
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
-    specification: "MUST ensure a random write performance of at least 10 MB/s."
     required_values {
       key: "filesystem_io_rate_mbps"
       value {
@@ -61,7 +62,6 @@ specs {
   key: 30
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_30
-    specification: "MUST ensure a random write performance of at least 10 MB/s."
     required_values {
       key: "filesystem_io_rate_mbps"
       value {
@@ -74,7 +74,6 @@ specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification: "MUST ensure a random write performance of at least 10 MB/s."
     required_values {
       key: "filesystem_io_rate_mbps"
       value {
@@ -87,8 +86,7 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification: "MUST ensure a random write performance of at least 10 MB/s."
-    required_values {
+     required_values {
       key: "filesystem_io_rate_mbps"
       value {
         double_value: 10.0
@@ -100,7 +98,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification: "MUST ensure a random write performance of at least 10&nbsp;MB/s."
     required_values {
       key: "filesystem_io_rate_mbps"
       value {
@@ -113,8 +110,7 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification: "MUST ensure a random write performance of at least 30 MB/s."
-    required_values {
+     required_values {
       key: "filesystem_io_rate_mbps"
       value {
         double_value: 30.0
