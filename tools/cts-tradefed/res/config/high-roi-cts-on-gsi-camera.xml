@@ -16,10 +16,12 @@
 <configuration description="Run high ROI CTS-ON-GSI camera tests.">
     <include name="cts-on-gsi"/>
     <!-- CtsMediaMiscTestCases -->
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaMetadataRetrieverTest#testThumbnailAV1Hdr"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testPlayAudio"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testPlayAudioAndVideo"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testSetPlaybackParamsFail"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.NativeImageReaderTest#testSucceedsWithBufferConfigureAfterCreation"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ParamsTest#testPlaybackParamsSpeed"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ParamsTest#testPlaybackParamsSpeedChecks"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ThumbnailUtilsTest#testCreateImageThumbnail_HEICSample[0]"/>
 </configuration>
