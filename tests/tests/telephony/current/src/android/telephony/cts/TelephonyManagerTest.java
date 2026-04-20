@@ -118,6 +118,7 @@ import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
+import android.telephony.TelephonyManager.ModemActivityInfoException;
 import android.telephony.ThermalMitigationRequest;
 import android.telephony.UiccCardInfo;
 import android.telephony.UiccPortInfo;
@@ -183,6 +184,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
@@ -4025,6 +4027,24 @@ public class TelephonyManagerTest {
         }
     }
 
+    private ModemActivityInfo getModemActivityInfo() throws Exception {
+        CompletableFuture<ModemActivityInfo> future = new CompletableFuture<>();
+        mTelephonyManager.requestModemActivityInfo(
+                getContext().getMainExecutor(),
+                new OutcomeReceiver<ModemActivityInfo, ModemActivityInfoException>() {
+                    @Override
+                    public void onResult(ModemActivityInfo result) {
+                        future.complete(result);
+                    }
+
+                    @Override
+                    public void onError(ModemActivityInfoException e) {
+                        future.completeExceptionally(e);
+                    }
+                });
+        return future.get(TOLERANCE, TimeUnit.MILLISECONDS);
+    }
+
     @Test
     @ApiTest(apis = {"android.telephony.TelephonyManager#requestModemActivityInfo"})
     public void testRequestModemActivityInfo() throws Exception {
@@ -4032,21 +4052,34 @@ public class TelephonyManagerTest {
                 .adoptShellPermissionIdentity(android.Manifest.permission.MODIFY_PHONE_STATE);
         try {
             // Get one instance of activity info and make sure it's valid
-            CompletableFuture<ModemActivityInfo> future1 = new CompletableFuture<>();
-            mTelephonyManager.requestModemActivityInfo(getContext().getMainExecutor(),
-                    future1::complete);
-            ModemActivityInfo activityInfo1 = future1.get(TOLERANCE, TimeUnit.MILLISECONDS);
+            ModemActivityInfo activityInfo1;
+            try {
+                activityInfo1 = getModemActivityInfo();
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof ModemActivityInfoException ex
+                        && ex.getErrorCode() == ModemActivityInfoException.ERROR_NOT_SUPPORTED) {
+                    Log.i(TAG, "RIL reports ERROR_NOT_SUPPORTED, skipping test.");
+                    return;
+                }
+                throw e;
+            }
             assertNotNull("activityInfo1 should not be null", activityInfo1);
-            assertTrue("first activity info is" + activityInfo1, activityInfo1.isValid());
+            assertTrue("first activity info is " + activityInfo1, activityInfo1.isValid());
 
             // Wait a bit, then get another instance to make sure that some info has accumulated
             waitForMs(5000);
-            CompletableFuture<ModemActivityInfo> future2 = new CompletableFuture<>();
-            mTelephonyManager.requestModemActivityInfo(getContext().getMainExecutor(),
-                    future2::complete);
-            ModemActivityInfo activityInfo2 = future2.get(TOLERANCE, TimeUnit.MILLISECONDS);
+            ModemActivityInfo activityInfo2;
+            try {
+                activityInfo2 = getModemActivityInfo();
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof ModemActivityInfoException ex
+                        && ex.getErrorCode() == ModemActivityInfoException.ERROR_NOT_SUPPORTED) {
+                    Log.w(TAG, "RIL unexpectedly reports ERROR_NOT_SUPPORTED on the second call.");
+                }
+                throw e;
+            }
             assertNotNull("activityInfo2 should not be null", activityInfo2);
-            assertTrue("second activity info is" + activityInfo2, activityInfo2.isValid());
+            assertTrue("second activity info is " + activityInfo2, activityInfo2.isValid());
 
             ModemActivityInfo diff = activityInfo1.getDelta(activityInfo2);
             assertNotNull("diff should not be null", diff);
