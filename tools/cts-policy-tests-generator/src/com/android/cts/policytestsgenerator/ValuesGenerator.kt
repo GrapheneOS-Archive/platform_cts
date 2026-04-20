@@ -56,7 +56,7 @@ object ValuesGenerator {
     private fun removeParentClassPrefix(
         qualifiedName: String,
         identifier: FullyQualifiedFieldName,
-    ): String = qualifiedName.replace(identifier.fullQualifiedClass(), identifier.className)
+    ): String = qualifiedName.replace(identifier.fullQualifiedClass(), identifier.simpleClassName())
 
     fun generateInvalidValues(metadata: PolicyMetadata): List<InvalidValueTestCase> {
         val type = metadata.typeSpecificMetadata

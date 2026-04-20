@@ -48,8 +48,14 @@ fun FullyQualifiedClassName.format(): String = "${this.packageName}.${this.class
 fun FullyQualifiedFieldName.format(): String =
     "${this.packageName}.${this.className}.${this.fieldName}"
 
-fun FullyQualifiedFieldName.fullQualifiedClass(): String =
-    "${this.packageName}.${this.className}"
+fun FullyQualifiedFieldName.fullQualifiedClass(): String = "${this.packageName}.${this.className}"
+
+fun FullyQualifiedFieldName.simpleClassName(): String =
+    if (this.className.contains(".")) {
+        this.className.split(".").last()
+    } else {
+        this.className
+    }
 
 fun String.quote(): String = "\"$this\""
 

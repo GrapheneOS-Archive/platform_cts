@@ -167,7 +167,7 @@ private fun generateTestFile(
       )
       class ${camelCasePolicyName}GeneratedTest : CommonPolicyTests<${valueType}>() {
 
-          override val policyIdentifier = ${identifier.className}.${upperCasePolicyName}
+          override val policyIdentifier = ${identifier.simpleClassName()}.${upperCasePolicyName}
 
           override val validValues = ${formatList(validValues, indent="              ")}
 
@@ -184,7 +184,6 @@ private fun generateTestFile(
         .trimIndent()
 }
 
-// TODO: b/503133350 - Handle nested classes.
 private fun generatePolicyIdentifierImport(identifier: FullyQualifiedFieldName) =
     "import ${identifier.packageName}.${identifier.className}"
 
