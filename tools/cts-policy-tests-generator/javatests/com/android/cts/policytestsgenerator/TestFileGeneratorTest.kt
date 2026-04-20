@@ -980,6 +980,77 @@ class TestFileGeneratorTest {
             )
     }
 
+    @Test
+    fun shouldHandlePolicyIdentifierInNestedClass() {
+        val metadata =
+            PolicyMetadata.newBuilder()
+                .setIdentifier(
+                    fullyQualifiedFieldName(
+                        "MY_ENUM_POLICY",
+                        className = "MyPolicyIdentifier.NestedPolicyIdentifier",
+                        packageName = "com.test.package",
+                    )
+                )
+                .setType(integerType)
+                .setTypeSpecificMetadata(
+                    TypeSpecificPolicyMetadata.newBuilder()
+                        .setEnumMetadata(
+                            EnumPolicyMetadata.newBuilder()
+                                .addValue(
+                                    fullyQualifiedFieldName(
+                                        "ENUM_VALUE_1",
+                                        className = "MyPolicyIdentifier.NestedPolicyIdentifier",
+                                        packageName = "com.test.package",
+                                    ),
+                                    1,
+                                )
+                                .addValue(
+                                    fullyQualifiedFieldName(
+                                        "ENUM_VALUE_2",
+                                        className = "TheClass",
+                                        packageName = "com.package",
+                                    ),
+                                    2,
+                                )
+                        )
+                )
+                .build()
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file)
+            .contains("import com.test.package.MyPolicyIdentifier.NestedPolicyIdentifier")
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyEnumPolicyGeneratedTest : CommonPolicyTests<Int>() {
+
+                    override val policyIdentifier = NestedPolicyIdentifier.MY_ENUM_POLICY
+
+                    override val validValues =
+                        listOf(
+                            NestedPolicyIdentifier.ENUM_VALUE_1,
+                            com.package.TheClass.ENUM_VALUE_2,
+                        )
+
+                    override val invalidValueTestCases =
+                        listOf(
+                            InvalidValueTestCase(0), // Lower than lowest value
+                            InvalidValueTestCase(3), // Higher than highest value
+                        )
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
+                """
+                    .trimIndent()
+            )
+    }
+
     // Find the test class in the output file.
     private fun String.getTestClass() =
         // Strip everything before the `class XYZ : ... {` line
