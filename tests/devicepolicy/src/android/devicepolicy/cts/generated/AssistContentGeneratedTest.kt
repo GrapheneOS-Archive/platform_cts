@@ -87,7 +87,7 @@ public final class AssistContentPolicyScopeDevice
 public final class AssistContentPolicyScopeParentUser
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_TESTS)
+@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING)
 @UsesEnterprisePolicies(
     scopeUser = AssistContentPolicyScopeUser::class,
     scopeDevice = AssistContentPolicyScopeDevice::class,
