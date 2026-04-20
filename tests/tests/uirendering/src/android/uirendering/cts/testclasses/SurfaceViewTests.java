@@ -15,7 +15,6 @@
  */
 package android.uirendering.cts.testclasses;
 
-import static android.view.flags.Flags.FLAG_SURFACE_VIEW_MAX_HDR_HEADROOM;
 import static android.view.flags.Flags.FLAG_SURFACE_VIEW_SET_BLUR_REGIONS;
 import static android.view.flags.Flags.FLAG_SURFACE_VIEW_SET_COMPOSITION_ORDER;
 
@@ -1421,10 +1420,8 @@ public class SurfaceViewTests extends ActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_MAX_HDR_HEADROOM)
     public void testSurfaceViewDesiredHdrHeadroomClampsChildren() throws InterruptedException {
         Assume.assumeTrue(Flags.limitedHdr());
-        Assume.assumeTrue(android.view.flags.Flags.surfaceViewMaxHdrHeadroom());
 
         CountDownLatch latch = new CountDownLatch(1);
         SurfaceViewHolder initializer =
