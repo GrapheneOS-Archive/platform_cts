@@ -38,6 +38,7 @@ java_test_host {
     ],
     static_libs: [
         "com.android.media.flags.editing-aconfig-java-host",
+        "com.android.media.flags.playback-aconfig-java-host",
         "android.media.reliability-aconfig-java",
         "CompatChangeGatingTestBase",
         "cts-host-utils",
