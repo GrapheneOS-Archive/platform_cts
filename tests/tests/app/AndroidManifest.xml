@@ -22,6 +22,9 @@
 
     <uses-permission android:name="android.permission.COMPONENT_CALLER_HELPER_PATH_PROVIDER_READ_PERMISSION" />
 
+    <!-- For ComponentCallerTest, to test forceUriPermissions which can only be enabled by system components, e.g. MediaProvider -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+
     <application>
         <uses-library android:name="android.test.runner" />
 
