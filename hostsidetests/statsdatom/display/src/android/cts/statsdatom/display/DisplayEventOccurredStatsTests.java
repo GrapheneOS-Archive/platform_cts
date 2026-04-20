@@ -35,15 +35,11 @@ import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
 import android.display.EventType;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.os.StatsLog;
 import com.android.os.display.DisplayEventCallbackOccurred;
 import com.android.os.display.DisplayExtensionAtoms;
-import com.android.server.display.feature.flags.Flags;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.IBuildReceiver;
@@ -54,7 +50,6 @@ import com.google.protobuf.ExtensionRegistry;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -62,10 +57,6 @@ import java.util.List;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class DisplayEventOccurredStatsTests extends BaseHostJUnit4Test implements IBuildReceiver {
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
 
     private IBuildInfo mCtsBuild;
 
@@ -95,7 +86,6 @@ public class DisplayEventOccurredStatsTests extends BaseHostJUnit4Test implement
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LOGGING_FOR_DISPLAY_EVENTS)
     public void testDisplayEventBrightnessReportedButNoListenerRegistered() throws Exception {
         // Only run if we have a valid ambient light sensor.
         if (!DeviceUtils.checkDeviceFor(getDevice(), "checkValidLightSensor")) {
@@ -161,7 +151,6 @@ public class DisplayEventOccurredStatsTests extends BaseHostJUnit4Test implement
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LOGGING_FOR_DISPLAY_EVENTS)
     public void testDisplayEventStateReported() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(
                 getDevice(),
@@ -173,7 +162,6 @@ public class DisplayEventOccurredStatsTests extends BaseHostJUnit4Test implement
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LOGGING_FOR_DISPLAY_EVENTS)
     public void testDisplayRefreshRateReported() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(
                 getDevice(),
