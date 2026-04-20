@@ -1,0 +1,12 @@
+# Ignore files that are created as a result of running the STS tests.
+
+*.json
+*.yuv
+*.jpg
+*.jpeg
+*.png
+*.pyc
+sts.target.cfg
+.DS_Store
+
+__pycache__/
