@@ -21,6 +21,9 @@
     <uses-permission android:name="android.permission.INJECT_EVENTS" />
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
     <application>
+        <!-- Force the use of FreeType regardless of the feature flag state.
+             Once the feature is fully released, update the Goldens and remove this metadata. -->
+        <meta-data android:name="android.graphics.text_renderer" android:value="1" />
         <!--
          * Some tests (e.g. ShadowTests#testShadowLayout) may have different results depending on
          * the position on screen, so current implementation of verifier assumes that rendered image
