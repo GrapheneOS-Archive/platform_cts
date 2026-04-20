@@ -17,16 +17,25 @@
 id: "7.6.1/H-2-1"
 group: GROUP_HARDWARE
 name: "Memory"
+abbreviated_spec:
+  "{{.available_memory_gib}} GiB available memory"
 description:
   "Minimum memory available to the kernel as reported by "
   "ActivityManager.MemoryInfo.totalMemory"
+specification:
+      "MUST have at least {{.available_memory_gib}} GiB available to the kernel as reported by "
+      "`android.app.ActivityManager.MemoryInfo`."
 specs {
   key: 1
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_1
-    specification:
-      "MUST have at least 1.4 GiB available to the kernel as reported by "
-      "android.app.ActivityManager.MemoryInfo."
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 1.37
+      }
+    }
+    value_diff_explanation: "Template variable for available memory"
     required_values {
       key: "physical_memory_mb"
       value {
@@ -39,9 +48,13 @@ specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification:
-      "MUST have at least 3.2 GiB available to the kernel as reported by "
-      "android.app.ActivityManager.MemoryInfo."
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 3.05
+      }
+    }
+    value_diff_explanation: "3200 / 1024"
     required_values {
       key: "physical_memory_mb"
       value {
@@ -54,13 +67,17 @@ specs {
   key: 20
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
-    specification:
-      "MUST have at least 5.12 GiB available to the kernel as reported by "
-      "android.app.ActivityManager.MemoryInfo."
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 5
+      }
+    }
+    value_diff_explanation: "5120 / 1024"
     required_values {
       key: "physical_memory_mb"
       value {
-        long_value: 5120
+        double_value: 5120
       }
     }
   }
@@ -69,7 +86,13 @@ specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification: "MUST have at least 6 GB of physical memory."
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 5
+      }
+    }
+    value_diff_explanation: "5120 / 1024"
     required_values {
       key: "physical_memory_mb"
       value {
@@ -82,7 +105,13 @@ specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification: "MUST have at least 8 GB of physical memory."
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 6.64
+      }
+    }
+    value_diff_explanation: "6800 / 1024"
     required_values {
       key: "physical_memory_mb"
       value {
@@ -95,7 +124,13 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification: "MUST have at least 8 GB of physical memory."
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 6.64
+      }
+    }
+    value_diff_explanation: "6800 / 1024"
     required_values {
       key: "physical_memory_mb"
       value {
@@ -108,10 +143,13 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST have at least 8&nbsp;GB of physical memory, with at least "
-      "6.64&nbsp;GB available to the kernel as reported by "
-      "`android.app.ActivityManager.MemoryInfo.totalMem`."
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 6.64
+      }
+    }
+    value_diff_explanation: "6800 / 1024"
     required_values {
       key: "physical_memory_mb"
       value {
@@ -124,9 +162,13 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST have at least 8.0 GiB available to the kernel as reported by "
-      "android.app.ActivityManager.MemoryInfo."
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 8.0
+      }
+    }
+    value_diff_explanation: "Template variable for available memory"
     required_values {
       key: "physical_memory_mb"
       value {
