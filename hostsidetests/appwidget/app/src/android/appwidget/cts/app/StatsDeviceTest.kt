@@ -40,14 +40,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.DeviceConfigStateHelper
 import com.android.compatibility.common.util.SystemUtil
-import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.coroutines.resume
 import kotlin.test.assertNotNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -230,24 +228,53 @@ private suspend fun View.waitForVisible() {
  * Runs [test] on every draw until it returns a non-null result. Returns null if [test] does not
  * succeed before timeout.
  */
-private suspend fun <T> View.waitUntilNonNull(
+private suspend fun <T : Any> View.waitUntilNonNull(
     timeout: Duration = 10.seconds,
     test: () -> T?,
 ): T? {
+    // Initial check, in case the condition is already met
     test()?.let { return it }
-    val channel = Channel<T>(Channel.RENDEZVOUS)
-    val onDraw = ViewTreeObserver.OnDrawListener {
-        test()?.let {
-            assertThat(channel.trySend(it).isSuccess).isTrue()
+
+    return withTimeoutOrNull(timeout) {
+        suspendCancellableCoroutine { continuation ->
+            val listener = object : ViewTreeObserver.OnDrawListener {
+                override fun onDraw() {
+                    val result = test()
+                    if (result != null) {
+                        // Check if the continuation is still active before resuming.
+                        if (continuation.isActive) {
+                            // Post listener removal to the main thread.
+                            this@waitUntilNonNull.post {
+                                if (viewTreeObserver.isAlive) {
+                                    viewTreeObserver.removeOnDrawListener(this)
+                                }
+                            }
+                            continuation.resume(result)
+                        }
+                    }
+                }
+            }
+
+            // Register the listener.
+            if (viewTreeObserver.isAlive) {
+                viewTreeObserver.addOnDrawListener(listener)
+            } else {
+                if (continuation.isActive) {
+                    continuation.resume(null)
+                }
+                return@suspendCancellableCoroutine
+            }
+
+            // Ensure the listener is removed if the coroutine is cancelled (e.g., by timeout).
+            continuation.invokeOnCancellation {
+                this@waitUntilNonNull.post {
+                    if (viewTreeObserver.isAlive) {
+                        viewTreeObserver.removeOnDrawListener(listener)
+                    }
+                }
+            }
         }
     }
-    val result = try {
-        viewTreeObserver.addOnDrawListener(onDraw)
-        withTimeoutOrNull(timeout) { channel.receive() }
-    } finally {
-        viewTreeObserver.removeOnDrawListener(onDraw)
-    }
-    return result
 }
 
 class EmptyActivity : Activity()
