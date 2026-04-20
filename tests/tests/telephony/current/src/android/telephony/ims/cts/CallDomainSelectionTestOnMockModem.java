@@ -66,6 +66,7 @@ import org.junit.runner.RunWith;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Condition;
 
 @RunWith(AndroidJUnit4.class)
 public class CallDomainSelectionTestOnMockModem extends ImsCallingBase {
@@ -83,6 +84,7 @@ public class CallDomainSelectionTestOnMockModem extends ImsCallingBase {
     private static CallStateListener sCallStateCallback;
     private static TelephonyManager sTelephonyManager;
     private static TelecomManager sTelecomManager;
+    private static String sSkipReason = null;
     private final Executor mCallStateChangeExecutor = Runnable::run;
     private final Object mCallStateChangeLock = new Object();
 
@@ -96,6 +98,7 @@ public class CallDomainSelectionTestOnMockModem extends ImsCallingBase {
     public static void beforeAllTests() throws Exception {
         Log.d(TAG, "ims.cts beforeAllTests");
         if (!ImsUtils.shouldTestImsCall()) {
+            sSkipReason = "Device does not support IMS Call";
             Log.d(TAG, "ims.cts shouldTestImsService returned false");
             return;
         }
@@ -116,6 +119,7 @@ public class CallDomainSelectionTestOnMockModem extends ImsCallingBase {
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, (tm) -> tm.isDomainSelectionSupported());
         if (!sIsDomainSelectionSupported) {
+            sSkipReason = "Device does not support DOMAIN_SELECTION";
             Log.d(TAG, "ims.cts sIsDomainSelectionSupported is false");
             return;
         }
@@ -123,7 +127,10 @@ public class CallDomainSelectionTestOnMockModem extends ImsCallingBase {
         // Load mock SIM profile.
         MockModemManager.enforceMockModemDeveloperSetting();
         sMockModemManager = new MockModemManager();
-        assertNotNull(sMockModemManager);
+        if (sMockModemManager == null) {
+            sSkipReason = "MockModemManager is null";
+            return;
+        }
         assertTrue(sMockModemManager.connectMockModemService());
         assertTrue(sMockModemManager.insertSimCard(sTestSlot, MOCK_SIM_PROFILE_ID_TWN_CHT));
 
@@ -155,7 +162,7 @@ public class CallDomainSelectionTestOnMockModem extends ImsCallingBase {
 
     @Before
     public void setup() throws Exception {
-        assumeTrue("MockModemManager is null", sMockModemManager != null);
+        assumeTrue(sSkipReason, sSkipReason == null);
     }
 
     @AfterClass
