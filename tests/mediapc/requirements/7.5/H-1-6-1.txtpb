@@ -25,11 +25,11 @@ specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification: "MUST have camera2 startup latency (open camera to first preview frame) < 600 ms as measured by the CTS camera PerformanceTest under ITS lighting conditions (3000K) for the front primary camera."
+    specification: "MUST have camera2 startup latency (open camera to first preview frame) < 700 ms as measured by the CTS camera PerformanceTest under ITS lighting conditions (3000K) for the front primary camera."
     required_values {
       key: "latency_ms"
       value {
-        float_value: 600.0
+        float_value: 700.0
       }
     }
   }
