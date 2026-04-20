@@ -21,18 +21,18 @@ import android.app.appsearch.GenericDocument
  * Extracts [DeviceStateItem] from device state item result.
  */
 fun GenericDocument.asDeviceStateItemResult(): DeviceStateItem {
-    return getPropertyDocumentArray(
+    return getPropertyDocument(
         "androidAppfunctionsReturnValue.deviceStateItem"
-    )!!.first().asDeviceStateItem()
+    )!!.asDeviceStateItem()
 }
 
 /**
  * Extracts [SetDeviceStateItemResponse] from set device state item result.
  */
 fun GenericDocument.asSetDeviceStateItemResult(): SetDeviceStateItemResponse {
-    return getPropertyDocumentArray(
+    return getPropertyDocument(
         "androidAppfunctionsReturnValue"
-    )!!.first().asSetDeviceStateItemResponse()
+    )!!.asSetDeviceStateItemResponse()
 }
 
 internal fun GenericDocument.asDeviceStateMetadataResult(): List<PerScreenMetadata> =
@@ -82,21 +82,38 @@ private fun GenericDocument.asPerScreenMetadata() = PerScreenMetadata(
     deviceStateItemsMetadata = getPropertyDocumentArray("deviceStateItemsMetadata")?.map {
         it.asDeviceStateItemMetadata()
     } ?: listOf(),
-    itemizationTypes = getPropertyStringArray("itemizationTypes")?.toList() ?: listOf<String>()
+    itemizationTypes = getPropertyStringArray("itemizationTypes")?.toList() ?: listOf()
 )
 
-private fun GenericDocument.asDeviceStateItemMetadata() = DeviceStateItemMetadata(
-    key = getPropertyString("key")!!,
-    name = getPropertyDocument("name")?.asLocalizedString(),
-    possibleValues = getPropertyString("possibleValues"),
-    purpose = getPropertyString("purpose"),
-    writable = getPropertyBoolean("writable")
-)
+private fun GenericDocument.asDeviceStateItemMetadata(): DeviceStateItemMetadata {
+    val possibleValues = getPropertyString("possibleValues")
+    return DeviceStateItemMetadata(
+        key = getPropertyString("key")!!,
+        name = getPropertyDocument("name")?.asLocalizedString(),
+        possibleValues = possibleValues,
+        purpose = getPropertyString("purpose"),
+        writable = getPropertyBoolean("writable"),
+        itemizationType = AppFunctionsComponent.findItemizationType(possibleValues)
+    )
+}
 
 private fun GenericDocument.asSetDeviceStateItemResponse() = SetDeviceStateItemResponse(
     currentValue = getPropertyString("currentValue")!!,
     failureReason = getPropertyString("failureReason"),
     isSuccessful = getPropertyBoolean("isSuccessful")
+)
+
+internal fun GenericDocument.asItemizationType() = ItemizationType(
+    hintText = getPropertyString("hintText")!!,
+    key = getPropertyString("key")!!,
+    values = getPropertyDocumentArray("values")!!.map {
+        it.asItemizationDetail()
+    }
+)
+
+private fun GenericDocument.asItemizationDetail() = ItemizationDetail(
+    key = getPropertyString("key")!!,
+    value = getPropertyString("value")!!
 )
 
 private const val KEY_PREFIX = "[key="

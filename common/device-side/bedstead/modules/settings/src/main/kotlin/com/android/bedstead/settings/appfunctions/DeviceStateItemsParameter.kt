@@ -60,6 +60,11 @@ annotation class DeviceStateItemsParameter(
     val isWritable: OptionalBoolean = OptionalBoolean.ANY,
 
     /**
+     * Generates tests only for preferences with keys present in [keys].
+     */
+    val keys: Array<String> = [],
+
+    /**
      * If true the framework will try to find metadata for item and make it accessible.
      */
     val findMetadata: Boolean = false

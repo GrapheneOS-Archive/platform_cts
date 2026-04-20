@@ -15,20 +15,52 @@
  */
 package com.android.bedstead.settings.appfunctions
 
+import android.util.Log
 import com.android.bedstead.harrier.FrameworkMethodWithParameter
 import com.android.bedstead.nene.types.OptionalBoolean
+import com.android.bedstead.settings.LOG_TAG
 import org.junit.runners.model.FrameworkMethod
 
 /**
  * Contains logic to handle AppFunctions annotations.
  */
-class AppFunctionsComponent {
+object AppFunctionsComponent {
 
     private val deviceStateItemsMetadataMap by lazy {
         AppFunctionsBlockingClient()
             .getDeviceStateMetadata()
             .flatMap { it.deviceStateItemsMetadata }
             .associateBy { it.key }
+    }
+
+    private val itemization: Map<String, ItemizationType> by lazy {
+        AppFunctionsBlockingClient()
+            .getDeviceStateMetadataItemization()
+            .associateBy { it.key }
+    }
+
+    /**
+     * Finds [ItemizationType] for [possibleValues] in getDeviceStateMetadata document.
+     */
+    fun findItemizationType(possibleValues: String?): ItemizationType? {
+        return if (possibleValues?.startsWith(ITEMIZATION_PREFIX) == true) {
+            val spaceIndex = possibleValues.indexOf(" ")
+            val itemizationKey = if (spaceIndex == -1) {
+                possibleValues.substring(ITEMIZATION_PREFIX.length)
+            } else {
+                possibleValues.substring(ITEMIZATION_PREFIX.length, spaceIndex)
+            }
+            val itemizationType = itemization[itemizationKey]
+            if (itemizationType == null) {
+                Log.e(
+                    LOG_TAG,
+                    "itemizationType is null but it shouldn't, possibleValues=$possibleValues"
+                )
+            }
+            itemizationType
+        } else {
+            null
+        }
     }
 
     /**
@@ -57,6 +89,7 @@ class AppFunctionsComponent {
             annotation.functionIdentifiers,
             annotation.packageName
         ).flatMap { it.deviceStateItems }
+            .applyKeysFilter(annotation.keys)
             .applyIsWritableFilterForDeviceStateItemList(annotation.isWritable)
             .applyFindMetadata(annotation.findMetadata)
             .map {
@@ -108,6 +141,14 @@ class AppFunctionsComponent {
         }
     }
 
+    private fun List<DeviceStateItem>.applyKeysFilter(
+        keys: Array<String>
+    ): List<DeviceStateItem> = if (keys.isEmpty()) {
+        this
+    } else {
+        filter { keys.contains(it.toString()) }
+    }
+
     private fun List<DeviceStateItem>.applyIsWritableFilterForDeviceStateItemList(
         isWritable: OptionalBoolean
     ): List<DeviceStateItem> {
@@ -145,4 +186,6 @@ class AppFunctionsComponent {
             }
         }
     }
+
+    const val ITEMIZATION_PREFIX = "itemization:"
 }

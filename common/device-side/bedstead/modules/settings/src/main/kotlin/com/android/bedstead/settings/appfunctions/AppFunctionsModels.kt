@@ -51,7 +51,23 @@ data class DeviceStateItem(
     val purpose: String?,
     val metadata: DeviceStateItemMetadata? = null
 ) {
+    val value: String? by lazy {
+        if (jsonValue?.startsWith(START_TAG) == true) {
+            jsonValue.substring(
+                START_TAG.length,
+                jsonValue.length - END_TAG.length
+            )
+        } else {
+            jsonValue
+        }
+    }
+
     override fun toString() = key
+
+    companion object {
+        const val START_TAG = "<external_data>"
+        const val END_TAG = "</external_data>"
+    }
 }
 
 /**
@@ -84,11 +100,12 @@ data class DeviceStateItemMetadata(
     val name: LocalizedString?,
     val possibleValues: String?,
     val purpose: String?,
-    val writable: Boolean
+    val writable: Boolean,
+    val itemizationType: ItemizationType? = null
 ) {
 
     fun arbitraryValue(currentValue: String): String {
-        if (possibleValues!! == "BOOL" || possibleValues == "itemization:AnyBoolean") {
+        if (possibleValues!! == "BOOL") {
             return when (currentValue) {
                 "true" -> "false"
                 "false" -> "true"
@@ -101,10 +118,28 @@ data class DeviceStateItemMetadata(
             return constraint.arbitraryValue(currentValue.toInt()).toString()
         } else if (possibleValues == "itemization:AnyString") {
             return "$currentValue randomString"
-        } else if (possibleValues.startsWith("itemization:")) {
-            throw IllegalStateException(
-                "possibleValues=$possibleValues, it's not supported by arbitraryValue()"
+        } else if (possibleValues.startsWith(AppFunctionsComponent.ITEMIZATION_PREFIX)) {
+            val itemizationDetailKeyList = itemizationType?.values?.map {
+                it.key
+            } ?: throw AssertionError(
+                "possibleValues starts with itemization: but itemizationType is null"
             )
+
+            if (!itemizationDetailKeyList.contains(currentValue)) {
+                throw AssertionError(
+                    "itemizationDetailKeyList doesn't contain the current value, " +
+                            "itemizationDetailKeyList=$itemizationDetailKeyList, " +
+                            "currentValue=$currentValue"
+                )
+            }
+
+            if (itemizationDetailKeyList.size < 2) {
+                throw AssertionError(
+                    "itemizationDetailKeyList is lower than 2, cannot provide an arbitrary value"
+                )
+            }
+
+            return itemizationDetailKeyList.find { it != currentValue }!!
         } else {
             // CSV
             val possibleValuesList = possibleValues.split(',').map {
@@ -132,6 +167,23 @@ data class SetDeviceStateItemResponse(
     val currentValue: String,
     val failureReason: String?,
     val isSuccessful: Boolean
+)
+
+/**
+ * A human-readable representation of AppFunction's ItemizationType.
+ */
+data class ItemizationType(
+    val hintText: String,
+    val key: String,
+    val values: List<ItemizationDetail> = listOf()
+)
+
+/**
+ * A human-readable representation of AppFunction's ItemizationDetail.
+ */
+data class ItemizationDetail(
+    val key: String,
+    val value: String
 )
 
 private data class IntegerConstraint(

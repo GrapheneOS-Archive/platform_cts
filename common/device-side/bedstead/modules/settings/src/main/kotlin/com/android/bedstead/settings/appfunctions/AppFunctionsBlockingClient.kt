@@ -55,6 +55,14 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
         return getResultDocument("getDeviceStateMetadata").asDeviceStateMetadataResult()
     }
 
+    internal fun getDeviceStateMetadataItemization(): List<ItemizationType> {
+        return getResultDocument("getDeviceStateMetadata").getPropertyDocumentArray(
+            "androidAppfunctionsReturnValue.itemizationTypes"
+        )!!.map {
+            it.asItemizationType()
+        }
+    }
+
     private fun getResultDocument(functionIdentifier: String): GenericDocument {
         val request = ExecuteAppFunctionRequest.Builder(packageName, functionIdentifier).build()
         return executeAppFunction(request).resultDocument
