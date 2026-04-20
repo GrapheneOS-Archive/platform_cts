@@ -20,7 +20,6 @@
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorHeadTrackerTest#testDiscontinuity"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorTest#testSensorTimeStamps"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGyroscope_50hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testMagneticField_100hz"/>
