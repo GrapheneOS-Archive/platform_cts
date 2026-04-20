@@ -30,7 +30,7 @@ specs {
     required_values {
       key: "concurrent_sessions"
       value {
-        int_value: 3
+        int_value: 2
       }
     }
     required_values {
@@ -76,7 +76,7 @@ specs {
     required_values {
       key: "concurrent_sessions"
       value {
-        int_value: 6
+        int_value: 4
       }
     }
     required_values {
