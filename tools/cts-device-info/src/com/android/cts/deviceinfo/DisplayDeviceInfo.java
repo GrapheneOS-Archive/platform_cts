@@ -85,9 +85,7 @@ public class DisplayDeviceInfo extends DeviceInfo {
         store.startArray(DISPLAY_INFOS);
         for (Display display : internalDisplays) {
             store.startGroup();
-            if (Flags.enableHasArrSupport()) {
-                store.addResult(HAS_ARR_SUPPORT, display.hasArrSupport());
-            }
+            store.addResult(HAS_ARR_SUPPORT, display.hasArrSupport());
             if (Flags.enableGetSupportedRefreshRates()) {
                 store.addArrayResult(SUPPORTED_REFRESH_RATES, display.getSupportedRefreshRates());
             }

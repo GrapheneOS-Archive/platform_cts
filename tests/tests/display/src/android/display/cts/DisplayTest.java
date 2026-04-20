@@ -30,7 +30,6 @@ import static com.android.graphics.surfaceflinger.flags.Flags.FLAG_PARSE_EDID_VE
 import static com.android.server.display.feature.flags.Flags.FLAG_DISPLAY_TOPOLOGY_API;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES;
-import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_HAS_ARR_SUPPORT;
 import static com.android.server.display.feature.flags.Flags.FLAG_FRAME_RATE_MAPPING_API;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -1359,7 +1358,6 @@ public class DisplayTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_HAS_ARR_SUPPORT)
     public void testHasArrSupport() {
         // TODO(b/365163281) Update the test case with more concrete behavior test
         mDefaultDisplay.hasArrSupport();
