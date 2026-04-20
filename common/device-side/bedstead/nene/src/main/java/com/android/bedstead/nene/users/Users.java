@@ -179,38 +179,32 @@ public final class Users {
         if (!isHeadlessSystemUserMode()) {
             return system();
         }
-        if (TestApis.packages().features().contains("android.hardware.type.automotive")) {
-            try {
-                UserReference user =
-                        ShellCommand.builder("cmd car_service get-initial-user")
-                                .executeAndParseOutput(i -> find(Integer.parseInt(i.trim())));
 
-                if (user.exists()) {
-                    return user;
-                } else {
-                    Log.d(LOG_TAG, "Initial user " + user + " does not exist."
-                            + "Finding first non-system full user");
+        return Poll.forValue("initial user", () -> {
+            if (TestApis.packages().features().contains("android.hardware.type.automotive")) {
+                try {
+                    UserReference user = ShellCommand.builder("cmd car_service get-initial-user")
+                            .executeAndParseOutput(i -> find(Integer.parseInt(i.trim())));
+
+                    if (user.exists()) {
+                        return user;
+                    } else {
+                        Log.d(LOG_TAG, "Initial user " + user + " does not exist. "
+                                + "Finding first non-system full user");
+                    }
+                } catch (AdbException e) {
+                    // Fallback to generic logic if car service is unavailable.
                 }
-            } catch (AdbException e) {
-                throw new NeneException("Error finding initial user on Auto", e);
-            }
-        }
-
-        List<UserReference> users = new ArrayList<>(all());
-        users.sort(Comparator.comparingInt(UserReference::id));
-
-        for (UserReference user : users) {
-            if (user.parent() != null) {
-                continue;
-            }
-            if (user.id() == 0) {
-                continue;
             }
 
-            return user;
-        }
-
-        throw new NeneException("No initial user available");
+            return all().stream()
+                    .filter(u -> u.parent() == null && u.id() != 0)
+                    .min(Comparator.comparingInt(UserReference::id))
+                    .orElse(null);
+        }).toNotBeNull()
+            .timeout(WAIT_FOR_USER_TIMEOUT)
+            .errorOnFail("No initial user available")
+            .await();
     }
 
     /** Get a {@link UserReference} for the user currently switched to. */
