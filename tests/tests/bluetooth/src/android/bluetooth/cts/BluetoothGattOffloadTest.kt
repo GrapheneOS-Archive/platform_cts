@@ -135,8 +135,8 @@ class BluetoothGattOffloadTest {
         )
 
         Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
-            // Verify IllegalArgumentException without an real connection.
-            assertFailsWith<IllegalArgumentException> {
+            // Verify IllegalStateException without a real connection.
+            assertFailsWith<IllegalStateException> {
                 bluetoothGatt.offloadCharacteristics(
                     bluetoothGattService,
                     bluetoothGattService.characteristics,
@@ -168,8 +168,8 @@ class BluetoothGattOffloadTest {
         )
 
         Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
-            // Verify IllegalArgumentException without an real connection.
-            assertFailsWith<IllegalArgumentException> {
+            // Verify IllegalStateException without a real connection.
+            assertFailsWith<IllegalStateException> {
                 bluetoothGattServer.offloadCharacteristics(
                     bluetoothDevice,
                     bluetoothGattService,
