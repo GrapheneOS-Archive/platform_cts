@@ -327,10 +327,7 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
 
         @Override
         void prepare() throws Exception {
-            mDevice.executeShellV2Command(
-                    "settings put system accelerometer_rotation 0 && " +
-                    "settings put system user_rotation 0 && " +
-                    "am start -n com.prefabulated.touchlatency/.TouchLatencyActivity");
+            mDevice.executeShellV2Command("am start -n com.prefabulated.touchlatency/.TouchLatencyActivity");
             TimeUnit.SECONDS.sleep(5);
             mDevice.executeShellV2Command("am force-stop com.prefabulated.touchlatency");
         }
