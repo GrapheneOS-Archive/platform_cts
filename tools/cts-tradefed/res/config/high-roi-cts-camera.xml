@@ -33,5 +33,6 @@
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ParamsTest#testPlaybackParamsSpeedChecks"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testReclaimResource[0_c2.exynos.h263.decoder_video/3gpp_32_32]"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testReclaimResource[1_c2.exynos.h263.decoder_video/3gpp_176_144]"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ThumbnailUtilsTest#testCreateImageThumbnail_HEICSample[0]"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ThumbnailUtilsTest#testCreateImageThumbnail_HEICSample[2]"/>
 </configuration>
