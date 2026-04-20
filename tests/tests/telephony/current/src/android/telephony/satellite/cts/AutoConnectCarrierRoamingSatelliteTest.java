@@ -19,8 +19,6 @@ package android.telephony.satellite.cts;
 import static android.telephony.mockmodem.MockModemConfigBase.SimInfoChangedResult.SIM_INFO_TYPE_MCC_MNC;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.satellite.SatelliteManager.NT_RADIO_TECHNOLOGY_LTE_DTC;
-import static android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest.createSendPendingIntent;
-import static android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest.registerSmsMmsBroadcastReceiver;
 
 import static junit.framework.Assert.assertEquals;
 

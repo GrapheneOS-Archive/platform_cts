@@ -34,6 +34,7 @@ import static org.junit.Assume.assumeTrue;
 import android.Manifest;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -2284,5 +2285,67 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         assertNotNull("Timed out waiting for requestAttachEnabledForCarrier result", error);
         assertTrue("Failed to requestAttachEnabledForCarrier, error=" + error,
                 error == SatelliteManager.SATELLITE_RESULT_SUCCESS);
+    }
+
+    protected static final String SMS_SEND_ACTION = "CTS_SMS_SEND_ACTION";
+
+    protected static SmsMmsBroadcastReceiver registerSmsMmsBroadcastReceiver(String action) {
+        SmsMmsBroadcastReceiver smsReceiver = new SmsMmsBroadcastReceiver();
+        smsReceiver.setAction(action);
+        getContext().registerReceiver(smsReceiver, new IntentFilter(smsReceiver.getAction()),
+                Context.RECEIVER_EXPORTED_UNAUDITED);
+        return smsReceiver;
+    }
+
+    protected static PendingIntent createSendPendingIntent() {
+        Intent sendIntent = new Intent(SMS_SEND_ACTION).setPackage(getContext().getPackageName());
+        return PendingIntent.getBroadcast(getContext(), 0,
+                sendIntent, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE);
+    }
+
+    /** Helper method to check whether manual connection mode can be tested. */
+    public static boolean shouldTestManualConnectCarrierRoaming() {
+        if (!shouldTestSatelliteWithMockService()) return false;
+        if (!isActiveSubId(sEsosSubId)) {
+            logd(TAG, "Skip the test because the ESOS subId is not active.");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * This helper method adds "android.telephony.cts" to the list of supported apps for the
+     * duration of the tests in this class.
+     */
+    public static void addCtsPackageToSupportedSmsApps(int subId) {
+        final String ctsPackageName = getContext().getPackageName();
+
+        // Get the current list of supported messaging apps from the carrier config.
+        String[] originalSupportedMsgApps =
+                getConfigForSubId(
+                                getContext(),
+                                subId,
+                                CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY)
+                        .getStringArray(
+                                CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY);
+
+        ArrayList<String> newAppsList = new ArrayList<>();
+        if (originalSupportedMsgApps != null) {
+            newAppsList.addAll(Arrays.asList(originalSupportedMsgApps));
+        }
+
+        // Add the CTS package only if it's not in the list.
+        if (!newAppsList.contains(ctsPackageName)) {
+            newAppsList.add(ctsPackageName);
+
+            PersistableBundle bundle = new PersistableBundle();
+            bundle.putStringArray(
+                    CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY,
+                    newAppsList.toArray(new String[0]));
+            // Override the carrier config for this test run.
+            overrideCarrierConfig(subId, bundle);
+
+            logd(TAG, "Added " + ctsPackageName + " to supported SMS apps.");
+        }
     }
 }
