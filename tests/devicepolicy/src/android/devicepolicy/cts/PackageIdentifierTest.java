@@ -32,7 +32,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-@RequireFlagsEnabled({Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_TESTS})
+@RequireFlagsEnabled({Flags.FLAG_POLICY_STREAMLINING})
 @RunWith(BedsteadJUnit4.class)
 public final class PackageIdentifierTest {
     @ClassRule

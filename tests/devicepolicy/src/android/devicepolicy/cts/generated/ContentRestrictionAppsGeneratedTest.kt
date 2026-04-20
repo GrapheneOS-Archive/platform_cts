@@ -64,7 +64,6 @@ public final class ContentRestrictionAppsPolicyScopeParentUser
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(
     Flags.FLAG_POLICY_STREAMLINING,
-    Flags.FLAG_POLICY_STREAMLINING_TESTS,
     android.app.contentrestriction.flags.Flags.FLAG_CONTENT_RESTRICTION_API,
 )
 @UsesEnterprisePolicies(

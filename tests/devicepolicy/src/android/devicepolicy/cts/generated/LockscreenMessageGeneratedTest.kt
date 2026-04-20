@@ -66,7 +66,6 @@ public final class LockscreenMessagePolicyScopeParentUser
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(
     Flags.FLAG_POLICY_STREAMLINING,
-    Flags.FLAG_POLICY_STREAMLINING_TESTS,
     Flags.FLAG_POLICY_STREAMLINING_LOCKSCREEN_MESSAGE,
 )
 @UsesEnterprisePolicies(

@@ -21,8 +21,7 @@ import android.processor.devicepolicy.protos.PolicyMetadata
 // Generates the list of feature flags that must be enabled for the test to run.
 object FlagsGenerator {
 
-    val commonFlags =
-        listOf("Flags.FLAG_POLICY_STREAMLINING", "Flags.FLAG_POLICY_STREAMLINING_TESTS")
+    val commonFlags = listOf("Flags.FLAG_POLICY_STREAMLINING")
 
     fun generateFlags(metadata: PolicyMetadata): List<String> {
         return if (metadata.hasFlag()) {
