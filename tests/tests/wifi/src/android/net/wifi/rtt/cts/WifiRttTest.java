@@ -1659,29 +1659,34 @@ public class WifiRttTest extends TestBase {
         assertEquals(
                 "getMacAddress should return the set MAC", testMac, configWithMac.getMacAddress());
 
-        // Test that setting MAC clears PeerHandle
+        // Test that setting MAC after PeerHandle causes an exception because PeerHandle is not
+        // cleared
         ResponderConfig.Builder builder =
                 new ResponderConfig.Builder()
                         .setPeerHandle(mockPeerHandle)
                         .setResponderType(RESPONDER_AWARE);
         builder.setMacAddress(testMac).setResponderType(RESPONDER_AP);
-        ResponderConfig modifiedConfig = builder.build();
-        assertNull(
-                "getPeerHandle should be null after setMacAddress", modifiedConfig.getPeerHandle());
-        assertEquals(
-                "getMacAddress should be the new MAC", testMac, modifiedConfig.getMacAddress());
+        try {
+            builder.build();
+            fail(
+                    "Expected IllegalArgumentException when setting MAC after PeerHandle without"
+                            + " clear");
+        } catch (IllegalArgumentException e) {
+            // Expected
+        }
 
-        // Test that setting PeerHandle clears MAC
+        // Test that setting PeerHandle after MAC causes an exception because MAC is not cleared
         builder =
                 new ResponderConfig.Builder().setMacAddress(testMac).setResponderType(RESPONDER_AP);
         builder.setPeerHandle(mockPeerHandle).setResponderType(RESPONDER_AWARE);
-        modifiedConfig = builder.build();
-        assertEquals(
-                "getPeerHandle should be the new PeerHandle",
-                mockPeerHandle,
-                modifiedConfig.getPeerHandle());
-        assertNull(
-                "getMacAddress should be null after setPeerHandle", modifiedConfig.getMacAddress());
+        try {
+            builder.build();
+            fail(
+                    "Expected IllegalArgumentException when setting PeerHandle after MAC without"
+                            + " clear");
+        } catch (IllegalArgumentException e) {
+            // Expected
+        }
     }
 
     /** Test RangingResult with STATUS_BUSY_TRY_LATER. */
