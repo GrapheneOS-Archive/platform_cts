@@ -396,17 +396,17 @@ public class Utils {
 
     /** Find the sensor id of the AIDL fingerprint HAL, or -1 if not present. */
     public static int getAidlFingerprintSensorId() {
-        return getAidlSensorId("dumpsys fingerprint", ", provider: FingerprintProvider");
+        return getAidlSensorId("dumpsys fingerprint", ", provider: .*FingerprintProvider");
     }
 
     /** Find all of the sensor ids of the AIDL fingerprint HALs */
     public static List<Integer> getAidlFingerprintSensorIds() {
-        return getAidlSensorIds("dumpsys fingerprint", ", provider: FingerprintProvider");
+        return getAidlSensorIds("dumpsys fingerprint", ", provider: .*FingerprintProvider");
     }
 
     /** Find the sensor id of the AIDL face HAL, or -1 if not present. */
     public static int getAidlFaceSensorId() {
-        return getAidlSensorId("dumpsys face", ", provider: FaceProvider");
+        return getAidlSensorId("dumpsys face", ", provider: .*FaceProvider");
     }
 
     /** Find current user id. */
