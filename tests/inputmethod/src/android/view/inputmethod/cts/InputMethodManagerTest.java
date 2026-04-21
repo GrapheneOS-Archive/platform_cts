@@ -517,9 +517,9 @@ public final class InputMethodManagerTest {
                 return condition.canProceed();
             });
         } catch (AssertionError e) {
-            var dir = new File("/sdcard/DumpOnFailure");
+            var dir = new File("/sdcard/Download/DumpOnFailure");
             if (!dir.exists()) {
-                assertTrue("Unable to create " + dir, dir.mkdir());
+                assertTrue("Unable to create " + dir, dir.mkdirs());
             }
             File heap = new File(dir, "inputmethod-dump.hprof");
             Debug.dumpHprofData(heap.getAbsolutePath());

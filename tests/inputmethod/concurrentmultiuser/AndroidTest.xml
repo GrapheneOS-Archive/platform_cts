@@ -42,8 +42,6 @@
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.android.cts.mockime" />
         <option name="run-command" value="setprop debug.wm.disable_deprecated_abi_dialog 1" />
         <option name="run-command" value="settings put secure show_ime_with_hard_keyboard 1" />
-        <!-- Create a place to store files for DumpOnFailure -->
-        <option name="run-command" value="mkdir -p /sdcard/DumpOnFailure" />
         <option name="teardown-command"
             value="settings delete secure show_ime_with_hard_keyboard" />
     </target_preparer>
@@ -58,11 +56,9 @@
         <option name="instrumentation-arg" key="per_class" value="true"/>
     </test>
 
-    <!-- Collect the files from DumpOnFailure. -->
     <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
         <option name="pull-pattern-keys" value="perfetto_file_path"/>
         <option name="pull-pattern-keys" value="android.device.collectors.ScreenshotOnFailureCollector.*\.png"/>
-        <option name="directory-keys" value="/sdcard/DumpOnFailure" />
         <option name="collect-on-run-ended-only" value="true" />
         <option name="clean-up" value="true" />
     </metrics_collector>
