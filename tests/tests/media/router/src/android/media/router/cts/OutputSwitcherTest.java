@@ -89,6 +89,7 @@ import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.UiObjectNotFoundException;
 import androidx.test.uiautomator.Until;
@@ -1330,12 +1331,15 @@ public class OutputSwitcherTest {
     }
 
     private static void assertDialogShowsConnectionToRoute(BySelector selector) throws Exception {
-        UiObject2 routeNode = UiAutomatorUtils2.waitFindObject(selector, TIMEOUT_MS);
+        UiDevice uiDevice = UiAutomatorUtils2.getUiDevice();
         UiAutomatorUtils2.assertWithUiDump(
                 () ->
                         PollingCheck.waitFor(
                                 TIMEOUT_MS,
-                                () -> hasConnectedState(routeNode),
+                                () -> {
+                                    UiObject2 routeNode = uiDevice.findObject(selector);
+                                    return routeNode != null && hasConnectedState(routeNode);
+                                },
                                 "Timed out waiting for node to have state description '"
                                         + CONNECTED_STATE
                                         + "'"));
