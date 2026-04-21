@@ -378,10 +378,7 @@ public class AccessibilityNodeInfoTest {
                 "android.view.accessibility.AccessibilityNodeInfo#getSelection",
                 "android.view.accessibility.AccessibilityNodeInfo#Selection",
             })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_A11Y_SELECTION_API,
-        Flags.FLAG_A11Y_SELECTION_API_INVALID_TEXT_SELECTION
-    })
+    @RequiresFlagsEnabled({Flags.FLAG_A11Y_SELECTION_API})
     public void textSelectionInteropNullSelection() {
         AccessibilityNodeInfo info = new AccessibilityNodeInfo(new View(getContext()));
         info.setText("Hello World");
@@ -404,10 +401,7 @@ public class AccessibilityNodeInfoTest {
                 "android.view.accessibility.AccessibilityNodeInfo#getSelection",
                 "android.view.accessibility.AccessibilityNodeInfo#Selection",
             })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_A11Y_SELECTION_API,
-        Flags.FLAG_A11Y_SELECTION_API_INVALID_TEXT_SELECTION
-    })
+    @RequiresFlagsEnabled({Flags.FLAG_A11Y_SELECTION_API})
     public void textSelectionInteropResetNullSelection() {
         AccessibilityNodeInfo info = new AccessibilityNodeInfo(new View(getContext()));
         info.setText("Hello World");
