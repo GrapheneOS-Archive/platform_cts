@@ -88,7 +88,6 @@ class TestFileGeneratorTest {
             .setPackageName("java.util")
             .build()
 
-
     val allDpcTypes =
         DpcType.values().filter { it != DpcType.DPC_TYPE_UNSPECIFIED && it != DpcType.UNRECOGNIZED }
 
@@ -567,6 +566,45 @@ class TestFileGeneratorTest {
     }
 
     @Test
+    fun stringPolicy_maxLength_generatesTestClass() {
+        val metadata =
+            stringPolicyMetadata(
+                "MY_STRING_POLICY_WITH_MAX_LENGTH",
+                StringPolicyMetadata.newBuilder().setEmptyStringAllowed(true).setMaxLength(5),
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyStringPolicyWithMaxLengthGeneratedTest : CommonPolicyTests<String>() {
+
+                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_WITH_MAX_LENGTH
+
+                    override val validValues =
+                        listOf(
+                            "",
+                            "aaaaa",
+                        )
+
+                    override val invalidValueTestCases =
+                        listOf(
+                            InvalidValueTestCase("aaaaaa", expectedError="String length exceeds max length"),
+                        )
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
     fun enumPolicy_generatesTestClass() {
         val metadata =
             enumPolicyMetadata(
@@ -867,7 +905,6 @@ class TestFileGeneratorTest {
             )
     }
 
-
     @Test
     fun supportsUnflaggedPolicies() {
         val metadata = integerPolicyMetadata("MY_UNFLAGGED_POLICY", flag = null)
@@ -888,10 +925,7 @@ class TestFileGeneratorTest {
     @Test
     fun supportsFlaggedPolicies() {
         val metadata =
-            integerPolicyMetadata(
-                "MY_FLAGGED_POLICY",
-                flag = "the.namespace.of.the_flag_name",
-            )
+            integerPolicyMetadata("MY_FLAGGED_POLICY", flag = "the.namespace.of.the_flag_name")
 
         val output_file = TestFileGenerator(metadata).generate()
 
@@ -949,8 +983,7 @@ class TestFileGeneratorTest {
 
         val output_file = TestFileGenerator(metadata).generate()
 
-        assertThat(output_file)
-            .contains("import com.test.package.MyPolicyIdentifier")
+        assertThat(output_file).contains("import com.test.package.MyPolicyIdentifier")
 
         assertThat(output_file.getTestClass())
             .isEqualTo(
