@@ -29,10 +29,6 @@ cc_test {
         },
     },
     srcs: ["src/ScreenRecordTest.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     shared_libs: [
         "libbase",
         "libutils",

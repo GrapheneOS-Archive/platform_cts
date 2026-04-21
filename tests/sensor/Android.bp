@@ -54,12 +54,6 @@ java_library {
 cc_library_shared {
     name: "libcts-sensors-ndk-jni",
 
-    cflags: [
-        "-Werror",
-        "-Wall",
-        "-Wextra",
-    ],
-
     srcs: [
         "jni/SensorTest.cpp",
         "jni/SensorTestCases.cpp",

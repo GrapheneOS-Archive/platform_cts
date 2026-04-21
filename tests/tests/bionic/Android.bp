@@ -21,11 +21,6 @@ cc_defaults {
 
     compile_multilib: "both",
 
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
-
     ldflags: [
         "-Wl,--rpath,$ORIGIN/bionic-loader-test-libs",
         "-Wl,--enable-new-dtags",

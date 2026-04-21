@@ -42,9 +42,6 @@ cc_library_shared {
         "lib/PreloadedLibrary.cpp",
     ],
     cflags: [
-        "-Wall",
-        "-Werror",
-        "-Wextra",
         "-Wno-missing-field-initializers",
         "-Wno-unused-variable",
     ],
@@ -58,9 +55,6 @@ cc_library_shared {
         "lib/NativeService.cpp",
     ],
     cflags: [
-        "-Wall",
-        "-Werror",
-        "-Wextra",
         "-Wno-missing-field-initializers",
         "-Wno-unused-variable",
     ],

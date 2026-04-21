@@ -14,10 +14,6 @@
 
 cc_library_shared {
     name: "libcts_text_nativeservice",
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     srcs: ["NativeSystemFontTest.cpp"],
     shared_libs: [
         "libandroid",

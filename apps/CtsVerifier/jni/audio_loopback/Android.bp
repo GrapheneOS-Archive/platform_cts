@@ -27,8 +27,6 @@ cc_test_library {
     stl: "libc++_static",
     ldflags: ["-Wl,--hash-style=sysv"],
     cflags: [
-        "-Werror",
-        "-Wall",
         "-Wno-unused-parameter",
         // For slCreateEngine
         "-Wno-deprecated",

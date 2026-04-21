@@ -26,10 +26,6 @@ cc_test_library {
         "NativeTestHelpers.cpp",
     ],
     include_dirs: ["system/core/include"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     shared_libs: [
         "libandroid",
         "liblog",

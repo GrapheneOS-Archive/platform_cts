@@ -46,10 +46,6 @@ java_library {
 cc_test_library {
     name: "libgwp_asan_cts_library_jni",
     srcs: ["jni/gwp_asan_cts_library.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     shared_libs: ["liblog"],
     sdk_version: "current",

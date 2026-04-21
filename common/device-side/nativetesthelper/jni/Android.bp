@@ -27,11 +27,6 @@ cc_library_static {
     srcs: ["gtest_wrapper.cpp"],
     export_include_dirs: ["include"],
 
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
-
     sdk_version: "current",
 
     target: {

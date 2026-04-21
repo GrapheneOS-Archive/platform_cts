@@ -22,9 +22,7 @@ cc_library_shared {
     sdk_version: "23",
     stl: "c++_static",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-const-variable",
     ],
-    header_libs: ["jni_headers"]
+    header_libs: ["jni_headers"],
 }

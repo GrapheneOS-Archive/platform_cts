@@ -20,10 +20,6 @@ cc_test_library {
     name: "libdynamiclinker_native_lib_a",
     sdk_version: "current",
     srcs: ["native_lib_a.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     strip: {
         none: true,
@@ -35,10 +31,6 @@ cc_test_library {
     name: "libdynamiclinker_native_lib_b",
     sdk_version: "current",
     srcs: ["native_lib_b.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     strip: {
         none: true,

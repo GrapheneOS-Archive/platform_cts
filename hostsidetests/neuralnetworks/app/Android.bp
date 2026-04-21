@@ -21,10 +21,6 @@ package {
 cc_library_shared {
     name: "libneuralnetworkshelper_statsdatom",
     srcs: ["jni/trigger_libneuralnetworks_atoms.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     shared_libs: [
         "liblog",

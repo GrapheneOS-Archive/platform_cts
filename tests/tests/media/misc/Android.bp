@@ -39,8 +39,6 @@ cc_test_library {
     header_libs: ["liblog_headers"],
     stl: "libc++_static",
     cflags: [
-        "-Werror",
-        "-Wall",
         "-DEGL_EGLEXT_PROTOTYPES",
     ],
     gtest: false,

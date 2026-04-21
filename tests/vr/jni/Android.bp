@@ -19,11 +19,6 @@ package {
 
 cc_library_shared {
     name: "libctsvrextensions_jni",
-    cflags: [
-        "-Werror",
-        "-Wall",
-        "-Wextra",
-    ],
     srcs: ["VrExtensionsJni.cpp"],
     include_dirs: [
         "system/core/include",

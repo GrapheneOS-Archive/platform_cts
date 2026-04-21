@@ -21,10 +21,6 @@ package {
 cc_library_shared {
     name: "liblmkhelper_statsdatom", //TODO(b/163546661): rename back to liblmkhelper.
     srcs: ["jni/alloc_stress_activity.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     shared_libs: ["liblog"],
     stl: "c++_static",
@@ -34,10 +30,6 @@ cc_library_shared {
 cc_library_shared {
     name: "libcrashhelper",
     srcs: ["jni/crash_activity.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     stl: "c++_static",
     sdk_version: "current",
@@ -46,10 +38,6 @@ cc_library_shared {
 cc_library_shared {
     name: "libimagedecoderhelper",
     srcs: ["jni/image_decoding.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     shared_libs: [
         "libandroid",
         "libjnigraphics",

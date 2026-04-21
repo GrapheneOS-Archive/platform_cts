@@ -27,10 +27,6 @@ cc_test_library {
     sdk_version: "current",
     header_libs: ["jni_headers"],
     static_libs: ["cpufeatures"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     shared_libs: [
         "liblog",
     ],

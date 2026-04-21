@@ -42,8 +42,6 @@ cc_test_library {
     sdk_version: "current",
     stl: "c++_static",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
 
         "-Wno-format",
@@ -55,10 +53,6 @@ cc_test_library {
 cc_test_library {
     name: "libjni_test_dlclose",
     srcs: ["taxicab_number.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     sdk_version: "23",
     gtest: false,
 }

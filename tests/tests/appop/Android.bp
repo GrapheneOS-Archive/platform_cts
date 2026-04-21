@@ -23,8 +23,6 @@ cc_test_library {
     stl: "libc++_static",
     gtest: false,
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
 

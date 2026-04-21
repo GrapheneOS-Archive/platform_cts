@@ -20,10 +20,6 @@ cc_library_shared {
     name: "libcts_dexchecker",
 
     srcs: ["dex-checker.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     sdk_version: "current",
     stl: "c++_static",

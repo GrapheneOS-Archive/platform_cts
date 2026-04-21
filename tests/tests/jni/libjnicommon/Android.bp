@@ -23,10 +23,6 @@ package {
 cc_test_library {
     name: "libjnicommon",
     srcs: ["common.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     sdk_version: "23",
     gtest: false,
 }

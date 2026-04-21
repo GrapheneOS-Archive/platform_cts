@@ -19,8 +19,6 @@ package {
 cc_library_shared {
     name: "libnativehelper_test_jni",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     srcs: [

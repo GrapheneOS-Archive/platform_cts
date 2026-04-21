@@ -115,10 +115,6 @@ aidl_interface {
 
 cc_defaults {
     name: "libbinder_ndk_test_defaults",
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     shared_libs: [
         "liblog",
         "libbinder_ndk",

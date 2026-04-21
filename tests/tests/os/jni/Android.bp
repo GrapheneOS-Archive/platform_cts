@@ -20,8 +20,6 @@ cc_defaults {
     name: "libctsos_jni_defaults",
 
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-Wno-inline-asm",
         "-Wno-unused-const-variable",

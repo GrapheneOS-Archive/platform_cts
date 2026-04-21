@@ -59,8 +59,6 @@ cc_test_library {
     ],
     stl: "libc++_static",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-deprecated-declarations",
     ],
     gtest: false,
@@ -83,8 +81,6 @@ cc_test_library {
     sdk_version: "current",
     stl: "libc++_static",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wthread-safety",
         "-Wno-deprecated-declarations",
     ],

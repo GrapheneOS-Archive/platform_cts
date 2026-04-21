@@ -34,10 +34,6 @@ cc_test_library {
     ],
     header_libs: ["liblog_headers"],
     stl: "libc++_static",
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     gtest: false,
     // this test suite will run on sdk 29 as part of MTS, make sure it's compatible
     // (revisit if/when we add features to this library that require newer sdk.

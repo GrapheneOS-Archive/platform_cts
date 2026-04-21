@@ -36,8 +36,6 @@ cc_test_library {
     srcs: ["agent.c"],
     sdk_version: "current",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-DAGENT_NR=1",
     ],
@@ -50,8 +48,6 @@ cc_test_library {
     srcs: ["agent.c"],
     sdk_version: "current",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-DAGENT_NR=2",
     ],
@@ -64,8 +60,6 @@ cc_test_library {
     srcs: ["agent.c"],
     sdk_version: "current",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-DAGENT_NR=3",
     ],
@@ -78,8 +72,6 @@ cc_test_library {
     srcs: ["agent.c"],
     sdk_version: "current",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-DAGENT_NR=4",
     ],

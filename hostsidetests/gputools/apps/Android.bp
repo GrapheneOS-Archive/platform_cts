@@ -23,10 +23,6 @@ cc_test_library {
         "jni/CtsGpuToolsJniOnLoad.cpp",
         "jni/android_gputools_cts_RootlessGpuDebug.cpp",
     ],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     shared_libs: [
         "libandroid",
