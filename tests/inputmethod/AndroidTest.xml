@@ -203,6 +203,12 @@
         <option name="run-command" value="am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS --receiver-foreground"  />
     </target_preparer>
 
+    <!-- Disable the notification cooldown to improve the determinism of tests utilizing notifications -->
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="run-command" value="settings put system notification_cooldown_enabled 0"  />
+        <option name="teardown-command" value="settings delete system notification_cooldown_enabled" />
+    </target_preparer>
+
     <!-- Create a place to store files for DumpOnFailure -->
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <!-- LINT.IfChange(path_prep) -->
