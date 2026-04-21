@@ -146,7 +146,20 @@ public class ContactsContract_DirectoryDeviceTest {
         // Directories are created asynchronously by the contacts provider and there doesn't appear
         // to be any guarantee that a new provider will be detected before returning the result
         // for the query. Hence poll until it exists.
-        return PollingCheck.waitFor(10_000, () -> getDirectoryId(), (id) -> id != -1);
+        return PollingCheck.waitFor(10_000, () -> getDirectoryId(), (id) -> {
+            if (id == -1) return false;
+            // Introduce a dummy query to verify mDirectoryCache in ContactsProvider is populated
+            final Uri checkUri = ContactsContract.Contacts.CONTENT_FILTER_URI
+                    .buildUpon()
+                    .appendPath("a")
+                    .appendQueryParameter(ContactsContract.DIRECTORY_PARAM_KEY, String.valueOf(id))
+                    .build();
+            try (Cursor c = mResolver.query(checkUri, null, null, null, null)) {
+                return c != null;
+            } catch (Exception e) {
+                return false;
+            }
+        });
     }
 
     private long getDirectoryId() {
