@@ -1213,7 +1213,12 @@ public class TelephonyCallbackTest {
         @Override
         public void onOutgoingEmergencySms(EmergencyNumber emergencyNumber, int subId) {
             synchronized (mLock) {
-                Log.i(TAG, "onOutgoingEmergencySms: emergencyNumber=" + emergencyNumber);
+                Log.i(
+                        TAG,
+                        "onOutgoingEmergencySms: emergencyNumber="
+                                + emergencyNumber
+                                + ", subId="
+                                + subId);
                 mOnOutgoingSmsEmergencyNumberChanged = emergencyNumber;
                 mLock.notify();
             }
@@ -1226,41 +1231,49 @@ public class TelephonyCallbackTest {
         assumeTrue(
                 "Device does not have FEATURE_TELEPHONY_MESSAGING",
                 mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
-        TelephonyUtils.addTestEmergencyNumber(
-                InstrumentationRegistry.getInstrumentation(), TEST_EMERGENCY_NUMBER);
-        assertNull(
-                "mOnOutgoingSmsEmergencyNumberChanged should be null",
-                mOnOutgoingSmsEmergencyNumberChanged);
 
-        mOutgoingEmergencySmsCallback = new OutgoingEmergencySmsListener();
-        registerTelephonyCallbackWithPermission(mOutgoingEmergencySmsCallback);
-        SmsManager smsManager = SmsManager.getDefault();
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(smsManager,
-                (sm) -> sm.sendTextMessage(
-                        TEST_EMERGENCY_NUMBER, null,
-                        "testOutgoingSmsListenerCtsByRegisterTelephonyCallback",
-                        null, null));
         try {
-            synchronized (mLock) {
-                if (mOnOutgoingSmsEmergencyNumberChanged == null) {
-                    mLock.wait(WAIT_TIME);
+            TelephonyUtils.addTestEmergencyNumberAndWait(
+                    InstrumentationRegistry.getInstrumentation(), TEST_EMERGENCY_NUMBER);
+            assertNull(
+                    "mOnOutgoingSmsEmergencyNumberChanged should be null",
+                    mOnOutgoingSmsEmergencyNumberChanged);
+
+            mOutgoingEmergencySmsCallback = new OutgoingEmergencySmsListener();
+            registerTelephonyCallbackWithPermission(mOutgoingEmergencySmsCallback);
+            SmsManager smsManager = SmsManager.getDefault();
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    smsManager,
+                    (sm) ->
+                            sm.sendTextMessage(
+                                    TEST_EMERGENCY_NUMBER,
+                                    null,
+                                    "testOutgoingSmsListenerCtsByRegisterTelephonyCallback",
+                                    null,
+                                    null));
+            try {
+                synchronized (mLock) {
+                    if (mOnOutgoingSmsEmergencyNumberChanged == null) {
+                        mLock.wait(WAIT_TIME);
+                    }
                 }
+            } catch (InterruptedException e) {
+                Log.e(TAG, "Operation interrupted.");
             }
-        } catch (InterruptedException e) {
-            Log.e(TAG, "Operation interrupted.");
+
+            assertNotNull(
+                    "mOnOutgoingSmsEmergencyNumberChanged was not called",
+                    mOnOutgoingSmsEmergencyNumberChanged);
+            assertEquals(mOnOutgoingSmsEmergencyNumberChanged.getNumber(), TEST_EMERGENCY_NUMBER);
         } finally {
             TelephonyUtils.removeTestEmergencyNumber(
                     InstrumentationRegistry.getInstrumentation(), TEST_EMERGENCY_NUMBER);
+            if (mOutgoingEmergencySmsCallback != null) {
+                unRegisterTelephonyCallback(
+                        mOnOutgoingSmsEmergencyNumberChanged == null,
+                        mOutgoingEmergencySmsCallback);
+            }
         }
-
-        assertNotNull(
-                "mOnOutgoingSmsEmergencyNumberChanged was not called",
-                mOnOutgoingSmsEmergencyNumberChanged);
-        assertEquals(mOnOutgoingSmsEmergencyNumberChanged.getNumber(), TEST_EMERGENCY_NUMBER);
-
-        // Test unregister
-        unRegisterTelephonyCallback(mOnOutgoingSmsEmergencyNumberChanged == null,
-                mOutgoingEmergencySmsCallback);
 
         // Disable suppressing blocking.
         TelephonyUtils.endBlockSuppression(InstrumentationRegistry.getInstrumentation());
@@ -1463,8 +1476,12 @@ public class TelephonyCallbackTest {
     private class RegistrationFailedListener extends TelephonyCallback
             implements TelephonyCallback.RegistrationFailedListener {
         @Override
-        public void onRegistrationFailed(CellIdentity cid, String chosenPlmn,
-                                         int domain, int causeCode, int additionalCauseCode) {
+        public void onRegistrationFailed(
+                CellIdentity cid,
+                String chosenPlmn,
+                int domain,
+                int causeCode,
+                int additionalCauseCode) {
             synchronized (mLock) {
                 mOnRegistrationFailedCalled = true;
                 mLock.notify();
@@ -1619,9 +1636,10 @@ public class TelephonyCallbackTest {
 
         long supportedNetworkTypes =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, (tm) -> {
-                        return tm.getSupportedRadioAccessFamily();
-                    });
+                        mTelephonyManager,
+                        (tm) -> {
+                            return tm.getSupportedRadioAccessFamily();
+                        });
 
         mAllowedNetworkTypesCallback = new AllowedNetworkTypesListener();
         registerTelephonyCallbackWithPermission(mAllowedNetworkTypesCallback);

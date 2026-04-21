@@ -16,12 +16,18 @@
 
 package android.telephony.cts.util;
 
+import android.annotation.NonNull;
 import android.app.Instrumentation;
 import android.os.ParcelFileDescriptor;
 import android.telecom.TelecomManager;
 import android.telephony.AccessNetworkConstants;
+import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
+import android.telephony.emergency.EmergencyNumber;
 import android.text.TextUtils;
+import android.util.Log;
+
+import com.android.compatibility.common.util.ShellIdentityUtils;
 
 import java.io.BufferedReader;
 import java.io.FileInputStream;
@@ -31,9 +37,12 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 public class TelephonyUtils {
+    private static final String TAG = "TelephonyUtils";
 
     /**
      * See {@link TelecomManager#ENABLE_GET_CALL_STATE_PERMISSION_PROTECTION}
@@ -240,6 +249,74 @@ public class TelephonyUtils {
     public static void addTestEmergencyNumber(Instrumentation instr, String testNumber)
             throws Exception {
         executeShellCommand(instr, COMMAND_ADD_TEST_EMERGENCY_NUMBER + testNumber);
+    }
+
+    /**
+     * Adds a test emergency number and waits for the system to recognize it via the {@link
+     * TelephonyCallback.EmergencyNumberListListener} callback. This avoids race conditions where
+     * the test might proceed before the telephony stack has fully processed the new number.
+     *
+     * @param instr The instrumentation used to execute shell commands and get the context.
+     * @param testNumber The emergency number to add for testing.
+     * @throws Exception If an error occurs during execution or if it times out waiting for the
+     *     number to be added.
+     */
+    public static void addTestEmergencyNumberAndWait(Instrumentation instr, String testNumber)
+            throws Exception {
+        TelephonyManager tm = instr.getContext().getSystemService(TelephonyManager.class);
+        CountDownLatch latch = new CountDownLatch(1);
+        TestEmergencyNumberListListener listener =
+                new TestEmergencyNumberListListener(latch, testNumber);
+
+        // Register the listener to catch the emergency number list change.
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                tm,
+                (t) -> t.registerTelephonyCallback(instr.getContext().getMainExecutor(), listener));
+
+        // Add the test emergency number.
+        addTestEmergencyNumber(instr, testNumber);
+
+        // Wait for the callback to confirm the number has been added.
+        boolean success = latch.await(5000, TimeUnit.MILLISECONDS);
+
+        // Clean up the listener.
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                tm, (t) -> t.unregisterTelephonyCallback(listener));
+
+        if (!success) {
+            throw new AssertionError("Timeout waiting for emergency number to be added");
+        }
+    }
+
+    /**
+     * A listener that waits for a specific test emergency number to appear in the emergency number
+     * list.
+     */
+    private static class TestEmergencyNumberListListener extends TelephonyCallback
+            implements TelephonyCallback.EmergencyNumberListListener {
+        private final CountDownLatch mLatch;
+        private final String mTestNumber;
+
+        TestEmergencyNumberListListener(CountDownLatch latch, String testNumber) {
+            mLatch = latch;
+            mTestNumber = testNumber;
+        }
+
+        @Override
+        public void onEmergencyNumberListChanged(
+                @NonNull Map<Integer, List<EmergencyNumber>> emergencyNumberList) {
+            Log.i(TAG, "onEmergencyNumberListChanged: " + emergencyNumberList);
+            // Iterate through all emergency numbers across all subscriptions.
+            for (List<EmergencyNumber> numbers : emergencyNumberList.values()) {
+                for (EmergencyNumber en : numbers) {
+                    if (mTestNumber.equals(en.getNumber())) {
+                        // Found the test number, signal the latch.
+                        mLatch.countDown();
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     public static void removeTestEmergencyNumber(Instrumentation instr, String testNumber)
