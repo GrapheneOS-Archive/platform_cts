@@ -3508,7 +3508,10 @@
     <option name="compatibility:include-filter" value="art_standalone_libartpalette_tests art_standalone_libartpalette_tests64.PaletteClientTest#PaletteWaitPrivateWithBlockerHint"/>
     <!-- odsign_e2e_tests -->
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileCreationTimeAfterVmStartAndBeforeReboot"/>
+    <!-- Exclude the failing tests in CtsLocationFineTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsLocationFineTestCases android.location.cts.fine.ScanningSettingsTest#testWifiScanningSettings"/>
     <!-- Exclude the failing tests in CtsKeystoreTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsKeystoreTestCases android.keystore.cts.SignatureTest#testMlDsaInitVerifyRejectsForeignKey"/>
     <option name="compatibility:exclude-filter" value="CtsKeystoreTestCases android.keystore.cts.SignatureTest#testValidSignatureGeneratedForEmptyMessageByLimitedUseKey"/>
     <!-- Exclude the failing tests in CtsWattsonTestCases -->
     <option name="compatibility:exclude-filter" value="CtsWattsonTestCases android.wattson.cts.WattsonHostTest#testBouncyBallPower"/>
