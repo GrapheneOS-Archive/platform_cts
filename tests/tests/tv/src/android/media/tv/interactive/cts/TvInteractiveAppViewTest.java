@@ -228,6 +228,29 @@ public class TvInteractiveAppViewTest {
     }
 
     @Test
+    public void testStopInteractiveAppWithHandle() throws Throwable {
+        mTvInteractiveAppView.prepareInteractiveApp(mStubInfo.getId(), 1);
+        mInstrumentation.waitForIdleSync();
+        new PollingCheck(TIME_OUT_MS) {
+            @Override
+            protected boolean check() {
+                return mTvInteractiveAppView.getInteractiveAppSession() != null;
+            }
+        }.run();
+        mTvInteractiveAppView.startInteractiveApp(0);
+        new PollingCheck(TIME_OUT_MS) {
+            @Override
+            protected boolean check() {
+                return mCallback.mInteractiveAppServiceId == mStubInfo.getId()
+                        && mCallback.mState == TvInteractiveAppManager.INTERACTIVE_APP_STATE_RUNNING
+                        && mCallback.mErr == TvInteractiveAppManager.ERROR_NONE;
+            }
+        }.run();
+        mTvInteractiveAppView.stopInteractiveApp(0);
+        mInstrumentation.waitForIdleSync();
+    }
+
+    @Test
     public void testGetOnUnhandledInputEventListener() {
         mOnUnhandledInputEventListener = new TvInteractiveAppView.OnUnhandledInputEventListener() {
             @Override

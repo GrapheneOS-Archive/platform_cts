@@ -373,6 +373,13 @@ public class StubTvInteractiveAppService extends TvInteractiveAppService {
         }
 
         @Override
+        public void onStopInteractiveApp(int handle) {
+            super.onStopInteractiveApp(handle);
+            mAppHandle = handle;
+            mStopInteractiveAppCount++;
+        }
+
+        @Override
         public boolean onSetSurface(Surface surface) {
             mSetSurfaceCount++;
             return false;

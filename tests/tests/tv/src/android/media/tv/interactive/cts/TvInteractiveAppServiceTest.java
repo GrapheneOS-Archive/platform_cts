@@ -1090,6 +1090,21 @@ public class TvInteractiveAppServiceTest {
     }
 
     @Test
+    public void testStopInteractiveAppWithHandle() throws Throwable {
+        assertNotNull(mSession);
+        mSession.resetValues();
+        int handle = 0;
+        mTvIAppView.startInteractiveApp(handle);
+        PollingCheck.waitFor(TIME_OUT_MS, () -> mSession.mStartInteractiveAppCount > 0);
+
+        mSession.resetValues();
+        mTvIAppView.stopInteractiveApp(handle);
+        PollingCheck.waitFor(TIME_OUT_MS, () -> mSession.mStopInteractiveAppCount > 0);
+        assertThat(mSession.mStopInteractiveAppCount).isEqualTo(1);
+        assertThat(mSession.mAppHandle).isEqualTo(handle);
+    }
+
+    @Test
     public void testDispatchKeyDown() {
         assertNotNull(mSession);
         mSession.resetValues();
