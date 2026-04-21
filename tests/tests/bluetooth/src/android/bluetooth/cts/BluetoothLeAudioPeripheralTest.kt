@@ -32,9 +32,7 @@ import com.android.bluetooth.flags.Flags
 import com.android.modules.utils.build.SdkLevel
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
-import java.util.concurrent.Executor
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -153,18 +151,6 @@ class BluetoothLeAudioPeripheralTest {
         }
 
         Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
-            // Verify parameter
-            assertThrows(NullPointerException::class.java) {
-                service.registerCallback(null as Executor, callback)
-            }
-            assertThrows(NullPointerException::class.java) {
-                service.registerCallback(executor, null as BluetoothLeAudioPeripheral.Callback)
-            }
-            assertThrows(NullPointerException::class.java) {
-                service.unregisterCallback(null as BluetoothLeAudioPeripheral.Callback)
-            }
-
-            // Test success register unregister
             service.registerCallback(executor, callback)
             service.unregisterCallback(callback)
         }

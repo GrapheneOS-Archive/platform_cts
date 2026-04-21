@@ -27,8 +27,8 @@ import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
@@ -104,7 +104,7 @@ class TransportBlockFilterTest {
         val builder =
             TransportBlockFilter.Builder(OrganizationId.WIFI_ALLIANCE_SERVICE_ADVERTISEMENT)
                 .setTdsFlags(TEST_TDS_FLAG, TEST_TDS_FLAG_MASK)
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             builder.setWifiNanHash(TEST_VALID_WIFI_NAN_HASH)
         }
     }
@@ -115,7 +115,7 @@ class TransportBlockFilterTest {
         val builder =
             TransportBlockFilter.Builder(OrganizationId.WIFI_ALLIANCE_SERVICE_ADVERTISEMENT)
                 .setTdsFlags(TEST_TDS_FLAG, TEST_TDS_FLAG_MASK)
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             builder.setTransportData(TEST_TRANSPORT_DATA, TEST_TRANSPORT_DATA_MASK_LONG)
         }
     }
@@ -126,7 +126,7 @@ class TransportBlockFilterTest {
         val builder =
             TransportBlockFilter.Builder(OrganizationId.WIFI_ALLIANCE_NEIGHBOR_AWARENESS_NETWORKING)
                 .setTdsFlags(TEST_TDS_FLAG, TEST_TDS_FLAG_MASK)
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             builder.setTransportData(TEST_TRANSPORT_DATA_LONG, TEST_TRANSPORT_DATA_MASK_LONG)
         }
     }

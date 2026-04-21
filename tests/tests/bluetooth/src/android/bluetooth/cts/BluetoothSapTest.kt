@@ -29,9 +29,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -99,7 +99,7 @@ class BluetoothSapTest {
         assertThat(service.connectedDevices).isEmpty()
 
         uiAutomation.dropShellPermissionIdentity()
-        assertThrows(SecurityException::class.java) { service.connectedDevices }
+        assertFailsWith<SecurityException> { service.connectedDevices }
     }
 
     @Test
@@ -110,7 +110,7 @@ class BluetoothSapTest {
         assertThat(service.getDevicesMatchingConnectionStates(connectionState)).isEmpty()
 
         uiAutomation.dropShellPermissionIdentity()
-        assertThrows(SecurityException::class.java) {
+        assertFailsWith<SecurityException> {
             service.getDevicesMatchingConnectionStates(connectionState)
         }
     }
@@ -128,10 +128,10 @@ class BluetoothSapTest {
     @MediumTest
     fun setGetConnectionPolicy() {
         uiAutomation.dropShellPermissionIdentity()
-        assertThrows(SecurityException::class.java) {
+        assertFailsWith<SecurityException> {
             service.setConnectionPolicy(device, CONNECTION_POLICY_FORBIDDEN)
         }
-        assertThrows(SecurityException::class.java) { service.getConnectionPolicy(device) }
+        assertFailsWith<SecurityException> { service.getConnectionPolicy(device) }
     }
 
     companion object {

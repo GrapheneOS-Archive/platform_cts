@@ -33,8 +33,8 @@ import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
+import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -122,14 +122,14 @@ class BluetoothHidDeviceTest {
     fun connect() {
         assertThat(service.connect(device)).isFalse()
         uiAutomation.dropShellPermissionIdentity()
-        assertThrows(SecurityException::class.java) { service.connect(device) }
+        assertFailsWith<SecurityException> { service.connect(device) }
     }
 
     @Test
     fun disconnect() {
         assertThat(service.disconnect(device)).isFalse()
         uiAutomation.dropShellPermissionIdentity()
-        assertThrows(SecurityException::class.java) { service.disconnect(device) }
+        assertFailsWith<SecurityException> { service.disconnect(device) }
     }
 
     @Test

@@ -39,8 +39,8 @@ import com.android.compatibility.common.util.ApiLevelUtil
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Correspondence
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
@@ -139,7 +139,7 @@ class DistanceMeasurementManagerTest {
             assertThat(distanceMeasurementManager.channelSoundingSupportedSecurityLevels)
                 .isNotEmpty()
         } else {
-            assertThrows(UnsupportedOperationException::class.java) {
+            assertFailsWith<UnsupportedOperationException> {
                 distanceMeasurementManager.channelSoundingSupportedSecurityLevels
             }
         }

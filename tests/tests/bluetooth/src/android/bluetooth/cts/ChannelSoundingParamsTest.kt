@@ -36,6 +36,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.CddTest
 import com.android.modules.utils.build.SdkLevel
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Assume
@@ -100,7 +101,7 @@ class ChannelSoundingParamsTest {
     @Test
     fun setGetSightType() {
         val builder = ChannelSoundingParams.Builder()
-        assertThrows(IllegalArgumentException::class.java) { builder.setSightType(-1) }
+        assertFailsWith<IllegalArgumentException> { builder.setSightType(-1) }
         val params = builder.setSightType(SIGHT_TYPE_LINE_OF_SIGHT).build()
         assertThat(params.sightType).isEqualTo(SIGHT_TYPE_LINE_OF_SIGHT)
     }
@@ -109,7 +110,7 @@ class ChannelSoundingParamsTest {
     @Test
     fun setGetLocationType() {
         val builder = ChannelSoundingParams.Builder()
-        assertThrows(IllegalArgumentException::class.java) { builder.setLocationType(-1) }
+        assertFailsWith<IllegalArgumentException> { builder.setLocationType(-1) }
         val params = builder.setLocationType(LOCATION_TYPE_OUTDOOR).build()
         assertThat(params.locationType).isEqualTo(LOCATION_TYPE_OUTDOOR)
     }
@@ -118,7 +119,7 @@ class ChannelSoundingParamsTest {
     @Test
     fun setGetCsSecurityLevel() {
         val builder = ChannelSoundingParams.Builder()
-        assertThrows(IllegalArgumentException::class.java) { builder.setCsSecurityLevel(-1) }
+        assertFailsWith<IllegalArgumentException> { builder.setCsSecurityLevel(-1) }
         val params = builder.setCsSecurityLevel(CS_SECURITY_LEVEL_TWO).build()
         assertThat(params.csSecurityLevel).isEqualTo(CS_SECURITY_LEVEL_TWO)
     }

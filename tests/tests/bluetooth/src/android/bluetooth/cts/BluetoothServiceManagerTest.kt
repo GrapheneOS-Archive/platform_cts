@@ -21,8 +21,8 @@ import android.os.BluetoothServiceManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.test.assertFailsWith
 import libcore.util.SneakyThrow
-import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,7 +44,7 @@ class BluetoothServiceManagerTest {
 
     @Test
     fun sneakyThrow() {
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             SneakyThrow.sneakyThrow(IllegalArgumentException())
         }
     }

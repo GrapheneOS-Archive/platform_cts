@@ -23,7 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assert.assertThrows
+import kotlin.test.assertFailsWith
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
@@ -71,10 +71,10 @@ class PeriodicAdvertisingParametersTest {
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun intervalWithInvalidValues() {
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             PeriodicAdvertisingParameters.Builder().setInterval(INTERVAL_MIN - 1).build()
         }
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             PeriodicAdvertisingParameters.Builder().setInterval(INTERVAL_MAX + 1).build()
         }
     }
