@@ -1,0 +1,14 @@
+android_test_helper_app {
+    name: "BUG-475542441-redirector",
+    defaults: ["cts_support_defaults"],
+    srcs: ["src/**/*.java"],
+    sdk_version: "current",
+    test_suites: [
+        "cts",
+        "general-tests",
+        "sts",
+    ],
+    static_libs: [
+        "androidx.test.rules",
+    ],
+}
