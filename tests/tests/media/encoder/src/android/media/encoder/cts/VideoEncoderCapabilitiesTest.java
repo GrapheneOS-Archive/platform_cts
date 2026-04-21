@@ -33,6 +33,13 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * The tests of this class verify device requirements and not component requirements. It collects
+ * all components present on the device - both mainline and vendor - evaluates their capabilities,
+ * and validates compliance with CDD requirements. Because the test assesses the complete device
+ * configuration, it cannot be executed with component filtering for CTS or MCTS modes. It cannot be
+ * annotated as ModuleSpecific or FrameworkSpecific.
+ */
 @AppModeFull(reason = "TODO: evaluate and port to instant")
 @RunWith(Parameterized.class)
 public class VideoEncoderCapabilitiesTest {
