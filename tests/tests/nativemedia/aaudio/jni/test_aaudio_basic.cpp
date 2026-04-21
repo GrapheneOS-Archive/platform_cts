@@ -74,8 +74,13 @@ protected:
 
         // Create an AAudioStream using the Builder.
         aaudio_result_t expectedResult = getExpectedResult(direction, perfMode);
-        EXPECT_EQ(expectedResult, AAudioStreamBuilder_openStream(aaudioBuilder, &aaudioStream));
+        const aaudio_result_t openResult =
+                AAudioStreamBuilder_openStream(aaudioBuilder, &aaudioStream);
+        EXPECT_EQ(expectedResult, openResult);
         AAudioStreamBuilder_delete(aaudioBuilder);
+        // At this step, the builder has been cleared correctly. In that case, assert the open
+        // result to ensure the test and exist when fails to open.
+        ASSERT_EQ(expectedResult, openResult);
         if (expectedResult != AAUDIO_OK) {
             return;
         }
