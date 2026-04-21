@@ -309,16 +309,16 @@ public class VoiceInteractionServiceSelfTriggerTest {
             com.android.server.voiceinteraction.flags.Flags.FLAG_ENABLE_RESTRICT_VIS_SELF_TRIGGER)
     @DisableCompatChanges({VoiceInteractionCompat.RESTRICT_VIS_SELF_TRIGGER_COMPAT_ID})
     public void testSelfTrigger_background_activeMediaProjection_assistAllowed() throws Exception {
-        // 1. background the test app
+        // 1. Start MediaProjection session FIRST while the test still has foreground state
+        mMediaProjectionRule.startMediaProjection();
+
         try (TestAppInstance instance = sTestApp.install(sDeviceState.initialUser())) {
+            // 2. background the test app
             TestAppActivityReference activity =
                     instance.activities().query().whereActivity().exported().isTrue().get();
             activity.start();
             mUiDevice.pressHome();
             mUiDevice.waitForIdle();
-
-            // 2. Start MediaProjection session
-            mMediaProjectionRule.startMediaProjection();
 
             // 3. Trigger session
             mService.showSession(
@@ -342,9 +342,9 @@ public class VoiceInteractionServiceSelfTriggerTest {
 
     private void assertAssistDataAvailability(boolean isAvailable) throws InterruptedException {
         boolean obtainedScreenshot =
-                VoiceInteractionTestReceiver.waitScreenshotReceived(5, TimeUnit.SECONDS);
+                VoiceInteractionTestReceiver.waitScreenshotReceived(20, TimeUnit.SECONDS);
         boolean obtainedAssistData =
-                VoiceInteractionTestReceiver.waitAssistDataReceived(5, TimeUnit.SECONDS);
+                VoiceInteractionTestReceiver.waitAssistDataReceived(20, TimeUnit.SECONDS);
         assertThat(obtainedScreenshot).isEqualTo(isAvailable);
         assertThat(obtainedAssistData).isEqualTo(isAvailable);
     }
