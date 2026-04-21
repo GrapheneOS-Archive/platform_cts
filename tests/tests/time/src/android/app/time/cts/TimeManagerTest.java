@@ -25,9 +25,13 @@ import static android.app.time.cts.shell.DeviceConfigShellHelper.SYNC_DISABLED_M
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doNothing;
 
 import android.app.Instrumentation;
 import android.app.time.ExternalTimeSuggestion;
@@ -47,12 +51,17 @@ import android.app.time.cts.shell.DeviceShellCommandExecutor;
 import android.app.time.cts.shell.TimeDetectorShellHelper;
 import android.app.time.cts.shell.TimeZoneDetectorShellHelper;
 import android.app.time.cts.shell.device.InstrumentationShellCommandExecutor;
+import android.app.UiAutomation;
 import android.content.Context;
 import android.location.LocationManager;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserHandle;
 
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.timezone.flags.Flags;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
@@ -64,6 +73,7 @@ import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.util.TimeZone;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -85,12 +95,16 @@ public class TimeManagerTest {
     @Rule
     public final AdoptShellPermissionsRule shellPermRule = new AdoptShellPermissionsRule();
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private TimeDetectorShellHelper mTimeDetectorShellHelper;
     private TimeZoneDetectorShellHelper mTimeZoneDetectorShellHelper;
     private DeviceConfigShellHelper mDeviceConfigShellHelper;
     private DeviceConfigShellHelper.PreTestState mDeviceConfigPreTestState;
 
     private Context mContext;
+    private UiAutomation mUiAutomation;
     private TimeManager mTimeManager;
 
     private UserHelper mUserHelper;
@@ -111,6 +125,7 @@ public class TimeManagerTest {
                 SYNC_DISABLED_MODE_UNTIL_REBOOT, NAMESPACE_SYSTEM_TIME);
 
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
+        mUiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         mTimeManager = mContext.getSystemService(TimeManager.class);
         assertNotNull(mTimeManager);
 
@@ -216,6 +231,31 @@ public class TimeManagerTest {
             mTimeManager.removeTimeZoneDetectorListener(listener);
 
             executor.shutdown();
+        }
+    }
+
+    /** Tests that {@link TimeManager#getHomeTimeZone()} can be called without crashing. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_HOME_TIME_ZONE_API)
+    public void testGetHomeTimeZone_withPermission() {
+        // The @Rule has already adopted the Shell identity, which now includes READ_HOME_TIME_ZONE.
+        // We just call the API.
+        mTimeManager.getHomeTimeZone();
+    }
+
+    /** Tests that {@link TimeManager#getHomeTimeZone()} can be called without crashing. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_HOME_TIME_ZONE_API)
+    public void testGetHomeTimeZone_withoutPermission() {
+        // 1. Drop the Shell identity. The CTS app natively lacks the permission,
+        // so it will be blocked.
+        mUiAutomation.dropShellPermissionIdentity();
+
+        try {
+            assertThrows(SecurityException.class, mTimeManager::getHomeTimeZone);
+        } finally {
+            // 2. Restore blanket shell identity for the @After teardown
+            mUiAutomation.adoptShellPermissionIdentity();
         }
     }
 

@@ -10630,6 +10630,14 @@ package android.app.voiceinteraction {
 
 }
 
+package android.app.time {
+
+  @FlaggedApi("android.timezone.flags.enable_home_time_zone_api") public final class TimeManager {
+    method @Nullable @FlaggedApi("android.timezone.flags.enable_home_time_zone_api") @RequiresPermission(android.Manifest.permission.READ_HOME_TIME_ZONE) public java.util.TimeZone getHomeTimeZone();
+  }
+
+}
+
 package android.app.wallpaper {
 
   public final class WallpaperDescription implements android.os.Parcelable {
