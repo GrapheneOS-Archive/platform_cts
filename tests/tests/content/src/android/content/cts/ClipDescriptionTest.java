@@ -75,7 +75,9 @@ public class ClipDescriptionTest {
 
         // Clear any dialogs and launch an activity as focus is needed to access clipboard.
         mUiDevice.pressHome();
+        mUiDevice.waitForIdle();
         mUiDevice.pressBack();
+        mUiDevice.waitForIdle();
         launchActivity(MockActivity.class);
     }
 
