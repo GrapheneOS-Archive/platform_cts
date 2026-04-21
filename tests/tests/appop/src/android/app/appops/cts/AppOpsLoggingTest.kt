@@ -38,6 +38,7 @@ import android.app.PendingIntent
 import android.app.SyncNotedAppOp
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.ContentValues
@@ -105,7 +106,6 @@ import org.junit.ClassRule
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
-import android.bluetooth.test_utils.BlockingBluetoothAdapter
 
 private const val TEST_SERVICE_PKG = "android.app.appops.cts.appthatusesappops"
 private const val TIMEOUT_MILLIS = 10000L
@@ -683,6 +683,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudio() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         val ar = AudioRecord.Builder()
                 .setContext(context.createAttributionContext(TEST_ATTRIBUTION_TAG)).build()
         try {
@@ -703,6 +705,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudioLowLatency() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         val ar = AudioRecord.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
                         .setFlags(AudioAttributes.FLAG_LOW_LATENCY)
@@ -726,6 +730,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudioNativeLowLatencyShared() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         nativeStartStopAudioRecord(isShared = true, isLowLatency = true,
                 packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
 
@@ -741,6 +747,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudioNativeLowLatencyExclusive() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         nativeStartStopAudioRecord(isShared = false, isLowLatency = true,
                 packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
 
@@ -756,6 +764,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudioNativeShared() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         nativeStartStopAudioRecord(isShared = true, isLowLatency = false,
                 packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
 
