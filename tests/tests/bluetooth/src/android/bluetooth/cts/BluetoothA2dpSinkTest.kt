@@ -83,7 +83,7 @@ class BluetoothA2dpSinkTest {
 
     @After
     fun tearDown() {
-        if (this::service.isInitialized) {
+        if (::service.isInitialized) {
             adapter.closeProfileProxy(BluetoothProfile.A2DP_SINK, service)
         }
         uiAutomation.dropShellPermissionIdentity()

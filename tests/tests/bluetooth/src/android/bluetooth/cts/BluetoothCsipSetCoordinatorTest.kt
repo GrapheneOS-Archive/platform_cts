@@ -92,7 +92,9 @@ class BluetoothCsipSetCoordinatorTest {
 
     @After
     fun tearDown() {
-        adapter.closeProfileProxy(BluetoothProfile.CSIP_SET_COORDINATOR, service)
+        if (::service.isInitialized) {
+            adapter.closeProfileProxy(BluetoothProfile.CSIP_SET_COORDINATOR, service)
+        }
         TestUtil.dropPermissionAsShellUid()
     }
 
