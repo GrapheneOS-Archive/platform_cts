@@ -120,11 +120,13 @@ int32_t AAudioOffloadTest::MyPartialDataCallbackProc(AAudioStream *stream, void 
     int32_t dataProcessed = numFrames;
     if (myData->mSetStreamEnd.load(std::memory_order_acquire)) {
         dataProcessed = std::min(dataProcessed, myData->mFramesOfStream - myData->mFramesWritten);
-        if (dataProcessed != numFrames) {
+        myData->mFramesWritten += dataProcessed;
+        if (myData->mFramesWritten >= myData->mFramesOfStream) {
             AAudioStream_setOffloadEndOfStream(stream);
         }
+    } else {
+        myData->mFramesWritten += dataProcessed;
     }
-    myData->mFramesWritten += dataProcessed;
     return dataProcessed;
 }
 
