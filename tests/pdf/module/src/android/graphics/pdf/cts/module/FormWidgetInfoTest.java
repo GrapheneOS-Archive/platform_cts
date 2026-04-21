@@ -599,6 +599,39 @@ public class FormWidgetInfoTest {
     }
 
     @Test
+    public void testUnknownWidget() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Unknown";
+        String a11yLabel = "Unknown widget";
+        FormWidgetInfo unknownWidget =
+                new FormWidgetInfo.Builder(
+                        /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_UNKNOWN,
+                        /* widgetIndex= */ 4,
+                        widgetRect,
+                        textValue,
+                        a11yLabel)
+                        .build();
+
+        // Required properties
+        assertThat(unknownWidget.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_UNKNOWN);
+        assertThat(unknownWidget.getWidgetIndex()).isEqualTo(4);
+        assertThat(unknownWidget.getWidgetRect()).isEqualTo(widgetRect);
+        assertThat(unknownWidget.getTextValue()).isEqualTo(textValue);
+        assertThat(unknownWidget.getAccessibilityLabel()).isEqualTo(a11yLabel);
+
+        // Default properties
+        assertThat(unknownWidget.isReadOnly()).isFalse();
+
+        // Inapplicable properties
+        assertThat(unknownWidget.isEditableText()).isFalse();
+        assertThat(unknownWidget.isMultiSelect()).isFalse();
+        assertThat(unknownWidget.isMultiLineText()).isFalse();
+        assertThat(unknownWidget.getMaxLength()).isEqualTo(-1);
+        assertThat(unknownWidget.getFontSize()).isEqualTo(0f);
+        assertThat(unknownWidget.getListItems()).isEmpty();
+    }
+
+    @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
     public void testUnknownWidget_withWidgetName() {
         Rect widgetRect = new Rect(100, 0, 150, 50);
@@ -617,6 +650,39 @@ public class FormWidgetInfoTest {
 
         assertThat(unknownWidget.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_UNKNOWN);
         assertThat(unknownWidget.getWidgetName()).isEqualTo(widgetName);
+    }
+
+    @Test
+    public void testUnknownWidget_readOnly() {
+        Rect widgetRect = new Rect(150, 210, 225, 260);
+        String textValue = "Unknown";
+        String a11yLabel = "Unknown widget read only";
+        FormWidgetInfo unknownWidget =
+                new FormWidgetInfo.Builder(
+                        /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_UNKNOWN,
+                        /* widgetIndex= */ 2,
+                        widgetRect,
+                        textValue,
+                        a11yLabel)
+                        .setReadOnly(true)
+                        .build();
+
+        // Required properties
+        assertThat(unknownWidget.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_UNKNOWN);
+        assertThat(unknownWidget.getWidgetIndex()).isEqualTo(2);
+        assertThat(unknownWidget.getWidgetRect()).isEqualTo(widgetRect);
+        assertThat(unknownWidget.getTextValue()).isEqualTo(textValue);
+        assertThat(unknownWidget.getAccessibilityLabel()).isEqualTo(a11yLabel);
+
+        assertThat(unknownWidget.isReadOnly()).isTrue();
+
+        // Inapplicable properties
+        assertThat(unknownWidget.isEditableText()).isFalse();
+        assertThat(unknownWidget.isMultiSelect()).isFalse();
+        assertThat(unknownWidget.isMultiLineText()).isFalse();
+        assertThat(unknownWidget.getMaxLength()).isEqualTo(-1);
+        assertThat(unknownWidget.getFontSize()).isEqualTo(0f);
+        assertThat(unknownWidget.getListItems()).isEmpty();
     }
 
     @Test
