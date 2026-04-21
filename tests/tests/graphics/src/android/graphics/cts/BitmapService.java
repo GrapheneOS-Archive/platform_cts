@@ -21,10 +21,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.os.Trace;
 import android.util.Log;
-
-import java.lang.reflect.Method;
 
 public class BitmapService extends Service {
     private static final String TAG = "BitmapService";
@@ -32,13 +29,6 @@ public class BitmapService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        // Manually register with Perfetto using reflection because it's @hide.
-        try {
-            Method method = Trace.class.getMethod("registerWithPerfetto");
-            method.invoke(null);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to register with Perfetto: " + e.getMessage());
-        }
     }
 
     private final IBitmapService.Stub mBinder = new IBitmapService.Stub() {
