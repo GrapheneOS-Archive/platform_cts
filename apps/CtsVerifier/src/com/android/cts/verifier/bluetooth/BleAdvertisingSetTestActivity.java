@@ -77,13 +77,6 @@ public class BleAdvertisingSetTestActivity extends PassFailButtons.Activity {
     private static final int TEST_ADAPTER_INDEX_SET_SCAN_RESPONSE_DATA = 7;
     private static final int TEST_ADAPTER_INDEX_STOP = 8;
 
-    /**
-     * The Bluetooth specification defines a broad parameter range, but individual controllers often
-     * have narrower implementation-specific limits. Since Android does not mandate a specific
-     * sub-range, we use a conservative default value likely to be supported across all vendors.
-     */
-    private static final int TEST_PERIODIC_ADVERTISING_INTERVAL = 200;
-
     private static final AdvertisingSetParameters ADVERTISING_SET_PARAMETERS =
             new AdvertisingSetParameters.Builder().setLegacyMode(true).build();
 
@@ -270,13 +263,8 @@ public class BleAdvertisingSetTestActivity extends PassFailButtons.Activity {
                 TimeUnit.MILLISECONDS));
         assertEquals(ADVERTISE_SUCCESS, mCallback.mAdvertisingParametersUpdatedStatus.get());
 
-        mCallback
-                .mAdvertisingSet
-                .get()
-                .setPeriodicAdvertisingParameters(
-                        new PeriodicAdvertisingParameters.Builder()
-                                .setInterval(TEST_PERIODIC_ADVERTISING_INTERVAL)
-                                .build());
+        mCallback.mAdvertisingSet.get().setPeriodicAdvertisingParameters(
+                new PeriodicAdvertisingParameters.Builder().build());
         assertTrue(mCallback.mPeriodicAdvertisingParamsUpdatedLatch.await(TIMEOUT_MS,
                 TimeUnit.MILLISECONDS));
         assertEquals(ADVERTISE_SUCCESS, mCallback.mPeriodicAdvertisingParamsUpdatedStatus.get());
