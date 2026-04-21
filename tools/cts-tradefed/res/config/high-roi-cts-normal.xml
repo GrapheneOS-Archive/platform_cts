@@ -15855,12 +15855,6 @@
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceDisplay android.server.wm.display.WindowContextTests#testWindowContextRegisterComponentCallbacks"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceDisplay android.server.wm.display.WindowContextTests#testWindowProviderServiceLifecycle"/>
     <!-- CtsWindowManagerDeviceIme -->
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.ImeWindowControlTouchModeTests#canControlTouchModeFalse_touchModeInitiallyDisabled_ImeDoesNotChangeTouchMode"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.ImeWindowControlTouchModeTests#canControlTouchModeFalse_touchModeInitiallyEnabled_ImeDoesNotChangeTouchMode"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.ImeWindowControlTouchModeTests#canControlTouchModeTrue_touchModeInitiallyDisabled_ImeChangesTouchMode"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.ImeWindowControlTouchModeTests#canControlTouchModeTrue_touchModeInitiallyEnabled_staysInTouchMode"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.ImeWindowControlTouchModeTests#nonImeWindow_canControlTouchModeFalse_alwaysControlsTouchMode"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.ImeWindowControlTouchModeTests#nonImeWindow_canControlTouchModeTrue_alwaysControlsTouchMode"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.MultiDisplayImeTests#testCrossDisplayBasicImeOperations"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.MultiDisplayImeTests#testDisplayIdUpdateWhenImeMove_NoRelaunchActivity"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceIme android.server.wm.ime.MultiDisplayImeTests#testDisplayIdUpdateWhenImeMove_RelaunchActivity"/>
