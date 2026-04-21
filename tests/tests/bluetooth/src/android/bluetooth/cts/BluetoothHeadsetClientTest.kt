@@ -84,7 +84,7 @@ class BluetoothHeadsetClientTest {
 
     @After
     fun tearDown() {
-        if (this::service.isInitialized) {
+        if (::service.isInitialized) {
             adapter.closeProfileProxy(BluetoothProfile.HEADSET_CLIENT, service)
         }
         uiAutomation.dropShellPermissionIdentity()

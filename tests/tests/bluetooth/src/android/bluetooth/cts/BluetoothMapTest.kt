@@ -83,7 +83,7 @@ class BluetoothMapTest {
 
     @After
     fun tearDown() {
-        if (this::service.isInitialized) {
+        if (::service.isInitialized) {
             adapter.closeProfileProxy(BluetoothProfile.MAP, service)
         }
         uiAutomation.dropShellPermissionIdentity()
