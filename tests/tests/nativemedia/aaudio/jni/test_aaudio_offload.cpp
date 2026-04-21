@@ -237,6 +237,14 @@ TEST_P(AAudioOffloadTest, testPlaybackParameters) {
         return;
     }
     EXPECT_EQ(AAUDIO_OK, result);
+
+    AAudioPlaybackParameters parametersAfterSet;
+    result = AAudioStream_getPlaybackParameters(mStream, &parametersAfterSet);
+    EXPECT_EQ(AAUDIO_OK, result);
+    EXPECT_EQ(parameters.speed, parametersAfterSet.speed);
+    EXPECT_EQ(parameters.pitch, parametersAfterSet.pitch);
+    EXPECT_EQ(parameters.fallbackMode, parametersAfterSet.fallbackMode);
+    EXPECT_EQ(parameters.stretchMode, parametersAfterSet.stretchMode);
 }
 
 TEST_P(AAudioOffloadTest, testGetFlushFromFrameSupport) {
