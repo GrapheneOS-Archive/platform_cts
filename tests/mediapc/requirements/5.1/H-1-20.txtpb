@@ -17,15 +17,16 @@
 id: "5.1/H-1-20"
 group: GROUP_MEDIA
 name: "Video Codec Hlg Editing"
+abbreviated_spec: "Feature_HdrEditing for AV1/HEVC @4K"
 description: "Video codec Hlg Editing"
+specification:
+  "MUST support the `Feature_HdrEditing` feature for all hardware AV1 and "
+  "HEVC encoders present on the device at 4K resolution or the largest "
+  "Camera-supported resolution, whichever is less."
 specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support the `Feature_HdrEditing` feature for all hardware AV1 and "
-      "HEVC encoders present on the device at 4K resolution or the largest "
-      "Camera-supported resolution, whichever is less."
     required_values {
       key: "hlg_editing"
       value {
@@ -38,10 +39,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support the Feature_HdrEditing feature for all hardware AV1 and "
-      "HEVC encoders present on the device at 4K resolution or the largest "
-      "Camera-supported resolution, whichever is less."
     required_values {
       key: "hlg_editing"
       value {
