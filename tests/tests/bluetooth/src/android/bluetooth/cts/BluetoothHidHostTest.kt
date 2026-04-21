@@ -86,7 +86,9 @@ class BluetoothHidHostTest {
 
     @After
     fun tearDown() {
-        adapter.closeProfileProxy(BluetoothProfile.HID_HOST, service)
+        if (::service.isInitialized) {
+            adapter.closeProfileProxy(BluetoothProfile.HID_HOST, service)
+        }
         uiAutomation.dropShellPermissionIdentity()
     }
 
