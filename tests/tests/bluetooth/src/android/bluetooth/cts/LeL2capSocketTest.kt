@@ -27,7 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiLevelUtil
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assert.assertThrows
+import kotlin.test.assertFailsWith
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -49,7 +49,7 @@ class LeL2capSocketTest {
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun openInsecureLeL2capServerSocket() {
-        assertThrows(SecurityException::class.java) { adapter.listenUsingInsecureL2capChannel() }
+        assertFailsWith<SecurityException> { adapter.listenUsingInsecureL2capChannel() }
         val serverSocket =
             Permissions.withPermissions(BLUETOOTH_CONNECT).use {
                 adapter.listenUsingInsecureL2capChannel()
@@ -61,7 +61,7 @@ class LeL2capSocketTest {
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun openSecureLeL2capServerSocket() {
-        assertThrows(SecurityException::class.java) { adapter.listenUsingL2capChannel() }
+        assertFailsWith<SecurityException> { adapter.listenUsingL2capChannel() }
         val serverSocket =
             Permissions.withPermissions(BLUETOOTH_CONNECT).use { adapter.listenUsingL2capChannel() }
         assertThat(serverSocket).isNotNull()

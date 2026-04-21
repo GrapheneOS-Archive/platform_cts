@@ -26,7 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.flags.Flags
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assert.assertThrows
+import kotlin.test.assertFailsWith
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
@@ -49,7 +49,7 @@ class GattOffloadCapabilitiesTest {
     @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
     fun getSupportedCapabilities() {
-        assertThrows(SecurityException::class.java) { adapter.supportedGattOffloadCapabilities }
+        assertFailsWith<SecurityException> { adapter.supportedGattOffloadCapabilities }
 
         Permissions.withPermissions(BLUETOOTH_PRIVILEGED).use {
             val capabilities = adapter.supportedGattOffloadCapabilities

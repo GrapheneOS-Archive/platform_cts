@@ -20,7 +20,7 @@ import android.bluetooth.BluetoothFrameworkInitializer
 import android.os.BluetoothServiceManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import org.junit.Assert.assertThrows
+import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
@@ -36,14 +36,14 @@ class BluetoothFrameworkInitializerTest {
      */
     @Test
     fun registerServiceWrappers_failsWhenCalledOutsideOfSystemServiceRegistry() {
-        assertThrows(IllegalStateException::class.java) {
+        assertFailsWith<IllegalStateException> {
             BluetoothFrameworkInitializer.registerServiceWrappers()
         }
     }
 
     @Test
     fun setBluetoothServiceManager() {
-        assertThrows(IllegalStateException::class.java) {
+        assertFailsWith<IllegalStateException> {
             BluetoothFrameworkInitializer.setBluetoothServiceManager(
                 mock<BluetoothServiceManager>()
             )
@@ -52,7 +52,7 @@ class BluetoothFrameworkInitializerTest {
 
     @Test
     fun setBinderCallsStatsInitializer() {
-        assertThrows(IllegalStateException::class.java) {
+        assertFailsWith<IllegalStateException> {
             BluetoothFrameworkInitializer.setBinderCallsStatsInitializer { _ -> }
         }
     }

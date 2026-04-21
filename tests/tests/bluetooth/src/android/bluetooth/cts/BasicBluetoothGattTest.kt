@@ -43,6 +43,7 @@ import com.android.compatibility.common.util.SystemUtil.runShellCommand
 import com.google.common.truth.Truth.assertThat
 import java.util.Arrays
 import java.util.UUID
+import kotlin.test.assertFailsWith
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
@@ -141,21 +142,19 @@ class BasicBluetoothGattTest {
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
     fun getConnectedDevices() {
-        assertThrows(UnsupportedOperationException::class.java) { bluetoothGatt?.connectedDevices }
+        assertFailsWith<UnsupportedOperationException> { bluetoothGatt?.connectedDevices }
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
     fun getConnectionState() {
-        assertThrows(UnsupportedOperationException::class.java) {
-            bluetoothGatt?.getConnectionState(null)
-        }
+        assertFailsWith<UnsupportedOperationException> { bluetoothGatt?.getConnectionState(null) }
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
     @Test
     fun getDevicesMatchingConnectionStates() {
-        assertThrows(UnsupportedOperationException::class.java) {
+        assertFailsWith<UnsupportedOperationException> {
             bluetoothGatt?.getDevicesMatchingConnectionStates(null)
         }
     }
@@ -171,7 +170,7 @@ class BasicBluetoothGattTest {
         val value = ByteArray(513)
         Arrays.fill(value, 0x01.toByte())
 
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             bluetoothGatt?.writeCharacteristic(
                 characteristic,
                 value,
@@ -275,11 +274,11 @@ class BasicBluetoothGattTest {
         assertThat(bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_OFF))
             .isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
 
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_HIGH + 1)
         }
 
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_SYSTEM_UPDATE)
         }
 

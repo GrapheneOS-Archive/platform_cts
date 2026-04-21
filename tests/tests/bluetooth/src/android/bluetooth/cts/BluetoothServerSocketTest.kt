@@ -25,8 +25,8 @@ import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import java.io.IOException
+import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -68,7 +68,7 @@ class BluetoothServerSocketTest {
 
     @Test
     fun accept() {
-        assertThrows(IOException::class.java) { bluetoothServerSocket.accept(SCAN_STOP_TIMEOUT) }
+        assertFailsWith<IOException> { bluetoothServerSocket.accept(SCAN_STOP_TIMEOUT) }
     }
 
     companion object {

@@ -33,8 +33,8 @@ import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
+import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -101,7 +101,7 @@ class BluetoothA2dpSinkTest {
         assertThat(service.connectedDevices).isEmpty()
 
         uiAutomation.dropShellPermissionIdentity()
-        assertThrows(SecurityException::class.java) { service.connectedDevices }
+        assertFailsWith<SecurityException> { service.connectedDevices }
     }
 
     @Test
@@ -115,7 +115,7 @@ class BluetoothA2dpSinkTest {
         assertThat(service.getConnectionState(device)).isEqualTo(STATE_DISCONNECTED)
 
         uiAutomation.dropShellPermissionIdentity()
-        assertThrows(SecurityException::class.java) { service.getConnectionState(device) }
+        assertFailsWith<SecurityException> { service.getConnectionState(device) }
     }
 
     @Test

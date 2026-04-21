@@ -32,8 +32,8 @@ import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiLevelUtil
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
@@ -108,7 +108,7 @@ class BluetoothLeBroadcastSubgroupTest {
         assertThat(subgroup.channels.toTypedArray()).isEqualTo(TEST_CHANNELS)
         builder.clearChannel()
         // builder expect at least one channel
-        assertThrows(IllegalArgumentException::class.java) { builder.build() }
+        assertFailsWith<IllegalArgumentException> { builder.build() }
     }
 
     @Test
@@ -142,7 +142,7 @@ class BluetoothLeBroadcastSubgroupTest {
         assertThat(subgroupCopy.channels.toTypedArray()).isEqualTo(TEST_CHANNELS)
         builder.clearChannel()
         // builder expect at least one channel
-        assertThrows(IllegalArgumentException::class.java) { builder.build() }
+        assertFailsWith<IllegalArgumentException> { builder.build() }
     }
 
     companion object {
