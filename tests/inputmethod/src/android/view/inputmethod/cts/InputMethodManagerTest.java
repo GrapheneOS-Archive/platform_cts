@@ -517,7 +517,10 @@ public final class InputMethodManagerTest {
                 return condition.canProceed();
             });
         } catch (AssertionError e) {
+            // LINT.IfChange(path_java)
             var dir = new File("/sdcard/Download/DumpOnFailure");
+            // LINT.ThenChange(/tests/inputmethod/AndroidTest.xml:path_prep,
+            // /tests/inputmethod/AndroidTest.xml:path_collect)
             if (!dir.exists()) {
                 assertTrue("Unable to create " + dir, dir.mkdirs());
             }
