@@ -237,6 +237,11 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
             }
         }
 
+        if (policyEnergyMap.getOrDefault("total", 0.0f) <= 0.0f) {
+            CLog.i("Wattson not supported on this device. Power metrics will not be logged.");
+            return;
+        }
+
         for (Map.Entry<String, Float> entry : policyEnergyMap.entrySet()) {
             float avgEnergy = entry.getValue() / outputs.size();
             String metricName = "Wattson" + testNameId + entry.getKey() + "mWs";
