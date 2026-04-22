@@ -22,7 +22,10 @@ filegroup {
         "src/**/*.java",
         "src/**/*.kt",
     ],
-    visibility: ["//cts/tests/framework/base/windowmanager"],
+    visibility: [
+        "//cts/tests/framework/base/windowmanager",
+        "//cts/tests/framework/base/windowmanager:__subpackages__",
+    ],
 }
 
 android_test_helper_app {

@@ -42,7 +42,10 @@ java_library {
     ],
 
     sdk_version: "test_current",
-    visibility: ["//cts/tests/framework/base/windowmanager/util"],
+    visibility: [
+        "//cts/tests/framework/base/windowmanager/util",
+        "//cts/tests/framework/base/windowmanager:__subpackages__",
+    ],
 }
 
 java_test_helper_library {
@@ -63,5 +66,6 @@ java_test_helper_library {
         "//cts/tests/framework/base/windowmanager/jetpack:__subpackages__",
         "//cts/tests/framework/base/windowmanager/test-apps:__subpackages__",
         "//cts/tests/surfacecontrol/scvhapp",
+        "//cts/tests/framework/base/windowmanager:__subpackages__",
     ],
 }
