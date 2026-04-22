@@ -393,7 +393,7 @@ public abstract class DeviceAndProfileOwnerTest extends BaseDeviceOwnerTest {
         executeDeviceTestMethod(".PermissionsTest", "testCannotRequestPermission");
 
         assertNull(getDevice().uninstallPackage(PERMISSIONS_APP_PKG));
-        RunUtil.getDefault().sleep(500);
+        RunUtil.getDefault().sleep(1000);
         installAppPermissionAppAsUser();
         executeDeviceTestMethod(".PermissionsTest", "testPermissionPolicyAutoGrant");
         installAppPermissionAppAsUser();
