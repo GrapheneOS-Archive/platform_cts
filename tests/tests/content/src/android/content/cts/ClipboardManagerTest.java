@@ -86,10 +86,12 @@ public class ClipboardManagerTest {
 
             // Clear any dialogs and launch an activity as focus is needed to access clipboard.
             launchHome();
+            mUiDevice.waitForIdle();
             if (!hasAutomotiveSplitscreenMultitaskingFeature()) {
                 // In automotive splitscreen multitasking, pressing back is not needed and can
                 // interfere with the test setup instead.
                 mUiDevice.pressBack();
+                mUiDevice.waitForIdle();
             }
             launchActivity(MockActivity.class);
         }

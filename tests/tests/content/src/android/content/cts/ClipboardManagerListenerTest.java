@@ -48,7 +48,9 @@ public class ClipboardManagerListenerTest
         // Clear any dialogs as focus is needed to access clipboard.
         UiDevice uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         uiDevice.pressHome();
+        uiDevice.waitForIdle();
         uiDevice.pressBack();
+        uiDevice.waitForIdle();
 
         mActivity = getActivity();
         mListener = new CountingClipChangedListener();
