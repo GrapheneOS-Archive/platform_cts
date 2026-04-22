@@ -155,7 +155,6 @@ class PhotoPickerApiSurfaceTest {
     // Only run on Modern as the legacy snackbar covers the Done button
     // and this fails / is highly flaky.
     @ModernPhotopickerOnly
-    @Ignore("TODO(b/499921255): Renable after fixing this test")
     fun testMultiSelect_respectsMaxLimit() {
         val maxCount = 2
         val intent =
