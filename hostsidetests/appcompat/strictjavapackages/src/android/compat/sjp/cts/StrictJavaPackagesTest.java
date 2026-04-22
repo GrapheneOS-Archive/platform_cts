@@ -406,6 +406,14 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                     "Lorg/chromium/net/UrlRequest;",
                     "Lorg/chromium/net/UrlResponseInfo;"
             );
+
+    private static final ImmutableSet<String> B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST =
+            ImmutableSet.of(
+                    // b/500695595 : Remove duplication between /system/framework/framework.jar
+                    // and /apex/com.android.uprobestats/javalib/framework-uprobestats.jar that
+                    // slipped into 26Q1 build before the duplication was removed in 26Q2.
+                    "Landroid/service/uprobestats/UprobestatsFrameworkInitializer;");
+
     private static final ImmutableSet<String> PERMISSION_CONTROLLER_APK_IN_APEX_BURNDOWN_LIST =
             ImmutableSet.of(
                 "Lcom/android/modules/utils/build/SdkLevel;",
@@ -990,36 +998,48 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                         duplicatesWithoutTestApks,
                         key -> duplicatesWithoutTestApks.get(key).size() > 1);
 
-        final Multimap<String, String> filtered = Multimaps.filterKeys(cleanDuplicates,
-                dupeClass -> {
-                    try {
-                        final Collection<String> dupeJars = cleanDuplicates.get(dupeClass);
-                        // Duplicate is already known.
-                        if (BCP_AND_SHARED_LIB_BURNDOWN_LIST.contains(dupeClass)
-                                || BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(dupeClass)) {
-                            return false;
-                        }
-                        // Duplicate is only between different versions of the same shared library.
-                        if (isSameLibrary(dupeJars)) {
-                            return false;
-                        }
-                        // Pre-T, the Android test mock library included some platform classes.
-                        if (!mDeviceSdkLevel.isDeviceAtLeastT()
-                                && dupeJars.contains(ANDROID_TEST_MOCK_JAR)) {
-                            return false;
-                        }
-                        // Different versions of the same library may have different names, and
-                        // there's
-                        // no reliable way to dedupe them. Ignore duplicates if they do not
-                        // include apex jars.
-                        if (dupeJars.stream().noneMatch(lib -> lib.startsWith("/apex/"))) {
-                            return false;
-                        }
-                    } catch (DeviceNotAvailableException e) {
-                        throw new RuntimeException(e);
-                    }
-                    return true;
-                });
+        final Multimap<String, String> filtered =
+                Multimaps.filterKeys(
+                        cleanDuplicates,
+                        dupeClass -> {
+                            try {
+                                final Collection<String> dupeJars = cleanDuplicates.get(dupeClass);
+                                // Duplicate is already known.
+                                if (BCP_AND_SHARED_LIB_BURNDOWN_LIST.contains(dupeClass)
+                                        || BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(
+                                                dupeClass)) {
+                                    return false;
+                                }
+                                // Duplicate is only between different versions of the same shared
+                                // library.
+                                if (isSameLibrary(dupeJars)) {
+                                    return false;
+                                }
+                                // Pre-T, the Android test mock library included some platform
+                                // classes.
+                                if (!mDeviceSdkLevel.isDeviceAtLeastT()
+                                        && dupeJars.contains(ANDROID_TEST_MOCK_JAR)) {
+                                    return false;
+                                }
+                                // Duplicates that may be present on devices with SDK B.1
+                                if (getDevice().getApiLevelFull() == 3600001
+                                        && B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(
+                                                dupeClass)) {
+                                    return false;
+                                }
+                                // Different versions of the same library may have different names,
+                                // and
+                                // there's
+                                // no reliable way to dedupe them. Ignore duplicates if they do not
+                                // include apex jars.
+                                if (dupeJars.stream().noneMatch(lib -> lib.startsWith("/apex/"))) {
+                                    return false;
+                                }
+                            } catch (DeviceNotAvailableException e) {
+                                throw new RuntimeException(e);
+                            }
+                            return true;
+                        });
         assertWithMessage(prettyPrint(filtered))
                 .that(filtered)
                 .isEmpty();
