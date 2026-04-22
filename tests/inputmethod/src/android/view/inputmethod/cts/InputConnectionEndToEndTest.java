@@ -2082,7 +2082,7 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
                                     gesture1, true /* useDelayedCancellation */);
 
                     expectCommand(stream, command, DEFAULT_TIMEOUT);
-                    methodCallVerifier.assertCalledOnce(args -> {});
+                    methodCallVerifier.expectCalledOnce(args -> {}, DEFAULT_TIMEOUT);
 
                     long requestId = command.getId();
                     ImeEvent callbackEvent =
@@ -2179,13 +2179,13 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
                                     gesture, false /* useDelayedCancellation */);
 
                     expectCommand(stream, command, DEFAULT_TIMEOUT);
-                    InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-                    methodCallVerifier.assertCalledOnce(
+                    methodCallVerifier.expectCalledOnce(
                             args ->
                                     assertEquals(
                                             gesture,
                                             HandwritingGesture.fromByteArray(
-                                                    args.getByteArray("gesture"))));
+                                                    args.getByteArray("gesture"))),
+                            DEFAULT_TIMEOUT);
                 });
     }
 
@@ -2219,8 +2219,7 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
                                     gesture, true /* useDelayedCancellation */);
 
                     expectCommand(stream, command, DEFAULT_TIMEOUT);
-                    InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-                    methodCallVerifier.assertCalledOnce(args -> {});
+                    methodCallVerifier.expectCalledOnce(args -> {}, DEFAULT_TIMEOUT);
                 });
 
         latch.await(3, TimeUnit.SECONDS);
