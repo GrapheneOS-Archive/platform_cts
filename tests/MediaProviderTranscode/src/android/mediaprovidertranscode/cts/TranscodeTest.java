@@ -98,11 +98,9 @@ public class TranscodeTest {
             "android.mediaprovidertranscode.cts.testapp.sm", 1, false,
             "CtsTranscodeTestAppSupportsSlowMotion.apk");
 
-    private static final boolean TRANSCODING_ENABLED = isTranscodingEnabled();
-
     @Before
     public void setUp() throws Exception {
-        Assume.assumeTrue("Media transcoding disabled", TRANSCODING_ENABLED);
+        Assume.assumeTrue("Media transcoding disabled", isTranscodingEnabled());
         // TODO(b/182846329): GSI doesn't support transcoding yet
         Assume.assumeFalse(
                 "Using GSI", SystemProperties.get("ro.build.product").contains("generic"));
@@ -122,19 +120,31 @@ public class TranscodeTest {
     }
 
     private static boolean isTranscodingEnabled() {
-        boolean transcodeEnabled = false;
-        boolean defaultValue = isHevcDecoderSupported();
-        if (SystemProperties.getBoolean("persist.sys.fuse.transcode_user_control", false)) {
-            transcodeEnabled =
-                    SystemProperties.getBoolean("persist.sys.fuse.transcode_enabled", defaultValue);
-        } else {
-            transcodeEnabled =
-                    DeviceConfig.getBoolean(
-                            DeviceConfig.NAMESPACE_STORAGE_NATIVE_BOOT,
-                            "transcode_enabled",
-                            defaultValue);
+        try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity("android.permission.READ_DEVICE_CONFIG");
+            boolean transcodeEnabled = false;
+            boolean defaultValue = isHevcDecoderSupported();
+            if (SystemProperties.getBoolean("persist.sys.fuse.transcode_user_control", false)) {
+                transcodeEnabled =
+                        SystemProperties.getBoolean(
+                                "persist.sys.fuse.transcode_enabled", defaultValue);
+            } else {
+                transcodeEnabled =
+                        DeviceConfig.getBoolean(
+                                DeviceConfig.NAMESPACE_STORAGE_NATIVE_BOOT,
+                                "transcode_enabled",
+                                defaultValue);
+            }
+            return transcodeEnabled;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
         }
-        return transcodeEnabled;
     }
 
     private static boolean isHevcDecoderSupported() {
