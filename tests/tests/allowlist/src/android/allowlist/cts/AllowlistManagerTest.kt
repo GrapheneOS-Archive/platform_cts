@@ -15,8 +15,11 @@
  */
 package android.allowlist.cts
 
+import android.allowlist.cts.AllowlistTestUtils.LATCH_TIMEOUT_MS
+import android.allowlist.cts.AllowlistTestUtils.TEST_PROVIDER_PACKAGE
+import android.allowlist.cts.AllowlistTestUtils.notifyAllowlistChanged
+import android.allowlist.cts.AllowlistTestUtils.setTestProviderResponse
 import android.annotation.SuppressLint
-import android.app.appfunctions.flags.Flags
 import android.content.Context
 import android.content.pm.SignedPackage
 import android.os.Bundle
@@ -24,6 +27,7 @@ import android.os.allowlist.AllowlistManager
 import android.os.allowlist.AllowlistRequest
 import android.os.allowlist.AllowlistResponse
 import android.os.allowlist.SignedPackageMultiMap
+import android.permission.flags.Flags
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
@@ -45,7 +49,7 @@ import org.junit.Test
  * These tests ensure the platform side of the allowlist service is functioning properly. Notably,
  * they do not involve the real AllowlistProviderService, only a test one built into the system.
  */
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
+@RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_TEST_PROVIDER_ENABLED)
 @AppModeFull(reason = "AllowlistManager cannot be accessed by instant apps")
 @SuppressLint("MissingPermission")
 class AllowlistManagerTest {
@@ -55,25 +59,34 @@ class AllowlistManagerTest {
     private val testTarget1 = SignedPackage("test.target.1", byteArrayOf(0x3))
     private val testTarget2 = SignedPackage("test.target.2", byteArrayOf(0x4))
     private val emptyListener = Consumer<AllowlistRequest> { }
-    private lateinit var allowlistManager: AllowlistManager
     private val context: Context = InstrumentationRegistry.getInstrumentation().context
+    private val allowlistManager = context.getSystemService(AllowlistManager::class.java)!!
 
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Before
     fun setUp() {
-        allowlistManager = context.getSystemService(AllowlistManager::class.java)!!
+        runWithShellPermissionIdentity({
+            allowlistManager.setTestAllowlistProvider(TEST_PROVIDER_PACKAGE)
 
-        runWithShellPermissionIdentity {
-            allowlistManager.setTestProviderEnabled(true)
-        }
+            // Force the system to bind to the test provider service before tests run so that
+            // the test provider service can start and receive broadcasts of setting allowlist
+            // query response.
+            val dummyRequest = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, Bundle())
+            allowlistManager.queryAllowlist(dummyRequest, context.mainExecutor) {}
+            Thread.sleep(2000)
+        }, android.Manifest.permission.QUERY_ALLOWLIST)
+
+        setTestProviderResponse(context, null)
     }
 
     @After
     fun tearDown() {
-        runWithShellPermissionIdentity {
-            allowlistManager.setTestProviderEnabled(false)
-        }
+        setTestProviderResponse(context, null)
+
+        runWithShellPermissionIdentity({
+            allowlistManager.setTestAllowlistProvider(null)
+        }, android.Manifest.permission.QUERY_ALLOWLIST)
     }
 
     @ApiTest(
@@ -90,7 +103,7 @@ class AllowlistManagerTest {
         val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, data)
 
         assertThrows(SecurityException::class.java) {
-            allowlistManager.queryAllowlist(request, context.mainExecutor, {})
+            allowlistManager.queryAllowlist(request, context.mainExecutor) {}
         }
     }
 
@@ -107,6 +120,17 @@ class AllowlistManagerTest {
                 )
             }
             val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, data)
+            val responseData = Bundle().apply {
+                putParcelableArrayList(
+                    AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES,
+                    arrayListOf(testPackage1)
+                )
+            }
+            val customResponse =
+                AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+            setTestProviderResponse(context, customResponse)
+
             val latch = CountDownLatch(1)
             var response: AllowlistResponse? = null
 
@@ -114,7 +138,7 @@ class AllowlistManagerTest {
                 response = resp
                 latch.countDown()
             }
-            assertThat(latch.await(LATCH_TIMEOUT_UNEXPECTED_MS, TimeUnit.MILLISECONDS)).isTrue()
+            assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
             assertThat(response).isNotNull()
             assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
             val returnedPackages = response.data.getParcelableArrayList<SignedPackage>(
@@ -143,6 +167,20 @@ class AllowlistManagerTest {
                 )
             }
             val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, data)
+            val responseData = Bundle().apply {
+                putParcelable(
+                    AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_MULTI_MAP,
+                    SignedPackageMultiMap(mapOf(
+                        testPackage1 to listOf(testTarget1),
+                        testPackage2 to listOf(testTarget1)
+                    ))
+                )
+            }
+            val customResponse =
+                AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+            setTestProviderResponse(context, customResponse)
+
             val latch = CountDownLatch(1)
             var response: AllowlistResponse? = null
 
@@ -150,7 +188,7 @@ class AllowlistManagerTest {
                 response = resp
                 latch.countDown()
             }
-            assertThat(latch.await(LATCH_TIMEOUT_UNEXPECTED_MS, TimeUnit.MILLISECONDS)).isTrue()
+            assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
             assertThat(response).isNotNull()
             assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
 
@@ -178,6 +216,17 @@ class AllowlistManagerTest {
                 putBoolean(AllowlistManager.REQUEST_KEY_INSTALLED_PACKAGES_ONLY, true)
             }
             val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, data)
+            val responseData = Bundle().apply {
+                putParcelableArrayList(
+                    AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES,
+                    arrayListOf(testPackage1)
+                )
+            }
+            val customResponse =
+                AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+            setTestProviderResponse(context, customResponse)
+
             val latch = CountDownLatch(1)
             var response: AllowlistResponse? = null
 
@@ -185,14 +234,14 @@ class AllowlistManagerTest {
                 response = resp
                 latch.countDown()
             }
-            assertThat(latch.await(LATCH_TIMEOUT_UNEXPECTED_MS, TimeUnit.MILLISECONDS)).isTrue()
+            assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
             assertThat(response).isNotNull()
             assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
             val returnedPackages = response.data.getParcelableArrayList<SignedPackage>(
                 AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES,
                 SignedPackage::class.java
             )
-            assertThat(returnedPackages).isEmpty()
+            assertThat(returnedPackages).containsExactly(testPackage1)
         }
     }
 
@@ -241,8 +290,7 @@ class AllowlistManagerTest {
     }
 
     @ApiTest(
-        apis = ["android.os.allowlist.AllowlistManager#addOnAllowlistChangedListener",
-            "android.os.allowlist.AllowlistManager#notifyAllowlistChangedListenersInTest"]
+        apis = ["android.os.allowlist.AllowlistManager#addOnAllowlistChangedListener"]
     )
     @Test
     fun testAddListener_notifyListener_listenerInvoked() {
@@ -265,8 +313,9 @@ class AllowlistManagerTest {
                     context.mainExecutor,
                     listener
                 )
-                allowlistManager.notifyAllowlistChangedListenersForTestProvider(listOf(request))
-                assertThat(latch.await(LATCH_TIMEOUT_EXPECTED_MS, TimeUnit.MILLISECONDS)).isTrue()
+
+                notifyAllowlistChanged(context, arrayListOf(request))
+                assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
             } finally {
                 allowlistManager.removeOnAllowlistChangedListener(listener)
             }
@@ -274,8 +323,7 @@ class AllowlistManagerTest {
     }
 
     @ApiTest(
-        apis = ["android.os.allowlist.AllowlistManager#removeOnAllowlistChangedListener",
-            "android.os.allowlist.AllowlistManager#notifyAllowlistChangedListenersInTest"]
+        apis = ["android.os.allowlist.AllowlistManager#removeOnAllowlistChangedListener"]
     )
     @Test
     fun testRemoveListener_notifyListener_listenerNotInvoked() {
@@ -295,8 +343,9 @@ class AllowlistManagerTest {
                 listener
             )
             allowlistManager.removeOnAllowlistChangedListener(listener)
-            allowlistManager.notifyAllowlistChangedListenersForTestProvider(listOf(request))
-            assertThat(latch.await(LATCH_TIMEOUT_UNEXPECTED_MS, TimeUnit.MILLISECONDS)).isFalse()
+
+            notifyAllowlistChanged(context, arrayListOf(request))
+            assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isFalse()
         }
     }
 
@@ -446,10 +495,5 @@ class AllowlistManagerTest {
 
         assertThat(response1).isNotEqualTo(response2)
         assertThat(response1.hashCode()).isNotEqualTo(response2.hashCode())
-    }
-
-    companion object {
-        const val LATCH_TIMEOUT_EXPECTED_MS = 5000L
-        const val LATCH_TIMEOUT_UNEXPECTED_MS = 2000L
     }
 }
