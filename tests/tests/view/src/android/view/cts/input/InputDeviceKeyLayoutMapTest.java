@@ -97,26 +97,8 @@ public class InputDeviceKeyLayoutMapTest {
     private static final Set<String> NEW_KEYS =
             new HashSet<>(
                     Arrays.asList(
-                            // List of 25Q2 flagged keys.
-                            "DICTATE",
-                            "NEW",
-                            "CLOSE",
-                            "DO_NOT_DISTURB",
-                            "PRINT",
-                            "LOCK",
-                            "FULLSCREEN",
-                            "F13",
-                            "F14",
-                            "F15",
-                            "F16",
-                            "F17",
-                            "F18",
-                            "F19",
-                            "F20",
-                            "F21",
-                            "F22",
-                            "F23",
-                            "F24",
+                            // List of 26Q3 flagged keys.
+                            "CONTEXTUAL_QUERY",
                             // List of 26Q2 flagged keys.
                             "ACCESSIBILITY",
                             "CONTEXTUAL_INSERT"));
@@ -134,11 +116,13 @@ public class InputDeviceKeyLayoutMapTest {
                             "BACK",
                             "BRIGHTNESS_DOWN",
                             "BRIGHTNESS_UP",
+                            "FULLSCREEN",
                             "HOME",
                             "KEYBOARD_BACKLIGHT_DOWN",
                             "KEYBOARD_BACKLIGHT_TOGGLE",
                             "KEYBOARD_BACKLIGHT_UP",
                             "LANGUAGE_SWITCH",
+                            "LOCK",
                             "MACRO_1",
                             "MACRO_2",
                             "MACRO_3",
@@ -347,8 +331,8 @@ public class InputDeviceKeyLayoutMapTest {
 
     @Test
     @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_NEW_25Q2_KEYCODES,
         Flags.FLAG_ENABLE_NEW_26Q2_KEYCODES,
+        Flags.FLAG_ENABLE_NEW_26Q3_KEYCODES,
     })
     public void testNewKeycodes() {
         for (Map.Entry<String, Integer> entry : mKeyLayout.entrySet()) {
@@ -361,10 +345,8 @@ public class InputDeviceKeyLayoutMapTest {
             final int keyCode = KeyEvent.keyCodeFromString(label);
 
             if (!isForwardedToApps(keyCode)
-                    || keyCode == KeyEvent.KEYCODE_LOCK
-                    || keyCode == KeyEvent.KEYCODE_ACCESSIBILITY
-                    || keyCode == KeyEvent.KEYCODE_FULLSCREEN
-                    || keyCode == KeyEvent.KEYCODE_DO_NOT_DISTURB) {
+                    || keyCode == KeyEvent.KEYCODE_CONTEXTUAL_QUERY
+                    || keyCode == KeyEvent.KEYCODE_ACCESSIBILITY) {
                 continue;
             }
 
