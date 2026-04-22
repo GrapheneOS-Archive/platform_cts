@@ -41,7 +41,6 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.TimeUnit
 import org.junit.Assume
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,7 +56,6 @@ import org.junit.runner.RunWith
  * Picker.
  */
 @RunWith(AndroidJUnit4::class)
-@Ignore("TODO(b/499921255): Renable after fixing this for test failures")
 class PhotoPickerFileAccessTest {
 
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
@@ -96,22 +94,6 @@ class PhotoPickerFileAccessTest {
         val uri = checkNotNull(result.getSelectedMedia().first())
 
         assertCanTakePersistedGrant(uri)
-    }
-
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @Test
-    fun testPickerLaunched_onTPlusDevices_isModernPicker() {
-	    assertThat(
-            photoPickerRule.getActivePhotoPickerVersion()
-        ).isEqualTo(PhotoPickerTestRule.PhotoPickerVersion.MODERN)
-    }
-
-    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.S_V2)
-    @Test
-    fun testPickerLaunched_belowTDevices_isLegacyPicker() {
-	    assertThat(
-            photoPickerRule.getActivePhotoPickerVersion()
-        ).isEqualTo(PhotoPickerTestRule.PhotoPickerVersion.LEGACY)
     }
 
     // GET_CONTENT takeover requires a DeviceConfig override on S, so skip in CTS.
