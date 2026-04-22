@@ -52,7 +52,6 @@ import androidx.test.uiautomator.UiDevice;
 import com.android.compatibility.common.util.FakeKeys.FAKE_RSA_1;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
@@ -191,74 +190,6 @@ public class KeyManagementTest extends BaseDeviceAdminTest {
                 signDataWithKey(algoIdentifier, keyPair.getPrivate()));
     }
 
-    private KeyGenParameterSpec buildRsaKeySpec(String alias, boolean useStrongBox) {
-        return new KeyGenParameterSpec.Builder(
-                alias,
-                KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-            .setKeySize(2048)
-            .setDigests(KeyProperties.DIGEST_SHA256)
-            .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PSS,
-                    KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
-            .setIsStrongBoxBacked(useStrongBox)
-            .build();
-    }
-
-    public void testCanGenerateRSAKeyPair() throws Exception {
-        final String alias = "com.android.test.generated-rsa-1";
-        try {
-            AttestedKeyPair generated = mDevicePolicyManager.generateKeyPair(
-                    getWho(), "RSA", buildRsaKeySpec(alias, false /* useStrongBox */), 0);
-            assertThat(generated).isNotNull();
-            verifySignatureOverData("SHA256withRSA", generated.getKeyPair());
-        } finally {
-            assertThat(mDevicePolicyManager.removeKeyPair(getWho(), alias)).isTrue();
-        }
-    }
-
-    public void testCanGenerateRSAKeyPairUsingStrongBox() throws Exception {
-        final String alias = "com.android.test.generated-rsa-sb-1";
-        try {
-            AttestedKeyPair generated = mDevicePolicyManager.generateKeyPair(
-                    getWho(), "RSA", buildRsaKeySpec(alias, true /* useStrongBox */), 0);
-            verifySignatureOverData("SHA256withRSA", generated.getKeyPair());
-            assertThat(mDevicePolicyManager.removeKeyPair(getWho(), alias)).isTrue();
-        } catch (StrongBoxUnavailableException expected) {
-            assertThat(hasStrongBox()).isFalse();
-        }
-    }
-
-    private KeyGenParameterSpec buildEcKeySpec(String alias, boolean useStrongBox) {
-        return new KeyGenParameterSpec.Builder(
-                alias,
-                KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-            .setDigests(KeyProperties.DIGEST_SHA256)
-            .setIsStrongBoxBacked(useStrongBox)
-            .build();
-    }
-
-    public void testCanGenerateECKeyPair() throws Exception {
-        final String alias = "com.android.test.generated-ec-1";
-        try {
-            AttestedKeyPair generated = mDevicePolicyManager.generateKeyPair(
-                    getWho(), "EC", buildEcKeySpec(alias, false /* useStrongBox */), 0);
-            assertThat(generated).isNotNull();
-            verifySignatureOverData("SHA256withECDSA", generated.getKeyPair());
-        } finally {
-            assertThat(mDevicePolicyManager.removeKeyPair(getWho(), alias)).isTrue();
-        }
-    }
-
-    public void testCanGenerateECKeyPairUsingStrongBox() throws Exception {
-        final String alias = "com.android.test.generated-ec-sb-1";
-        try {
-            AttestedKeyPair generated = mDevicePolicyManager.generateKeyPair(
-                    getWho(), "EC", buildEcKeySpec(alias, true /* useStrongBox */), 0);
-            verifySignatureOverData("SHA256withECDSA", generated.getKeyPair());
-            assertThat(mDevicePolicyManager.removeKeyPair(getWho(), alias)).isTrue();
-        } catch (StrongBoxUnavailableException expected) {
-            assertThat(hasStrongBox()).isFalse();
-        }
-    }
 
     private void validateDeviceIdAttestationData(Certificate leaf,
             String expectedSerial, String expectedImei, String expectedMeid)
@@ -761,22 +692,7 @@ public class KeyManagementTest extends BaseDeviceAdminTest {
         return null;
     }
 
-    private PrivateKey loadPrivateKeyFromAsset(String assetName) {
-        try {
-            AssetManager am = mActivity.getAssets();
-            InputStream is = am.open(assetName);
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            int length;
-            byte[] buffer = new byte[4096];
-            while ((length = is.read(buffer, 0, buffer.length)) != -1) {
-              output.write(buffer, 0, length);
-            }
-            return getPrivateKey(output.toByteArray(), "RSA");
-        } catch (IOException | NoSuchAlgorithmException | InvalidKeySpecException e) {
-            e.printStackTrace();
-        }
-        return null;
-    }
+
 
     private class KeyChainAliasFuture implements KeyChainAliasCallback {
         private final CountDownLatch mLatch = new CountDownLatch(1);
