@@ -31,17 +31,17 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class EightBitDoM30BluetoothTest extends InputHidTestCase {
     public EightBitDoM30BluetoothTest() {
-        super(R.raw.eight_bitdo_m30_bluetooth_register);
+        super(R.raw.eightbitdo_m30_bluetooth_register);
         addDelayAfterSetup();
     }
 
     @Test
     public void testAllKeys() throws Throwable {
-        testInputEvents(R.raw.eight_bitdo_m30_bluetooth_keyeventtests);
+        testInputEvents(R.raw.eightbitdo_m30_bluetooth_keyeventtests);
     }
 
     @Test
     public void testAllMotions() throws Throwable {
-        testInputEvents(R.raw.eight_bitdo_m30_bluetooth_motioneventtests);
+        testInputEvents(R.raw.eightbitdo_m30_bluetooth_motioneventtests);
     }
 }
