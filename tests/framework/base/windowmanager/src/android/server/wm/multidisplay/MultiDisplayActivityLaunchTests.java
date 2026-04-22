@@ -115,14 +115,12 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
         acquirePartialWakeLock();
     }
 
-    @After
-    public void tearDown() {
+    @Override
+    protected void finishAndRemoveCurrentTestActivityTasks() {
+        super.finishAndRemoveCurrentTestActivityTasks();
         // Finish all the existing transitions first. Otherwise, the subsequent force stop
         // operations could unexpectedly trigger "self-kill recovery on display move".
         mWmState.waitForAppTransitionIdleOnDisplay(getMainDisplayId());
-        android.server.wm.third.Components.forceStopPackage();
-        android.server.wm.second.Components.forceStopPackage();
-        android.server.wm.app.Components.forceStopPackage();
     }
 
     /**
