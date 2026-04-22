@@ -48,10 +48,6 @@ cc_test_library {
         "liblog_headers",
     ],
     stl: "libc++_static",
-    cflags: [
-        "-Werror",
-        "-Wall",
-    ],
     gtest: false,
     sdk_version: "current",
 }

@@ -71,8 +71,4 @@ cc_defaults {
         "sts",
         "general-tests",
     ],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
 }

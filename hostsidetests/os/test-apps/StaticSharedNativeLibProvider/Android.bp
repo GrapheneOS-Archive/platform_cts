@@ -38,11 +38,6 @@ android_test_helper_app {
 cc_test_library {
     name: "libstaticsharednativelibprovider",
     gtest: false,
-    cflags: [
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-    ],
     srcs: ["**/*.cpp"],
     sdk_version: "current",
     local_include_dirs: ["native"],

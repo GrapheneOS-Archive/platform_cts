@@ -35,8 +35,6 @@ cc_test_library {
     ],
     stl: "libc++_static",
     cflags: [
-        "-Werror",
-        "-Wall",
         "-Wno-unused-parameter",
     ],
     sdk_version: "current",

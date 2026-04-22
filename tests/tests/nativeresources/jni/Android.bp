@@ -29,11 +29,6 @@ cc_library_shared {
         "libgtest_ndk_c++",
     ],
     whole_static_libs: ["libnativetesthelper_jni"],
-    cflags: [
-        "-Werror",
-        "-Wall",
-        "-Wextra",
-    ],
     sdk_version: "current",
     stl: "c++_static",
 }

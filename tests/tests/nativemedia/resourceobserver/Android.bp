@@ -40,8 +40,4 @@ cc_test {
         "dts",
     ],
 
-    cflags: [
-        "-Werror",
-        "-Wall",
-    ],
 }

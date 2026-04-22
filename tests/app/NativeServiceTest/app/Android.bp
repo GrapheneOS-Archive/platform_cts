@@ -39,9 +39,6 @@ cc_library_shared {
         "SimpleNativeService.cpp",
     ],
     cflags: [
-        "-Wall",
-        "-Werror",
-        "-Wextra",
         "-Wno-missing-field-initializers",
         "-Wno-unused-variable",
     ],

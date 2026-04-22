@@ -37,8 +37,6 @@ cc_test_library {
     stl: "libc++_static",
     cflags: [
         "-DEGL_EGLEXT_PROTOTYPES",
-        "-Wall",
-        "-Werror",
     ],
     gtest: false,
     // this test suite will run on sdk 29 as part of MTS, make sure it's compatible

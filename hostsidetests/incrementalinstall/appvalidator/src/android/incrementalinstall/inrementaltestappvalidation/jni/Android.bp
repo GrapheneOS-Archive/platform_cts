@@ -18,22 +18,20 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
- cc_test_library {
-     name: "libpath_checker_jni",
-     gtest: false,
-     cflags: [
-         "-Wall",
-         "-Werror",
-         "-Wunused",
-         "-Wunreachable-code",
-         "-Wno-unused-parameter",
-     ],
-     header_libs: ["jni_headers"],
-     srcs: [
-       "path_checker.cpp",
-     ],
-     shared_libs: [
-       "libbase",
-       "libincfs",
-     ],
- }
+cc_test_library {
+    name: "libpath_checker_jni",
+    gtest: false,
+    cflags: [
+        "-Wunused",
+        "-Wunreachable-code",
+        "-Wno-unused-parameter",
+    ],
+    header_libs: ["jni_headers"],
+    srcs: [
+        "path_checker.cpp",
+    ],
+    shared_libs: [
+        "libbase",
+        "libincfs",
+    ],
+}

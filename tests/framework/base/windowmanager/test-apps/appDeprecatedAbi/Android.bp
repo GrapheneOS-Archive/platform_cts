@@ -21,8 +21,6 @@ cc_test_library {
     gtest: false,
     srcs: ["jni/*.cpp"],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     header_libs: ["jni_headers"],

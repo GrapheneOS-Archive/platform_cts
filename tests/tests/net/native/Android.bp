@@ -57,8 +57,4 @@ cc_test {
         "general-tests",
     ],
 
-    cflags: [
-        "-Werror",
-        "-Wall",
-    ],
 }

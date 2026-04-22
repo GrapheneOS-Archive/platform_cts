@@ -20,10 +20,6 @@ cc_test_library {
     name: "libctstrace_jni",
     gtest: false,
     srcs: ["CtsTrace.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     shared_libs: ["libandroid"],
     sdk_version: "current",

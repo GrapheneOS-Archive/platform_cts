@@ -29,8 +29,6 @@ cc_test_library {
     header_libs: ["jni_headers"],
     shared_libs: ["liblog"],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-Wno-unused-variable",
     ],

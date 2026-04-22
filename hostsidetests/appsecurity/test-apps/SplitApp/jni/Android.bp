@@ -23,8 +23,6 @@ cc_defaults {
     name: "split_native_defaults",
     gtest: false,
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     target: {

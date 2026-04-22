@@ -29,10 +29,6 @@ cc_defaults {
     ],
     header_libs: ["liblog_headers"],
     stl: "libc++_static",
-    cflags: [
-        "-Werror",
-        "-Wall",
-    ],
     gtest: false,
     sdk_version: "29",
 }

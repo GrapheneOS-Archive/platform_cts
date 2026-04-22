@@ -28,10 +28,6 @@ cc_test {
         },
     },
     srcs: ["src/FlagMacrosTests.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     static_libs: [
         "libgtest",
         "libflagtest",

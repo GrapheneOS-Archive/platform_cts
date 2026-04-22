@@ -24,10 +24,6 @@ cc_test_library {
     srcs: [
         "android_neuralnetworks_cts_ModelAssetTest.cpp",
     ],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: [
         "jni_headers",
         "libneuralnetworks_headers_ndk",

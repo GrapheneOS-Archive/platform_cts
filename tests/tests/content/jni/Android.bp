@@ -21,8 +21,6 @@ cc_test_library {
     name: "libnativecursorwindow_jni",
     srcs: ["NativeCursorWindow.cpp"],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-pointer-arith",
         "-Wno-unused-parameter",
         "-Wno-unused-variable",

@@ -24,9 +24,6 @@ cc_library_shared {
         // Needed in order to use fences for synchronization
         "-DEGL_EGLEXT_PROTOTYPES",
         "-funsigned-char",
-
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
 
@@ -51,10 +48,6 @@ cc_library_host_static {
 
     srcs: ["graphics/Matrix.cpp"],
     export_include_dirs: ["graphics"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
 
     target: {
         darwin: {

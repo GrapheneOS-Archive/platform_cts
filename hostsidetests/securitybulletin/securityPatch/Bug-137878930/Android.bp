@@ -29,8 +29,6 @@ cc_test {
         "libutils",
     ],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-Wno-unused-variable",
     ],

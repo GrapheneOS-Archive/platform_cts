@@ -29,9 +29,5 @@ cc_test_library {
         "libbase",
     ],
     stl: "libc++_static",
-    cflags: [
-        "-Werror",
-        "-Wall",
-    ],
     gtest: false,
 }

@@ -40,8 +40,6 @@ cc_library_shared {
     sdk_version: "current",
 
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
 }

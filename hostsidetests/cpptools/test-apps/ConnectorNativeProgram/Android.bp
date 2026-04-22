@@ -19,10 +19,6 @@ package {
 cc_test {
     name: "connector",
     srcs: ["connector.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     // Include both the 32 and 64 bit versions
     compile_multilib: "both",
     multilib: {

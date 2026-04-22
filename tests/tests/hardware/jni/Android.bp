@@ -18,7 +18,6 @@ package {
 
 cc_test_library {
     name: "libctshardware_jni",
-    cflags: ["-Werror"],
     gtest: false,
     srcs: [
         "CtsHardwareJniOnLoad.cpp",

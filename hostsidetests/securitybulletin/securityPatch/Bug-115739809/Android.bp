@@ -27,9 +27,6 @@ cc_test {
         "libutils",
         "liblog",
     ],
-    cppflags: [
-        "-Wextra",
-    ],
     ldflags: [
         "-fPIE",
         "-pie",

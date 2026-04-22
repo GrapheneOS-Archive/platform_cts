@@ -32,8 +32,6 @@ cc_test_library {
     ],
     include_dirs: ["system/core/include"],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-DGL_GLEXT_PROTOTYPES",
         "-DEGL_EGLEXT_PROTOTYPES",
     ],

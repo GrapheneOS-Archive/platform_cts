@@ -31,8 +31,6 @@ cc_test_library {
     ],
 
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
 
