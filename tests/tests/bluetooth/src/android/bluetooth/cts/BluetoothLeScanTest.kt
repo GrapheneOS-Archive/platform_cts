@@ -383,7 +383,12 @@ class BluetoothLeScanTest {
 
         private const val EXPECTED_NUMBER_OF_BEACONS = 3
 
-        private val MIN_SCAN_DURATION = 6.seconds
+        // This is only required to avoid `ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY`. In
+        // environments with many beacons, scans may finish too quickly. Since most test
+        // functions perform two back-to-back scans—one to create filters and one to verify
+        // results—they can easily exceed the allowed scan frequency for a single client.
+        private val MIN_SCAN_DURATION = 8.seconds
+
         private val MAX_SCAN_DURATION = 30.seconds
         private val SCAN_STOP_TIMEOUT = 2.seconds
 
