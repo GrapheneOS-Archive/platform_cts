@@ -226,8 +226,8 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     @Before
     public void beforeTest() throws Exception {
         super.beforeTest();
-        assumeTrue("MockModemManager is null", sMockModemManager != null);
         if (sInitError != null) throw sInitError;
+        assumeTrue("MockModemManager is null", sMockModemManager != null);
         registerNetworkCallback();
     }
 
