@@ -17,6 +17,7 @@
 package android.app.cts;
 
 import static android.app.cts.testcomponentcaller.Constants.EXTRA_CHECK_CONTENT_URI_PERMISSION_RESULT;
+import static android.app.cts.testcomponentcaller.Constants.EXTRA_EXTERNAL_URI;
 import static android.app.cts.testcomponentcaller.Constants.EXTRA_ILLEGAL_ARG_EXCEPTION_CAUGHT;
 import static android.app.cts.testcomponentcaller.Constants.EXTRA_SECURITY_EXCEPTION_CAUGHT;
 import static android.app.cts.testcomponentcaller.Constants.EXTRA_UNKNOWN;
@@ -43,6 +44,7 @@ import static android.app.cts.testcomponentcaller.Constants.PUT_MODE_FLAGS;
 import static android.app.cts.testcomponentcaller.Constants.PUT_MODE_FLAGS_TO_CHECK_SET_RESULT_ACTION_ID;
 import static android.app.cts.testcomponentcaller.Constants.PUT_NON_URI_EXTRA_STREAM_SET_RESULT_ACTION_ID;
 import static android.app.cts.testcomponentcaller.Constants.READ_PERMISSION_URI_TYPE;
+import static android.app.cts.testcomponentcaller.Constants.EXTERNAL_URI_TYPE;
 import static android.app.cts.testcomponentcaller.Constants.RESULT_EXTRA_REFERRER_NAME;
 import static android.app.cts.testcomponentcaller.Constants.RESULT_NON_URI_EXTRA_STREAM;
 import static android.app.cts.testcomponentcaller.Constants.RESULT_URI_TYPE;
@@ -511,7 +513,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
     public void testActivityInitialCaller_checkContentUriPermission_forceUriPermissionsEnabled()
             throws Exception {
@@ -1169,7 +1171,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
     public void testActivityNewIntentCaller_checkContentUriPermission_forceUriPermissionsEnabled(
             @TestParameter NewIntentCallerActivity newIntentCallerActivity) throws Exception {
@@ -1703,6 +1705,54 @@ public class ComponentCallerTest {
     }
 
     @Test
+    @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
+            "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
+            "android.app.ComponentCaller#checkContentUriPermission"})
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
+    public void testActivityResultCaller_checkContentUriPermission_forceUriPermissionsEnabled(
+            @TestParameter ResultCallerActivity resultCallerActivity) throws Exception {
+        assumeTrue("MediaProvider not available", isMediaProviderAvailable());
+        final Uri mediaUri = SystemUtil.runWithShellPermissionIdentity(() -> {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME,
+                    "test_image_result_" + System.currentTimeMillis() + "_"
+                            + sCounter.getAndIncrement() + ".jpg");
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            Uri uri = mContext.getContentResolver().insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri != null) {
+                mUrisToDelete.add(uri);
+                // Grant to the helper app so it can safely call the API.
+                mContext.grantUriPermission(HELPER_APP_PACKAGE, uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            return uri;
+        });
+        assertNotNull("Failed to insert media URI", mediaUri);
+
+        // We launch the test activity with an URI that is supposed to return a denied permission
+        // result. This is to verify that the initial caller is not confused with the result caller.
+        // The test activity will then call {@code startActivityForResult} on the
+        // {@link SetResultTestActivity}, which will modify the result intent and set the correct
+        // URI based on the extras below. Once the test app receives the result, it will send back a
+        // broadcast with the result caller's test results.
+        Intent intent = getUriInDataSendBroadcastTestIntent(CONTENT_URI_NO_PERMISSION,
+                ModeFlags.READ, resultCallerActivity.mComponent);
+
+        intent.putExtra(SET_RESULT_ACTION_ID, URI_PROVIDED_SET_RESULT_ACTION_ID);
+        intent.putExtra(RESULT_URI_TYPE, EXTERNAL_URI_TYPE);
+        intent.putExtra(EXTRA_EXTERNAL_URI, mediaUri);
+
+        mContext.startActivity(intent);
+
+        assertActivityWasInvoked();
+        assertEquals("Should return granted for media URI in onActivityResult because the test"
+                        + " package has the READ_MEDIA_IMAGES permission",
+                PERMISSION_GRANTED, TestResults.sCheckContentUriPermissionRes);
+    }
+
+    @Test
     @ApiTest(apis = {"android.app.Activity#getCaller", "android.app.Activity#getIntent",
             "android.app.Activity#setIntent"})
     @CddTest(requirements = {"4/C-0-2"})
@@ -2073,11 +2123,19 @@ public class ComponentCallerTest {
         }
 
         private Uri getProvidedUri(Intent intent) {
-            int uriType = intent.getIntExtra(RESULT_URI_TYPE, -1);
+            final int uriType = intent.getIntExtra(RESULT_URI_TYPE, -1);
             return switch (uriType) {
                 case PROVIDER_RESULT_URI_TYPE -> TestProvider.getContentUri();
                 case NO_PERMISSION_URI_TYPE -> CONTENT_URI_NO_PERMISSION;
                 case READ_PERMISSION_URI_TYPE -> CONTENT_URI_READ_PERMISSION;
+                case EXTERNAL_URI_TYPE -> {
+                    final Uri uri = intent.getParcelableExtra(EXTRA_EXTERNAL_URI, Uri.class);
+                    if (uri == null) {
+                        throw new RuntimeException("External URI not provided in"
+                                + " EXTRA_EXTERNAL_URI for EXTERNAL_URI_TYPE");
+                    }
+                    yield uri;
+                }
                 default -> throw new RuntimeException("Invalid URI type: " + uriType);
             };
         }
