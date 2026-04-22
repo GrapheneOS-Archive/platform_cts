@@ -1655,6 +1655,63 @@ class ScaleGestureDetectorTest {
 
     @RequiresFlagsEnabled(FLAG_SCALE_GESTURE_DETECTOR_USE_EVENTS_CLASSIFICATION)
     @Test
+    fun classifiedPinch_calculatesSpanFromBothXAndY() {
+        val listener = TestScaleGestureListener()
+        val detector = createDetector(listener)
+        val cursor = PointF(100f, 200f)
+        val pointer0 = cursor.withOffset(2f, 3f)
+        val pointer1 = cursor.withOffset(-2f, -3f)
+
+        detector.onTouchEvent(
+            MotionEventBuilder(ACTION_DOWN, SOURCE_MOUSE)
+                .pointer(
+                    PointerBuilder(0, TOOL_TYPE_FINGER)
+                        .xy(pointer0)
+                        .axis(AXIS_GESTURE_PINCH_SCALE_FACTOR, 1f)
+                )
+                .eventTime(113)
+                .classification(MotionEvent.CLASSIFICATION_PINCH)
+                .build()
+        )
+        detector.onTouchEvent(
+            MotionEventBuilder(
+                ACTION_POINTER_DOWN,
+                SOURCE_MOUSE
+            )
+                .pointer(
+                    PointerBuilder(0, TOOL_TYPE_FINGER)
+                        .xy(pointer0)
+                        .axis(AXIS_GESTURE_PINCH_SCALE_FACTOR, 1f)
+                )
+                .pointer(PointerBuilder(1, TOOL_TYPE_FINGER).xy(pointer1))
+                .pointerIndex(1)
+                .eventTime(113)
+                .classification(MotionEvent.CLASSIFICATION_PINCH)
+                .build()
+        )
+
+        val expectedSpan = PointF(pointer0.x - pointer1.x, pointer0.y - pointer1.y)
+        assertThat(
+            listener.pollEvent(),
+            allOf(
+                hasType(ScaleEventType.SCALE_BEGIN),
+                isInProgress(false),
+                hasFocus(cursor),
+                hasScaleFactor(1f),
+                hasCurrentSpan(expectedSpan.hypot()),
+                hasCurrentSpanXY(expectedSpan),
+                hasPreviousSpan(expectedSpan.hypot()),
+                hasPreviousSpanXY(expectedSpan),
+                hasEventTime(113),
+                hasTimeDelta(0),
+            ),
+        )
+        assertThat(listener.events).isEmpty()
+        assertThat(detector.isInProgress).isTrue()
+    }
+
+    @RequiresFlagsEnabled(FLAG_SCALE_GESTURE_DETECTOR_USE_EVENTS_CLASSIFICATION)
+    @Test
     fun classifiedPinch_down_pointerDown_startsStream() {
         val listener = TestScaleGestureListener()
         val detector = createDetector(listener)
