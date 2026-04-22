@@ -228,4 +228,15 @@ public final class AmUtils {
     public static void waitForBroadcastBarrier() {
         SystemUtil.runCommandAndPrintOnLogcat(TAG, "am wait-for-broadcast-barrier");
     }
+
+    /** Run "adb shell am gc PROCESS" */
+    public static void runGarbageCollect(String processName) {
+        // Fails the test if anything is printed to stderr (e.g. SELinux denials)
+        SystemUtil.runShellCommandOrThrow("am gc " + processName);
+    }
+
+    /** Run "adb shell am gc PID" */
+    public static void runGarbageCollect(int pid) {
+        runGarbageCollect(String.valueOf(pid));
+    }
 }
