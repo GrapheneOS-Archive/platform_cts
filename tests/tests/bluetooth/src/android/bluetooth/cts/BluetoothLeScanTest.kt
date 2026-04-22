@@ -166,6 +166,9 @@ class BluetoothLeScanTest {
 
         // (b/70865144) Similarly, stopping the normal scan should stop results to the opportunistic
         // client, but we cannot ensure an empty scan result here due to other clients.
+
+        scanner.stopScan(opportunisticScanCallback)
+        delay(SCAN_STOP_TIMEOUT)
     }
 
     /** Test case for BLE Batch scan. */
