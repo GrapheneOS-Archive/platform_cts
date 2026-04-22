@@ -205,13 +205,17 @@
 
     <!-- Create a place to store files for DumpOnFailure -->
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <!-- LINT.IfChange(path_prep) -->
         <option name="run-command" value="mkdir -p /sdcard/Download/DumpOnFailure" />
+        <!-- LINT.ThenChange(:path_collect, /tests/inputmethod/src/android/view/inputmethod/cts/InputMethodManagerTest.java:path_java) -->
     </target_preparer>
     <!-- Collect the files from DumpOnFailure. -->
     <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
         <option name="pull-pattern-keys" value="perfetto_file_path"/>
         <option name="pull-pattern-keys" value="android.device.collectors.ScreenshotOnFailureCollector.*\.png"/>
+        <!-- LINT.IfChange(path_collect) -->
         <option name="directory-keys" value="/sdcard/Download/DumpOnFailure" />
+        <!-- LINT.ThenChange(:path_prep, /tests/inputmethod/src/android/view/inputmethod/cts/InputMethodManagerTest.java:path_java) -->
         <option name="collect-on-run-ended-only" value="true" />
         <option name="clean-up" value="true" />
     </metrics_collector>
