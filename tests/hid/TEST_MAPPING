@@ -1,0 +1,12 @@
+{
+  "presubmit": [
+    {
+      "name": "CtsHidTestCases"
+    }
+  ],
+  "desktop-presubmit": [
+    {
+      "name": "CtsHidTestCases"
+    }
+  ]
+}
