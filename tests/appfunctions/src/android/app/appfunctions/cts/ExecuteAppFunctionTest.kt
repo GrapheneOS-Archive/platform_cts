@@ -88,7 +88,6 @@ class ExecuteAppFunctionTest {
         Manifest.permission.QUERY_ALL_PACKAGES,
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
     )
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTI_SERVICE_BUGFIX)
     fun executeAppFunction_multipleServices_invokeCorrectService() = doBlocking {
         assumeTrue(
             AconfigPackage.load("com.android.appsearch.flags").getBooleanFlagValue(

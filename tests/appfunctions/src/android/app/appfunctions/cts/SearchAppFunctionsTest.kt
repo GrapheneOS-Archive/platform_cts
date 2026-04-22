@@ -787,7 +787,6 @@ class SearchAppFunctionsTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTI_SERVICE_BUGFIX)
     fun searchAppFunctions_multiServiceApp_indexesBothServices() = doBlocking {
         assumeTrue(
             AconfigPackage.load("com.android.appsearch.flags")
