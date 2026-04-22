@@ -35,20 +35,40 @@
 
         <option name="airplane-mode" value="ON" />
         <option name="auto-rotate" value="OFF" />
+        <option name="auto-update-time" value="OFF" />
+        <option name="auto-update-timezone" value="OFF" />
+        <option name="battery-saver-mode" value="OFF" />
         <option name="bluetooth" value="OFF" />
         <option name="dismiss-setup-wizard" value="true" />
         <option name="nfc" value="OFF" />
+        <option name="location-gps" value="OFF" />
+        <option name="location-network" value="OFF" />
+        <option name="screen-adaptive-brightness" value="OFF" />
+        <option name="screen-brightness" value="128" />
         <option name="screen-timeout-secs" value="2200" />
+        <option name="set-test-harness" value="true" />
         <option name="wifi" value="OFF" />
 
         <option name="set-secure-setting" key="assist_gesture_enabled" value="0" />
+        <option name="set-secure-setting" key="assist_gesture_silence_alerts_enabled" value="0" />
         <option name="set-secure-setting" key="assist_gesture_wake_enabled" value="0" />
         <option name="set-secure-setting" key="aware_enabled" value="0" />
+        <option name="set-secure-setting" key="camera_double_tap_power_gesture_disabled" value="1" />
+        <option name="set-secure-setting" key="camera_double_twist_to_flip_enabled" value="0" />
         <option name="set-secure-setting" key="camera_lift_trigger_enabled" value="0" />
+        <option name="set-secure-setting" key="display_white_balance_enabled" value="0" />
+        <option name="set-secure-setting" key="doze_always_on" value="0" />
+        <option name="set-secure-setting" key="doze_enabled" value="0" />
+        <option name="set-secure-setting" key="doze_pulse_on_double_tap" value="0" />
         <option name="set-secure-setting" key="doze_pulse_on_pick_up" value="0" />
+        <option name="set-secure-setting" key="doze_tap_gesture" value="0" />
+        <option name="set-secure-setting" key="doze_wake_screen_gesture" value="0" />
         <option name="set-global-setting" key="heads_up_notifications_enabled" value="0" />
         <option name="set-secure-setting" key="immersive_mode_confirmations" value="confirmed" />
         <option name="set-secure-setting" key="location_mode" value="0" />
+        <option name="set-system-setting" key="notification_light_pulse" value="0" />
+        <option name="set-secure-setting" key="silence_gesture" value="0" />
+        <option name="set-secure-setting" key="skip_gesture" value="0" />
         <option name="set-secure-setting" key="system_navigation_keys_enabled" value="0" />
     </target_preparer>
 
