@@ -224,7 +224,6 @@ public class DisplayManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({Flags.FLAG_DISPLAY_TOPOLOGY_API})
     public void testGetDisplayTopology() {
         DisplayManager displayManager =
                 Objects.requireNonNull(mActivity.getSystemService(DisplayManager.class));

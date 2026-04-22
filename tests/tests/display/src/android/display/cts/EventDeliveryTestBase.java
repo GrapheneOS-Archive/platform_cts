@@ -30,15 +30,11 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Messenger;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.SystemUtil;
-
-import org.junit.Rule;
 
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
@@ -66,9 +62,6 @@ public abstract class EventDeliveryTestBase {
     protected int mPid;
     protected int mUid;
     private final ActivityOptions mActivityOptions = ActivityOptions.makeBasic();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     protected abstract String getTag();
 

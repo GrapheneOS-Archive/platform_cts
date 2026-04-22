@@ -27,7 +27,6 @@ import static android.view.Display.FRAME_RATE_CATEGORY_NORMAL;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.graphics.surfaceflinger.flags.Flags.FLAG_PARSE_EDID_VERSION_AND_INPUT_TYPE_V2;
-import static com.android.server.display.feature.flags.Flags.FLAG_DISPLAY_TOPOLOGY_API;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_HAS_ARR_SUPPORT;
@@ -1438,7 +1437,6 @@ public class DisplayTest extends TestBase {
 
     /** Verify that {@link Display#isInternal()} returns the correct value. */
     @Test
-    @RequiresFlagsEnabled(FLAG_DISPLAY_TOPOLOGY_API)
     public void testIsInternal() {
         Display[] displays = mDisplayManager.getDisplays();
         assertNotNull(displays);
