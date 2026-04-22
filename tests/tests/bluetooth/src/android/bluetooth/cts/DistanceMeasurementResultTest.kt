@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,299 +14,278 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED;
-import static android.bluetooth.le.DistanceMeasurementResult.NADM_ATTACK_IS_VERY_UNLIKELY;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothStatusCodes.FEATURE_SUPPORTED
+import android.bluetooth.le.DistanceMeasurementResult
+import android.bluetooth.le.DistanceMeasurementResult.NADM_ATTACK_IS_VERY_UNLIKELY
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.os.Build
+import android.os.Parcel
+import android.os.SystemClock
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.flags.Flags
+import com.android.compatibility.common.util.ApiLevelUtil
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
+import org.junit.After
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static com.google.common.truth.Truth.assertThat;
+@RunWith(AndroidJUnit4::class)
+class DistanceMeasurementResultTest {
 
-import static org.junit.Assert.assertThrows;
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.le.DistanceMeasurementResult;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.Context;
-import android.os.Build;
-import android.os.Parcel;
-import android.os.SystemClock;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.bluetooth.flags.Flags;
-import com.android.compatibility.common.util.ApiLevelUtil;
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.After;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-@RunWith(AndroidJUnit4.class)
-public class DistanceMeasurementResultTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val context = InstrumentationRegistry.getInstrumentation().context
 
     @Before
-    public void setUp() {
-        Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU));
-        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
-        Assume.assumeTrue(mAdapter.isDistanceMeasurementSupported() == FEATURE_SUPPORTED);
+    fun setUp() {
+        Assume.assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU))
+        Assume.assumeTrue(context.isBleSupported())
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
+        Assume.assumeTrue(adapter.isDistanceMeasurementSupported == FEATURE_SUPPORTED)
     }
 
     @After
-    public void tearDown() {
-        TestUtil.dropPermissionAsShellUid();
+    fun tearDown() {
+        TestUtil.dropPermissionAsShellUid()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void createFromParcel() {
-        final Parcel parcel = Parcel.obtain();
+    fun createFromParcel() {
+        val parcel = Parcel.obtain()
         try {
-            DistanceMeasurementResult result =
-                    new DistanceMeasurementResult.Builder(121.0, 120.0)
-                            .setAzimuthAngle(90)
-                            .setErrorAzimuthAngle(45)
-                            .setAltitudeAngle(60)
-                            .setErrorAltitudeAngle(30)
-                            .build();
-            result.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
-            DistanceMeasurementResult resultFromParcel =
-                    DistanceMeasurementResult.CREATOR.createFromParcel(parcel);
-            assertResultEquals(result, resultFromParcel);
+            val result =
+                DistanceMeasurementResult.Builder(121.0, 120.0)
+                    .setAzimuthAngle(90.0)
+                    .setErrorAzimuthAngle(45.0)
+                    .setAltitudeAngle(60.0)
+                    .setErrorAltitudeAngle(30.0)
+                    .build()
+            result.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val resultFromParcel = DistanceMeasurementResult.CREATOR.createFromParcel(parcel)
+            assertResultEquals(result, resultFromParcel)
         } finally {
-            parcel.recycle();
+            parcel.recycle()
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetResultMeters() {
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0).build();
-        assertThat(result.getResultMeters()).isEqualTo(121.0);
+    fun setGetResultMeters() {
+        val result = DistanceMeasurementResult.Builder(121.0, 120.0).build()
+        assertThat(result.resultMeters).isEqualTo(121.0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetErrorMeters() {
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0).build();
-        assertThat(result.getErrorMeters()).isEqualTo(120.0);
+    fun setGetErrorMeters() {
+        val result = DistanceMeasurementResult.Builder(121.0, 120.0).build()
+        assertThat(result.errorMeters).isEqualTo(120.0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetAzimuthAngle() {
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0).setAzimuthAngle(60).build();
-        assertThat(result.getAzimuthAngle()).isEqualTo(60.0);
+    fun setGetAzimuthAngle() {
+        val result = DistanceMeasurementResult.Builder(121.0, 120.0).setAzimuthAngle(60.0).build()
+        assertThat(result.azimuthAngle).isEqualTo(60.0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetErrorAzimuthAngle() {
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0)
-                        .setErrorAzimuthAngle(60)
-                        .build();
-        assertThat(result.getErrorAzimuthAngle()).isEqualTo(60.0);
+    fun setGetErrorAzimuthAngle() {
+        val result =
+            DistanceMeasurementResult.Builder(121.0, 120.0).setErrorAzimuthAngle(60.0).build()
+        assertThat(result.errorAzimuthAngle).isEqualTo(60.0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetAltitudeAngle() {
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0).setAltitudeAngle(60).build();
-        assertThat(result.getAltitudeAngle()).isEqualTo(60.0);
+    fun setGetAltitudeAngle() {
+        val result = DistanceMeasurementResult.Builder(121.0, 120.0).setAltitudeAngle(60.0).build()
+        assertThat(result.altitudeAngle).isEqualTo(60.0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetErrorAltitudeAngle() {
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0)
-                        .setErrorAltitudeAngle(60)
-                        .build();
-        assertThat(result.getErrorAltitudeAngle()).isEqualTo(60.0);
+    fun setGetErrorAltitudeAngle() {
+        val result =
+            DistanceMeasurementResult.Builder(121.0, 120.0).setErrorAltitudeAngle(60.0).build()
+        assertThat(result.errorAltitudeAngle).isEqualTo(60.0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetDelaySpreadMeters() {
-        DistanceMeasurementResult.Builder builder =
-                new DistanceMeasurementResult.Builder(121.0, 120.0);
-        assertThrows(IllegalArgumentException.class, () -> builder.setDelaySpreadMeters(-1));
-        DistanceMeasurementResult result = builder.setDelaySpreadMeters(60).build();
-        assertThat(result.getDelaySpreadMeters()).isEqualTo(60.0);
+    fun setGetDelaySpreadMeters() {
+        val builder = DistanceMeasurementResult.Builder(121.0, 120.0)
+        assertFailsWith<IllegalArgumentException> { builder.setDelaySpreadMeters(-1.0) }
+        val result = builder.setDelaySpreadMeters(60.0).build()
+        assertThat(result.delaySpreadMeters).isEqualTo(60.0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetConfidenceLevel() {
-        DistanceMeasurementResult.Builder builder =
-                new DistanceMeasurementResult.Builder(121.0, 120.0);
-        assertThrows(IllegalArgumentException.class, () -> builder.setConfidenceLevel(101));
-        DistanceMeasurementResult result = builder.setConfidenceLevel(0.5).build();
-        assertThat(result.getConfidenceLevel()).isEqualTo(0.5);
+    fun setGetConfidenceLevel() {
+        val builder = DistanceMeasurementResult.Builder(121.0, 120.0)
+        assertFailsWith<IllegalArgumentException> { builder.setConfidenceLevel(101.0) }
+        val result = builder.setConfidenceLevel(0.5).build()
+        assertThat(result.confidenceLevel).isEqualTo(0.5)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetDetectedAttackLevel() {
-        DistanceMeasurementResult.Builder builder =
-                new DistanceMeasurementResult.Builder(121.0, 120.0);
-        assertThrows(IllegalArgumentException.class, () -> builder.setDetectedAttackLevel(60));
-        DistanceMeasurementResult result =
-                builder.setDetectedAttackLevel(NADM_ATTACK_IS_VERY_UNLIKELY).build();
-        assertThat(result.getDetectedAttackLevel()).isEqualTo(NADM_ATTACK_IS_VERY_UNLIKELY);
+    fun setGetDetectedAttackLevel() {
+        val builder = DistanceMeasurementResult.Builder(121.0, 120.0)
+        assertFailsWith<IllegalArgumentException> { builder.setDetectedAttackLevel(60) }
+        val result = builder.setDetectedAttackLevel(NADM_ATTACK_IS_VERY_UNLIKELY).build()
+        assertThat(result.detectedAttackLevel).isEqualTo(NADM_ATTACK_IS_VERY_UNLIKELY)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetVelocityMetersPerSecond() {
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0)
-                        .setVelocityMetersPerSecond(60)
-                        .build();
-        assertThat(result.getVelocityMetersPerSecond()).isEqualTo(60.0);
+    fun setGetVelocityMetersPerSecond() {
+        val result =
+            DistanceMeasurementResult.Builder(121.0, 120.0).setVelocityMetersPerSecond(60.0).build()
+        assertThat(result.velocityMetersPerSecond).isEqualTo(60.0)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetMeasurementTimestampNanos() {
-        long timestamp = SystemClock.elapsedRealtimeNanos();
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0)
-                        .setMeasurementTimestampNanos(timestamp)
-                        .build();
-        assertThat(result.getMeasurementTimestampNanos()).isEqualTo(timestamp);
+    fun setGetMeasurementTimestampNanos() {
+        val timestamp = SystemClock.elapsedRealtimeNanos()
+        val result =
+            DistanceMeasurementResult.Builder(121.0, 120.0)
+                .setMeasurementTimestampNanos(timestamp)
+                .build()
+        assertThat(result.measurementTimestampNanos).isEqualTo(timestamp)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
-    public void setGetRemoteTxPower() {
-        int remoteTxPowerDbm = -10;
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0)
-                        .setRemoteTxPowerDbm(remoteTxPowerDbm)
-                        .build();
-        assertThat(result.getRemoteTxPowerDbm()).isEqualTo(remoteTxPowerDbm);
+    fun setGetRemoteTxPower() {
+        val remoteTxPowerDbm = -10
+        val result =
+            DistanceMeasurementResult.Builder(121.0, 120.0)
+                .setRemoteTxPowerDbm(remoteTxPowerDbm)
+                .build()
+        assertThat(result.remoteTxPowerDbm).isEqualTo(remoteTxPowerDbm)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
-    public void setGetRssiDbm() {
-        int rssiDbm = -20;
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(121.0, 120.0).setRssiDbm(rssiDbm).build();
-        assertThat(result.getRssiDbm()).isEqualTo(rssiDbm);
+    fun setGetRssiDbm() {
+        val rssiDbm = -20
+        val result = DistanceMeasurementResult.Builder(121.0, 120.0).setRssiDbm(rssiDbm).build()
+        assertThat(result.rssiDbm).isEqualTo(rssiDbm)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void readWriteParcelForCs() {
-        Parcel parcel = Parcel.obtain();
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(10.0, 5.0)
-                        .setDelaySpreadMeters(20)
-                        .setConfidenceLevel(0.5)
-                        .setDetectedAttackLevel(NADM_ATTACK_IS_VERY_UNLIKELY)
-                        .setVelocityMetersPerSecond(30)
-                        .build();
-        result.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        DistanceMeasurementResult resultFromParcel =
-                DistanceMeasurementResult.CREATOR.createFromParcel(parcel);
-        assertThat(resultFromParcel.getDelaySpreadMeters())
-                .isEqualTo(result.getDelaySpreadMeters());
-        assertThat(resultFromParcel.getConfidenceLevel()).isEqualTo(result.getConfidenceLevel());
-        assertThat(resultFromParcel.getDetectedAttackLevel())
-                .isEqualTo(result.getDetectedAttackLevel());
-        assertThat(resultFromParcel.getVelocityMetersPerSecond())
-                .isEqualTo(result.getVelocityMetersPerSecond());
+    fun readWriteParcelForCs() {
+        val parcel = Parcel.obtain()
+        try {
+            val result =
+                DistanceMeasurementResult.Builder(10.0, 5.0)
+                    .setDelaySpreadMeters(20.0)
+                    .setConfidenceLevel(0.5)
+                    .setDetectedAttackLevel(NADM_ATTACK_IS_VERY_UNLIKELY)
+                    .setVelocityMetersPerSecond(30.0)
+                    .build()
+            result.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val resultFromParcel = DistanceMeasurementResult.CREATOR.createFromParcel(parcel)
+            assertThat(resultFromParcel.delaySpreadMeters).isEqualTo(result.delaySpreadMeters)
+            assertThat(resultFromParcel.confidenceLevel).isEqualTo(result.confidenceLevel)
+            assertThat(resultFromParcel.detectedAttackLevel).isEqualTo(result.detectedAttackLevel)
+            assertThat(resultFromParcel.velocityMetersPerSecond)
+                .isEqualTo(result.velocityMetersPerSecond)
+        } finally {
+            parcel.recycle()
+        }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void readWriteParcelForCsMeasurementTimestamp() {
-        Parcel parcel = Parcel.obtain();
-        long timestamp = SystemClock.elapsedRealtimeNanos();
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(10.0, 5.0)
-                        .setMeasurementTimestampNanos(timestamp)
-                        .build();
-        result.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        DistanceMeasurementResult resultFromParcel =
-                DistanceMeasurementResult.CREATOR.createFromParcel(parcel);
-        assertThat(resultFromParcel.getMeasurementTimestampNanos())
-                .isEqualTo(result.getMeasurementTimestampNanos());
+    fun readWriteParcelForCsMeasurementTimestamp() {
+        val parcel = Parcel.obtain()
+        try {
+            val timestamp = SystemClock.elapsedRealtimeNanos()
+            val result =
+                DistanceMeasurementResult.Builder(10.0, 5.0)
+                    .setMeasurementTimestampNanos(timestamp)
+                    .build()
+            result.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val resultFromParcel = DistanceMeasurementResult.CREATOR.createFromParcel(parcel)
+            assertThat(resultFromParcel.measurementTimestampNanos)
+                .isEqualTo(result.measurementTimestampNanos)
+        } finally {
+            parcel.recycle()
+        }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
-    public void readWriteParcelForCsMeasurementTxPowerDbmAndReflectorRssiDbm() {
-        int remoteTxPowerDbm = -10;
-        int reflectorRssiDbm = -20;
-        Parcel parcel = Parcel.obtain();
-        DistanceMeasurementResult result =
-                new DistanceMeasurementResult.Builder(10.0, 5.0)
-                        .setRemoteTxPowerDbm(remoteTxPowerDbm)
-                        .setRssiDbm(reflectorRssiDbm)
-                        .build();
-        result.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-        DistanceMeasurementResult resultFromParcel =
-                DistanceMeasurementResult.CREATOR.createFromParcel(parcel);
-        assertThat(resultFromParcel.getRemoteTxPowerDbm()).isEqualTo(result.getRemoteTxPowerDbm());
-        assertThat(resultFromParcel.getRssiDbm()).isEqualTo(result.getRssiDbm());
+    fun readWriteParcelForCsMeasurementTxPowerDbmAndReflectorRssiDbm() {
+        val remoteTxPowerDbm = -10
+        val reflectorRssiDbm = -20
+        val parcel = Parcel.obtain()
+        try {
+            val result =
+                DistanceMeasurementResult.Builder(10.0, 5.0)
+                    .setRemoteTxPowerDbm(remoteTxPowerDbm)
+                    .setRssiDbm(reflectorRssiDbm)
+                    .build()
+            result.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val resultFromParcel = DistanceMeasurementResult.CREATOR.createFromParcel(parcel)
+            assertThat(resultFromParcel.remoteTxPowerDbm).isEqualTo(result.remoteTxPowerDbm)
+            assertThat(resultFromParcel.rssiDbm).isEqualTo(result.rssiDbm)
+        } finally {
+            parcel.recycle()
+        }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void illegalArgument() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new DistanceMeasurementResult.Builder(-1.0, 0.0));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new DistanceMeasurementResult.Builder(10.0, -1.0));
-        DistanceMeasurementResult.Builder result = new DistanceMeasurementResult.Builder(10.0, 5.0);
-        assertThrows(IllegalArgumentException.class, () -> result.setAzimuthAngle(380));
-        assertThrows(IllegalArgumentException.class, () -> result.setErrorAzimuthAngle(380));
-        assertThrows(IllegalArgumentException.class, () -> result.setAltitudeAngle(180));
-        assertThrows(IllegalArgumentException.class, () -> result.setErrorAltitudeAngle(181));
+    fun illegalArgument() {
+        assertFailsWith<IllegalArgumentException> { DistanceMeasurementResult.Builder(-1.0, 0.0) }
+        assertFailsWith<IllegalArgumentException> { DistanceMeasurementResult.Builder(10.0, -1.0) }
+        val result = DistanceMeasurementResult.Builder(10.0, 5.0)
+        assertFailsWith<IllegalArgumentException> { result.setAzimuthAngle(380.0) }
+        assertFailsWith<IllegalArgumentException> { result.setErrorAzimuthAngle(380.0) }
+        assertFailsWith<IllegalArgumentException> { result.setAltitudeAngle(180.0) }
+        assertFailsWith<IllegalArgumentException> { result.setErrorAltitudeAngle(181.0) }
     }
 
-    private void assertResultEquals(DistanceMeasurementResult p, DistanceMeasurementResult other) {
-        assertThat(p).isNotNull();
-        assertThat(other).isNotNull();
+    private fun assertResultEquals(p: DistanceMeasurementResult, other: DistanceMeasurementResult) {
+        assertThat(p).isNotNull()
+        assertThat(other).isNotNull()
 
-        assertThat(p.getResultMeters()).isEqualTo(other.getResultMeters());
-        assertThat(p.getErrorMeters()).isEqualTo(other.getErrorMeters());
-        assertThat(p.getAzimuthAngle()).isEqualTo(other.getAzimuthAngle());
-        assertThat(p.getErrorAzimuthAngle()).isEqualTo(other.getErrorAzimuthAngle());
-        assertThat(p.getAltitudeAngle()).isEqualTo(other.getAltitudeAngle());
-        assertThat(p.getErrorAltitudeAngle()).isEqualTo(other.getErrorAltitudeAngle());
+        assertThat(p.resultMeters).isEqualTo(other.resultMeters)
+        assertThat(p.errorMeters).isEqualTo(other.errorMeters)
+        assertThat(p.azimuthAngle).isEqualTo(other.azimuthAngle)
+        assertThat(p.errorAzimuthAngle).isEqualTo(other.errorAzimuthAngle)
+        assertThat(p.altitudeAngle).isEqualTo(other.altitudeAngle)
+        assertThat(p.errorAltitudeAngle).isEqualTo(other.errorAltitudeAngle)
     }
 }
