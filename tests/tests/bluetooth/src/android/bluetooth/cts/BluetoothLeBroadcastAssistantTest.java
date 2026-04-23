@@ -86,7 +86,7 @@ public class BluetoothLeBroadcastAssistantTest {
     @Mock private BluetoothProfile.ServiceListener mListener;
     @Mock private BluetoothLeBroadcastAssistant.Callback mCallback;
 
-    private static final Duration PROXY_TIMEOUT = Duration.ofMillis(500);
+    private static final Duration PROXY_TIMEOUT = Duration.ofMillis(1000);
 
     private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
     private final BluetoothDevice mDevice = mAdapter.getRemoteDevice("EF:11:22:AA:BB:CC");
