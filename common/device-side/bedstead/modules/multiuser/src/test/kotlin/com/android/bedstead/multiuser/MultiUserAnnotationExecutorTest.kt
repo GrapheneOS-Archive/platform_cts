@@ -38,7 +38,7 @@ import com.android.bedstead.multiuser.annotations.RequireHasMainUser
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
 import com.android.bedstead.multiuser.annotations.RequireMaxRunningUsersAtLeast
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported
 import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsersOnDefaultDisplay
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnSecondaryUser
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser
@@ -422,7 +422,7 @@ class MultiUserAnnotationExecutorTest {
     }
 
     @Test
-    @RequireNotVisibleBackgroundUsers(reason = "Test")
+    @RequireVisibleBackgroundUsersNotSupported(reason = "Test")
     fun requireNotVisibleBackgroundUsersAnnotation_notSupported() {
         assertThat(users().isVisibleBackgroundUsersSupported).isFalse()
     }
