@@ -115,7 +115,6 @@ import java.util.stream.Collectors;
 
 /** CTS tests for ImsCall . */
 @RunWith(AndroidJUnit4.class)
-@Ignore("b/501306977 - Need to fix and re-enable this test.")
 public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsCallingBase {
     private static final String LOG_TAG = "EmergencyCallHandoverToSatelliteMessagingTest";
 
@@ -144,7 +143,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     public static void beforeAllTests() throws Exception {
         logd(LOG_TAG, "beforeAllTests");
         disableWifi();
-        if (!shouldTestEmergencyHandoverToSatelliteMessaging(true)) return;
+        if (!shouldTestEmergencyHandoverToSatelliteMessaging()) return;
         beforeAllCarrierRoamingTestsBase();
         sServiceConnector = new ImsServiceConnector(InstrumentationRegistry.getInstrumentation());
 
@@ -160,20 +159,25 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     @AfterClass
     public static void afterAllTests() throws Exception {
         logd(LOG_TAG, "afterAllTests");
-        if (!shouldTestEmergencyHandoverToSatelliteMessaging(true)) return;
-        assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(false));
-        assertTrue(
-                "Failed to set satellite controller timeout duration",
-                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
-                        true, TIMEOUT_TYPE_EMERGENCY_CALL_MONITORING_DURATION_MILLIS, 0));
-        unregisterTestLocationProvider();
-        resetSatelliteAccessControlOverlayConfigs();
-        assertTrue(
-                "Failed to restore satellite service package name",
-                sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
-        waitFor(2000);
-        afterAllCarrierRoamingTestsBase();
-        sServiceConnector = null;
+        disableWifi();
+        if (!shouldTestEmergencyHandoverToSatelliteMessaging()) return;
+        try {
+                assertTrue(
+                        "Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(false));
+                assertTrue(
+                        "Failed to set satellite controller timeout duration",
+                        sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                                true, TIMEOUT_TYPE_EMERGENCY_CALL_MONITORING_DURATION_MILLIS, 0));
+                unregisterTestLocationProvider();
+                resetSatelliteAccessControlOverlayConfigs();
+                assertTrue(
+                        "Failed to restore satellite service package name",
+                        sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
+                waitFor(2000);
+        } finally {
+                afterAllCarrierRoamingTestsBase();
+                sServiceConnector = null;
+        }
     }
 
     @Before
@@ -182,7 +186,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         disableWifi();
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         if (sMockModemManager != null) {
             sMockModemManager.resetImsAllLatchCountdown();
@@ -194,7 +198,8 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     @After
     public void afterTest() throws Exception {
         logd(LOG_TAG, "afterTest");
-        if (!shouldTestEmergencyHandoverToSatelliteMessaging(false)) {
+        disableWifi();
+        if (!shouldTestEmergencyHandoverToSatelliteMessaging()) {
             return;
         }
 
@@ -227,7 +232,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -335,7 +340,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -430,7 +435,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
         assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
@@ -536,7 +541,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
         assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
@@ -642,7 +647,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -775,7 +780,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -900,7 +905,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         assumeTrue("VZW AST Skylo fallback flag is not enabled", Flags.vzwAstSkyloFallback());
 
@@ -1042,7 +1047,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         assumeTrue("VZW AST Skylo fallback flag is not enabled", Flags.vzwAstSkyloFallback());
 
@@ -1271,7 +1276,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         assumeTrue("VZW AST Skylo fallback flag is not enabled", Flags.vzwAstSkyloFallback());
         boolean supportDomainSelection =
@@ -1414,7 +1419,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
         assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
@@ -1551,7 +1556,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
         assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
@@ -1691,7 +1696,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -1844,7 +1849,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -1994,7 +1999,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -2142,7 +2147,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          */
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
-                shouldTestEmergencyHandoverToSatelliteMessaging(true));
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -2420,9 +2425,8 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                 "CallSession Created");
     }
 
-    private static boolean shouldTestEmergencyHandoverToSatelliteMessaging(
-            boolean shouldCheckWifiState) {
-        if (shouldCheckWifiState && sWifiManager != null && sWifiManager.isWifiEnabled()) {
+    private static boolean shouldTestEmergencyHandoverToSatelliteMessaging() {
+        if (sWifiManager != null && sWifiManager.isWifiEnabled()) {
             logd(LOG_TAG, "Wifi is enabled, skipping test");
             return false;
         }
