@@ -538,9 +538,10 @@ public class ImportWrappedKeyTest {
 
     private void testCurve25519WrappedKeyImport(
             String keyAlgorithm, boolean isStrongBox, boolean expectSuccess) throws Exception {
+        // Check the value only on new vendor API levels to avoid waiver issues.
         assumeTrue(
-                "Only VSR V+ KeyMint implementations are expected to pass.",
-                TestUtils.getVendorApiLevel() >= 35);
+                "Only VSR 17+ KeyMint implementations are expected to pass.",
+                TestUtils.getVendorApiLevel() >= 202604);
 
         if (isStrongBox) {
             TestUtils.assumeStrongBox();
