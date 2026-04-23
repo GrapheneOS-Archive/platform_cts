@@ -59,9 +59,6 @@ import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentat
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeTrue;
 
-import static platform.test.desktop.DisplaySize.SIZE_1080P;
-import static platform.test.desktop.PeripheralType.PHYSICAL_OR_SIMULATED;
-
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.content.ComponentName;
@@ -69,12 +66,9 @@ import android.content.Intent;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.rule.SettingOverrideRule;
-import android.provider.Settings;
 import android.server.wm.LockScreenSession;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerState.Task;
-import android.tools.traces.parsers.WindowManagerStateHelper;
 import android.util.Pair;
 
 import androidx.test.filters.MediumTest;
@@ -82,12 +76,7 @@ import androidx.test.filters.MediumTest;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
-
-import platform.test.desktop.DesktopModeTestUtil;
-import platform.test.desktop.DisplayPeripheral;
-import platform.test.desktop.PeripheralDeviceTestRule;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -104,22 +93,9 @@ import java.util.List;
 @android.server.wm.annotation.Group3
 public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClientTestBase {
 
-    @Rule(order = 0)
-    public final SettingOverrideRule mMirrorBuiltInDisplayRule =
-            new SettingOverrideRule(Settings.Secure.MIRROR_BUILT_IN_DISPLAY, "0");
-
-    @Rule(order = 1)
-    public final PeripheralDeviceTestRule mPeripheralDeviceTestRule =
-            new PeripheralDeviceTestRule();
-
-    private WindowManagerStateHelper mWmHelper;
-    private boolean mHasDesktopMode = false;
-
     @Before
     public void setUp() throws Exception {
         super.setUp();
-        mWmHelper = new WindowManagerStateHelper();
-        mHasDesktopMode = new DesktopModeTestUtil(mContext.getResources()).canEnterDesktopMode();
     }
 
     @Test
@@ -809,34 +785,31 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
         waitAndAssertActivityTransitions(CallbackTrackingActivity.class,
                 getLaunchSequence(CallbackTrackingActivity.class), "launch");
 
-        getTransitionLog().clear();
+        try (final VirtualDisplaySession virtualDisplaySession = new VirtualDisplaySession()) {
+            // Create new simulated display
+            final WindowManagerState.DisplayContent newDisplay
+                    = virtualDisplaySession.setSimulateDisplay(true).createDisplay();
 
-        // Create new external display.
-        final int newDisplayId = createExternalDisplay();
+            // Launch another activity on new secondary display.
+            getTransitionLog().clear();
+            launchOptions.setLaunchDisplayId(newDisplay.mId);
+            new Launcher(SingleTopActivity.class)
+                    .setFlags(FLAG_ACTIVITY_NEW_TASK)
+                    .setOptions(launchOptions)
+                    .launch();
+            waitAndAssertResumedAndFocusedActivityOnDisplay(
+                    getComponentName(SingleTopActivity.class), newDisplay.mId,
+                    "Activity launched on secondary display must be focused");
 
-        // Launch another activity on new secondary display.
-        launchOptions.setLaunchDisplayId(newDisplayId);
-        new Launcher(SingleTopActivity.class)
-                .setFlags(FLAG_ACTIVITY_NEW_TASK)
-                .setOptions(launchOptions)
-                .launch();
-        waitAndAssertResumedAndFocusedActivityOnDisplay(
-                getComponentName(SingleTopActivity.class),
-                newDisplayId,
-                "Activity launched on secondary display must be focused");
+            waitAndAssertActivityTransitions(SingleTopActivity.class,
+                    getLaunchSequence(SingleTopActivity.class), "launch");
+            assertOrder(getTransitionLog(), Arrays.asList(
+                    transition(CallbackTrackingActivity.class, ON_TOP_POSITION_LOST),
+                    transition(SingleTopActivity.class, ON_TOP_POSITION_GAINED)),
+                    "launchOnOtherDisplay");
 
-        waitAndAssertActivityTransitions(
-                SingleTopActivity.class, getLaunchSequence(SingleTopActivity.class), "launch");
-        assertOrder(
-                getTransitionLog(),
-                Arrays.asList(
-                        transition(CallbackTrackingActivity.class, ON_TOP_POSITION_LOST),
-                        transition(SingleTopActivity.class, ON_TOP_POSITION_GAINED)),
-                "launchOnOtherDisplay");
-
-        getTransitionLog().clear();
-
-        mPeripheralDeviceTestRule.disconnectAll();
+            getTransitionLog().clear();
+        }
 
         // Secondary display was removed - activity will be moved to the default display
         waitForActivityTransitions(SingleTopActivity.class,
@@ -863,20 +836,20 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 getComponentName(CallbackTrackingActivity.class), getMainDisplayId(),
                 "Activity launched on main display assigned to the user must be focused");
 
+        // Create new simulated display
+        final WindowManagerState.DisplayContent newDisplay = createManagedVirtualDisplaySession()
+                .setSimulateDisplay(true)
+                .createDisplay();
+
         // Launch another activity on new secondary display.
         getTransitionLog().clear();
-
-        // Create new external display
-        final int newDisplayId = createExternalDisplay();
-
-        launchOptions.setLaunchDisplayId(newDisplayId);
+        launchOptions.setLaunchDisplayId(newDisplay.mId);
         new Launcher(SingleTopActivity.class)
                 .setFlags(FLAG_ACTIVITY_NEW_TASK)
                 .setOptions(launchOptions)
                 .launch();
         waitAndAssertResumedAndFocusedActivityOnDisplay(
-                getComponentName(SingleTopActivity.class),
-                newDisplayId,
+                getComponentName(SingleTopActivity.class), newDisplay.mId,
                 "Activity launched on secondary display must be focused");
 
         getTransitionLog().clear();
@@ -919,8 +892,10 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
     public void testTopPositionSwitchAcrossDisplaysOnTapSlowDifferentProcess() {
         assumeTrue(supportsMultiDisplay());
 
-        // Create new external display.
-        final int newDisplayId = createExternalDisplay();
+        // Create new simulated display.
+        final WindowManagerState.DisplayContent newDisplay = createManagedVirtualDisplaySession()
+                .setSimulateDisplay(true)
+                .createDisplay();
 
         // Launch an activity on new secondary display.
         final Class<? extends Activity> secondActivityClass =
@@ -931,7 +906,7 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
         getLaunchActivityBuilder()
                 .setTargetActivity(secondActivityComponent)
                 .setUseInstrumentation()
-                .setDisplayId(newDisplayId)
+                .setDisplayId(newDisplay.mId)
                 .execute();
         waitAndAssertActivityStates(state(secondActivityClass, ON_TOP_POSITION_GAINED));
 
@@ -991,8 +966,10 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
     public void testTopPositionSwitchAcrossDisplaysOnTapTimeoutDifferentProcess() {
         assumeTrue(supportsMultiDisplay());
 
-        // Create new external display.
-        final int newDisplayId = createExternalDisplay();
+        // Create new simulated display.
+        final WindowManagerState.DisplayContent newDisplay = createManagedVirtualDisplaySession()
+                .setSimulateDisplay(true)
+                .createDisplay();
 
         // Launch an activity on new secondary display.
         final Class<? extends Activity> secondActivityClass =
@@ -1003,7 +980,7 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
         getLaunchActivityBuilder()
                 .setTargetActivity(secondActivityComponent)
                 .setUseInstrumentation()
-                .setDisplayId(newDisplayId)
+                .setDisplayId(newDisplay.mId)
                 .execute();
         waitAndAssertActivityStates(state(secondActivityClass, ON_TOP_POSITION_GAINED));
 
@@ -1032,7 +1009,7 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
 
         // Tap on secondary display to switch the top activity.
         getTransitionLog().clear();
-        tapOnDisplayCenter(newDisplayId);
+        tapOnDisplayCenter(newDisplay.mId);
 
         // Wait and assert top resumed position switch. Because of timeout top position gain
         // will appear before top position loss handling is finished.
@@ -1069,21 +1046,21 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 getComponentName(CallbackTrackingActivity.class), getMainDisplayId(),
                 "Activity launched on main display assigned to the user must be focused");
 
+        // Create new simulated display.
+        final WindowManagerState.DisplayContent newDisplay = createManagedVirtualDisplaySession()
+                .setSimulateDisplay(true)
+                .createDisplay();
+
         // Launch another activity on new secondary display.
         getTransitionLog().clear();
-
-        // Create new external display.
-        final int newDisplayId = createExternalDisplay();
-
         final ActivityOptions launchOptions = ActivityOptions.makeBasic();
-        launchOptions.setLaunchDisplayId(newDisplayId);
+        launchOptions.setLaunchDisplayId(newDisplay.mId);
         new Launcher(SingleTopActivity.class)
                 .setFlags(FLAG_ACTIVITY_NEW_TASK)
                 .setOptions(launchOptions)
                 .launch();
         waitAndAssertResumedAndFocusedActivityOnDisplay(
-                getComponentName(SingleTopActivity.class),
-                newDisplayId,
+                getComponentName(SingleTopActivity.class), newDisplay.mId,
                 "Activity launched on secondary display must be focused");
         // An activity is launched on the new display, so the activity on default display should
         // lose the top state.
@@ -1115,21 +1092,21 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 getComponentName(CallbackTrackingActivity.class), getMainDisplayId(),
                 "Activity launched on main display assigned to the user must be focused");
 
+        // Create new simulated display.
+        final WindowManagerState.DisplayContent newDisplay = createManagedVirtualDisplaySession()
+                .setSimulateDisplay(true)
+                .createDisplay();
+
         // Launch another activity on new secondary display.
         getTransitionLog().clear();
-
-        // Create new external display.
-        final int newDisplayId = createExternalDisplay();
-
         final ActivityOptions launchOptions = ActivityOptions.makeBasic();
-        launchOptions.setLaunchDisplayId(newDisplayId);
+        launchOptions.setLaunchDisplayId(newDisplay.mId);
         new Launcher(SingleTopActivity.class)
                 .setFlags(FLAG_ACTIVITY_NEW_TASK)
                 .setOptions(launchOptions)
                 .launch();
         waitAndAssertResumedAndFocusedActivityOnDisplay(
-                getComponentName(SingleTopActivity.class),
-                newDisplayId,
+                getComponentName(SingleTopActivity.class), newDisplay.mId,
                 "Activity launched on secondary display must be focused");
 
         // Bring the focus back.
@@ -1234,21 +1211,4 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
     }
 
     public static class NoRelaunchCallbackTrackingActivity extends CallbackTrackingActivity {}
-
-    private int createExternalDisplay() {
-        var display =
-                mPeripheralDeviceTestRule
-                        .requestPeripherals(
-                                new DisplayPeripheral(PHYSICAL_OR_SIMULATED, SIZE_1080P))
-                        .getDisplays(/* connected= */ true)
-                        .getFirst();
-        // TODO: b/466914512 : should be a way to force canHostTasks == true.
-        assumeTrue("Display must support hosting tasks", display.canHostTasks());
-
-        int displayId = display.getDisplayId();
-        if (mHasDesktopMode) {
-            mWmHelper.StateSyncBuilder().withDesktopModeOnDisplay(displayId).waitForAndVerify();
-        }
-        return displayId;
-    }
 }
