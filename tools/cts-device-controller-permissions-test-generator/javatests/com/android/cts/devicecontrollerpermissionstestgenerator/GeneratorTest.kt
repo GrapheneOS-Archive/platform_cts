@@ -84,7 +84,7 @@ class GeneratorTest {
     }
 
     @Test
-    fun generate_filtersOutNonDcPolicies() {
+    fun generate_includesInvertedAssumptionsForNonDcPolicies() {
         val allPolicies =
             policyMetadataList(
                 policy(
@@ -92,14 +92,22 @@ class GeneratorTest {
                     requiredPermission = "android.permission.DC_PERMISSION",
                     allowedRoles = listOf(PolicyMetadata.Role.ROLE_DEVICE_CONTROLLER),
                 ),
-                policy("OTHER_POLICY"),
+                policy("NO_DC_POLICY", requiredPermission = "android.permission.NO_DC_PERMISSION"),
             )
         val generator = Generator(allPolicies)
 
         val output = generator.generate()
 
-        assertThat(output.getTestBody()).contains("DC_POLICY")
-        assertThat(output.getTestBody()).doesNotContain("OTHER_POLICY")
+        assertThat(output.getTestBody())
+            .isEqualTo(
+                """
+                val packageName = RemoteDeviceControllerRoleHolder.sTestApp.packageName()
+                assertPermissionIsGranted(packageName, DC_PERMISSION, "DC_POLICY")
+                assertPermissionIsNotGranted(packageName, NO_DC_PERMISSION, "NO_DC_POLICY")
+                """
+                    .trimIndent()
+                    .trim()
+            )
     }
 
     @Test
