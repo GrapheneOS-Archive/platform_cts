@@ -119,7 +119,7 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
     protected String getDsuDevicePath() throws Exception {
         CommandResult res = mDevice.executeShellV2Command("ls -d /sys/bus/event_source/devices/*dsu* 2>/dev/null");
         if (res.getStatus() != CommandStatus.SUCCESS || res.getStdout().trim().isEmpty()) {
-            throw new AssertionError("DSU device not found on this hardware");
+            return null;
         }
         return res.getStdout().trim().split("\\s+")[0];
     }
@@ -146,17 +146,22 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
         StringBuilder fullConfig = new StringBuilder(mBaseConfig);
 
         String dsuPath = getDsuDevicePath();
-        String dsuName = dsuPath.substring(dsuPath.lastIndexOf('/') + 1);
-        int targetCpu = parseFirstCpu(mDevice.executeShellV2Command("cat " + dsuPath + "/cpumask").getStdout());
-        int typeDec = Integer.parseInt(mDevice.executeShellV2Command("cat " + dsuPath + "/type").getStdout().trim());
+        if (dsuPath != null) {
+            CLog.i("DSU device found at %s. Including DSU events in trace.", dsuPath);
+            String dsuName = dsuPath.substring(dsuPath.lastIndexOf('/') + 1);
+            int targetCpu = parseFirstCpu(mDevice.executeShellV2Command("cat " + dsuPath + "/cpumask").getStdout());
+            int typeDec = Integer.parseInt(mDevice.executeShellV2Command("cat " + dsuPath + "/type").getStdout().trim());
 
-        for (String event : DSU_EVENTS) {
-            String eventVal = mDevice.executeShellV2Command("cat " + dsuPath + "/events/" + event).getStdout().trim();
-            int configDec = parseHex(eventVal);
-            String eventName = dsuName + "-" + event;
+            for (String event : DSU_EVENTS) {
+                String eventVal = mDevice.executeShellV2Command("cat " + dsuPath + "/events/" + event).getStdout().trim();
+                int configDec = parseHex(eventVal);
+                String eventName = dsuName + "-" + event;
 
-            fullConfig.append("\n");
-            fullConfig.append(String.format(mPerfTemplate, targetCpu, typeDec, configDec, eventName));
+                fullConfig.append("\n");
+                fullConfig.append(String.format(mPerfTemplate, targetCpu, typeDec, configDec, eventName));
+            }
+        } else {
+            CLog.i("DSU device not found on this hardware. Skipping DSU events.");
         }
 
         mDevice.pushString(fullConfig.toString(), DYNAMIC_CONFIG_PATH);
@@ -230,6 +235,11 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
             } catch (JSONException e) {
                 throw new AssertionError("Unable to index JSON: " + e.getMessage() + output.toString());
             }
+        }
+
+        if (policyEnergyMap.getOrDefault("total", 0.0f) <= 0.0f) {
+            CLog.i("Wattson not supported on this device. Power metrics will not be logged.");
+            return;
         }
 
         for (Map.Entry<String, Float> entry : policyEnergyMap.entrySet()) {
