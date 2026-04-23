@@ -75,20 +75,41 @@ object ValuesGenerator {
         }
     }
 
-    private fun generateValidStrings(metadata: StringPolicyMetadata): List<String> {
-        if (metadata.emptyStringAllowed) {
-            return listOf("", "a-value").quoteAll()
-        }
-        return listOf("a-value").quoteAll()
-    }
+    /** Generates a list of valid string values based on the provided [metadata]. */
+    private fun generateValidStrings(metadata: StringPolicyMetadata): List<String> =
+        buildList {
+                // emptyStringAllowed: An empty string.
+                if (metadata.emptyStringAllowed) {
+                    add("")
+                }
 
-    private fun generateInvalidStrings(metadata: StringPolicyMetadata): List<InvalidValueTestCase> {
-        if (!metadata.emptyStringAllowed) {
-            return listOf(InvalidValueTestCase("".quote(), "Empty string is not allowed"))
-        }
+                // hasMaxLength: A string with the maximum allowed length.
+                if (metadata.hasMaxLength()) {
+                    add("a".repeat(metadata.maxLength))
+                } else {
+                    add("a-value")
+                }
+            }
+            .quoteAll()
+            .distinct()
 
-        return listOf()
-    }
+    private fun generateInvalidStrings(metadata: StringPolicyMetadata): List<InvalidValueTestCase> =
+        buildList {
+            // emptyStringAllowed
+            if (!metadata.emptyStringAllowed) {
+                add(InvalidValueTestCase("".quote(), "Empty string is not allowed"))
+            }
+
+            // hasMaxLength
+            if (metadata.hasMaxLength()) {
+                add(
+                    InvalidValueTestCase(
+                        "a".repeat(metadata.maxLength + 1).quote(),
+                        "String length exceeds max length",
+                    )
+                )
+            }
+        }
 
     private fun generateValidBooleans(metadata: BooleanPolicyMetadata): List<String> {
         return listOf("true", "false")
@@ -114,10 +135,9 @@ object ValuesGenerator {
 
     private fun generateInvalidIntegers(
         metadata: IntegerPolicyMetadata
-    ): List<InvalidValueTestCase> {
-        val cases = mutableListOf<InvalidValueTestCase>()
+    ): List<InvalidValueTestCase> = buildList {
         if (metadata.hasMinValue() && metadata.minValue > Int.MIN_VALUE) {
-            cases.add(
+            add(
                 InvalidValueTestCase(
                     (metadata.minValue - 1).toString(),
                     "Value is less than minimum allowed value",
@@ -125,14 +145,13 @@ object ValuesGenerator {
             )
         }
         if (metadata.hasMaxValue() && metadata.maxValue < Int.MAX_VALUE) {
-            cases.add(
+            add(
                 InvalidValueTestCase(
                     (metadata.maxValue + 1).toString(),
                     "Value is greater than maximum allowed value",
                 )
             )
         }
-        return cases
     }
 
     private fun generateValidLongs(metadata: LongPolicyMetadata): List<String> {
@@ -182,19 +201,18 @@ object ValuesGenerator {
         return listOf("listOf(${validElementValues .joinToString(", ")})")
     }
 
-    private fun generateInvalidLists(metadata: ListPolicyMetadata): List<InvalidValueTestCase> {
-        val cases = mutableListOf<InvalidValueTestCase>()
-        cases.addAll(
-            generateInvalidListElementValues(metadata).map {
-                it.copy(value = "listOf(${it.value})")
-            }
-        )
+    private fun generateInvalidLists(metadata: ListPolicyMetadata): List<InvalidValueTestCase> =
+        buildList {
+            addAll(
+                generateInvalidListElementValues(metadata).map {
+                    it.copy(value = "listOf(${it.value})")
+                }
+            )
 
-        if (!metadata.emptyListAllowed) {
-            cases.add(InvalidValueTestCase("listOf()", "Empty list is not allowed"))
+            if (!metadata.emptyListAllowed) {
+                add(InvalidValueTestCase("listOf()", "Empty list is not allowed"))
+            }
         }
-        return cases
-    }
 
     fun generateInvalidListElementValues(metadata: ListPolicyMetadata): List<InvalidValueTestCase> {
         when (metadata.listElementMetadataCase) {
