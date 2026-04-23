@@ -74,6 +74,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.SharedMemory;
+import android.util.Log;
 import android.tv.cts.R;
 import android.view.InputEvent;
 import android.view.KeyEvent;
@@ -124,6 +125,7 @@ public class TvInteractiveAppServiceTest {
     private StubTvInputService2.StubSessionImpl2 mInputSession;
     private StubTvInputService2.StubRecordingSessionImpl mRecordingSession;
     private TvRecordingClient mTvRecordingClient;
+    private final ConditionVariable mRecordingTunedCondition = new ConditionVariable();
 
     @Rule
     public RequiredFeatureRule featureRule = new RequiredFeatureRule(
@@ -146,6 +148,7 @@ public class TvInteractiveAppServiceTest {
                 @Override
                 public void onTuned(Uri channelUri) {
                     super.onTuned(channelUri);
+                    mRecordingTunedCondition.open();
                 }
 
                 @Override
@@ -531,10 +534,11 @@ public class TvInteractiveAppServiceTest {
     private void linkTvRecordingClient() {
         assertNotNull(mSession);
         mSession.resetValues();
+        mRecordingTunedCondition.close();
         mTvRecordingClient = new TvRecordingClient(
                 mActivity, "tag", mRecordingCallback, new Handler(Looper.getMainLooper()));
         mTvRecordingClient.tune(mTvInputInfo.getId(), CHANNEL_0);
-        PollingCheck.waitFor(TIME_OUT_MS, () -> StubTvInputService2.sStubRecordingSession != null);
+        Assert.assertTrue(mRecordingTunedCondition.block(LONGER_TIME_OUT_MS));
         mRecordingSession = StubTvInputService2.sStubRecordingSession;
         mTvRecordingClient.setTvInteractiveAppView(mTvIAppView, "recording_id1");
     }
