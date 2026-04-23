@@ -860,9 +860,14 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
     @Test
     public void testBootclasspath_nonDuplicateClasses() throws Exception {
         assumeTrue(mDeviceSdkLevel.isDeviceAtLeastT());
+        ImmutableSet.Builder<String> burndownList = ImmutableSet.<String>builder();
+        burndownList.addAll(BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        if (getDevice().getApiLevelFull() == 3600001) {
+            burndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        }
         Multimap<String, String> duplicates = getDuplicateClasses(sBootclasspathJars);
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(duplicate));
+                duplicate -> !burndownList.build().contains(duplicate));
         assertThat(filtered).isEmpty();
     }
 
@@ -908,6 +913,9 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
         } else if (hasFeature(FEATURE_WEARABLE)) {
             overlapBurndownList.addAll(WEAR_HIDL_OVERLAP_BURNDOWN_LIST);
         }
+        if (getDevice().getApiLevelFull() == 3600001) {
+            overlapBurndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        }
         Multimap<String, String> duplicates = getDuplicateClasses(jars.build());
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
                 duplicate -> !overlapBurndownList.build().contains(duplicate)
@@ -921,11 +929,16 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
     /** Ensure that there are no duplicate classes among APEX jars listed in BOOTCLASSPATH. */
     @Test
     public void testBootClasspath_nonDuplicateApexJarClasses() throws Exception {
+        ImmutableSet.Builder<String> burndownList = ImmutableSet.<String>builder();
+        burndownList.addAll(BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        if (getDevice().getApiLevelFull() == 3600001) {
+            burndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        }
         Multimap<String, String> duplicates = getDuplicateClasses(sBootclasspathJars);
         Multimap<String, String> filtered =
                 Multimaps.filterKeys(
                         duplicates,
-                        (className) -> !BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(className));
+                        (className) -> !burndownList.build().contains(className));
         filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
 
         assertWithMessage(prettyPrint(filtered))
@@ -962,6 +975,9 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
         overlapBurndownList.addAll(BCP_AND_SSCP_OVERLAP_BURNDOWN_LIST);
         overlapBurndownList.addAll(SYSTEMSERVER_DUPLICATE_BURNDOWN_LIST);
         overlapBurndownList.addAll(BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        if (getDevice().getApiLevelFull() == 3600001) {
+            overlapBurndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        }
 
         Multimap<String, String> duplicates = getDuplicateClasses(jars.build());
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
