@@ -17,6 +17,7 @@
 package android.os.cts;
 
 import static android.os.vibrator.Flags.FLAG_COMPOSITION_API;
+import static android.os.vibrator.Flags.FLAG_BEATING_EFFECT_API;
 import static android.os.vibrator.Flags.FLAG_NORMALIZED_PWLE_EFFECTS;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -30,6 +31,7 @@ import android.os.Parcel;
 import android.os.PersistableBundle;
 import android.os.VibrationEffect;
 import android.os.vibrator.BasicPwleSegment;
+import android.os.vibrator.BeatingSegment;
 import android.os.vibrator.Flags;
 import android.os.vibrator.PrebakedSegment;
 import android.os.vibrator.PresetSegment;
@@ -886,6 +888,12 @@ public class VibrationEffectTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    public void testBeatingEnvelopeDescribeContents() {
+        getTestBeatingEnvelope().describeContents();
+    }
+
+    @Test
     @RequiresFlagsEnabled(FLAG_NORMALIZED_PWLE_EFFECTS)
     @ApiTest(apis = {"VibrationEffect.WaveformEnvelopeBuilder#addControlPoint",
             "VibrationEffect.WaveformEnvelopeBuilder#build"})
@@ -1544,6 +1552,213 @@ public class VibrationEffectTest {
                 .build();
     }
 
+    @Test
+    @RequiresFlagsEnabled({FLAG_BEATING_EFFECT_API, FLAG_COMPOSITION_API})
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint",
+            "android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#build"})
+    public void testBeatingEnvelopeBuilder() {
+        VibrationEffect.Envelope envelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.2f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.5f, /*durationMillis=*/ 100)
+                .addControlPoint(/*intensity=*/ 1.0f, /*durationMillis=*/ 100)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 50)
+                .build();
+
+        VibrationEffect effect = new VibrationEffect.Builder().addEnvelope(0, envelope).build();
+
+        assertArrayEquals(new long[]{20, 100, 100, 50}, getTimings(effect));
+        assertBeatingIntensity(0.0f, 0.2f, effect, 0);
+        assertBeatingIntensity(0.2f, 0.5f, effect, 1);
+        assertBeatingIntensity(0.5f, 1.0f, effect, 2);
+        assertBeatingIntensity(1.0f, 0.0f, effect, 3);
+
+        assertBeatingSharpness(0.5f, effect, 0);
+        assertBeatingSharpness(0.5f, effect, 1);
+        assertBeatingSharpness(0.5f, effect, 2);
+        assertBeatingSharpness(0.5f, effect, 3);
+
+        assertBeatsPerSecond(5.0f, effect, 0);
+        assertBeatsPerSecond(5.0f, effect, 1);
+        assertBeatsPerSecond(5.0f, effect, 2);
+        assertBeatsPerSecond(5.0f, effect, 3);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_BEATING_EFFECT_API, FLAG_COMPOSITION_API})
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint",
+            "android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#build"})
+    public void testBeatingEnvelopeBuilderEquals() {
+        VibrationEffect.Envelope envelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.3f, /*durationMillis=*/ 50)
+                .addControlPoint(/*intensity=*/ 0.4f, /*durationMillis=*/ 80)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 40)
+                .build();
+        VibrationEffect effect = new VibrationEffect.Builder().addEnvelope(0, envelope).build();
+
+        VibrationEffect.Envelope otherEnvelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.3f, /*durationMillis=*/ 50)
+                .addControlPoint(/*intensity=*/ 0.4f, /*durationMillis=*/ 80)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 40)
+                .build();
+        VibrationEffect other = new VibrationEffect.Builder().addEnvelope(0, otherEnvelope).build();
+
+        assertThat(other).isEqualTo(effect);
+        assertThat(other.hashCode()).isEqualTo(effect.hashCode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_BEATING_EFFECT_API, FLAG_COMPOSITION_API})
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint",
+            "android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#build"})
+    public void testBeatingEnvelopeBuilderNotEqualsDifferentNumberOfPoints() {
+        VibrationEffect.Envelope envelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.3f, /*durationMillis=*/ 50)
+                .addControlPoint(/*intensity=*/ 0.4f, /*durationMillis=*/ 80)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 40)
+                .build();
+        VibrationEffect effect = new VibrationEffect.Builder().addEnvelope(0, envelope).build();
+
+        VibrationEffect.Envelope otherEnvelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.3f, /*durationMillis=*/ 50)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 40)
+                .build();
+        VibrationEffect other = new VibrationEffect.Builder().addEnvelope(0, otherEnvelope).build();
+
+        assertThat(other).isNotEqualTo(effect);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_BEATING_EFFECT_API, FLAG_COMPOSITION_API})
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint",
+            "android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#build"})
+    public void testBeatingEnvelopeBuilderNotEqualsDifferentIntensity() {
+        VibrationEffect.Envelope envelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.3f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 50)
+                .build();
+        VibrationEffect effect = new VibrationEffect.Builder().addEnvelope(0, envelope).build();
+
+        VibrationEffect.Envelope otherEnvelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.4f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 50)
+                .build();
+        VibrationEffect other = new VibrationEffect.Builder().addEnvelope(0, otherEnvelope).build();
+
+        assertThat(effect).isNotEqualTo(other);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_BEATING_EFFECT_API, FLAG_COMPOSITION_API})
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint",
+            "android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#build"})
+    public void testBeatingEnvelopeBuilderNotEqualsDifferentDuration() {
+        VibrationEffect.Envelope envelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.3f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 50)
+                .build();
+        VibrationEffect effect = new VibrationEffect.Builder().addEnvelope(0, envelope).build();
+
+        VibrationEffect.Envelope otherEnvelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.3f, /*durationMillis=*/ 21)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 50)
+                .build();
+        VibrationEffect other = new VibrationEffect.Builder().addEnvelope(0, otherEnvelope).build();
+
+        assertThat(effect).isNotEqualTo(other);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint"})
+    public void testBeatingEnvelopeBuilderNegativeIntensityIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(-0.1f, 50);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint"})
+    public void testBeatingEnvelopeBuilderOutOfRangeIntensityIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(1.1f, 50);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#BeatingEnvelopeBuilder"})
+    public void testBeatingEnvelopeBuilderNegativeSharpnessIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ -0.1f, /*beatsPerSecond=*/ 5.0f);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#BeatingEnvelopeBuilder"})
+    public void testBeatingEnvelopeBuilderOutOfRangeSharpnessIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 1.1f, /*beatsPerSecond=*/ 5.0f);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#BeatingEnvelopeBuilder"})
+    public void testBeatingEnvelopeBuilderZeroBeatsPerSecondIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 0.0f);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#BeatingEnvelopeBuilder"})
+    public void testBeatingEnvelopeBuilderNegativeBeatsPerSecondIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ -5.0f);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint"})
+    public void testBeatingEnvelopeBuilderZeroDurationIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(0.5f, 0);
+    }
+
+    @Test(expected = IllegalStateException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#build"})
+    public void testBeatingEnvelopeBuilderEmptyBuilderIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .build();
+    }
+
+    @Test(expected = IllegalStateException.class)
+    @RequiresFlagsEnabled(FLAG_BEATING_EFFECT_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#addControlPoint",
+            "android.os.VibrationEffect.Envelope.BeatingEnvelopeBuilder#build"})
+    public void testBeatingEnvelopeBuilderNonZeroEndIntensityIsInvalid() {
+        new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(1.0f, 100)
+                .build();
+    }
+
     @SuppressWarnings("ReturnValueIgnored")
     @Test
     @RequiresFlagsEnabled(FLAG_NORMALIZED_PWLE_EFFECTS)
@@ -1685,6 +1900,54 @@ public class VibrationEffectTest {
         }
     }
 
+    private void assertBeatingIntensity(float expectedStartIntensity, float expectedEndIntensity,
+            VibrationEffect effect, int index) {
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(index).isLessThan(composed.getSegments().size());
+        VibrationEffectSegment segment = composed.getSegments().get(index);
+        if (segment instanceof BeatingSegment) {
+            assertThat(((BeatingSegment) composed.getSegments().get(index)).getStartIntensity())
+                    .isWithin(TEST_TOLERANCE)
+                    .of(expectedStartIntensity);
+            assertThat(((BeatingSegment) composed.getSegments().get(index)).getEndIntensity())
+                    .isWithin(TEST_TOLERANCE)
+                    .of(expectedEndIntensity);
+        } else {
+            fail("Expected a beating segment at index " + index + " of " + effect);
+        }
+    }
+
+    private void assertBeatingSharpness(float expectedSharpness, VibrationEffect effect,
+            int index) {
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(index).isLessThan(composed.getSegments().size());
+        VibrationEffectSegment segment = composed.getSegments().get(index);
+        if (segment instanceof BeatingSegment) {
+            assertThat(((BeatingSegment) composed.getSegments().get(index)).getSharpness())
+                    .isWithin(TEST_TOLERANCE)
+                    .of(expectedSharpness);
+        } else {
+            fail("Expected a beating segment at index " + index + " of " + effect);
+        }
+    }
+
+    private void assertBeatsPerSecond(float expectedBeatsPerSecond, VibrationEffect effect,
+            int index) {
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(index).isLessThan(composed.getSegments().size());
+        VibrationEffectSegment segment = composed.getSegments().get(index);
+        if (segment instanceof BeatingSegment) {
+            assertThat(((BeatingSegment) composed.getSegments().get(index)).getBeatsPerSecond())
+                    .isWithin(TEST_TOLERANCE)
+                    .of(expectedBeatsPerSecond);
+        } else {
+            fail("Expected a beating segment at index " + index + " of " + effect);
+        }
+    }
+
     private void assertAmplitude(float expected, VibrationEffect effect, int index) {
         assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
         VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
@@ -1761,5 +2024,16 @@ public class VibrationEffectTest {
                 .addControlPoint(/*intensity=*/ 0.4f, /*sharpness=*/ 0.4f, /*durationMillis=*/ 80)
                 .addControlPoint(/*intensity=*/ 0.0f, /*sharpness=*/ 0.4f, /*durationMillis=*/ 40)
                 .build();
+    }
+
+    private static VibrationEffect getTestBeatingEnvelope() {
+        VibrationEffect.Envelope envelope = new VibrationEffect.Envelope.BeatingEnvelopeBuilder(
+                /*sharpness=*/ 0.5f, /*beatsPerSecond=*/ 5.0f)
+                .addControlPoint(/*intensity=*/ 0.1f, /*durationMillis=*/ 20)
+                .addControlPoint(/*intensity=*/ 0.3f, /*durationMillis=*/ 50)
+                .addControlPoint(/*intensity=*/ 0.4f, /*durationMillis=*/ 80)
+                .addControlPoint(/*intensity=*/ 0.0f, /*durationMillis=*/ 40)
+                .build();
+        return new VibrationEffect.Builder().addEnvelope(0, envelope).build();
     }
 }
