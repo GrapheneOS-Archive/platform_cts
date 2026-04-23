@@ -25,7 +25,7 @@ class DeviceStateItemsTest {
 
     @Test
     fun deviceStateItemKey_getDeviceStateMetadataDocumentContainsTheKey(
-        @DeviceStateItemsParameter(findMetadata = true)
+        @DeviceStateItemsParameter
         deviceStateItem: DeviceStateItem
     ) {
         Truth.assertThat(deviceStateItem.metadata).isNotNull()

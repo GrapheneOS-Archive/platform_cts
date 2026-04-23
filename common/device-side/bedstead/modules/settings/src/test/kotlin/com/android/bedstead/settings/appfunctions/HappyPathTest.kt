@@ -31,7 +31,6 @@ class HappyPathTest {
     fun getWritableDeviceStateItemKey_changingValueOfThePreferenceIsSuccessful(
         @DeviceStateItemsParameter(
             isWritable = OptionalBoolean.TRUE,
-            findMetadata = true
         )
         deviceStateItem: DeviceStateItem
     ) {

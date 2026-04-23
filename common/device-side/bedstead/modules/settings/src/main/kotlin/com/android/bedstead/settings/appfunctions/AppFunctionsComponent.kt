@@ -64,6 +64,13 @@ object AppFunctionsComponent {
     }
 
     /**
+     * Finds [DeviceStateItemMetadata] for [key] in getDeviceStateMetadata document.
+     */
+    fun findItemMetadata(key: String): DeviceStateItemMetadata? {
+        return deviceStateItemsMetadataMap[key]
+    }
+
+    /**
      * Contains logic to handle [PerScreenDeviceStatesParameter].
      */
     internal fun handlePerScreenDeviceStatesParameter(
@@ -91,7 +98,6 @@ object AppFunctionsComponent {
         ).flatMap { it.deviceStateItems }
             .applyKeysFilter(annotation.keys)
             .applyIsWritableFilterForDeviceStateItemList(annotation.isWritable)
-            .applyFindMetadata(annotation.findMetadata)
             .map {
                 FrameworkMethodWithParameter(frameworkMethod, it)
             }
@@ -158,19 +164,6 @@ object AppFunctionsComponent {
             filter {
                 deviceStateItemsMetadataMap[it.key]?.writable == isWritable.toBoolean()
             }
-        }
-    }
-    private fun List<DeviceStateItem>.applyFindMetadata(
-        findMetadata: Boolean
-    ): List<DeviceStateItem> {
-        return if (findMetadata) {
-            map {
-                it.copy(
-                    metadata = deviceStateItemsMetadataMap[it.key]
-                )
-            }
-        } else {
-            this
         }
     }
 
