@@ -47,6 +47,8 @@ import java.util.regex.Pattern;
  */
 public final class DeviceOwnerTest extends BaseDeviceOwnerTest {
 
+    private static final String FEATURE_AUTOMOTIVE_SPLITSCREEN_MULTITASKING =
+            "android.software.car.splitscreen_multitasking";
     private static final String DEVICE_OWNER_PKG = "com.android.cts.deviceowner";
     private static final String DEVICE_OWNER_APK = "CtsDeviceOwnerApp.apk";
 
@@ -1014,6 +1016,9 @@ public final class DeviceOwnerTest extends BaseDeviceOwnerTest {
     @LargeTest
     @Test
     public void testLockTaskAfterReboot() throws Exception {
+        assumeFalse(
+                "Automotive's split screen multi-tasking does not support Lock Task Mode",
+                hasDeviceFeature(FEATURE_AUTOMOTIVE_SPLITSCREEN_MULTITASKING));
         try {
             // Skip this test on TV
             assumeFalse("Test does not apply to TV", isTv());
