@@ -275,7 +275,9 @@ void VulkanRenderer::render(uint32_t trianglesCount) {
     ATrace_beginAsyncSection("CtsTestQueueSubmit", submitIdInternal);
     VK_CHECK(vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[currentFrame]));
     ATrace_endAsyncSection("CtsTestQueueSubmit", submitIdInternal);
+    ATrace_beginAsyncSection("CtsTestQueueSubmitGpu", submitIdInternal);
     vkDeviceWaitIdle(device);
+    ATrace_endAsyncSection("CtsTestQueueSubmitGpu", submitIdInternal);
     lastFrameDurationMs = std::chrono::duration<double, std::milli>(
                                   std::chrono::high_resolution_clock::now() - gpuFrameStartTime)
                                   .count();

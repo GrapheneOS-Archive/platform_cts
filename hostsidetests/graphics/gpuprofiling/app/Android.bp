@@ -17,12 +17,31 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+cc_library_static {
+    name: "libvulkan_renderer_common",
+    srcs: ["jni/vulkan_renderer.cpp"],
+    header_libs: ["jni_headers"],
+    shared_libs: [
+        "libandroid",
+        "libjnigraphics",
+        "libvulkan",
+        "liblog",
+    ],
+    cflags: [
+        "-DVK_USE_PLATFORM_ANDROID_KHR",
+        "-Wno-implicit-fallthrough",
+        "-Wno-unused-parameter",
+    ],
+    export_include_dirs: ["jni"],
+    sdk_version: "current",
+    stl: "c++_shared",
+}
+
 cc_test_library {
     name: "libctsgraphicsgpuprofiling_jni",
     gtest: false,
     srcs: [
         "jni/android_main.cpp",
-        "jni/vulkan_renderer.cpp",
     ],
     cflags: [
         "-DVK_USE_PLATFORM_ANDROID_KHR",
@@ -38,11 +57,18 @@ cc_test_library {
     ],
     static_libs: [
         "android_native_app_glue",
+        "libvulkan_renderer_common",
     ],
     ldflags: [
         "-uANativeActivity_onCreate",
     ],
     stl: "c++_shared",
+    sdk_version: "current",
+}
+
+android_library {
+    name: "vulkan_renderer_assets",
+    asset_dirs: ["assets"],
     sdk_version: "current",
 }
 
@@ -59,7 +85,9 @@ android_test_helper_app {
     jni_libs: [
         "libctsgraphicsgpuprofiling_jni",
     ],
-    asset_dirs: ["assets"],
+    static_libs: [
+        "vulkan_renderer_assets",
+    ],
     use_embedded_native_libs: false,
     stl: "c++_shared",
 }
