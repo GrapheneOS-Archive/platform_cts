@@ -16,6 +16,7 @@
 
 package android.wearable.cts;
 
+import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
 import static android.wearable.cts.CtsIsolatedWearableSensingService.ACTION_CLOSE_WEARABLE_CONNECTION;
 import static android.wearable.cts.CtsIsolatedWearableSensingService.ACTION_READ_FILE_AND_VERIFY;
 import static android.wearable.cts.CtsIsolatedWearableSensingService.ACTION_REMOVE_ALL_STORED_CONNECTIONS;
@@ -130,7 +131,9 @@ public class WearableSensingManagerIsolatedServiceTest {
     private static final String CTS_ISOLATED_SERVICE_NAME =
             CTS_PACKAGE_NAME + "/." + CtsIsolatedWearableSensingService.class.getSimpleName();
     private static final int USER_ID = UserHandle.myUserId();
-    private static final int TEMPORARY_SERVICE_DURATION = 5000;
+    private static final int TEMPORARY_SERVICE_DURATION = 30000;
+    private static final int MIN_REQUIRED_UPTIME_MS = 5000;
+    private static final int RESPONSE_TIMEOUT_SECONDS = 3 * HW_TIMEOUT_MULTIPLIER;
     private static final String NAMESPACE_WEARABLE_SENSING = "wearable_sensing";
     private static final String KEY_SERVICE_ENABLED = "service_enabled";
     // The CDM message types come from CompanionDeviceManager.MESSAGE_ONEWAY_*
@@ -230,6 +233,10 @@ public class WearableSensingManagerIsolatedServiceTest {
                     "available concurrent connection count: "
                             + mWearableSensingManager.getAvailableConnectionCount());
         }
+        // use a lower cooloff period to speed up test execution.
+        runShellCommand(
+                "cmd wearable_sensing set-minimum-required-uptime %d %d",
+                USER_ID, MIN_REQUIRED_UPTIME_MS);
         mTestDirectory = new File(mContext.getFilesDir(), FILE_DIRECTORY_NAME);
         mTestDirectory.mkdirs();
     }
@@ -246,6 +253,8 @@ public class WearableSensingManagerIsolatedServiceTest {
         if (mWearableSensingManager == null) {
             return; // Skip tear down if the test has not been set up.
         }
+        // Restore minimum required uptime to the AOSP default.
+        runShellCommand("cmd wearable_sensing set-minimum-required-uptime %d", USER_ID);
         if (Flags.enableConcurrentWearableConnections()) {
             mWearableSensingManager.removeAllConnections();
         }
@@ -384,7 +393,8 @@ public class WearableSensingManagerIsolatedServiceTest {
         sendDataToWearableFromWss(DATA_TO_WRITE_0);
 
         // wait until the RemoteWearableSensingService is notified of the Binder/process death
-        SystemClock.sleep(2000);
+        // plus some time to satisfy minimum uptime of the recovered service.
+        SystemClock.sleep((RESPONSE_TIMEOUT_SECONDS * 1000) + MIN_REQUIRED_UPTIME_MS);
         // This indirectly verifies that the process is restarted
         verifyBooleanStateInWss(false);
     }
@@ -459,6 +469,10 @@ public class WearableSensingManagerIsolatedServiceTest {
                 });
         assertThat(statusCodeLatch2.await(3, SECONDS)).isTrue();
         assertThat(statusCodeRef2.get()).isEqualTo(WearableSensingManager.STATUS_SUCCESS);
+
+        // wait for minimum required uptime to be reached. requests prior to this will be
+        // rejected.
+        SystemClock.sleep(7000 * HW_TIMEOUT_MULTIPLIER);
 
         // This indirectly verifies that the process is restarted
         verifyBooleanStateInWss(false);
@@ -1299,6 +1313,63 @@ public class WearableSensingManagerIsolatedServiceTest {
 
         verify(mMockStatusConsumer0, timeout(2000)).accept(WearableSensingManager.STATUS_SUCCESS);
         verifyExpectedMetadataReceived(DATA_TO_WRITE_0);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_WEARABLE_SENSING_SERVICE)
+    public void provideData_whileServiceCrashed_returnsStatusUnavailable() throws Exception {
+        // Test the backoff and stability cooldown of WearableSensingService.
+        // Trigger a crash via the kill command, then verify that commands sent prior to the
+        // MIN_REQUIRED_UPTIME_MS of recovery uptime return status unavailable.
+        // After a MIN_REQUIRED_UPTIME_MS of recovery, commands should be accepted once again.
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE);
+
+        PersistableBundle killCommand = new PersistableBundle();
+        killCommand.putString(
+                CtsIsolatedWearableSensingService.BUNDLE_ACTION_KEY,
+                CtsIsolatedWearableSensingService.ACTION_SYSTEM_EXIT);
+
+        mWearableSensingManager.provideData(killCommand, null, EXECUTOR, status -> {});
+
+        SystemClock.sleep(RESPONSE_TIMEOUT_SECONDS * 1000);
+        CountDownLatch firstLatch = new CountDownLatch(1);
+        AtomicInteger firstStatusRef = new AtomicInteger(WearableSensingManager.STATUS_UNKNOWN);
+        mWearableSensingManager.provideData(
+                new PersistableBundle(),
+                null,
+                EXECUTOR,
+                status -> {
+                    firstStatusRef.set(status);
+                    firstLatch.countDown();
+                });
+
+        assertThat(firstLatch.await(RESPONSE_TIMEOUT_SECONDS, SECONDS)).isTrue();
+        assertThat(firstStatusRef.get())
+                .isEqualTo(WearableSensingManager.STATUS_SERVICE_UNAVAILABLE);
+
+        SystemClock.sleep(MIN_REQUIRED_UPTIME_MS);
+
+        CountDownLatch secondLatch = new CountDownLatch(1);
+        AtomicInteger secondStatusRef = new AtomicInteger(WearableSensingManager.STATUS_UNKNOWN);
+        PersistableBundle validCommand = new PersistableBundle();
+        validCommand.putString(
+                CtsIsolatedWearableSensingService.BUNDLE_ACTION_KEY,
+                CtsIsolatedWearableSensingService.ACTION_SET_BOOLEAN_STATE);
+
+        mWearableSensingManager.provideData(
+                validCommand,
+                null,
+                EXECUTOR,
+                status -> {
+                    secondStatusRef.set(status);
+                    secondLatch.countDown();
+                });
+
+        assertThat(secondLatch.await(RESPONSE_TIMEOUT_SECONDS, SECONDS)).isTrue();
+        assertThat(secondStatusRef.get()).isEqualTo(WearableSensingManager.STATUS_SUCCESS);
     }
 
     private void writeFile(String absolutePath, String content) throws Exception {
