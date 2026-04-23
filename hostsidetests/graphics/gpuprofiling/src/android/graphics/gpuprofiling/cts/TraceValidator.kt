@@ -155,6 +155,56 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
         checkRenderStagesMatchQueueSubmits(errorCollector, trace.renderStagesData)
     }
 
+    fun validateGpuFrequencyRange(trace: TraceParser.ParsedTrace, allowedFrequencyPercent: Double) {
+        val gpuFrequencies = trace.socFrequencyData.gpuFrequencies
+        if (gpuFrequencies.isEmpty()) {
+            errorCollector.addError(Throwable("No GPU frequencies found in trace"))
+            return
+        }
+
+        for ((gpuId, frequencies) in gpuFrequencies) {
+            val highest = frequencies.maxOrNull()!!
+            val lowest = frequencies.minOrNull()!!
+
+            val diff = highest - lowest
+            val percentDiff = (diff.toDouble() / highest) * 100.0
+
+            errorCollector.checkThat(
+                "GPU $gpuId frequency range exceeded allowed percent. " +
+                "Highest: $highest, Lowest: $lowest, " +
+                "Diff: $percentDiff%, Allowed: $allowedFrequencyPercent%",
+                percentDiff,
+                lessThan(allowedFrequencyPercent)
+            )
+        }
+    }
+
+    fun validateCpuFrequencyRange(trace: TraceParser.ParsedTrace, allowedFrequencyPercent: Double) {
+        val cpuFrequencies = trace.socFrequencyData.cpuFrequencies
+        if (cpuFrequencies.isEmpty()) {
+            errorCollector.addError(Throwable("No CPU frequencies found in trace"))
+            return
+        }
+
+        for ((cpuId, frequencies) in cpuFrequencies) {
+            if (frequencies.isEmpty()) continue
+
+            val highest = frequencies.maxOrNull()!!
+            val lowest = frequencies.minOrNull()!!
+
+            val diff = highest - lowest
+            val percentDiff = (diff.toDouble() / highest) * 100.0
+
+            errorCollector.checkThat(
+                "CPU $cpuId frequency range exceeded allowed percent. " +
+                "Highest: $highest, Lowest: $lowest, " +
+                "Diff: $percentDiff%, Allowed: $allowedFrequencyPercent%",
+                percentDiff,
+                lessThan(allowedFrequencyPercent)
+            )
+        }
+    }
+
     /**
      * Creates an error message summarizing the counters present in the trace vs those that were initially
      * requested.

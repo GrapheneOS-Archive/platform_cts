@@ -24,7 +24,12 @@ import org.hamcrest.Matchers.containsString
 import org.junit.Test
 import perfetto.protos.PerfettoConfig.GpuCounterDescriptor.GpuCounterGroup
 import perfetto.protos.PerfettoConfig.GpuCounterDescriptor.GpuCounterSpec
+import perfetto.protos.PerfettoTrace.CpuFrequencyFtraceEvent
+import perfetto.protos.PerfettoTrace.FtraceEvent
+import perfetto.protos.PerfettoTrace.FtraceEventBundle
+import perfetto.protos.PerfettoTrace.GpuFrequencyFtraceEvent
 import perfetto.protos.PerfettoTrace.Trace
+import perfetto.protos.PerfettoTrace.TracePacket
 
 class TraceValidatorTest {
     @Test
@@ -44,7 +49,8 @@ class TraceValidatorTest {
             gpuUsageTimeline = emptyList(),
             gpuCounters = GpuCounters(Trace.newBuilder().build()),
             renderStagesData = RenderStagesData(Trace.newBuilder().build()),
-            containsGpuFrequencyEvent = false // ERROR trigger
+            containsGpuFrequencyEvent = false, // ERROR trigger
+            socFrequencyData = SocFrequencyData(Trace.newBuilder().build())
         )
         val (errorCollector, validator) = setupValidator()
 
@@ -98,7 +104,8 @@ class TraceValidatorTest {
             gpuUsageTimeline = emptyList(),
             gpuCounters = GpuCounters(Trace.newBuilder().build()),
             renderStagesData = RenderStagesData(Trace.newBuilder().build()),
-            containsGpuFrequencyEvent = true
+            containsGpuFrequencyEvent = true,
+            socFrequencyData = SocFrequencyData(Trace.newBuilder().build())
         )
         val (errorCollector, validator) = setupValidator()
 
@@ -120,6 +127,108 @@ class TraceValidatorTest {
             allOf(
                 containsString("Ray tracing support information is missing from the trace.")
             )
+        )
+    }
+
+    @Test
+    fun testValidateGpuFrequencyRange_success() {
+        val (errorCollector, validator) = setupValidator()
+        val parsedTrace = createParsedTraceWithFrequencies(
+            gpuFrequencies = mapOf(0L to listOf(500L, 510L))
+        )
+
+        validator.validateGpuFrequencyRange(parsedTrace, 5.0)
+
+        errorCollector.assertSuccess()
+    }
+
+    @Test
+    fun testValidateGpuFrequencyRange_failure() {
+        val (errorCollector, validator) = setupValidator()
+        val parsedTrace = createParsedTraceWithFrequencies(
+            gpuFrequencies = mapOf(0L to listOf(500L, 600L))
+        )
+
+        validator.validateGpuFrequencyRange(parsedTrace, 5.0)
+
+        assertThat(errorCollector.getErrors().size, org.hamcrest.Matchers.`is`(1))
+        assertThat(
+            errorCollector.getErrors()[0].message,
+            containsString("GPU 0 frequency range exceeded allowed percent")
+        )
+    }
+
+    @Test
+    fun testValidateCpuFrequencyRange_success() {
+        val (errorCollector, validator) = setupValidator()
+        val parsedTrace = createParsedTraceWithFrequencies(
+            cpuFrequencies = mapOf(1L to listOf(1000L, 1010L))
+        )
+
+        validator.validateCpuFrequencyRange(parsedTrace, 5.0)
+
+        errorCollector.assertSuccess()
+    }
+
+    @Test
+    fun testValidateCpuFrequencyRange_failure() {
+        val (errorCollector, validator) = setupValidator()
+        val parsedTrace = createParsedTraceWithFrequencies(
+            cpuFrequencies = mapOf(1L to listOf(1000L, 2000L))
+        )
+
+        validator.validateCpuFrequencyRange(parsedTrace, 5.0)
+
+        assertThat(errorCollector.getErrors().size, org.hamcrest.Matchers.`is`(1))
+        assertThat(
+            errorCollector.getErrors()[0].message,
+            containsString("CPU 1 frequency range exceeded allowed percent")
+        )
+    }
+
+    private fun createParsedTraceWithFrequencies(
+        cpuFrequencies: Map<Long, List<Long>> = emptyMap(),
+        gpuFrequencies: Map<Long, List<Long>> = emptyMap()
+    ): TraceParser.ParsedTrace {
+        val traceBuilder = Trace.newBuilder()
+        cpuFrequencies.forEach { (cpuId, frequencies) ->
+            frequencies.forEach { freq ->
+                traceBuilder.addPacket(TracePacket.newBuilder().apply {
+                    setFtraceEvents(FtraceEventBundle.newBuilder().apply {
+                        addEvent(FtraceEvent.newBuilder().apply {
+                            setCpuFrequency(
+                                CpuFrequencyFtraceEvent.newBuilder()
+                                    .setCpuId(cpuId.toInt())
+                                    .setState(freq.toInt())
+                            )
+                        })
+                    })
+                })
+            }
+        }
+        gpuFrequencies.forEach { (gpuId, frequencies) ->
+            frequencies.forEach { freq ->
+                traceBuilder.addPacket(TracePacket.newBuilder().apply {
+                    setFtraceEvents(FtraceEventBundle.newBuilder().apply {
+                        addEvent(FtraceEvent.newBuilder().apply {
+                            setGpuFrequency(
+                                GpuFrequencyFtraceEvent.newBuilder()
+                                    .setGpuId(gpuId.toInt())
+                                    .setState(freq.toInt())
+                            )
+                        })
+                    })
+                })
+            }
+        }
+        val trace = traceBuilder.build()
+        return TraceParser.ParsedTrace(
+            hasRayTracingSupport = false,
+            gpuUsageTimeline = emptyList(),
+            gpuCounters = GpuCounters(trace),
+            renderStagesData = RenderStagesData(trace),
+            containsGpuFrequencyEvent = true,
+            socFrequencyData = SocFrequencyData(trace)
         )
     }
 
