@@ -115,6 +115,12 @@ JCA_STABILIZATION_MODES = {
     2: STABILIZATION_DESC_ON,
     3: STABILIZATION_DESC_OPTICAL,
 }
+JCA_VIDEO_STABILIZATION_MODES_RES_ID = {
+    STABILIZATION_DESC_OFF: 'btn_dialog_video_stabilization_option_off_tag',
+    STABILIZATION_DESC_HIGH_QUALITY: 'btn_dialog_video_stabilization_option_high_quality_tag' ,
+    STABILIZATION_DESC_ON: 'btn_dialog_video_stabilization_option_on_tag',
+    STABILIZATION_DESC_OPTICAL: 'btn_dialog_video_stabilization_option_optical_tag',
+}
 JCA_CAPTURE_MODE_STANDARD_TEXT = 'Standard'
 JCA_CAPTURE_MODE_IMAGE_ONLY_TEXT = 'Image only'
 JCA_VIDEO_QUALITY_AUTO = 'Auto'
@@ -542,20 +548,43 @@ def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
 
   dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).click()
 
-  if not dut.ui(text=JCA_STABILIZATION_MODES[stabilization_mode]).wait.exists(
-      UI_OBJECT_WAIT_TIME_SECONDS):
-    dut.take_screenshot(
-        log_path, prefix='failed_to_find_video_stabilization_mode')
-    raise AssertionError(
-        'Video Stabilization Mode not found!'
-    )
+  stabilization_mode_desc = JCA_STABILIZATION_MODES[stabilization_mode]
+  stabilization_mode_res_id = JCA_VIDEO_STABILIZATION_MODES_RES_ID[stabilization_mode_desc]
 
-  dut.ui(text=JCA_STABILIZATION_MODES[stabilization_mode]).click()
+  # Check if object is already selected.
+  # If not selected or off-screen, attempt to scroll and click.
+  is_mode_selected = dut.ui(res=stabilization_mode_res_id).selected
+
+  if not is_mode_selected:
+    logging.debug('%s not immediately selected. Attempting to scroll.', stabilization_mode_res_id)
+    scrollable_menu = dut.ui(scrollable=True)
+    if scrollable_menu.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+      logging.debug('Scrolling down to find %s...', stabilization_mode_res_id)
+
+      # NOTE: We pass a dummy resource ID like "forced_scrolling" to force UIAutomator
+      # to perform a full scroll. Elements clipped by scrolling containers often
+      # return True for exists(), causing targeted scroll operations to bypass scrolling entirely.
+      scrollable_menu.scroll.down(res="forced_scrolling")
+
+      if not dut.ui(res=stabilization_mode_res_id).exists:
+        dut.take_screenshot(log_path, prefix='failed_to_find_video_stabilization_mode')
+        raise AssertionError(
+            f'Video Stabilization Mode "{stabilization_mode_res_id}"'
+            f' not found even after scrolling!')
+      else:
+        logging.debug('Found %s after scrolling.', stabilization_mode_res_id)
+    else:
+      # No scrollable element found on the screen
+      dut.take_screenshot(log_path, prefix='no_scrollable_for_video_quality')
+      raise AssertionError(
+          f'Cannot find "{stabilization_mode_res_id}" and no scrollable view found.')
+
+  dut.ui(res=stabilization_mode_res_id).click()
   time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
   logging.debug('JCA Video Stabilization set to %s successfully.',
-                JCA_STABILIZATION_MODES[stabilization_mode])
+                stabilization_mode_res_id)
   screenshot_prefix = (
-      f'jca_stabilization_mode_{JCA_STABILIZATION_MODES[stabilization_mode]}_set'
+      f'jca_stabilization_mode_{stabilization_mode_res_id}_set'
   )
   dut.take_screenshot(log_path, prefix=screenshot_prefix)
   dut.ui(text=SETTINGS_CLOSE_TEXT).click()
@@ -591,7 +620,7 @@ def _set_jca_video_quality(dut, log_path, video_quality):
   _click_jca_settings_button(dut)
   scrollable_menu = dut.ui(scrollable=True)
   scrollable_menu.scroll.down(res=SETTINGS_VIDEO_QUALITY_RESOURCE_ID)
-  if not dut.ui(text=SETTINGS_VIDEO_QUALITY_MODE_TEXT).wait.exists(
+  if not dut.ui(res=SETTINGS_VIDEO_QUALITY_RESOURCE_ID).wait.exists(
       UI_OBJECT_WAIT_TIME_SECONDS):
     dut.take_screenshot(
         log_path, prefix='failed_to_find_video_quality_settings')
@@ -607,8 +636,8 @@ def _set_jca_video_quality(dut, log_path, video_quality):
     if scrollable_menu.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
       logging.debug('Scrolling down to find %s...', video_quality)
 
-      found = scrollable_menu.scroll.down(text=video_quality)
-      if not found:
+      scrollable_menu.scroll.down(text=video_quality)
+      if not dut.ui(text=video_quality).exists:
         dut.take_screenshot(
             log_path, prefix='failed_to_find_video_quality_mode')
         raise AssertionError(
