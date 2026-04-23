@@ -16,10 +16,18 @@
 
 package android.virtualdevice.cts.computercontrol
 
+import android.app.Activity
+import android.app.AppInteractionAttribution
+import android.app.Notification
+import android.app.Service
 import android.content.Context
+import android.content.Intent
 import android.content.IntentSender
+import android.os.Binder
+import android.os.IBinder
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import com.android.extensions.computercontrol.ComputerControlExtensions
@@ -40,7 +48,7 @@ import org.junit.runners.model.Statement
 class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     val context: Context = InstrumentationRegistry.getInstrumentation().context
     val extension: ComputerControlExtensions by lazy {
-        ComputerControlExtensions.getInstance(context)!!
+        ComputerControlExtensions.getInstance(context, ComputerControlExtensions.getVersion())!!
     }
 
     private val permissions =
@@ -53,6 +61,8 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     private val sessions = mutableSetOf<ComputerControlSession>()
 
     private val testNameRule = TestName()
+
+    private val activityRule = ActivityScenarioRule(ComputerControlAgentActivity::class.java)
 
     // Public to prevent lint errors
     val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
@@ -72,12 +82,82 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             }
         }
 
+    private val roleRule =
+        object : ExternalResource() {
+            private var roleContext: com.android.bedstead.nene.roles.RoleContext? = null
+
+            override fun before() {
+                roleContext =
+                    com.android.bedstead.nene.TestApis.packages()
+                        .instrumented()
+                        .setAsRoleHolder(android.app.role.RoleManager.ROLE_ASSISTANT)
+            }
+
+            override fun after() {
+                roleContext?.close()
+            }
+        }
+
+    private val notificationRule =
+        object : ExternalResource() {
+            private val notificationManager =
+                context.getSystemService(android.app.NotificationManager::class.java)!!
+
+            override fun before() {
+                val channel =
+                    android.app.NotificationChannel(
+                        NOTIFICATION_CHANNEL_ID,
+                        NOTIFICATION_CHANNEL_NAME,
+                        android.app.NotificationManager.IMPORTANCE_DEFAULT,
+                    )
+                notificationManager.createNotificationChannel(channel)
+            }
+
+            override fun after() {
+                notificationManager.cancel(NOTIFICATION_ID)
+                notificationManager.deleteNotificationChannel(NOTIFICATION_CHANNEL_ID)
+            }
+        }
+
     val testName: String
         get() = testNameRule.methodName
+
+    fun createParamsBuilder(sessionContext: Context): ComputerControlSession.Params.Builder {
+        val previewIntent =
+            android.app.PendingIntent.getActivity(
+                sessionContext,
+                0,
+                Intent(sessionContext, ComputerControlAgentActivity::class.java),
+                android.app.PendingIntent.FLAG_IMMUTABLE,
+            )
+        return ComputerControlSession.Params.Builder(sessionContext)
+            .setName(testName)
+            .setPreviewIntent(previewIntent)
+            .setAppInteractionAttribution(
+                AppInteractionAttribution.Builder(
+                        AppInteractionAttribution.INTERACTION_TYPE_USER_QUERY
+                    )
+                    .build()
+            )
+            .setNotificationParams(
+                ComputerControlSession.NotificationParams.Builder(
+                        Notification.Builder(sessionContext, NOTIFICATION_CHANNEL_ID)
+                            .setContentTitle(NOTIFICATION_TITLE)
+                            .setSmallIcon(android.R.drawable.ic_dialog_info)
+                            .setOngoing(true)
+                            .setRequestPromotedOngoing(true)
+                            .build(),
+                        NOTIFICATION_ID,
+                    )
+                    .build()
+            )
+    }
 
     override fun apply(base: Statement, description: Description): Statement {
         assumeComputerControlIsAvailable()
         return RuleChain.outerRule(checkFlagsRule)
+            .around(notificationRule)
+            .around(roleRule)
             .around(
                 AdoptShellPermissionsRule(
                     InstrumentationRegistry.getInstrumentation().uiAutomation,
@@ -86,6 +166,7 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             )
             .around(trackingRule)
             .around(testNameRule)
+            .around(activityRule)
             .apply(base, description)
     }
 
@@ -152,11 +233,7 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
         extension: ComputerControlExtensions = this.extension,
         lifecycleCallback: ComputerControlSession.LifecycleCallback? = null,
     ): TestAppAgent {
-        val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(testName)
-                .setTargetPackageNames(packageNames)
-                .build()
+        val params = createParamsBuilder(context).setTargetPackageNames(packageNames).build()
         val callback = ComputerControlSessionCallbackImpl()
         extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
         val session = callback.awaitSession()
@@ -169,21 +246,23 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
         private var errorCode: Int? = null
 
         fun awaitSession(): ComputerControlSession {
-            val session = sessionFuture.getWithMessage(
-                SESSION_CREATION_TIMEOUT_SECONDS,
-                TimeUnit.SECONDS,
-                "session creation"
-            )
+            val session =
+                sessionFuture.getWithMessage(
+                    SESSION_CREATION_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS,
+                    "session creation",
+                )
             assertWithMessage("Session should not be null").that(session).isNotNull()
             return session!!
         }
 
         fun awaitSessionCreationError(): Int {
-            val session = sessionFuture.getWithMessage(
-                SESSION_CREATION_TIMEOUT_SECONDS,
-                TimeUnit.SECONDS,
-                "session creation error"
-            )
+            val session =
+                sessionFuture.getWithMessage(
+                    SESSION_CREATION_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS,
+                    "session creation error",
+                )
             session?.close()
             assertWithMessage("Session should be null on failure").that(session).isNull()
             assertWithMessage("Error code should be set").that(errorCode).isNotNull()
@@ -205,25 +284,28 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             sessionFuture.complete(null)
         }
 
-        @Deprecated("Use LifecycleCallback instead")
-        override fun onSessionClosed() {
-        }
+        @Deprecated("Use LifecycleCallback instead") override fun onSessionClosed() {}
     }
 
     companion object {
+        private const val NOTIFICATION_CHANNEL_ID = "channel"
+        private const val NOTIFICATION_CHANNEL_NAME = "Test Channel"
+        private const val NOTIFICATION_ID = 123
+        private const val NOTIFICATION_TITLE = "ComputerControl CTS Test"
+
         private val HW_TIMEOUT_MULTIPLIER =
             android.os.SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
         private val SESSION_CREATION_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         private val SESSION_CLOSE_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
 
         /**
-         * Gets the result of this future with a timeout, wrapping TimeoutException with a
-         * specific message.
+         * Gets the result of this future with a timeout, wrapping TimeoutException with a specific
+         * message.
          */
         fun <T> CompletableFuture<T>.getWithMessage(
             timeout: Long,
             unit: TimeUnit,
-            waitingFor: String
+            waitingFor: String,
         ): T {
             try {
                 return get(timeout, unit)
@@ -232,4 +314,10 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             }
         }
     }
+}
+
+class ComputerControlAgentActivity : Activity()
+
+class ComputerControlAgentService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = Binder()
 }

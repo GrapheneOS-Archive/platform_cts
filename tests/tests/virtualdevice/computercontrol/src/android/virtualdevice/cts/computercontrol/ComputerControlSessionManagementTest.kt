@@ -141,7 +141,7 @@ class ComputerControlSessionManagementTest {
     ): TestAppAgent {
         return computerControlRule.launchTestAppAgent(
             packageNames = packageNames,
-            lifecycleCallback = lifecycleCallback
+            lifecycleCallback = lifecycleCallback,
         )
     }
 
@@ -158,9 +158,7 @@ class ComputerControlSessionManagementTest {
             componentName,
             WindowManagerState.STATE_RESUMED,
         )
-        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(
-            getDisplayId(componentName)
-        )
+        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(getDisplayId(componentName))
     }
 
     fun assertActivityResumedOnVirtualDisplay(componentName: ComponentName): Int {
@@ -285,8 +283,8 @@ class ComputerControlSessionManagementTest {
         val stabilityListener1 = StabilityListenerImpl()
         val stabilityListener2 = StabilityListenerImpl()
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
         computerControlRule.requestSession(params) { session ->
@@ -304,8 +302,8 @@ class ComputerControlSessionManagementTest {
     @Test
     fun testLifecycleCallback_invalid() {
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
 
@@ -333,9 +331,7 @@ class ComputerControlSessionManagementTest {
     @Test
     fun testLifecycleCallback_onActive() {
         LifecycleCallbackImpl().apply {
-            assertInvokeOnActive {
-                launchTestAppAgent(lifecycleCallback = this).use {}
-            }
+            assertInvokeOnActive { launchTestAppAgent(lifecycleCallback = this).use {} }
         }
     }
 
@@ -537,7 +533,7 @@ class ComputerControlSessionManagementTest {
         assumeTrue(
             "Reference display is not portrait",
             referenceDisplay.rotation == Surface.ROTATION_0 ||
-                    referenceDisplay.rotation == Surface.ROTATION_180,
+                referenceDisplay.rotation == Surface.ROTATION_180,
         )
     }
 
