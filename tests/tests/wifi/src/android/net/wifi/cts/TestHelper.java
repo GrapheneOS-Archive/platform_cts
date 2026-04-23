@@ -885,8 +885,9 @@ public class TestHelper {
         networkRequestMatchCallback.waitForAnyCallback(DURATION_UI_INTERACTION_MILLIS);
         long start = SystemClock.elapsedRealtime();
         try {
-            // 1. Wait for registration callback.
-            while (!networkRequestMatchCallback.onRegistrationCalled
+            // 1. Wait for registration callback and matching scan results.
+            while (!(networkRequestMatchCallback.onRegistrationCalled
+                    && networkRequestMatchCallback.onMatchCalled)
                     && SystemClock.elapsedRealtime() - start < DURATION_UI_INTERACTION_MILLIS) {
                 networkRequestMatchCallback.waitForAnyCallback(1000);
                 if (networkRequestMatchCallback.onAbortCalled) {
@@ -898,8 +899,7 @@ public class TestHelper {
             assertThat(networkRequestMatchCallback.onRegistrationCalled).isTrue();
             assertThat(networkRequestMatchCallback.userSelectionCallback).isNotNull();
 
-            // 2. Wait for matching scan results
-            networkRequestMatchCallback.waitForAnyCallback(DURATION_UI_INTERACTION_MILLIS);
+            // 2. Check for matching scan results
             assertThat(networkRequestMatchCallback.onMatchCalled).isTrue();
             assertThat(networkRequestMatchCallback.matchedScanResults).isNotNull();
             assertThat(networkRequestMatchCallback.matchedScanResults.size()).isAtLeast(1);
