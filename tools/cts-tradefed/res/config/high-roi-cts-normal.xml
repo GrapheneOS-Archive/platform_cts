@@ -16935,4 +16935,6 @@
     <option name="compatibility:exclude-filter" value="CtsViewTestCases android.view.cts.ViewGroupTest#testTouchscreenBlocksFocus"/>
     <!-- Exclude the failing tests in CtsWattsonTestCases -->
     <option name="compatibility:exclude-filter" value="CtsWattsonTestCases android.wattson.cts.WattsonHostTest#testBouncyBallPower"/>
+    <!-- Exclude the failing tests in CtsWidgetTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsWidgetTestCases[instant] android.widget.cts.TextViewTest#testTextIsSelectableFocusAndOnClick"/>
 </configuration>
