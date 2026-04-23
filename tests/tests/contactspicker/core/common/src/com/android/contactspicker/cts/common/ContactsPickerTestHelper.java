@@ -347,7 +347,7 @@ public class ContactsPickerTestHelper {
         if (shouldBeFound) {
             // Wait for a bit to allow search view to settle.
             SystemClock.sleep(SEARCH_SETTLE_TIME_MS);
-            contactItem = uiDevice.findObject(By.desc(name));
+            contactItem = uiDevice.wait(Until.findObject(By.desc(name)), timeout);
             // If the search result is in the bottom 10% of the screen, we consider it risky to
             // click and rather consider it as not found.
             if (contactItem != null
