@@ -16,8 +16,6 @@
 
 package android.display.cts;
 
-import static com.android.server.display.feature.flags.Flags.FLAG_DISPLAY_TOPOLOGY_API;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -29,7 +27,6 @@ import android.hardware.display.DisplayTopology;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -228,7 +225,6 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_DISPLAY_TOPOLOGY_API)
     public void testTopologyUpdate() {
         testTopologyUpdateInternal(false);
     }
@@ -238,7 +234,6 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
      * app.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DISPLAY_TOPOLOGY_API)
     public void testTopologyUpdateCached() {
         testTopologyUpdateInternal(true);
     }
