@@ -52,13 +52,11 @@ public class SimRestrictedApisTest {
     private boolean isSimCardPresent() {
         int maxRetries = 30;
         int count = 0;
-        int simState = TelephonyManager.SIM_STATE_UNKNOWN;
+        int simState;
         while (count < maxRetries) {
             simState = mTelephonyManager.getSimState();
-            Log.i("SimRestrictedApiTest", "PhoneType = " + mTelephonyManager.getPhoneType()
-                    + " SimState = " + simState);
-            if (mTelephonyManager.getPhoneType() != TelephonyManager.PHONE_TYPE_NONE
-                    && simState == TelephonyManager.SIM_STATE_READY) {
+            Log.i("SimRestrictedApiTest", "isSimCardPresent :: SimState = " + simState);
+            if (simState == TelephonyManager.SIM_STATE_READY) {
                 return true;
             }
             SystemClock.sleep(1000);
