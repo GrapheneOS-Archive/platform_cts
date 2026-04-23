@@ -97,7 +97,6 @@ java_defaults {
         "android.view.accessibility.flags-aconfig-java",
         "display_flags_lib",
         "desktop-test-lib",
-        "platform-test-rules",
         "aconfig_settings_flags_lib",
     ],
 
