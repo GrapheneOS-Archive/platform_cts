@@ -36,6 +36,7 @@ import static android.provider.cts.media.modern.AppSearchUtils.PROPERTY_NAMESPAC
 import static android.provider.cts.media.modern.AppSearchUtils.PROPERTY_VOLUME_NAME;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -58,7 +59,9 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.ISearchMediaService;
 import android.provider.MediaStore;
+import android.provider.SearchMediaException;
 import android.provider.SearchMediaResult;
+import android.provider.SearchMediaResultPage;
 import android.provider.SearchMediaService;
 
 import androidx.annotation.NonNull;
@@ -206,6 +209,8 @@ public class SearchMediaServiceTest {
             updateNextPageToken(extras, callback);
             assertNull(extras.getString(EXTRA_NEXT_PAGE_TOKEN));
 
+            validateSearchResults(allSearchMediaResults);
+
             for (int i = 0; i < allSearchMediaResults.size() - 1; i++) {
                 double score1 = allSearchMediaResults.get(i).getScore();
                 double score2 = allSearchMediaResults.get(i + 1).getScore();
@@ -248,6 +253,8 @@ public class SearchMediaServiceTest {
             updateNextPageToken(extras, callback);
             assertNull(extras.getString(EXTRA_NEXT_PAGE_TOKEN));
 
+            validateSearchResults(allSearchMediaResults);
+
             for (int i = 0; i < allSearchMediaResults.size() - 1; i++) {
                 long dateTaken1 = allSearchMediaResults.get(i).getDateTaken();
                 long dateTaken2 = allSearchMediaResults.get(i + 1).getDateTaken();
@@ -258,15 +265,57 @@ public class SearchMediaServiceTest {
         }
     }
 
+    private static void validateSearchResults(List<SearchMediaResult> allSearchMediaResults) {
+        for (SearchMediaResult searchMediaResult : allSearchMediaResults) {
+            // id can't be negative
+            assertTrue(searchMediaResult.getId() > 0);
+            // dateTaken can't be negative
+            assertTrue(searchMediaResult.getDateTaken() > 0);
+            // we have indexed all documents in appsearch as images (mediaType = 1).
+            assertEquals(1L, searchMediaResult.getMediaType());
+        }
+    }
+
+    @Test
+    public void testSearchMedia_searchTextTooLong_returnsException() throws Exception {
+        String searchId = "search_too_long_123";
+
+        // Create a 200 characters long search text. Current limit is 100 characters.
+        StringBuilder stringBuilder = new StringBuilder();
+        for (int i = 0; i < 200; i++) {
+            stringBuilder.append("a");
+        }
+        String longSearchText = stringBuilder.toString();
+
+        Bundle extras = new Bundle();
+        SearchMediaCallback callback = new SearchMediaCallback();
+
+        // Trigger the search with the long text
+        mSearchMediaService.searchMedia(longSearchText, searchId, extras, callback);
+        callback.await(10, TimeUnit.SECONDS);
+
+        // Ensure that an exception was thrown and captured instead of a success result
+        assertNull(callback.getSearchMediaResultPage());
+
+        SearchMediaException exception = callback.getSearchMediaException();
+        assertNotNull(exception);
+        assertEquals(searchId, exception.getSearchId());
+        assertEquals(SearchMediaException.ERROR_INVALID_ARGUMENTS, exception.getErrorCode());
+        assertFalse(exception.isRetryable());
+        assertNotNull(exception.getErrorMessage());
+    }
+
     private SearchMediaCallback makeSearchMediaCall(Bundle extras, int expectedSearchResults)
             throws RemoteException, InterruptedException {
         SearchMediaCallback callback = new SearchMediaCallback();
-        mSearchMediaService.searchMedia(
-                /* searchText */ "cat", /* searchId */ "123", extras, callback);
+        String searchId = "123";
+        mSearchMediaService.searchMedia(/* searchText */ "cat", searchId, extras, callback);
         callback.await(10, TimeUnit.SECONDS);
 
-        List<SearchMediaResult> searchMediaResults =
-                callback.getSearchMediaResultPage().getSearchResults();
+        SearchMediaResultPage resultPage = callback.getSearchMediaResultPage();
+        assertNotNull(resultPage);
+        assertEquals(searchId, resultPage.getSearchId());
+        List<SearchMediaResult> searchMediaResults = resultPage.getSearchResults();
         assertNotNull(searchMediaResults);
         assertEquals(expectedSearchResults, searchMediaResults.size());
         return callback;
