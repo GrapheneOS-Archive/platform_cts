@@ -103,6 +103,10 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
     private static final ImmutableList<String> EXCLUDED_CATEGORIES_ON_AUTOMOTIVE =
             ImmutableList.of("NFC Tests", "UWB Tests");
 
+    // List of test categories that will be excluded on non-Automotive devices.
+    private static final ImmutableList<String> EXCLUDED_CATEGORIES_ON_SMARTPHONE =
+            ImmutableList.of("Automotive Interactive Tests");
+
     // The action to identify the broadcast Intent.
     private static final String ACTION_HOST_TEST_RESULT =
             "com.android.cts.verifier.ACTION_HOST_TEST_RESULT";
@@ -331,8 +335,15 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
             getPackageManager().hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION);
         mTestListAdapter = new ArrayTestListAdapter(this);
         for (HostTestCategory testCategory : mHostTestCategories) {
-            if (isAutomotive && EXCLUDED_CATEGORIES_ON_AUTOMOTIVE.contains(testCategory.mTitle)) {
-                continue;
+            if (isAutomotive) {
+                if (EXCLUDED_CATEGORIES_ON_AUTOMOTIVE.contains(testCategory.mTitle)) {
+                    continue;
+                }
+            } else {
+                // Exclude Automotive tests on smartphones.
+                if (EXCLUDED_CATEGORIES_ON_SMARTPHONE.contains(testCategory.mTitle)) {
+                    continue;
+                }
             }
             if (!hasNfc && "NFC Tests".equals(testCategory.mTitle)) {
                 continue;
