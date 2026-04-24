@@ -52,6 +52,7 @@ import android.view.KeyEvent;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.cts.input.HidBatteryTestData;
@@ -83,6 +84,7 @@ public abstract class InputHidTestCase extends InputTestCase {
     // Sync with linux uhid_event_type::UHID_OUTPUT
     private static final byte UHID_EVENT_TYPE_UHID_OUTPUT = 6;
     private static final long CALLBACK_TIMEOUT_MILLIS = 5000;
+    private static final long LIGHT_POLLING_TIMEOUT_MILLIS = 5000;
 
     private final int mRegisterResourceId;
     private final WindowManager mWindowManager;
@@ -218,6 +220,16 @@ public abstract class InputHidTestCase extends InputTestCase {
         InputDevice inputDevice = waitForCapability("lights",
                 (d) -> !d.getLightsManager().getLights().isEmpty());
         return inputDevice.getLightsManager();
+    }
+
+    @Nullable
+    private Light findLight(List<Light> lights, int type, String name) {
+        for (Light light : lights) {
+            if (light.getType() == type && name.equals(light.getName())) {
+                return light;
+            }
+        }
+        return null;
     }
 
     protected void testInputEvents(int resourceId) {
@@ -436,17 +448,25 @@ public abstract class InputHidTestCase extends InputTestCase {
 
     public void testInputLightsManager(int resourceId) throws Exception {
         final LightsManager lightsManager = getLightsManager();
-        final List<Light> lights = lightsManager.getLights();
-
         final List<HidLightTestData> tests = mParser.getHidLightTestData(resourceId);
+
         for (HidLightTestData test : tests) {
-            Light light = null;
-            for (int i = 0; i < lights.size(); i++) {
-                if (lights.get(i).getType() == test.lightType
-                        && test.lightName.equals(lights.get(i).getName())) {
-                    light = lights.get(i);
-                }
-            }
+            final Light[] targetLight = new Light[1];
+            final List<Light> lights = new ArrayList<>();
+            PollingCheck.waitFor(
+                    LIGHT_POLLING_TIMEOUT_MILLIS,
+                    () -> {
+                        lights.clear();
+                        lights.addAll(lightsManager.getLights());
+                        targetLight[0] = findLight(lights, test.lightType, test.lightName);
+                        return targetLight[0] != null;
+                    },
+                    "Timed out waiting for light: type="
+                            + test.lightType
+                            + " name="
+                            + test.lightName);
+
+            final Light light = targetLight[0];
             if (light == null) {
                 failWithMessage(
                         "Light type "
