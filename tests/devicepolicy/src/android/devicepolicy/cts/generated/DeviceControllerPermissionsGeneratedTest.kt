@@ -16,7 +16,16 @@
 
 package android.devicepolicy.cts.generated
 
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_APPS_CONTROL
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_ASSIST_CONTENT
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_BLUETOOTH
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_CONTENT_RESTRICTION_APPS
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_FACTORY_RESET
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_FUN
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD
 import android.Manifest.permission.SET_TIME
 import android.Manifest.permission.SET_TIME_ZONE
 import android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -75,12 +84,54 @@ class DeviceControllerPermissionsGeneratedTest {
     fun deviceController_holdsAllRequiredPermissions() {
         val packageName = RemoteDeviceControllerRoleHolder.sTestApp.packageName()
 
+        assertPermissionIsNotGranted(packageName, MANAGE_DEVICE_POLICY_APPS_CONTROL, "APP_INSTALL")
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_APPS_CONTROL,
+            "APP_UNINSTALL",
+        )
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_ASSIST_CONTENT,
+            "ASSIST_CONTENT",
+        )
         assertPermissionIsGranted(packageName, SET_TIME, "AUTO_TIME")
         assertPermissionIsGranted(packageName, SET_TIME_ZONE, "AUTO_TIME_ZONE")
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_BLUETOOTH,
+            "BLUETOOTH_SHARING",
+        )
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_CONTENT_RESTRICTION_APPS,
+            "CONTENT_RESTRICTION_APPS",
+        )
+        assertPermissionIsNotGranted(packageName, MANAGE_DEVICE_POLICY_FUN, "EASTER_EGGS")
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_FACTORY_RESET,
+            "FACTORY_RESET",
+        )
         assertPermissionIsGranted(
             packageName,
             MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE,
             "LOCKSCREEN_MESSAGE",
+        )
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS,
+            "MANAGED_ESIM_OUTGOING_TRANSFER_POLICY",
+        )
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_SCREEN_CAPTURE,
+            "SCREEN_CAPTURE",
+        )
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD,
+            "UNIVERSAL_CLIPBOARD",
         )
     }
 
@@ -98,6 +149,22 @@ class DeviceControllerPermissionsGeneratedTest {
             )
             .that(result)
             .isEqualTo(PERMISSION_GRANTED)
+    }
+
+    private fun assertPermissionIsNotGranted(
+        packageName: String,
+        permission: String,
+        policyName: String,
+    ) {
+        val packageManager = TestApis.context().instrumentedContext().packageManager
+        val result = packageManager.checkPermission(permission, packageName)
+
+        assertWithMessage(
+                "Device Controller should NOT hold permission '$permission' for policy '$policyName', " +
+                    "since its PolicyDefinition.allowedRoles field does NOT contain 'deviceController'"
+            )
+            .that(result)
+            .isNotEqualTo(PERMISSION_GRANTED)
     }
 
     companion object {

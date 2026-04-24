@@ -21,19 +21,18 @@ import android.processor.devicepolicy.protos.PolicyMetadataList
 
 class Generator(val allPolicies: PolicyMetadataList) {
 
-    private val matchingPolicies: List<PolicyMetadata> =
-        allPolicies.policyMetadataList.filter {
-            it.allowedRolesList.contains(PolicyMetadata.Role.ROLE_DEVICE_CONTROLLER)
-        }
+    private val policiesWithPermissions: List<PolicyMetadata> =
+        allPolicies.policyMetadataList.filter { !it.requiredPermission.isNullOrEmpty() }
 
     fun generate(): String {
         val year = java.time.LocalDate.now().year
         val assertions =
-            matchingPolicies
+            policiesWithPermissions
                 .sortedBy { it.identifier.fieldName }
                 .joinToString("\n") { generateAssertion(it) }
 
-        val uniquePermissions = matchingPolicies.map { it.requiredPermission }.distinct().sorted()
+        val uniquePermissions =
+            policiesWithPermissions.map { it.requiredPermission }.distinct().sorted()
         val permissionImports =
             uniquePermissions
                 .filter { it.startsWith("android.permission.") }
@@ -131,6 +130,18 @@ class DeviceControllerPermissionsGeneratedTest {
             .isEqualTo(PERMISSION_GRANTED)
     }
 
+    private fun assertPermissionIsNotGranted(packageName: String, permission: String, policyName: String) {
+        val packageManager = TestApis.context().instrumentedContext().packageManager
+        val result = packageManager.checkPermission(permission, packageName)
+
+        assertWithMessage(
+                "Device Controller should NOT hold permission '${'$'}permission' for policy '${'$'}policyName', " +
+                "since its PolicyDefinition.allowedRoles field does NOT contain 'deviceController'"
+            )
+            .that(result)
+            .isNotEqualTo(PERMISSION_GRANTED)
+    }
+
     companion object {
         @Rule
         @ClassRule
@@ -154,6 +165,9 @@ class DeviceControllerPermissionsGeneratedTest {
                 "\"$permission\""
             }
 
-        return "assertPermissionIsGranted(packageName, $permissionValue, \"$identifier\")"
+        val isGranted =
+            metadata.allowedRolesList.contains(PolicyMetadata.Role.ROLE_DEVICE_CONTROLLER)
+        val method = if (isGranted) "assertPermissionIsGranted" else "assertPermissionIsNotGranted"
+        return "$method(packageName, $permissionValue, \"$identifier\")"
     }
 }
