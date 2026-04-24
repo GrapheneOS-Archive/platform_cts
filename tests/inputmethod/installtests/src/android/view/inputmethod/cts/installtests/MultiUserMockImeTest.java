@@ -17,6 +17,7 @@
 package android.view.inputmethod.cts.installtests;
 
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
+import static android.server.wm.ComponentNameUtils.getActivityName;
 import static android.server.wm.WindowManagerState.STATE_RESUMED;
 import static android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN;
 import static android.view.inputmethod.cts.util.InputMethodVisibilityVerifier.expectImeInvisible;
@@ -45,6 +46,7 @@ import static org.junit.Assume.assumeFalse;
 import android.Manifest;
 import android.app.ApplicationExitInfo;
 import android.app.UiAutomation;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.InstantAppInfo;
 import android.content.pm.PackageManager;
@@ -55,6 +57,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.BuildUtils;
+import android.server.wm.Condition;
 import android.server.wm.LockScreenSession;
 import android.server.wm.WindowManagerStateHelper;
 import android.text.TextUtils;
@@ -100,25 +103,25 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 @LargeTest
 @RunWith(BedsteadJUnit4.class)
 public final class MultiUserMockImeTest {
 
-    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(15)
-            * BuildUtils.HW_TIMEOUT_MULTIPLIER;
+    private static final Duration TIMEOUT =
+            Duration.ofSeconds(15 * BuildUtils.HW_TIMEOUT_MULTIPLIER);
 
-    private static final long NOT_EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(5);
+    private static final Duration NOT_EXPECT_TIMEOUT = Duration.ofSeconds(5);
 
     // TODO(b/484894997): Revert this timeout back to 5 seconds after Bedstead user removal
     //  logic is fixed to reliably wait for full removal.
-    private static final long MOCKIME_CRASH_TIMEOUT = TimeUnit.SECONDS.toMillis(30)
-            * BuildUtils.HW_TIMEOUT_MULTIPLIER;
+    private static final Duration MOCKIME_CRASH_TIMEOUT =
+            Duration.ofSeconds(30 * BuildUtils.HW_TIMEOUT_MULTIPLIER);
 
     @ClassRule
     @Rule
@@ -651,13 +654,16 @@ public final class MultiUserMockImeTest {
                     expectEvent(stream2, eventMatcher("showSoftInput"), TIMEOUT);
                     expectImeVisible(TIMEOUT);
 
-                    SystemUtil.runWithShellPermissionIdentity(() -> {
-                        runShellCommandOrThrow("am freeze " + currentUserImePid);
-                        PollingCheck.waitFor(TIMEOUT, () ->
-                                        runShellCommand("am isfrozen " + currentUserImePid)
-                                                .contains("true"),
-                                "Current user IME process should be frozen");
-                    });
+                    SystemUtil.runWithShellPermissionIdentity(
+                            () -> {
+                                runShellCommandOrThrow("am freeze " + currentUserImePid);
+                                PollingCheck.waitFor(
+                                        TIMEOUT.toMillis(),
+                                        () ->
+                                                runShellCommand("am isfrozen " + currentUserImePid)
+                                                        .contains("true"),
+                                        "Current user IME process should be frozen");
+                            });
                     notExpectEvent(stream1, eventMatcher("onDestroy"), NOT_EXPECT_TIMEOUT);
 
                     MockTestActivityUtil.sendBroadcastAction(
@@ -666,10 +672,16 @@ public final class MultiUserMockImeTest {
                     expectEvent(stream2, hideSoftInputMatcher(), TIMEOUT);
                     expectEvent(stream2, eventMatcher("unbindInput"), TIMEOUT);
 
-                    SystemUtil.runWithShellPermissionIdentity(() -> PollingCheck.waitFor(TIMEOUT,
-                            () -> runShellCommand("am isfrozen " + currentUserImePid)
-                                    .contains("false"),
-                            "Current user IME process should be unfrozen"));
+                    SystemUtil.runWithShellPermissionIdentity(
+                            () ->
+                                    PollingCheck.waitFor(
+                                            TIMEOUT.toMillis(),
+                                            () ->
+                                                    runShellCommand(
+                                                                    "am isfrozen "
+                                                                            + currentUserImePid)
+                                                            .contains("false"),
+                                            "Current user IME process should be unfrozen"));
 
                     notExpectEvent(stream1, eventMatcher("onCreate"), NOT_EXPECT_TIMEOUT);
                     expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
@@ -771,8 +783,9 @@ public final class MultiUserMockImeTest {
                                 Integer.toString(SOFT_INPUT_STATE_HIDDEN)), null)) {
                 mWmState.waitForAppTransitionIdleOnDisplay(display.getDisplayId());
                 assertWithMessage("Second activity should be resumed after launch in split screen")
-                        .that(mWmState.waitForActivityState(MockTestActivityUtil.TEST_ACTIVITY,
-                                STATE_RESUMED))
+                        .that(
+                                waitForActivityStateWithTimeout(
+                                        MockTestActivityUtil.TEST_ACTIVITY, STATE_RESUMED, TIMEOUT))
                         .isTrue();
 
                 expectEvent(stream2, eventMatcher("onCreate"), TIMEOUT);
@@ -788,8 +801,9 @@ public final class MultiUserMockImeTest {
 
                 mWmState.waitForAppTransitionIdleOnDisplay(display.getDisplayId());
                 assertWithMessage("Second activity should be resumed after launch in split screen")
-                        .that(mWmState.waitForActivityState(MockTestActivityUtil.TEST_ACTIVITY,
-                                STATE_RESUMED))
+                        .that(
+                                waitForActivityStateWithTimeout(
+                                        MockTestActivityUtil.TEST_ACTIVITY, STATE_RESUMED, TIMEOUT))
                         .isTrue();
 
                 MockTestActivityUtil.sendBroadcastAction(
@@ -917,8 +931,11 @@ public final class MultiUserMockImeTest {
                     // InputMethodManagerService.
                     profileUser.remove();
 
-                    final var exitInfo = PollingCheck.waitFor(MOCKIME_CRASH_TIMEOUT,
-                            session2::findLatestMockImeSessionExitInfo, Objects::nonNull);
+                    final var exitInfo =
+                            PollingCheck.waitFor(
+                                    MOCKIME_CRASH_TIMEOUT.toMillis(),
+                                    session2::findLatestMockImeSessionExitInfo,
+                                    Objects::nonNull);
                     assertNotNull("Expected MockImeSession to crash after user removal", exitInfo);
                     assertEquals("Expected MockImeSession to crash due to user removal",
                             ApplicationExitInfo.REASON_USER_STOPPED, exitInfo.getReason());
@@ -1116,7 +1133,7 @@ public final class MultiUserMockImeTest {
                             + " --user " + currentUserId);
 
                     PollingCheck.waitFor(
-                            MOCKIME_CRASH_TIMEOUT,
+                            MOCKIME_CRASH_TIMEOUT.toMillis(),
                             () -> session1.findLatestMockImeSessionExitInfo() != null);
                     final var exitInfo = session1.findLatestMockImeSessionExitInfo();
                     assertWithMessage("Expected MockImeSession1 to crash due to killed application")
@@ -1184,5 +1201,21 @@ public final class MultiUserMockImeTest {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
                 && TestApis.users().isVisibleBackgroundUsersSupported()
                 && context.getResources().getBoolean(android.R.bool.config_perDisplayFocusEnabled);
+    }
+
+    private boolean waitForActivityStateWithTimeout(
+            ComponentName activityName, String activityState, Duration timeout) {
+        return Condition.waitFor(
+                new Condition(
+                                "state of "
+                                        + getActivityName(activityName)
+                                        + " to be "
+                                        + activityState,
+                                () -> {
+                                    mWmState.computeState();
+                                    return mWmState.hasActivityState(activityName, activityState);
+                                })
+                        .setRetryIntervalMs(1000)
+                        .setRetryLimit((int) timeout.getSeconds() + 1));
     }
 }
