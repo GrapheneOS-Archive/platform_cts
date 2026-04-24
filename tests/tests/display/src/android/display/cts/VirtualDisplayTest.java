@@ -346,6 +346,8 @@ public class VirtualDisplayTest {
                 assertEquals(display.getState(), Display.STATE_ON);
             }
         } finally {
+            // Avoid flakiness when the display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
@@ -396,6 +398,8 @@ public class VirtualDisplayTest {
             }
         } finally {
             UiDeviceUtils.pressWakeupButton();
+            // Avoid flakiness when the display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
@@ -424,6 +428,8 @@ public class VirtualDisplayTest {
         } finally {
             UiDeviceUtils.pressWakeupButton();
             if (virtualDisplay != null) {
+                // Avoid flakiness when display is released while the activity is being relaunched.
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                 virtualDisplay.release();
             }
         }
@@ -537,6 +543,8 @@ public class VirtualDisplayTest {
                 assertEquals(Surface.ROTATION_0, display.getRotation());
             }
         } finally {
+            // Avoid flakiness when display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
@@ -575,6 +583,8 @@ public class VirtualDisplayTest {
             if (activity != null) {
                 activity.finish();
             }
+            // Avoid flakiness when display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
@@ -633,6 +643,8 @@ public class VirtualDisplayTest {
                 assertEquals(Surface.ROTATION_0, display.getRotation());
             }
         } finally {
+            // Avoid flakiness when display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
