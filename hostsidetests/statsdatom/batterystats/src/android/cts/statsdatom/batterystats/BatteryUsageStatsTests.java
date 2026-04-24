@@ -268,7 +268,11 @@ public class BatteryUsageStatsTests extends BaseHostJUnit4Test implements IBuild
                     || batteryUsageStats.getConsumedPowerMah() != 0).isTrue();
 
             if (batteryUsageStats.getUid() != -1) {
-                if (batteryUsageStats.getTimeInStateMillis() > 0) {
+                // On x86 with cycle energy attribution, time_in_state may not be tracked for UIDs,
+                // but power consumption is still attributed. Accept consumed power > 0 as a valid
+                // indicator of app data, consistent with assertBatteryUsageStatsAtom.
+                if (batteryUsageStats.getTimeInStateMillis() > 0
+                        || batteryUsageStats.getConsumedPowerMah() > 0) {
                     hasAppData = true;
                 }
 
