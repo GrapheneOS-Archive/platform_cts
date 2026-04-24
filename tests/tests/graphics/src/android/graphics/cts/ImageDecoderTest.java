@@ -1664,6 +1664,7 @@ public class ImageDecoderTest {
                     public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
                                                 ImageDecoder.Source source) {
                         decoder.setAllocationLimit(1);
+                        assertEquals(1, decoder.getAllocationLimit());
                     }
                 };
 
@@ -1688,7 +1689,9 @@ public class ImageDecoderTest {
                     public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
                                                 ImageDecoder.Source source) {
                         // compressed size 426765B, uncompressed size 921600B
-                        decoder.setAllocationLimit(700000);
+                        long allocationLimit = 700000;
+                        decoder.setAllocationLimit(allocationLimit);
+                        assertEquals(allocationLimit, decoder.getAllocationLimit());
                     }
                 };
 
@@ -1723,6 +1726,7 @@ public class ImageDecoderTest {
                     public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
                                                 ImageDecoder.Source source) {
                         decoder.setAllocationLimit(allocationLimit);
+                        assertEquals(allocationLimit, decoder.getAllocationLimit());
                     }
                 };
 
@@ -1737,6 +1741,7 @@ public class ImageDecoderTest {
                     public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
                                                 ImageDecoder.Source source) {
                         decoder.setAllocationLimit(allocationLimit);
+                        assertEquals(allocationLimit, decoder.getAllocationLimit());
 
                         Rect rect = new Rect(0, // left
                                              0, // top
@@ -1764,7 +1769,9 @@ public class ImageDecoderTest {
                                                 ImageDecoder.Source source) {
                         // allocation for output bitmap exactly 4915200, any future allocations by
                         // codec will push us over limit
-                        decoder.setAllocationLimit(4915200);
+                        long allocationLimit = 4915200;
+                        decoder.setAllocationLimit(allocationLimit);
+                        assertEquals(allocationLimit, decoder.getAllocationLimit());
                     }
                 };
 
