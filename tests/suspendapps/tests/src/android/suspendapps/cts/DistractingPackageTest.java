@@ -135,6 +135,10 @@ public class DistractingPackageTest {
     @ApiTest(apis = {"android.content.pm.PackageManager#RESTRICTION_CONFIRM_WITH_SPEEDBUMP"})
     public void testShouldConfirmWithSpeedbump() throws Exception {
         assumeTrue(
+                "Device does not support Wellbeing feature",
+                mPackageManager.hasSystemFeature("com.google.android.feature.WELLBEING"));
+
+        assumeTrue(
                 "Wellbeing app is required for this test",
                 mPackageManager.getWellbeingPackageName() != null);
 
