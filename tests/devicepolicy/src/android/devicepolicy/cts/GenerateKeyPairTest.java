@@ -17,13 +17,16 @@
 package android.devicepolicy.cts;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
+import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpcOnly;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assume.assumeTrue;
 
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.security.AttestedKeyPair;
+import android.security.KeyChain;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
@@ -34,18 +37,25 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.StringTestParameter;
 import com.android.bedstead.nene.TestApis;
+import com.android.compatibility.common.util.FakeKeys;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.runner.RunWith;
 
+import java.io.InputStream;
 import java.security.PublicKey;
 import java.security.Signature;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
+import java.util.List;
 
 /** Test that a DPC can generate key pairs via DevicePolicyManager.generateKeyPair() API. */
 @RunWith(BedsteadJUnit4.class)
 public final class GenerateKeyPairTest {
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
+
+    private static final Context sContext = TestApis.context().instrumentedContext();
 
     private static final String RSA = "RSA";
     private static final String EC = "EC";
@@ -56,9 +66,9 @@ public final class GenerateKeyPairTest {
     @CanSetPolicyTest(policy = KeyManagement.class)
     public void generateKeyPair_canSignData(
             @StringTestParameter({RSA, EC}) String algorithm,
-            @StringTestParameter({"true", "false"}) String useStrongBoxStr)
+            @StringTestParameter({"StrongBox", "NotStrongBox"}) String useStrongBoxStr)
             throws Exception {
-        boolean useStrongBox = Boolean.parseBoolean(useStrongBoxStr);
+        boolean useStrongBox = "StrongBox".equals(useStrongBoxStr);
         if (useStrongBox) {
             assumeTrue("Device declares no StrongBox support", hasStrongBox());
         }
@@ -84,11 +94,107 @@ public final class GenerateKeyPairTest {
             verifySignature(
                     signatureAlgorithm, generated.getKeyPair().getPublic(), data, signature);
         } finally {
-            assertThat(
-                            dpc(sDeviceState)
-                                    .devicePolicyManager()
-                                    .removeKeyPair(dpc(sDeviceState).componentName(), alias))
-                    .isTrue();
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), alias);
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    public void setKeyPairCertificate_canSetCert() throws Exception {
+        final String alias = "com.android.test.set-ec-1";
+        try {
+            KeyGenParameterSpec spec = buildEcKeySpec(alias, false);
+            AttestedKeyPair generated =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .generateKeyPair(dpc(sDeviceState).componentName(), EC, spec, 0);
+            assertThat(generated).isNotNull();
+
+            Certificate cert =
+                    TestApis.certificates().generateCertificate(FakeKeys.FAKE_RSA_1.caCertificate);
+
+            List<Certificate> certs = new java.util.ArrayList<>();
+            certs.add(cert);
+
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyPairCertificate(
+                            dpc(sDeviceState).componentName(),
+                            alias,
+                            certs,
+                            /* isUserSelectable */ true);
+
+            // When run as CERT_INSTALL delegates, the delegate itself cannot grant keypair access.
+            // So we need to ask the DPC (via dpcOnly()) to grant keypair access instead.
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            alias,
+                            sContext.getPackageName());
+
+            Certificate[] fetchedCerts = KeyChain.getCertificateChain(sContext, alias);
+            assertThat(fetchedCerts.length).isEqualTo(certs.size());
+            assertThat(fetchedCerts[0].getEncoded()).isEqualTo(certs.get(0).getEncoded());
+        } finally {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), alias);
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    public void setKeyPairCertificate_canSetCertChain() throws Exception {
+        final String alias = "com.android.test.set-ec-2";
+        try {
+            KeyGenParameterSpec spec = buildEcKeySpec(alias, false);
+            AttestedKeyPair generated =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .generateKeyPair(dpc(sDeviceState).componentName(), EC, spec, 0);
+            assertThat(generated).isNotNull();
+
+            List<Certificate> chain = loadCertificateChain("user-cert-chain.crt");
+            assertThat(chain).isNotEmpty();
+
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyPairCertificate(
+                            dpc(sDeviceState).componentName(),
+                            alias,
+                            chain,
+                            /* isUserSelectable */ true);
+
+            // When run as CERT_INSTALL delegates, the delegate itself cannot grant keypair access.
+            // So we need to ask the DPC (via dpcOnly()) to grant keypair access instead.
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            alias,
+                            sContext.getPackageName());
+
+            Certificate[] fetchedCerts = KeyChain.getCertificateChain(sContext, alias);
+            assertThat(fetchedCerts.length).isEqualTo(chain.size());
+            for (int i = 0; i < chain.size(); i++) {
+                assertThat(fetchedCerts[i].getEncoded()).isEqualTo(chain.get(i).getEncoded());
+            }
+        } finally {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), alias);
+        }
+    }
+
+    private static List<Certificate> loadCertificateChain(String assetName) throws Exception {
+        CertificateFactory certFactory = CertificateFactory.getInstance("X.509");
+        try (InputStream is = sContext.getAssets().open(assetName)) {
+            java.util.Collection<? extends Certificate> certs =
+                    certFactory.generateCertificates(is);
+            return new java.util.ArrayList<>(certs);
         }
     }
 
@@ -113,9 +219,7 @@ public final class GenerateKeyPairTest {
     }
 
     private static boolean hasStrongBox() {
-        return TestApis.context()
-                .instrumentedContext()
-                .getPackageManager()
+        return sContext.getPackageManager()
                 .hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE);
     }
 

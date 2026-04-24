@@ -21,7 +21,6 @@ import static android.app.admin.DevicePolicyManager.ID_TYPE_INDIVIDUAL_ATTESTATI
 import static android.app.admin.DevicePolicyManager.ID_TYPE_MEID;
 import static android.app.admin.DevicePolicyManager.ID_TYPE_SERIAL;
 import static android.content.pm.PackageManager.FEATURE_TELEPHONY_CDMA;
-import static android.keystore.cts.CertificateUtils.createCertificate;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -77,8 +76,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-
-import javax.security.auth.x500.X500Principal;
 
 public class KeyManagementTest extends BaseDeviceAdminTest {
     private static final long KEYCHAIN_TIMEOUT_MINS = 6;
@@ -582,63 +579,7 @@ public class KeyManagementTest extends BaseDeviceAdminTest {
         }
     }
 
-    public void testCanSetKeyPairCert() throws Exception {
-        final String alias = "com.android.test.set-ec-1";
-        try {
-            KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
-                    alias,
-                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                    .setDigests(KeyProperties.DIGEST_SHA256)
-                    .build();
 
-            AttestedKeyPair generated =
-                    mDevicePolicyManager.generateKeyPair(getWho(), "EC", spec, 0);
-            assertThat(generated).isNotNull();
-            // Create a self-signed cert to go with it.
-            X500Principal issuer = new X500Principal("CN=SelfSigned, O=Android, C=US");
-            X500Principal subject = new X500Principal("CN=Subject, O=Android, C=US");
-            X509Certificate cert = createCertificate(generated.getKeyPair(), subject, issuer);
-            // Set the certificate chain
-            List<Certificate> certs = new ArrayList<Certificate>();
-            certs.add(cert);
-            mDevicePolicyManager.setKeyPairCertificate(getWho(), alias, certs, true);
-            // Make sure that the alias can now be obtained.
-            assertThat(new KeyChainAliasFuture(alias).get()).isEqualTo(alias);
-            // And can be retrieved from KeyChain
-            X509Certificate[] fetchedCerts = KeyChain.getCertificateChain(mActivity, alias);
-            assertThat(fetchedCerts.length).isEqualTo(certs.size());
-            assertThat(fetchedCerts[0].getEncoded()).isEqualTo(certs.get(0).getEncoded());
-        } finally {
-            assertThat(mDevicePolicyManager.removeKeyPair(getWho(), alias)).isTrue();
-        }
-    }
-
-    public void testCanSetKeyPairCertChain() throws Exception {
-        final String alias = "com.android.test.set-ec-2";
-        try {
-            KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
-                    alias,
-                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                    .setDigests(KeyProperties.DIGEST_SHA256)
-                    .build();
-
-            AttestedKeyPair generated =
-                    mDevicePolicyManager.generateKeyPair(getWho(), "EC", spec, 0);
-            assertThat(generated).isNotNull();
-            List<Certificate> chain = loadCertificateChain("user-cert-chain.crt");
-            mDevicePolicyManager.setKeyPairCertificate(getWho(), alias, chain, true);
-            // Make sure that the alias can now be obtained.
-            assertThat(new KeyChainAliasFuture(alias).get()).isEqualTo(alias);
-            // And can be retrieved from KeyChain
-            X509Certificate[] fetchedCerts = KeyChain.getCertificateChain(mActivity, alias);
-            assertThat(fetchedCerts.length).isEqualTo(chain.size());
-            for (int i = 0; i < chain.size(); i++) {
-                assertThat(fetchedCerts[i].getEncoded()).isEqualTo(chain.get(i).getEncoded());
-            }
-        } finally {
-            assertThat(mDevicePolicyManager.removeKeyPair(getWho(), alias)).isTrue();
-        }
-    }
 
     public void testGetKeyPairGrants_SharedUid() throws Exception {
         mDevicePolicyManager.installKeyPair(getWho(), mFakePrivKey, new Certificate[]{mFakeCert},
