@@ -26,18 +26,18 @@ import org.junit.runner.RunWith;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
-public class EightBitDoPro2BluetoothTest extends InputHidTestCase {
-    public EightBitDoPro2BluetoothTest() {
-        super(R.raw.eightbitdo_pro2_bluetooth_register);
+public class EightBitDoPro2XboxModeBluetoothTest extends InputHidTestCase {
+    public EightBitDoPro2XboxModeBluetoothTest() {
+        super(R.raw.eightbitdo_pro2_xbox_mode_bluetooth_register);
     }
 
     @Test
     public void testAllKeys() throws Throwable {
-        testInputEvents(R.raw.eightbitdo_pro2_bluetooth_keyeventtests);
+        testInputEvents(R.raw.eightbitdo_pro2_xbox_mode_bluetooth_keyeventtests);
     }
 
     @Test
     public void testAllMotions() throws Throwable {
-        testInputEvents(R.raw.eightbitdo_pro2_bluetooth_motioneventtests);
+        testInputEvents(R.raw.eightbitdo_pro2_xbox_mode_bluetooth_motioneventtests);
     }
 }
