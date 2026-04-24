@@ -2427,8 +2427,8 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     @Test
     @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_ENABLE_WINDOWLESS_WINDOW_FOCUS_NAVIGATION)
     public void testFocusNavigationWithKeys() throws Throwable {
-        mEmbeddedViewWidth = 300;
-        mEmbeddedViewHeight = 300;
+        mEmbeddedViewWidth = 200;
+        mEmbeddedViewHeight = 200;
 
         LinearLayout embeddedLayout = new LinearLayout(mActivity);
         embeddedLayout.setOrientation(LinearLayout.VERTICAL);
