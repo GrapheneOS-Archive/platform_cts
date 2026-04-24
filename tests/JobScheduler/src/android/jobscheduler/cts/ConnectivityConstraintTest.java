@@ -24,12 +24,17 @@ import static android.net.NetworkCapabilities.TRANSPORT_CELLULAR;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
+
 import android.annotation.TargetApi;
 import android.app.ActivityManager;
 import android.app.compat.CompatChanges;
 import android.app.compat.PackageOverride;
+import android.app.job.Flags;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.jobscheduler.cts.jobtestapp.TestJobSchedulerReceiver;
@@ -38,6 +43,9 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.wifi.WifiManager;
 import android.platform.test.annotations.RequiresDevice;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -54,6 +62,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -66,6 +75,9 @@ import java.util.Map;
 @RequiresDevice // Emulators don't always have access to wifi/network
 @RunWith(AndroidJUnit4.class)
 public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
+    @org.junit.Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private static final String TAG = "ConnectivityConstraintTest";
 
     /** Unique identifier for the job scheduled by this suite of tests. */
@@ -73,6 +85,11 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
 
     /** Wait this long before timing out the test. */
     private static final long DEFAULT_TIMEOUT_MILLIS = 30000L; // 30 seconds.
+
+    private static final long SHORT_TIMEOUT_MILLIS = 5000L; // 5 seconds.
+
+    private static final long INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY =
+            485846231L;
 
     private NetworkingHelper mNetworkingHelper;
     private WifiManager mWifiManager;
@@ -102,6 +119,261 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         setDataSaverEnabled(false);
         mNetworkingHelper.setAllNetworksEnabled(true);
         mUserHelper = new UserHelper(getContext());
+        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    public void testPendingReason_networkUnavailable() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(
+                        INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY));
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        mNetworkingHelper.setAllNetworksEnabled(false);
+
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ false);
+
+        // The job shouldn't run.
+        assertWithMessage("Job ran without network")
+                .that(mTestAppInterface.awaitJobStart(SHORT_TIMEOUT_MILLIS))
+                .isFalse();
+
+        waitForPendingJobReason(
+                CONNECTIVITY_JOB_ID,
+                JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY_NETWORK_UNAVAILABLE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    public void testPendingReason_meteredRestricted() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(
+                        INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY));
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        // Ensure we are on a metered network and data saver is on.
+        mNetworkingHelper.setWifiMeteredState(true);
+        mNetworkingHelper.setDataSaverEnabled(true);
+
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ false);
+
+        // The job shouldn't run.
+        assertWithMessage("Job ran on metered network with data saver on")
+                .that(mTestAppInterface.awaitJobStart(SHORT_TIMEOUT_MILLIS))
+                .isFalse();
+
+        waitForPendingJobReason(
+                CONNECTIVITY_JOB_ID,
+                JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY_METERED_RESTRICTED);
+    }
+
+    /**
+     * When a network is available, and the job is pending due to another constraint (e.g. storage
+     * low), the pending reasons should contain storage low but not network unavailable.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    public void testPendingReason_networkUnavailable_negative() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(
+                        INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY));
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        setStorageStateLow(true);
+        mNetworkingHelper.setAllNetworksEnabled(true);
+
+        mTestAppInterface.scheduleJob(
+                Map.of(
+                        TestJobSchedulerReceiver.EXTRA_ALLOW_IN_IDLE, false,
+                        TestJobSchedulerReceiver.EXTRA_AS_EXPEDITED, false,
+                        TestJobSchedulerReceiver.EXTRA_AS_USER_INITIATED, false,
+                        TestJobSchedulerReceiver.EXTRA_REQUIRES_STORAGE_NOT_LOW, true),
+                Map.of(
+                        TestJobSchedulerReceiver.EXTRA_REQUIRED_NETWORK_TYPE,
+                        JobInfo.NETWORK_TYPE_ANY));
+
+        assertWithMessage("Job ran with low storage")
+                .that(mTestAppInterface.awaitJobStart(SHORT_TIMEOUT_MILLIS))
+                .isFalse();
+
+        waitForPendingJobReasonWithNegative(
+                CONNECTIVITY_JOB_ID,
+                JobScheduler.PENDING_JOB_REASON_CONSTRAINT_STORAGE_NOT_LOW,
+                JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY_NETWORK_UNAVAILABLE);
+    }
+
+    /**
+     * When Data Saver is ON, but the network is unmetered, the job should not be restricted. If it
+     * is pending due to low storage, the reasons should not contain metered restricted.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    public void testPendingReason_meteredRestricted_whenNetworkUnmetered() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(
+                        INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY));
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        setStorageStateLow(true);
+        mNetworkingHelper.setWifiMeteredState(false);
+        mNetworkingHelper.setDataSaverEnabled(true);
+
+        mTestAppInterface.scheduleJob(
+                Map.of(
+                        TestJobSchedulerReceiver.EXTRA_ALLOW_IN_IDLE, false,
+                        TestJobSchedulerReceiver.EXTRA_AS_EXPEDITED, false,
+                        TestJobSchedulerReceiver.EXTRA_AS_USER_INITIATED, false,
+                        TestJobSchedulerReceiver.EXTRA_REQUIRES_STORAGE_NOT_LOW, true),
+                Map.of(
+                        TestJobSchedulerReceiver.EXTRA_REQUIRED_NETWORK_TYPE,
+                        JobInfo.NETWORK_TYPE_ANY));
+
+        assertWithMessage("Job ran with low storage")
+                .that(mTestAppInterface.awaitJobStart(SHORT_TIMEOUT_MILLIS))
+                .isFalse();
+
+        waitForPendingJobReasonWithNegative(
+                CONNECTIVITY_JOB_ID,
+                JobScheduler.PENDING_JOB_REASON_CONSTRAINT_STORAGE_NOT_LOW,
+                JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY_METERED_RESTRICTED);
+    }
+
+    /**
+     * Specific constraint unsatisfied on metered network (not restricted). Job requires UNMETERED
+     * network, network is metered, and Data Saver is OFF. Since metered network is active and no
+     * background policy blocks it, the reasons should contain generic CONSTRAINT_CONNECTIVITY.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    public void testPendingReason_connectivity_notRestricted() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(
+                        INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY));
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        mNetworkingHelper.setWifiMeteredState(true);
+        mNetworkingHelper.setDataSaverEnabled(false);
+
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false,
+                JobInfo.NETWORK_TYPE_UNMETERED,
+                /* asExpeditedJob= */ false);
+
+        assertWithMessage("Job ran on metered network")
+                .that(mTestAppInterface.awaitJobStart(SHORT_TIMEOUT_MILLIS))
+                .isFalse();
+
+        waitForPendingJobReason(
+                CONNECTIVITY_JOB_ID, JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY);
+    }
+
+    /**
+     * Test that a running connectivity job is stopped with correct stop reason when network becomes
+     * unavailable.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    public void testStopReason_NetworkUnavailable() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(
+                        INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY));
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        mNetworkingHelper.setAllNetworksEnabled(true);
+
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ false);
+        mTestAppInterface.runSatisfiedJob();
+        assertWithMessage("Job didn't start running")
+                .that(mTestAppInterface.awaitJobStart(DEFAULT_TIMEOUT_MILLIS))
+                .isTrue();
+
+        mNetworkingHelper.setAllNetworksEnabled(false);
+        assertWithMessage("Job was not stopped when network was disabled")
+                .that(mTestAppInterface.awaitJobStop(DEFAULT_TIMEOUT_MILLIS))
+                .isTrue();
+
+        JobParameters params = mTestAppInterface.getLastParams();
+        assertThat(params).isNotNull();
+        assertThat(params.getStopReason())
+                .isEqualTo(JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY_NETWORK_UNAVAILABLE);
+    }
+
+    /**
+     * Test that a running connectivity job is stopped with correct stop reason when it becomes
+     * restricted due to Data Saver.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    public void testStopReason_MeteredRestricted() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(
+                        INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY));
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        mNetworkingHelper.setWifiMeteredState(true);
+        mNetworkingHelper.setDataSaverEnabled(false);
+
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ false);
+        mTestAppInterface.runSatisfiedJob();
+        assertWithMessage("Job didn't start running")
+                .that(mTestAppInterface.awaitJobStart(DEFAULT_TIMEOUT_MILLIS))
+                .isTrue();
+
+        mNetworkingHelper.setDataSaverEnabled(true);
+        assertWithMessage("Job was not stopped when Data Saver was enabled")
+                .that(mTestAppInterface.awaitJobStop(DEFAULT_TIMEOUT_MILLIS))
+                .isTrue();
+
+        JobParameters params = mTestAppInterface.getLastParams();
+        assertThat(params).isNotNull();
+        assertThat(params.getStopReason())
+                .isEqualTo(JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY_METERED_RESTRICTED);
+    }
+
+    /**
+     * Test that a running connectivity job is stopped with the generic stop reason
+     * STOP_REASON_CONSTRAINT_CONNECTIVITY when the network type changes from unmetered to metered
+     * for a job that requires unmetered connectivity (with Data Saver off).
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    public void testStopReason_Connectivity_notRestricted() throws Exception {
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        mNetworkingHelper.setAirplaneMode(true);
+        mNetworkingHelper.setWifiMeteredState(false);
+        mNetworkingHelper.setDataSaverEnabled(false);
+
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false,
+                JobInfo.NETWORK_TYPE_UNMETERED,
+                /* asExpeditedJob= */ false);
+        mTestAppInterface.runSatisfiedJob();
+        assertWithMessage("Job didn't start running on unmetered WiFi")
+                .that(mTestAppInterface.awaitJobStart(DEFAULT_TIMEOUT_MILLIS))
+                .isTrue();
+
+        // Change WiFi to metered. The constraint UNMETERED is no longer satisfied,
+        // but the network is still available and not restricted by policy.
+        mNetworkingHelper.setWifiMeteredState(true);
+        assertWithMessage("Job was not stopped when WiFi transitioned to metered")
+                .that(mTestAppInterface.awaitJobStop(DEFAULT_TIMEOUT_MILLIS))
+                .isTrue();
+
+        JobParameters params = mTestAppInterface.getLastParams();
+        assertThat(params).isNotNull();
+        // Depending on the timing of the Wi-Fi meteredness transition, the connection may briefly
+        // drop. JobScheduler could stop the job due to the transient disconnect
+        // (NETWORK_UNAVAILABLE)
+        // or after the reconnection when it detects the new metered constraint
+        // (CONSTRAINT_CONNECTIVITY).
+        if (CompatChanges.isChangeEnabled(
+                INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY)) {
+            final int reason1 = JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY;
+            final int reason2 =
+                    JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY_NETWORK_UNAVAILABLE;
+            assertThat(params.getStopReason()).isIn(List.of(reason1, reason2));
+        } else {
+            assertThat(params.getStopReason())
+                    .isEqualTo(JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY);
+        }
     }
 
     @Override
@@ -133,10 +405,7 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testUnmeteredConstraintExecutes_withWifi() throws Exception {
-        if (!mHasWifi) {
-            Log.d(TAG, "Skipping test that requires the device be WiFi enabled.");
-            return;
-        }
+        assumeTrue("Test requires WiFi support", mHasWifi);
         setWifiMeteredState(false);
 
         kTestEnvironment.setExpectedExecutions(1);
@@ -154,10 +423,7 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
     /** Schedule a job with a connectivity constraint, and ensure that it executes on WiFi. */
     @Test
     public void testConnectivityConstraintExecutes_withWifi() throws Exception {
-        if (!mHasWifi) {
-            Log.d(TAG, "Skipping test that requires the device be WiFi enabled.");
-            return;
-        }
+        assumeTrue("Test requires WiFi support", mHasWifi);
         setWifiMeteredState(false);
 
         kTestEnvironment.setExpectedExecutions(1);
@@ -178,10 +444,7 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testConnectivityConstraintExecutes_withWifi_DataSaverOn() throws Exception {
-        if (!mHasWifi) {
-            Log.d(TAG, "Skipping test that requires the device be WiFi enabled.");
-            return;
-        }
+        assumeTrue("Test requires WiFi support", mHasWifi);
         setWifiMeteredState(false);
         setDataSaverEnabled(true);
 
@@ -203,9 +466,7 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testConnectivityConstraintExecutes_withMobile() throws Exception {
-        if (!checkDeviceSupportsMobileData()) {
-            return;
-        }
+        assumeTrue("Test requires mobile data support", checkDeviceSupportsMobileData());
         disconnectWifiToConnectToMobile();
 
         kTestEnvironment.setExpectedExecutions(1);
@@ -226,13 +487,8 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testConnectivityConstraintExecutes_withMeteredWifi() throws Exception {
-        if (hasEthernetConnection()) {
-            Log.d(TAG, "Skipping test since ethernet is connected.");
-            return;
-        }
-        if (!mHasWifi) {
-            return;
-        }
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue("Test requires WiFi support", mHasWifi);
         setWifiMeteredState(true);
 
         kTestEnvironment.setExpectedExecutions(1);
@@ -252,13 +508,8 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testConnectivityConstraintExecutes_transitionNetworks() throws Exception {
-        if (!mHasWifi) {
-            Log.d(TAG, "Skipping test that requires the device be WiFi enabled.");
-            return;
-        }
-        if (!checkDeviceSupportsMobileData()) {
-            return;
-        }
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        assumeTrue("Test requires mobile data support", checkDeviceSupportsMobileData());
         disconnectWifiToConnectToMobile();
 
         kTestEnvironment.setExpectedExecutions(1);
@@ -296,9 +547,7 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testConnectivityConstraintExecutes_metered_mobile() throws Exception {
-        if (!checkDeviceSupportsMobileData()) {
-            return;
-        }
+        assumeTrue("Test requires mobile data support", checkDeviceSupportsMobileData());
         disconnectWifiToConnectToMobile();
 
         kTestEnvironment.setExpectedExecutions(1);
@@ -318,13 +567,8 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testConnectivityConstraintExecutes_metered_Wifi() throws Exception {
-        if (hasEthernetConnection()) {
-            Log.d(TAG, "Skipping test since ethernet is connected.");
-            return;
-        }
-        if (!mHasWifi) {
-            return;
-        }
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue("Test requires WiFi support", mHasWifi);
         setWifiMeteredState(true);
 
 
@@ -347,24 +591,21 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testCellularConstraintExecutedAndStopped_Foreground() throws Exception {
-        if (hasEthernetConnection()) {
-            Log.d(TAG, "Skipping test since ethernet is connected.");
-            return;
-        }
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue(
+                "Test requires WiFi or mobile data support",
+                mHasWifi || checkDeviceSupportsMobileData());
         if (mHasWifi) {
             setWifiMeteredState(true);
-        } else if (checkDeviceSupportsMobileData()) {
-            disconnectWifiToConnectToMobile();
         } else {
-            // No mobile or wifi.
-            return;
+            disconnectWifiToConnectToMobile();
         }
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
         mTestAppInterface.startAndKeepTestActivity();
         toggleScreenOn(true);
 
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_ANY, false);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ false);
 
         mTestAppInterface.runSatisfiedJob();
         assertWithMessage(
@@ -387,17 +628,12 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testExpeditedJobExecutes_IdleApp() throws Exception {
-        if (!AppStandbyUtils.isAppStandbyEnabled()) {
-            Log.d(TAG, "App standby not enabled");
-            return;
-        }
+        assumeTrue("App standby not enabled", AppStandbyUtils.isAppStandbyEnabled());
+        assumeTrue(
+                "Test requires WiFi or an unmetered connection",
+                mHasWifi || hasEthernetConnection());
         if (mHasWifi) {
             setWifiMeteredState(false);
-        } else if (!hasEthernetConnection()) {
-            // We're skipping this test because we can't force cellular or other networks to be
-            // unmetered. For now, we assume ethernet is always unmetered.
-            Log.d(TAG, "Skipping test that requires an unmetered network.");
-            return;
         }
 
         setDeviceConfigFlag("qc_max_session_count_restricted", "0", true);
@@ -423,21 +659,15 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testExpeditedJobExecutes_BatterySaverOn() throws Exception {
-        if (!BatteryUtils.isBatterySaverSupported()) {
-            Log.d(TAG, "Skipping test that requires battery saver support");
-            return;
-        }
-        if (hasEthernetConnection()) {
-            // We need to use a metered network but can't control the ethernet connection.
-            return;
-        }
+        assumeTrue("Test requires battery saver support", BatteryUtils.isBatterySaverSupported());
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue(
+                "Test requires WiFi or mobile data support",
+                mHasWifi || checkDeviceSupportsMobileData());
         if (mHasWifi) {
             setWifiMeteredState(true);
-        } else if (checkDeviceSupportsMobileData()) {
-            disconnectWifiToConnectToMobile();
         } else {
-            Log.d(TAG, "Skipping test that requires a metered.");
-            return;
+            disconnectWifiToConnectToMobile();
         }
 
         BatteryUtils.runDumpsysBatteryUnplug();
@@ -462,18 +692,14 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testExpeditedJobExecutes_DozeOn() throws Exception {
-        if (!isDeviceIdleFeatureEnabled()) {
-            // Test requires device idle feature
-            return;
-        }
-
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
+        assumeTrue("Test requires device idle feature", isDeviceIdleFeatureEnabled());
 
         mNetworkingHelper.setAllNetworksEnabled(true);
         toggleScreenOn(false);
         setDeviceIdleState(true);
 
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_ANY, true);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ true);
 
         mTestAppInterface.runSatisfiedJob();
         assertWithMessage("UI job requiring connectivity did not fire with Doze on.")
@@ -487,24 +713,21 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testFgExpeditedJobBypassesDataSaver() throws Exception {
-        if (hasEthernetConnection()) {
-            Log.d(TAG, "Skipping test since ethernet is connected.");
-            return;
-        }
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue(
+                "Test requires WiFi or mobile data support",
+                mHasWifi || checkDeviceSupportsMobileData());
         if (mHasWifi) {
             setWifiMeteredState(true);
-        } else if (checkDeviceSupportsMobileData()) {
-            disconnectWifiToConnectToMobile();
         } else {
-            Log.d(TAG, "Skipping test that requires a metered network.");
-            return;
+            disconnectWifiToConnectToMobile();
         }
         setDataSaverEnabled(true);
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
         mTestAppInterface.startAndKeepTestActivity();
 
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_ANY, true);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ true);
         mTestAppInterface.runSatisfiedJob();
 
         assertWithMessage(
@@ -575,8 +798,8 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         // To ensure the job doesn't start immediately after scheduling.
         mNetworkingHelper.setAllNetworksEnabled(false);
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
-        mTestAppInterface.scheduleJob(false, JobInfo.NETWORK_TYPE_ANY, false);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ false);
 
         mTestAppInterface.kill();
         PollingCheck.waitFor(DEFAULT_TIMEOUT_MILLIS,
@@ -606,13 +829,16 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         BatteryUtils.runDumpsysBatteryUnplug();
         BatteryUtils.enableBatterySaver(true);
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
         // Put app in a valid state to schedule a UI job.
         mTestAppInterface.startAndKeepTestActivity();
         toggleScreenOn(true);
 
         mNetworkingHelper.setAllNetworksEnabled(true);
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_ANY, false, true);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false,
+                JobInfo.NETWORK_TYPE_ANY,
+                /* asExpeditedJob= */ false,
+                /* asUserInitiatedJob= */ true);
 
         mTestAppInterface.runSatisfiedJob();
         assertWithMessage("UI job requiring connectivity did not fire with Battery Saver on.")
@@ -634,7 +860,6 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         try (TestNotificationListener.NotificationHelper notificationHelper =
                 new TestNotificationListener.NotificationHelper(
                         getContext(), TestAppInterface.TEST_APP_PACKAGE)) {
-            mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
             // Put app in a valid state to schedule a UI job.
             mNetworkingHelper.setAllNetworksEnabled(true);
             toggleScreenOn(false);
@@ -672,9 +897,10 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         disconnectWifiToConnectToMobile();
         setDataSaverEnabled(false);
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
-
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_CELLULAR, false);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false,
+                JobInfo.NETWORK_TYPE_CELLULAR,
+                /* asExpeditedJob= */ false);
 
         mTestAppInterface.runSatisfiedJob();
         assertWithMessage("Job with cellular constraint did not fire on mobile.")
@@ -727,7 +953,6 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
                         ),
                         OVERRIDE_COMPAT_CHANGE_CONFIG_ON_RELEASE_BUILD, INTERACT_ACROSS_USERS_FULL);
             }
-            mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
             mTestAppInterface.scheduleJob(
                     Collections.emptyMap(),
                     Map.of(
@@ -773,7 +998,6 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         // Turn screen off so any lingering activity close processing from previous tests
         // don't affect this one.
         toggleScreenOn(false);
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
         mTestAppInterface.scheduleJob(
                 Map.of(TestJobSchedulerReceiver.EXTRA_REQUEST_JOB_UID_STATE, true),
                 Map.of(
@@ -834,9 +1058,10 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         disconnectWifiToConnectToMobile();
         setDataSaverEnabled(true);
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
-
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_CELLULAR, false);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false,
+                JobInfo.NETWORK_TYPE_CELLULAR,
+                /* asExpeditedJob= */ false);
         mTestAppInterface.runSatisfiedJob();
 
         assertWithMessage("Job requiring cellular connectivity executed with Data Saver on")
@@ -857,9 +1082,10 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         disconnectWifiToConnectToMobile();
         setDataSaverEnabled(true);
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
-
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_CELLULAR, true);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false,
+                JobInfo.NETWORK_TYPE_CELLULAR,
+                /* asExpeditedJob= */ true);
         mTestAppInterface.runSatisfiedJob();
 
         assertWithMessage(
@@ -876,14 +1102,8 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testMeteredConstraintFails_withWiFi() throws Exception {
-        if (!mHasWifi) {
-            Log.d(TAG, "Skipping test that requires the device be WiFi enabled.");
-            return;
-        }
-        if (!checkDeviceSupportsMobileData()) {
-            Log.d(TAG, "Skipping test that requires the device be mobile data enabled.");
-            return;
-        }
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        assumeTrue("Test requires mobile data support", checkDeviceSupportsMobileData());
         setWifiMeteredState(false);
 
         kTestEnvironment.setExpectedExecutions(0);
@@ -903,14 +1123,8 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testUnmeteredConstraintFails_withMeteredWiFi() throws Exception {
-        if (hasEthernetConnection()) {
-            Log.d(TAG, "Skipping test since ethernet is connected.");
-            return;
-        }
-        if (!mHasWifi) {
-            Log.d(TAG, "Skipping test that requires the device be WiFi enabled.");
-            return;
-        }
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue("Test requires WiFi support", mHasWifi);
         setWifiMeteredState(true);
 
         kTestEnvironment.setExpectedExecutions(0);
@@ -930,14 +1144,8 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testCellularConstraintFails_withWiFi() throws Exception {
-        if (!mHasWifi) {
-            Log.d(TAG, "Skipping test that requires the device be WiFi enabled.");
-            return;
-        }
-        if (!checkDeviceSupportsMobileData()) {
-            Log.d(TAG, "Skipping test that requires the device be mobile data enabled.");
-            return;
-        }
+        assumeTrue("Test requires WiFi support", mHasWifi);
+        assumeTrue("Test requires mobile data support", checkDeviceSupportsMobileData());
         setWifiMeteredState(false);
 
         kTestEnvironment.setExpectedExecutions(0);
@@ -956,23 +1164,19 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
      */
     @Test
     public void testBgExpeditedJobDoesNotBypassDataSaver() throws Exception {
-        if (hasEthernetConnection()) {
-            Log.d(TAG, "Skipping test since ethernet is connected.");
-            return;
-        }
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue(
+                "Test requires WiFi or mobile data support",
+                mHasWifi || checkDeviceSupportsMobileData());
         if (mHasWifi) {
             setWifiMeteredState(true);
-        } else if (checkDeviceSupportsMobileData()) {
-            disconnectWifiToConnectToMobile();
         } else {
-            Log.d(TAG, "Skipping test that requires a metered network.");
-            return;
+            disconnectWifiToConnectToMobile();
         }
         setDataSaverEnabled(true);
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
-
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_ANY, true);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ true);
         mTestAppInterface.runSatisfiedJob();
 
         assertWithMessage("BG expedited job requiring connectivity fired with Data Saver on.")
@@ -987,21 +1191,15 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
     @Test
     public void testExpeditedJobDoesNotBypassSimultaneousFirewalls_withDataSaver()
             throws Exception {
-        if (!BatteryUtils.isBatterySaverSupported()) {
-            Log.d(TAG, "Skipping test that requires battery saver support");
-            return;
-        }
+        assumeTrue("Test requires battery saver support", BatteryUtils.isBatterySaverSupported());
+        assumeTrue(
+                "Test requires WiFi or mobile data support",
+                mHasWifi || checkDeviceSupportsMobileData());
+        assumeTrue("App standby not enabled", AppStandbyUtils.isAppStandbyEnabled());
         if (mHasWifi) {
             setWifiMeteredState(true);
-        } else if (checkDeviceSupportsMobileData()) {
-            disconnectWifiToConnectToMobile();
         } else {
-            Log.d(TAG, "Skipping test that requires a metered network.");
-            return;
-        }
-        if (!AppStandbyUtils.isAppStandbyEnabled()) {
-            Log.d(TAG, "App standby not enabled");
-            return;
+            disconnectWifiToConnectToMobile();
         }
 
         mDeviceConfigStateHelper.set("qc_max_session_count_restricted", "0");
@@ -1011,9 +1209,8 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         BatteryUtils.enableBatterySaver(true);
         setDataSaverEnabled(true);
 
-        mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
-
-        mTestAppInterface.scheduleJob(false,  JobInfo.NETWORK_TYPE_ANY, true);
+        mTestAppInterface.scheduleJob(
+                /* allowWhileIdle= */ false, JobInfo.NETWORK_TYPE_ANY, /* asExpeditedJob= */ true);
         mTestAppInterface.runSatisfiedJob();
 
         assertWithMessage("Expedited job fired with multiple firewalls, including data saver.")
@@ -1029,22 +1226,17 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
     public void testBgUiJobBypassesDataSaver() throws Exception {
         // TODO(b/380297485): Remove this check once NotificationListeners support
         // visible background users.
-        if (mUserHelper.isVisibleBackgroundUser()) {
-            Log.d(TAG, "Skipping test since "
-                    + "NotificationListeners do not support visible background users");
-            return;
-        }
-        if (hasEthernetConnection()) {
-            Log.d(TAG, "Skipping test since ethernet is connected.");
-            return;
-        }
+        assumeFalse(
+                "NotificationListeners do not support visible background users",
+                mUserHelper.isVisibleBackgroundUser());
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue(
+                "Test requires WiFi or mobile data support",
+                mHasWifi || checkDeviceSupportsMobileData());
         if (mHasWifi) {
             setWifiMeteredState(true);
-        } else if (checkDeviceSupportsMobileData()) {
-            disconnectWifiToConnectToMobile();
         } else {
-            Log.d(TAG, "Skipping test that requires a metered network.");
-            return;
+            disconnectWifiToConnectToMobile();
         }
 
         try (TestNotificationListener.NotificationHelper notificationHelper =
@@ -1052,7 +1244,6 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
                         getContext(), TestAppInterface.TEST_APP_PACKAGE)) {
             setDataSaverEnabled(true);
 
-            mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
             mTestAppInterface.closeActivity(true);
             mTestAppInterface.postUiInitiatingNotification(
                     Map.of(TestJobSchedulerReceiver.EXTRA_AS_USER_INITIATED, true),
@@ -1079,22 +1270,17 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
     public void testBgNonUiJobDoesNotBypassDataSaverWhenUiJobRunning() throws Exception {
         // TODO(b/380297485): Remove this check once NotificationListeners support
         // visible background users.
-        if (mUserHelper.isVisibleBackgroundUser()) {
-            Log.d(TAG, "Skipping test since "
-                    + "NotificationListeners do not support visible background users");
-            return;
-        }
-        if (hasEthernetConnection()) {
-            Log.d(TAG, "Skipping test since ethernet is connected.");
-            return;
-        }
+        assumeFalse(
+                "NotificationListeners do not support visible background users",
+                mUserHelper.isVisibleBackgroundUser());
+        assumeFalse("Test cannot run with an ethernet connection", hasEthernetConnection());
+        assumeTrue(
+                "Test requires WiFi or mobile data support",
+                mHasWifi || checkDeviceSupportsMobileData());
         if (mHasWifi) {
             setWifiMeteredState(true);
-        } else if (checkDeviceSupportsMobileData()) {
-            disconnectWifiToConnectToMobile();
         } else {
-            Log.d(TAG, "Skipping test that requires a metered network.");
-            return;
+            disconnectWifiToConnectToMobile();
         }
 
         try (TestNotificationListener.NotificationHelper notificationHelper =
@@ -1105,7 +1291,6 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
             final int uiJobId = CONNECTIVITY_JOB_ID;
             final int expJobId = CONNECTIVITY_JOB_ID + 1;
             final int regJobId = CONNECTIVITY_JOB_ID + 2;
-            mTestAppInterface = new TestAppInterface(getContext(), CONNECTIVITY_JOB_ID);
             mTestAppInterface.closeActivity(true);
             // Regular job
             mTestAppInterface.scheduleJob(
@@ -1218,11 +1403,47 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
         }
     }
 
+
     /**
      * Ensures that restrict background data usage policy is turned off.
      * If the policy is on, it interferes with tests that relies on metered connection.
      */
     private void setDataSaverEnabled(boolean enabled) throws Exception {
         mNetworkingHelper.setDataSaverEnabled(enabled);
+    }
+
+    private static boolean hasPendingJobReason(int[] reasons, int targetReason) {
+        if (reasons == null) {
+            return false;
+        }
+        for (int reason : reasons) {
+            if (reason == targetReason) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void waitForPendingJobReason(int jobId, int targetReason) {
+        PollingCheck.waitFor(
+                DEFAULT_TIMEOUT_MILLIS,
+                () -> {
+                    mTestAppInterface.requestPendingJobReasons(jobId);
+                    return hasPendingJobReason(
+                            mTestAppInterface.getPendingJobReasons(jobId), targetReason);
+                });
+    }
+
+    private void waitForPendingJobReasonWithNegative(
+            int jobId, int expectedReason, int unexpectedReason) {
+        waitForPendingJobReason(jobId, expectedReason);
+        int[] reasons = mTestAppInterface.getPendingJobReasons(jobId);
+        assertWithMessage(
+                        "Job "
+                                + jobId
+                                + " should not have unexpected pending reason: "
+                                + unexpectedReason)
+                .that(hasPendingJobReason(reasons, unexpectedReason))
+                .isFalse();
     }
 }
