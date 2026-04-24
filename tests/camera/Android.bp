@@ -81,6 +81,7 @@ android_test {
         "androidx.camera_camera-lifecycle",
         "modules-utils-native-coverage-listener",
         "camera_platform_flags_java_lib",
+        "libgui_flags_java_lib",
         "android.media.codec-aconfig-java",
         "flag-junit",
         "platform-test-annotations",

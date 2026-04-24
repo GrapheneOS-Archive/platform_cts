@@ -50,6 +50,7 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CameraMetadata;
+import android.hardware.camera2.CaptureFailure;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.CaptureResult;
 import android.hardware.camera2.cts.CameraTestUtils.ImageDropperListener;
@@ -76,8 +77,8 @@ import android.util.Size;
 import android.view.Surface;
 
 import com.android.compatibility.common.util.PropertyUtil;
-import com.android.internal.camera.flags.Flags;
 import com.android.ex.camera2.blocking.BlockingSessionCallback;
+import com.android.internal.camera.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -87,8 +88,12 @@ import org.junit.runners.Parameterized;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -122,6 +127,8 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
     // Legacy level devices needs even larger tolerance because jpeg and yuv are not captured
     // from the same frame in legacy mode.
     private static final double IMAGE_DIFFERENCE_TOLERANCE_LEGACY = 60;
+    // The timeout in ms to receive output image from the time onCaptureStarted is received.
+    private static final int CAPTURE_START_TO_IMAGE_TIMEOUT_MS = 100;
 
     private SimpleImageListener mListener;
 
@@ -818,6 +825,48 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
 
                 openDevice(id);
                 bufferFormatLongProcessingTimeTestByCamera(ImageFormat.YUV_420_888);
+            } finally {
+                closeDevice(id);
+            }
+        }
+    }
+
+    /**
+     * Test long processing ImageReader with USAGE_GPU_SAMPLED_IMAGE behaves properly.
+     *
+     * <p>For an ImageReader with USAGE_GPU_SAMPLED_IMAGE usage flag, if the consumer is slow,
+     * the Camera device should have one of below 4 behaviors:</p>
+     *
+     * - onCaptureStarted called, an image is generated,
+     * - onCaptureStarted called, an onCaptureBufferLost is called,
+     * - onCaptureStarted called, an onCaptureFailed is called with wasImageCaptured() as false, or
+     * - no onCaptureStarted.
+     *
+     * <p>The camera device shouldn't silently drop buffers without any error callbacks.</p>
+     */
+    @RequiresFlagsEnabled(com.android.graphics.libgui.flags.Flags.FLAG_REMOVE_CONTROLLED_BY_APP_IMAGEREADER_ONLY)
+    @Test
+    public void testLongProcessingImageReaderWithGpuFlag() throws Exception {
+        for (String id : getCameraIdsUnderTest()) {
+            try {
+                Log.v(
+                        TAG,
+                        "Testing long processing on ImageReader with Gpu usage flag for camera "
+                                + id);
+
+                if (!mAllStaticInfo
+                        .get(id)
+                        .isCapabilitySupported(
+                                CameraCharacteristics
+                                        .REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)) {
+                    continue;
+                }
+                openDevice(id);
+
+                bufferFormatLongProcessingWithUsageFlagTestByCamera(
+                        ImageFormat.PRIVATE, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE);
+
+                break;
             } finally {
                 closeDevice(id);
             }
@@ -2102,6 +2151,166 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
         }
     }
 
+    private void bufferFormatLongProcessingWithUsageFlagTestByCamera(int format, long usageFlag)
+            throws Exception {
+
+        final int sensitivityValue = mStaticInfo.getSensitivityClampToRange(204);
+        final long exposureTimeNs = mStaticInfo.getExposureClampToRange(28000000);
+
+        Size[] availableSizes =
+                mStaticInfo.getAvailableSizesForFormatChecked(
+                        format, StaticMetadata.StreamDirection.Output);
+
+        Size[] testSizes = getMinAndMaxSizes(availableSizes);
+
+        for (Size sz : testSizes) {
+            Log.v(TAG, "testing size " + sz.toString());
+            try {
+                if (VERBOSE) {
+                    Log.v(
+                            TAG,
+                            "Testing long processing time with usage flag: size "
+                                    + sz.toString()
+                                    + " format "
+                                    + format
+                                    + " usage "
+                                    + usageFlag
+                                    + " for camera "
+                                    + mCamera.getId());
+                }
+
+                // Create ImageReader with usage flag.
+                SimpleImageListener imageListener = new SimpleImageListener();
+                createDefaultImageReader(sz, format, MAX_NUM_IMAGES, usageFlag, imageListener);
+
+                // Setting manual controls
+                List<Surface> outputSurfaces = new ArrayList<Surface>();
+                outputSurfaces.add(mReader.getSurface());
+                CaptureRequest.Builder requestBuilder =
+                        prepareCaptureRequestForSurfaces(
+                                outputSurfaces, CameraDevice.TEMPLATE_PREVIEW);
+
+                mCameraSessionListener
+                        .getStateWaiter()
+                        .waitForState(
+                                BlockingSessionCallback.SESSION_READY, CAMERA_IDLE_TIMEOUT_MS);
+
+                requestBuilder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_OFF);
+                requestBuilder.set(CaptureRequest.CONTROL_AE_LOCK, true);
+                requestBuilder.set(CaptureRequest.CONTROL_AWB_LOCK, true);
+                requestBuilder.set(
+                        CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+                requestBuilder.set(
+                        CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF);
+                requestBuilder.set(CaptureRequest.SENSOR_SENSITIVITY, sensitivityValue);
+                requestBuilder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, exposureTimeNs);
+
+                SimpleCaptureCallback listener = new SimpleCaptureCallback();
+                startCapture(requestBuilder.build(), /*repeating*/ true, listener, mHandler);
+
+                // The buffer queue keeps at most 2 buffers to run in dropping mode. So verifying 2
+                // buffers is sufficient.
+                final int numFramesToVerify = 2;
+                Map<Long, Image> futureImages = new HashMap<>();
+                Set<Long> futureErrors = new HashSet<>();
+
+                for (int i = 0; i < numFramesToVerify; i++) {
+                    long frameNumber = listener.getNextCaptureStartFrameNumber();
+                    long timestamp = listener.getCaptureStartTimestamps(1).get(0);
+
+                    // Check if we already have the image
+                    if (futureImages.containsKey(timestamp)) {
+                        Image img = futureImages.remove(timestamp);
+                        new CountDownLatch(1).await(
+                                LONG_PROCESS_TIME_MS, TimeUnit.MILLISECONDS);
+                        img.close();
+                        continue;
+                    }
+                    // Check if we already have the error callback
+                    if (futureErrors.contains(frameNumber)) {
+                        futureErrors.remove(frameNumber);
+                        continue;
+                    }
+
+                    // Wait for new image
+                    Image img = null;
+                    if (imageListener.waitForImageAvailableNoThrow(
+                            CAPTURE_START_TO_IMAGE_TIMEOUT_MS)) {
+                        img = mReader.acquireNextImage();
+                    }
+                    if (img != null) {
+                        long imgTimestamp = img.getTimestamp();
+                        if (imgTimestamp == timestamp) {
+                            new CountDownLatch(1).await(
+                                    LONG_PROCESS_TIME_MS, TimeUnit.MILLISECONDS);
+                            img.close();
+                            continue;
+                        } else if (imgTimestamp > timestamp) {
+                            // Future image, save it
+                            futureImages.put(imgTimestamp, img);
+                        } else {
+                            // Old image. This shouldn't happen.
+                            img.close();
+                            fail(
+                                    "Frame "
+                                            + frameNumber
+                                            + ": Image with timestamp "
+                                            + imgTimestamp
+                                            + " is out of order. Expected timestamp: "
+                                            + timestamp);
+                        }
+                    }
+
+                    // Check for buffer lost for current frame
+                    ArrayList<Pair<Surface, Long>> lostBuffers = listener.getLostBuffers(1);
+                    if (lostBuffers.size() > 0) {
+                        Pair<Surface, Long> lostBuffer = lostBuffers.get(0);
+                        if (lostBuffer.second == frameNumber) {
+                            continue;
+                        } else if (lostBuffer.second > frameNumber) {
+                            futureErrors.add(lostBuffer.second);
+                        } else {
+                            fail(
+                                    "Frame "
+                                            + frameNumber
+                                            + ": onCaptureBufferLost for frame "
+                                            + lostBuffer.second
+                                            + " is out of order or received with a valid Image!");
+                        }
+                    }
+
+                    // Check for capture failure for current frame
+                    ArrayList<CaptureFailure> failures = listener.getCaptureFailures(1);
+                    if (failures.size() > 0) {
+                        CaptureFailure failure = failures.get(0);
+                        if (failure.getFrameNumber() == frameNumber
+                                && !failure.wasImageCaptured()) {
+                            // Capture failure with no image captured.
+                            continue;
+                        }
+                    }
+
+                    fail(
+                            "Frame "
+                                    + frameNumber
+                                    + ": no image received and no buffer lost or failure reported");
+                }
+
+                // Cleanup remaining future images
+                for (Image img : futureImages.values()) {
+                    img.close();
+                }
+
+                // Stop capture.
+                mReader.setOnImageAvailableListener(null, null);
+                imageListener.closePendingImages();
+                stopCapture(/*fast*/ true);
+            } finally {
+                closeDefaultImageReader();
+            }
+        }
+    }
+
     /**
      * Validate capture results.
      *
@@ -2167,6 +2376,14 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
             } else {
                 fail("wait for image available timed out after " + timeout + "ms");
             }
+        }
+
+        boolean waitForImageAvailableNoThrow(long timeout) {
+            if (imageAvailable.block(timeout)) {
+                imageAvailable.close();
+                return true;
+            }
+            return false;
         }
 
         public void closePendingImages() {
