@@ -121,6 +121,7 @@ public final class CompatChangesValidConfigTest extends CompatChangeGatingTestCa
                     "OVERRIDE_LAYOUT_IN_DISPLAY_CUTOUT_MODE",
                     "OVERRIDE_MIN_ASPECT_RATIO",
                     "OVERRIDE_MIN_ASPECT_RATIO_EXCLUDE_PORTRAIT_FULLSCREEN",
+                    "OVERRIDE_MIN_ASPECT_RATIO_FOR_ORIENTATION_MISMATCH",
                     "OVERRIDE_MIN_ASPECT_RATIO_LARGE",
                     "OVERRIDE_MIN_ASPECT_RATIO_MEDIUM",
                     "OVERRIDE_MIN_ASPECT_RATIO_ONLY_FOR_CAMERA",
