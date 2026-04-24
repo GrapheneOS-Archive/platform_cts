@@ -210,18 +210,18 @@ class PeripheralCustomizationTest {
     fun testAddPeripheralCustomization_keyToKey() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_MUTE")
+            listOf("KEY_F1", "KEY_BACK")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
 
             val trigger = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F1)
-            val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_VOLUME_MUTE)
+            val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
 
-            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_VOLUME_MUTE)
+            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_BACK)
         }
     }
 
