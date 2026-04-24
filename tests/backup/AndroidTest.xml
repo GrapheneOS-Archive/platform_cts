@@ -31,6 +31,11 @@
     -->
     <option name="config-descriptor:metadata" key="parameter" value="not_secondary_user" />
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.Sdk30ModuleController" />
+    <!-- Skip Backup tests on Android TV devices, as they lack the components required for
+         backup support. -->
+    <object type="module_controller" class="com.android.tradefed.testtype.suite.module.DeviceFeatureModuleController">
+        <option name="forbidden-feature" value="android.software.leanback" />
+    </object>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="install-arg" value="-t" />
