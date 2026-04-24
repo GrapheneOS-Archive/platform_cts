@@ -18,13 +18,12 @@ package com.android.cts.verifier.bluetooth;
 
 import android.bluetooth.BluetoothAdapter;
 import android.os.Bundle;
-import android.sysprop.BluetoothProperties;
+import android.os.SystemProperties;
 import android.widget.Toast;
 
 import com.android.cts.verifier.ManifestTestListAdapter;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
-
 
 import java.util.ArrayList;
 import java.util.List;
@@ -80,7 +79,9 @@ public class BluetoothTestActivity extends PassFailButtons.TestListActivity {
                   "com.android.cts.verifier.bluetooth.BleCocInsecureServerTestListActivity");
         }
 
-        if (!BluetoothProperties.isProfileHidDeviceEnabled().orElse(false)) {
+        boolean isHidDeviceEnabled = SystemProperties.getBoolean("bluetooth.profile.hid.device.enabled", false);
+
+        if (!isHidDeviceEnabled) {
             disabledTestArray.add(
                   "com.android.cts.verifier.bluetooth.HidDeviceActivity");
         }
