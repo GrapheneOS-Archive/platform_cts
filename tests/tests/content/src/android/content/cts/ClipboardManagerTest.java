@@ -28,6 +28,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import com.android.compatibility.common.util.FeatureUtil;
+
 import android.Manifest;
 import android.app.Activity;
 import android.app.UiAutomation;
@@ -87,9 +89,10 @@ public class ClipboardManagerTest {
             // Clear any dialogs and launch an activity as focus is needed to access clipboard.
             launchHome();
             mUiDevice.waitForIdle();
-            if (!hasAutomotiveSplitscreenMultitaskingFeature()) {
+            if (!hasAutomotiveSplitscreenMultitaskingFeature() && !FeatureUtil.isTV()) {
                 // In automotive splitscreen multitasking, pressing back is not needed and can
                 // interfere with the test setup instead.
+                // On Television, pressing back on the home screen triggers the screensaver.
                 mUiDevice.pressBack();
                 mUiDevice.waitForIdle();
             }
