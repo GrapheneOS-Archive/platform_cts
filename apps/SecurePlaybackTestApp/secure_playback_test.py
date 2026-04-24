@@ -54,7 +54,45 @@ _SECURE_PLAYBACK_RESULTS_KEY = 'media.secureplayback.extra.RESULTS'
 _TEST_ACTIVITY = 'com.android.cts.verifier/.media.SecurePlaybackTestActivity'
 _TEST_VIDEO_FOLDER = 'piano-keys-wv-cenc'
 _UI_WAIT_TIMEOUT = datetime.timedelta(seconds=5)
+_VIDEO_HEIGHT = 1600
+_VIDEO_WIDTH = 2080
 _WAIT_FOR_NETWORK_SEC = 10
+
+
+def _check_decoder_support(codec_name, dumpsys_output):
+  """Checks if the decoder for the given codec is supported on the device."""
+  max_width, max_height = 0, 0
+  in_target_decoder = False
+  for line in dumpsys_output.splitlines():
+    if 'Decoder' in line and codec_name in line and 'secure' in line:
+      in_target_decoder = True
+      continue
+    elif in_target_decoder and 'size-range' in line:
+      try:
+        max_size_str = line.split('-')[-1].strip(' "')
+        max_width, max_height = [int(x) for x in max_size_str.split('x')]
+      except (IndexError, ValueError):
+        logging.error(
+            'Failed to parse max size for codec %s in line %s',
+            codec_name,
+            line,
+        )
+      break
+  if not max_width or not max_height:
+    asserts.skip(
+        f'Failed to find decoder for codec {codec_name} in dumpsys'
+    )
+  logging.info(
+      'Max size supported by %s: %dx%d',
+      codec_name,
+      max_width,
+      max_height,
+  )
+  if max_width < _VIDEO_WIDTH or max_height < _VIDEO_HEIGHT:
+    asserts.skip(
+        f'Codec {codec_name} max size {max_width}x{max_height} '
+        f'does not support video size {_VIDEO_WIDTH}x{_VIDEO_HEIGHT}'
+    )
 
 
 def _get_code_set(edges):
@@ -137,6 +175,7 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
         '--activity-brought-to-front --activity-reorder-to-front'
     )
     time.sleep(_APP_START_WAIT_TIME_SEC)
+    self.total_dropped = -1
 
   def teardown_test(self):
     super().teardown_test()
@@ -193,12 +232,8 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
       video_url: The URL of the video to test.
       duration_sec: The duration of the video to test in seconds.
     """
-    supported_codecs = self.dut.adb.shell(
-        'dumpsys media.player | grep "decoder.*secure"').decode('utf-8')
-    logging.info('Supported codecs: %s', supported_codecs)
-    if self.codec_name not in supported_codecs:
-      logging.warning(
-          'Codec %s is not supported on this device', self.codec_name)
+    dumpsys_output = self.dut.adb.shell('dumpsys media.player').decode('utf-8')
+    _check_decoder_support(self.codec_name, dumpsys_output)
     self._play_video(video_url)
     if not self.aligned:
       self._align_playback_tool(video_url)
