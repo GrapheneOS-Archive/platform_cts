@@ -25,6 +25,7 @@ import android.content.ComponentName;
 import android.content.Context;
 
 import com.android.bedstead.deviceadminapp.DeviceAdminApp;
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
@@ -89,6 +90,7 @@ public final class ClearApplicationDataTest {
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#clearApplicationUserData")
     @Postsubmit(reason = "new test")
+    @EnsureHasDeviceOwner
     @EnsureHasNoDpc
     @RequireRunOnSystemUser
     @Test
@@ -128,6 +130,7 @@ public final class ClearApplicationDataTest {
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#clearApplicationUserData")
     @Postsubmit(reason = "new test")
+    @EnsureHasDeviceOwner
     @EnsureHasNoDpc
     @RequireRunOnSystemUser
     @Test
@@ -167,6 +170,7 @@ public final class ClearApplicationDataTest {
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#clearApplicationUserData")
     @Postsubmit(reason = "new test")
+    @EnsureHasDeviceOwner
     @EnsureHasNoDpc
     @RequireRunOnSystemUser
     @Test

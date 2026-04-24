@@ -422,6 +422,7 @@ class DeviceOwnerTest {
     // mode wants the DO in user 0. Only the user the DO is set in receives the broadcast.
     // Hence, we need to run the test in user 0 on HSUM and non-HSUM.
     @RequireRunOnSystemUser
+    @EnsureHasDeviceOwner
     @Postsubmit(reason = "new test")
     @Test
     fun setDeviceOwner_receivesOwnerChangedBroadcast() {
