@@ -150,15 +150,32 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
             CLog.i("DSU device found at %s. Including DSU events in trace.", dsuPath);
             String dsuName = dsuPath.substring(dsuPath.lastIndexOf('/') + 1);
             int targetCpu = parseFirstCpu(mDevice.executeShellV2Command("cat " + dsuPath + "/cpumask").getStdout());
-            int typeDec = Integer.parseInt(mDevice.executeShellV2Command("cat " + dsuPath + "/type").getStdout().trim());
+            String typeStr = mDevice.executeShellV2Command("cat " + dsuPath + "/type").getStdout().trim();
 
-            for (String event : DSU_EVENTS) {
-                String eventVal = mDevice.executeShellV2Command("cat " + dsuPath + "/events/" + event).getStdout().trim();
-                int configDec = parseHex(eventVal);
-                String eventName = dsuName + "-" + event;
+            if (!typeStr.isEmpty()) {
+                try {
+                    int typeDec = Integer.parseInt(typeStr);
 
-                fullConfig.append("\n");
-                fullConfig.append(String.format(mPerfTemplate, targetCpu, typeDec, configDec, eventName));
+                    for (String event : DSU_EVENTS) {
+                        String eventVal = mDevice.executeShellV2Command("cat " + dsuPath + "/events/" + event).getStdout().trim();
+                        if (eventVal.isEmpty()) {
+                            continue;
+                        }
+                        try {
+                            int configDec = parseHex(eventVal);
+                            String eventName = dsuName + "-" + event;
+
+                            fullConfig.append("\n");
+                            fullConfig.append(String.format(mPerfTemplate, targetCpu, typeDec, configDec, eventName));
+                        } catch (NumberFormatException e) {
+                            CLog.w("Failed to parse DSU event config: %s", eventVal);
+                        }
+                    }
+                } catch (NumberFormatException e) {
+                    CLog.i("DSU type not a number: %s. Skipping DSU events.", typeStr);
+                }
+            } else {
+                CLog.i("DSU type empty or not found. Skipping DSU events.");
             }
         } else {
             CLog.i("DSU device not found on this hardware. Skipping DSU events.");
@@ -264,7 +281,7 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
             durNs = Long.parseLong(
                     output.getJSONObject(railsMetric).getJSONArray("period_info")
                             .getJSONObject(0).getString("period_dur"));
-        } catch (JSONException e) {
+        } catch (JSONException | NumberFormatException e) {
             return false;
         }
 
