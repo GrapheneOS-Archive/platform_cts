@@ -37,7 +37,7 @@ import org.junit.runner.RunWith;
 @AppModeFull
 public class LegacyStorageHostTest extends BaseHostTestCase {
 
-    private boolean mIsExternalStorageSetup;
+    private static boolean mIsExternalStorageSetup;
 
     private ContentProviderHandler mContentProviderHandler;
 
@@ -93,12 +93,12 @@ public class LegacyStorageHostTest extends BaseHostTestCase {
 
         mContentProviderHandler = new ContentProviderHandler(getDevice());
         mContentProviderHandler.setUp();
-        setupExternalStorage();
         // Granting WRITE automatically grants READ as well, so we grant them both explicitly by
         // default in order to avoid confusion. Test cases that don't want any of those permissions
         // have to revoke the unwanted permissions.
         grantPermissions("android.permission.WRITE_EXTERNAL_STORAGE",
                 "android.permission.READ_EXTERNAL_STORAGE");
+        setupExternalStorage();
     }
 
     @After
