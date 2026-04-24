@@ -27,6 +27,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
+import android.content.pm.ResolveInfo;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -37,6 +38,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -48,6 +50,11 @@ public class TelecomManagerTest extends BaseTelecomTestWithMockServices {
     private static final String CTS_TELECOM_PKG = TestUtils.PACKAGE;
     private static final String THIRD_PARTY_HANDLE_CALL_INTENT_ACTION =
             "android.telecom.cts.thirdptycallintent.ACTION_HANDLE_CALL_INTENT";
+
+    private static final String ACTION_CALL_TRAMPOLINE =
+            "com.android.internal.telecom.action.CALL_TRAMPOLINE";
+    private static final String USER_CALL_ACTIVITY_CLASS_NAME =
+            "com.android.server.telecomui.components.UserCallActivity";
 
     public void testGetCurrentTtyMode() {
         if (!mShouldTestTelecom) {
@@ -353,4 +360,25 @@ public class TelecomManagerTest extends BaseTelecomTestWithMockServices {
         return isPluggedIn;
     }
 
+    public void testUserCallActivityPermissions() {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        try {
+            PackageManager pm = mContext.getPackageManager();
+            Intent intent = new Intent(ACTION_CALL_TRAMPOLINE);
+            List<ResolveInfo> resolveInfos = pm.queryIntentActivities(
+                    intent, PackageManager.MATCH_DEFAULT_ONLY);
+            for (ResolveInfo info : resolveInfos) {
+                if (info.activityInfo != null
+                        && USER_CALL_ACTIVITY_CLASS_NAME
+                                .equals(info.activityInfo.name)) {
+                    assertEquals("UserCallActivity must be protected by CALL_PHONE permission",
+                            android.Manifest.permission.CALL_PHONE, info.activityInfo.permission);
+                }
+            }
+        } catch (Exception e) {
+            fail("Failed to verify UserCallActivity permissions: " + e);
+        }
+    }
 }
