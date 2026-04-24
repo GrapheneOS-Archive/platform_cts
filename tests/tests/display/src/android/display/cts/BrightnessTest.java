@@ -18,8 +18,6 @@ package android.display.cts;
 
 import static android.hardware.display.BrightnessCorrection.createScaleAndTranslateLog;
 
-import static com.android.server.display.feature.flags.Flags.FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS;
-
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
@@ -43,9 +41,6 @@ import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.util.Log;
 import android.util.Pair;
@@ -65,7 +60,6 @@ import junitparams.Parameters;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -88,9 +82,6 @@ public class BrightnessTest extends TestBase {
     private DisplayManager mDisplayManager;
     private Context mContext;
     private PackageManager mPackageManager;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() {
@@ -452,7 +443,6 @@ public class BrightnessTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS)
     public void testBrightnessChangeListener() throws Exception {
         try (var brtCloseable = new BrightnessCloseable()) {
             float brightness = 33.7f;
