@@ -37,6 +37,8 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.compatibility.common.util.TestUtils;
+
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
@@ -95,9 +97,18 @@ public class AccessibilityEventAndCacheTest {
     @Test
     public void testSimultaneousChangesUpdatesAllChildNodes() throws Exception {
         // Makes sure that all nodes are fetched in client side.
-        final List<AccessibilityNodeInfo> nodes = sUiAutomation.getRootInActiveWindow()
-                .findAccessibilityNodeInfosByText("Text");
-        final AccessibilityNodeInfo listNode = nodes.get(0).getParent();
+        // Wait for the activity to be fully rendered and become the active window.
+        // Otherwise, getRootInActiveWindow() may return empty before the layout draws its children.
+        final List<AccessibilityNodeInfo>[] nodes = new List[1];
+        TestUtils.waitUntil(
+                "Wait for activity to become active window",
+                () -> {
+                    final AccessibilityNodeInfo root = sUiAutomation.getRootInActiveWindow();
+                    if (root == null) return false;
+                    nodes[0] = root.findAccessibilityNodeInfosByText("Text");
+                    return nodes[0] != null && !nodes[0].isEmpty();
+                });
+        final AccessibilityNodeInfo listNode = nodes[0].get(0).getParent();
 
         // Update text and fetch it from client.
         sUiAutomation.executeAndWaitForEvent(
