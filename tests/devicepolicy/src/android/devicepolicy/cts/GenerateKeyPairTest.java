@@ -16,27 +16,46 @@
 
 package android.devicepolicy.cts;
 
+import static android.app.admin.DevicePolicyManager.ID_TYPE_BASE_INFO;
+import static android.app.admin.DevicePolicyManager.ID_TYPE_SERIAL;
+import static android.app.admin.DevicePolicyManager.ID_TYPE_IMEI;
+import static android.app.admin.DevicePolicyManager.ID_TYPE_MEID;
+
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpcOnly;
+import static com.android.bedstead.permissions.CommonPermissions.READ_PRIVILEGED_PHONE_STATE;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeNoException;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.keystore.cts.Attestation;
+import android.keystore.cts.AuthorizationList;
+import android.os.Build;
 import android.security.AttestedKeyPair;
 import android.security.KeyChain;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
+import android.telephony.TelephonyManager;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
+import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.policies.KeyManagement;
+import com.android.bedstead.enterprise.policies.KeyManagementWithDeviceIdAttestation;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.IntTestParameter;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.StringTestParameter;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.devicepolicy.DeviceOwner;
+import com.android.bedstead.nene.devicepolicy.DeviceOwnerType;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.FakeKeys;
 
 import org.junit.ClassRule;
@@ -44,10 +63,12 @@ import org.junit.Rule;
 import org.junit.runner.RunWith;
 
 import java.io.InputStream;
+import java.security.KeyPair;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.util.List;
 
 /** Test that a DPC can generate key pairs via DevicePolicyManager.generateKeyPair() API. */
@@ -77,8 +98,8 @@ public final class GenerateKeyPairTest {
         try {
             KeyGenParameterSpec spec =
                     RSA.equals(algorithm)
-                            ? buildRsaKeySpec(alias, useStrongBox)
-                            : buildEcKeySpec(alias, useStrongBox);
+                            ? buildRsaKeySpec(alias, useStrongBox, null)
+                            : buildEcKeySpec(alias, useStrongBox, null);
 
             AttestedKeyPair generated =
                     dpc(sDeviceState)
@@ -105,7 +126,7 @@ public final class GenerateKeyPairTest {
     public void setKeyPairCertificate_canSetCert() throws Exception {
         final String alias = "com.android.test.set-ec-1";
         try {
-            KeyGenParameterSpec spec = buildEcKeySpec(alias, false);
+            KeyGenParameterSpec spec = buildEcKeySpec(alias, false, null);
             AttestedKeyPair generated =
                     dpc(sDeviceState)
                             .devicePolicyManager()
@@ -150,7 +171,7 @@ public final class GenerateKeyPairTest {
     public void setKeyPairCertificate_canSetCertChain() throws Exception {
         final String alias = "com.android.test.set-ec-2";
         try {
-            KeyGenParameterSpec spec = buildEcKeySpec(alias, false);
+            KeyGenParameterSpec spec = buildEcKeySpec(alias, false, null);
             AttestedKeyPair generated =
                     dpc(sDeviceState)
                             .devicePolicyManager()
@@ -189,6 +210,292 @@ public final class GenerateKeyPairTest {
         }
     }
 
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    public void generateKeyPair_withKeyAttestation_success(
+            @StringTestParameter({RSA, EC}) String algorithm,
+            @StringTestParameter({"StrongBox", "NotStrongBox"}) String useStrongBoxStr,
+            @IntTestParameter({0, ID_TYPE_BASE_INFO}) int deviceIdAttestationFlags)
+            throws Exception {
+        boolean useStrongBox = "StrongBox".equals(useStrongBoxStr);
+        if (useStrongBox) {
+            assumeTrue("Device declares no StrongBox support", hasStrongBox());
+        }
+        if (deviceIdAttestationFlags != 0) {
+            assumeTrue(
+                    "Device does not support Device ID attestation",
+                    dpc(sDeviceState).devicePolicyManager().isDeviceIdAttestationSupported());
+        }
+        final String alias = "com.android.test.attested-key-1";
+        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
+
+        KeyGenParameterSpec spec =
+                RSA.equals(algorithm)
+                        ? buildRsaKeySpec(alias, useStrongBox, attestationChallenge)
+                        : buildEcKeySpec(alias, useStrongBox, attestationChallenge);
+
+        try {
+            AttestedKeyPair generated = null;
+            try {
+                generated =
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .generateKeyPair(
+                                        dpc(sDeviceState).componentName(),
+                                        algorithm,
+                                        spec,
+                                        deviceIdAttestationFlags);
+            } catch (UnsupportedOperationException e) {
+                assumeNoException("Device does not support Device ID attestation", e);
+            }
+
+            assertThat(generated).isNotNull();
+            final KeyPair keyPair = generated.getKeyPair();
+            String signatureAlgorithm = RSA.equals(algorithm) ? SHA256_WITH_RSA : SHA256_WITH_ECDSA;
+            verifySignature(
+                    signatureAlgorithm,
+                    keyPair.getPublic(),
+                    "hello".getBytes(),
+                    dpc(sDeviceState).signData(alias, signatureAlgorithm, "hello".getBytes()));
+
+            List<Certificate> attestation = generated.getAttestationRecord();
+            validateAttestationRecord(attestation, attestationChallenge);
+            validateSignatureChain(attestation, keyPair.getPublic());
+        } finally {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), alias);
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagementWithDeviceIdAttestation.class)
+    @EnsureHasPermission({READ_PRIVILEGED_PHONE_STATE})
+    public void generateKeyPair_withDeviceIdAttestation_success(
+            @StringTestParameter({RSA, EC}) String algorithm,
+            @StringTestParameter({"StrongBox", "NotStrongBox"}) String useStrongBoxStr,
+            @IntTestParameter({ID_TYPE_SERIAL, ID_TYPE_IMEI, ID_TYPE_MEID})
+                    int deviceIdAttestationFlags)
+            throws Exception {
+        boolean useStrongBox = "StrongBox".equals(useStrongBoxStr);
+        if (useStrongBox) {
+            assumeTrue("Device declares no StrongBox support", hasStrongBox());
+        }
+        assumeTrue(
+                "Device declarations no Device ID attestation support",
+                dpc(sDeviceState).devicePolicyManager().isDeviceIdAttestationSupported());
+
+        TelephonyManager telephonyService = sContext.getSystemService(TelephonyManager.class);
+        String imei = telephonyService != null ? telephonyService.getImei(0) : null;
+        String meid = telephonyService != null ? telephonyService.getMeid(0) : null;
+
+        if ((deviceIdAttestationFlags & ID_TYPE_IMEI) != 0) {
+            assumeTrue("Device must have IMEI to test IMEI attestation", imei != null);
+        }
+        if ((deviceIdAttestationFlags & ID_TYPE_MEID) != 0) {
+            assumeTrue("Device must have MEID to test MEID attestation", meid != null);
+        }
+
+        final String alias = "com.android.test.attested-key-1";
+        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
+
+        KeyGenParameterSpec spec =
+                RSA.equals(algorithm)
+                        ? buildRsaKeySpec(alias, useStrongBox, attestationChallenge)
+                        : buildEcKeySpec(alias, useStrongBox, attestationChallenge);
+
+        try {
+            AttestedKeyPair generated =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .generateKeyPair(
+                                    dpc(sDeviceState).componentName(),
+                                    algorithm,
+                                    spec,
+                                    deviceIdAttestationFlags);
+
+            assertThat(generated).isNotNull();
+            final KeyPair keyPair = generated.getKeyPair();
+            String signatureAlgorithm = RSA.equals(algorithm) ? SHA256_WITH_RSA : SHA256_WITH_ECDSA;
+            verifySignature(
+                    signatureAlgorithm,
+                    keyPair.getPublic(),
+                    "hello".getBytes(),
+                    dpc(sDeviceState).signData(alias, signatureAlgorithm, "hello".getBytes()));
+
+            List<Certificate> attestation = generated.getAttestationRecord();
+            validateAttestationRecord(attestation, attestationChallenge);
+            validateSignatureChain(attestation, keyPair.getPublic());
+
+            String expectedSerial = null;
+            if ((deviceIdAttestationFlags & ID_TYPE_SERIAL) != 0) {
+                expectedSerial = Build.getSerial();
+            }
+            String expectedImei = null;
+            if ((deviceIdAttestationFlags & ID_TYPE_IMEI) != 0) {
+                expectedImei = imei;
+            }
+            String expectedMeid = null;
+            if ((deviceIdAttestationFlags & ID_TYPE_MEID) != 0) {
+                expectedMeid = meid;
+            }
+            validateDeviceIdAttestationData(
+                    attestation.get(0), expectedSerial, expectedImei, expectedMeid);
+        } finally {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), alias);
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @CannotSetPolicyTest(policy = KeyManagementWithDeviceIdAttestation.class)
+    public void generateKeyPair_deviceIdAttestation_cannotSetPolicy_throwsException(
+            @StringTestParameter({RSA, EC}) String algorithm,
+            @StringTestParameter({"StrongBox", "NotStrongBox"}) String useStrongBoxStr,
+            @IntTestParameter({ID_TYPE_SERIAL, ID_TYPE_IMEI, ID_TYPE_MEID})
+                    int deviceIdAttestationFlags)
+            throws Exception {
+        boolean useStrongBox = "StrongBox".equals(useStrongBoxStr);
+        if (useStrongBox) {
+            assumeTrue("Device declares no StrongBox support", hasStrongBox());
+        }
+
+        // Financed DO should probably not have access to device id attestation but it's
+        // currently partially allowed: generateKeyPair() works but removeKeyPair() does
+        // not. Hence we can't codify this in KeyManagementWithDeviceIdAttestation, instead
+        // skip the test here manually.
+        DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
+        if (deviceOwner != null) {
+            assumeFalse("Exclude Financed Device Owner",
+                    deviceOwner.getType() == DeviceOwnerType.FINANCED);
+        }
+
+        assumeTrue(
+                "Device does not support Device ID attestation",
+                dpc(sDeviceState).devicePolicyManager().isDeviceIdAttestationSupported());
+
+        final String alias = "com.android.test.attested-key-1";
+        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
+        KeyGenParameterSpec spec =
+                RSA.equals(algorithm)
+                        ? buildRsaKeySpec(alias, useStrongBox, attestationChallenge)
+                        : buildEcKeySpec(alias, useStrongBox, attestationChallenge);
+
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .generateKeyPair(
+                                        dpc(sDeviceState).componentName(),
+                                        algorithm,
+                                        spec,
+                                        deviceIdAttestationFlags));
+    }
+
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    public void generateKeyPair_deviceIdAttestationNotSupported_throwsException(
+            @StringTestParameter({RSA, EC}) String algorithm,
+            @StringTestParameter({"StrongBox", "NotStrongBox"}) String useStrongBoxStr,
+            @IntTestParameter({ID_TYPE_BASE_INFO, ID_TYPE_SERIAL, ID_TYPE_IMEI, ID_TYPE_MEID})
+                    int deviceIdAttestationFlags)
+            throws Exception {
+        boolean useStrongBox = "StrongBox".equals(useStrongBoxStr);
+        if (useStrongBox) {
+            assumeTrue("Device declares no StrongBox support", hasStrongBox());
+        }
+
+        assumeFalse(
+                "Device declarations Device ID attestation is supported",
+                dpc(sDeviceState).devicePolicyManager().isDeviceIdAttestationSupported());
+
+        final String alias = "com.android.test.attested-key-1";
+        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
+        KeyGenParameterSpec spec =
+                RSA.equals(algorithm)
+                        ? buildRsaKeySpec(alias, useStrongBox, attestationChallenge)
+                        : buildEcKeySpec(alias, useStrongBox, attestationChallenge);
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .generateKeyPair(
+                                    dpc(sDeviceState).componentName(),
+                                    algorithm,
+                                    spec,
+                                    deviceIdAttestationFlags);
+                });
+    }
+
+    private static void validateAttestationRecord(
+            List<Certificate> attestation, byte[] providedChallenge)
+            throws java.security.cert.CertificateParsingException {
+        assertThat(attestation).isNotNull();
+        assertThat(attestation.size()).isGreaterThan(1);
+        X509Certificate leaf = (X509Certificate) attestation.get(0);
+        Attestation attestationRecord = Attestation.loadFromCertificate(leaf);
+        assertThat(attestationRecord.getAttestationChallenge()).isEqualTo(providedChallenge);
+    }
+
+    private static boolean isPropertyEmptyOrUnknown(String property) {
+        return property == null || property.isEmpty() || property.equalsIgnoreCase("unknown");
+    }
+
+    private static void validateDeviceIdAttestationData(
+            Certificate leaf, String expectedSerial, String expectedImei, String expectedMeid)
+            throws java.security.cert.CertificateParsingException {
+        Attestation attestationRecord = Attestation.loadFromCertificate((X509Certificate) leaf);
+        AuthorizationList teeAttestation = attestationRecord.getTeeEnforced();
+        assertThat(teeAttestation).isNotNull();
+        final String platformReportedBrand =
+                isPropertyEmptyOrUnknown(Build.BRAND_FOR_ATTESTATION)
+                        ? Build.BRAND
+                        : Build.BRAND_FOR_ATTESTATION;
+        assertThat(teeAttestation.getBrand()).isEqualTo(platformReportedBrand);
+        final String platformReportedDevice =
+                isPropertyEmptyOrUnknown(Build.DEVICE_FOR_ATTESTATION)
+                        ? Build.DEVICE
+                        : Build.DEVICE_FOR_ATTESTATION;
+        assertThat(teeAttestation.getDevice()).isEqualTo(platformReportedDevice);
+        final String platformReportedProduct =
+                isPropertyEmptyOrUnknown(Build.PRODUCT_FOR_ATTESTATION)
+                        ? Build.PRODUCT
+                        : Build.PRODUCT_FOR_ATTESTATION;
+        assertThat(teeAttestation.getProduct()).isEqualTo(platformReportedProduct);
+        final String platformReportedManufacturer =
+                isPropertyEmptyOrUnknown(Build.MANUFACTURER_FOR_ATTESTATION)
+                        ? Build.MANUFACTURER
+                        : Build.MANUFACTURER_FOR_ATTESTATION;
+        assertThat(teeAttestation.getManufacturer()).isEqualTo(platformReportedManufacturer);
+        final String platformReportedModel =
+                isPropertyEmptyOrUnknown(Build.MODEL_FOR_ATTESTATION)
+                        ? Build.MODEL
+                        : Build.MODEL_FOR_ATTESTATION;
+        assertThat(teeAttestation.getModel()).isEqualTo(platformReportedModel);
+        assertThat(teeAttestation.getSerialNumber()).isEqualTo(expectedSerial);
+        assertThat(teeAttestation.getImei()).isEqualTo(expectedImei);
+        assertThat(teeAttestation.getMeid()).isEqualTo(expectedMeid);
+    }
+
+    private static void validateSignatureChain(List<Certificate> chain, PublicKey leafKey)
+            throws java.security.GeneralSecurityException {
+        X509Certificate leaf = (X509Certificate) chain.get(0);
+        PublicKey keyFromCert = leaf.getPublicKey();
+        assertThat(keyFromCert.getEncoded()).isEqualTo(leafKey.getEncoded());
+        for (int i = 1; i < chain.size(); i++) {
+            X509Certificate intermediate = (X509Certificate) chain.get(i);
+            PublicKey intermediateKey = intermediate.getPublicKey();
+            leaf.verify(intermediateKey);
+            leaf = intermediate;
+        }
+        PublicKey rootKey = leaf.getPublicKey();
+        leaf.verify(rootKey);
+    }
+
     private static List<Certificate> loadCertificateChain(String assetName) throws Exception {
         CertificateFactory certFactory = CertificateFactory.getInstance("X.509");
         try (InputStream is = sContext.getAssets().open(assetName)) {
@@ -198,24 +505,34 @@ public final class GenerateKeyPairTest {
         }
     }
 
-    private static KeyGenParameterSpec buildRsaKeySpec(String alias, boolean useStrongBox) {
-        return new KeyGenParameterSpec.Builder(
-                        alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                .setKeySize(2048)
-                .setDigests(KeyProperties.DIGEST_SHA256)
-                .setSignaturePaddings(
-                        KeyProperties.SIGNATURE_PADDING_RSA_PSS,
-                        KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
-                .setIsStrongBoxBacked(useStrongBox)
-                .build();
+    private static KeyGenParameterSpec buildRsaKeySpec(
+            String alias, boolean useStrongBox, byte[] attestationChallenge) {
+        KeyGenParameterSpec.Builder builder =
+                new KeyGenParameterSpec.Builder(
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                        .setKeySize(2048)
+                        .setDigests(KeyProperties.DIGEST_SHA256)
+                        .setSignaturePaddings(
+                                KeyProperties.SIGNATURE_PADDING_RSA_PSS,
+                                KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                        .setIsStrongBoxBacked(useStrongBox);
+        if (attestationChallenge != null) {
+            builder.setAttestationChallenge(attestationChallenge);
+        }
+        return builder.build();
     }
 
-    private static KeyGenParameterSpec buildEcKeySpec(String alias, boolean useStrongBox) {
-        return new KeyGenParameterSpec.Builder(
-                        alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                .setDigests(KeyProperties.DIGEST_SHA256)
-                .setIsStrongBoxBacked(useStrongBox)
-                .build();
+    private static KeyGenParameterSpec buildEcKeySpec(
+            String alias, boolean useStrongBox, byte[] attestationChallenge) {
+        KeyGenParameterSpec.Builder builder =
+                new KeyGenParameterSpec.Builder(
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                        .setDigests(KeyProperties.DIGEST_SHA256)
+                        .setIsStrongBoxBacked(useStrongBox);
+        if (attestationChallenge != null) {
+            builder.setAttestationChallenge(attestationChallenge);
+        }
+        return builder.build();
     }
 
     private static boolean hasStrongBox() {

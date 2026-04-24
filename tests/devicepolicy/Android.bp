@@ -46,6 +46,10 @@ android_test {
         "TestApisReflection",
         "bedstead-enterprise",
         "bedstead-contentsuggestions",
+        "cts-security-test-support-library",
+        "bouncycastle-unbundled",
+        "bouncycastle-bcpkix-unbundled",
+        "cbor-java",
         "bedstead-bluetooth",
     ],
     srcs: [

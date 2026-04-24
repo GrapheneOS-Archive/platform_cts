@@ -15,12 +15,7 @@
  */
 package com.android.cts.deviceandprofileowner;
 
-import static android.app.admin.DevicePolicyManager.ID_TYPE_BASE_INFO;
-import static android.app.admin.DevicePolicyManager.ID_TYPE_IMEI;
 import static android.app.admin.DevicePolicyManager.ID_TYPE_INDIVIDUAL_ATTESTATION;
-import static android.app.admin.DevicePolicyManager.ID_TYPE_MEID;
-import static android.app.admin.DevicePolicyManager.ID_TYPE_SERIAL;
-import static android.content.pm.PackageManager.FEATURE_TELEPHONY_CDMA;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -28,7 +23,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static java.util.Collections.singleton;
 
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.keystore.cts.Attestation;
@@ -43,8 +37,6 @@ import android.security.KeyChainAliasCallback;
 import android.security.KeyChainException;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
-import android.security.keystore.StrongBoxUnavailableException;
-import android.telephony.TelephonyManager;
 
 import androidx.test.uiautomator.UiDevice;
 
@@ -333,159 +325,8 @@ public class KeyManagementTest extends BaseDeviceAdminTest {
         }
     }
 
-    /**
-     * Test key generation, including requesting Key Attestation, for all supported key
-     * algorithms.
-     */
-    public void testCanGenerateKeyPairWithKeyAttestation() throws Exception {
-        if (!isAttestationSupported()) {
-            return;
-        }
-        for (SupportedKeyAlgorithm supportedKey : SUPPORTED_KEY_ALGORITHMS) {
-            assertThat(
-                    generateKeyAndCheckAttestation(
-                            supportedKey.keyAlgorithm,
-                            supportedKey.signatureAlgorithm,
-                            supportedKey.signaturePaddingSchemes,
-                            false /* useStrongBox */,
-                            0))
-                    .isNotNull();
-        }
-    }
 
-    public void testCanGenerateKeyPairWithKeyAttestationUsingStrongBox() throws Exception {
-        try {
-            for (SupportedKeyAlgorithm supportedKey : SUPPORTED_KEY_ALGORITHMS) {
-                assertThat(
-                        generateKeyAndCheckAttestation(
-                                supportedKey.keyAlgorithm,
-                                supportedKey.signatureAlgorithm,
-                                supportedKey.signaturePaddingSchemes,
-                                true /* useStrongBox */,
-                                0))
-                        .isNotNull();
-            }
-        } catch (StrongBoxUnavailableException expected) {
-            assertThat(hasStrongBox()).isFalse();
-        }
-    }
 
-    public void assertAllVariantsOfDeviceIdAttestation(boolean useStrongBox) throws Exception {
-        List<Integer> modesToTest = new ArrayList<Integer>();
-        String imei = null;
-        String meid = null;
-        // All devices must support at least basic device information attestation as well as serial
-        // number attestation. Although attestation of unique device ids are only callable by device
-        // owner.
-        modesToTest.add(ID_TYPE_BASE_INFO);
-        if (isDeviceOwner()) {
-            modesToTest.add(ID_TYPE_SERIAL);
-            // Get IMEI and MEID of the device.
-            TelephonyManager telephonyService =
-                    (TelephonyManager) mActivity.getSystemService(Context.TELEPHONY_SERVICE);
-            assertWithMessage("Need to be able to read device identifiers")
-                    .that(telephonyService)
-                    .isNotNull();
-            imei = telephonyService.getImei(0);
-            // If the device has a valid IMEI it must support attestation for it.
-            if (imei != null) {
-                modesToTest.add(ID_TYPE_IMEI);
-            }
-            if (mContext.getPackageManager().hasSystemFeature(FEATURE_TELEPHONY_CDMA)) {
-                meid = telephonyService.getMeid(0);
-                // Same for MEID
-                if (meid != null) {
-                    modesToTest.add(ID_TYPE_MEID);
-                }
-            }
-        }
-        int numCombinations = 1 << modesToTest.size();
-        for (int i = 1; i < numCombinations; i++) {
-            // Set the bits in devIdOpt to be passed into generateKeyPair according to the
-            // current modes tested.
-            int devIdOpt = 0;
-            for (int j = 0; j < modesToTest.size(); j++) {
-                if ((i & (1 << j)) != 0) {
-                    devIdOpt = devIdOpt | modesToTest.get(j);
-                }
-            }
-            try {
-                // Now run the test with all supported key algorithms
-                for (SupportedKeyAlgorithm supportedKey: SUPPORTED_KEY_ALGORITHMS) {
-                    Certificate attestation = generateKeyAndCheckAttestation(
-                            supportedKey.keyAlgorithm, supportedKey.signatureAlgorithm,
-                            supportedKey.signaturePaddingSchemes, useStrongBox, devIdOpt);
-                    // generateKeyAndCheckAttestation should return null if device ID attestation
-                    // is not supported. Simply continue to test the next combination.
-                    if (attestation == null && !isDeviceIdAttestationSupported()) {
-                        continue;
-                    }
-                    assertWithMessage(
-                                    String.format(
-                                            "Attestation should be valid for key %s with"
-                                                    + " attestation modes %s",
-                                            supportedKey.keyAlgorithm, devIdOpt))
-                            .that(attestation)
-                            .isNotNull();
-                    // Set the expected values for serial, IMEI and MEID depending on whether
-                    // attestation for them was requested.
-                    String expectedSerial = null;
-                    if ((devIdOpt & ID_TYPE_SERIAL) != 0) {
-                        expectedSerial = Build.getSerial();
-                    }
-                    String expectedImei = null;
-                    if ((devIdOpt & ID_TYPE_IMEI) != 0) {
-                        expectedImei = imei;
-                    }
-                    String expectedMeid = null;
-                    if ((devIdOpt & ID_TYPE_MEID) != 0) {
-                        expectedMeid = meid;
-                    }
-                    validateDeviceIdAttestationData(attestation, expectedSerial, expectedImei,
-                            expectedMeid);
-                }
-            } catch (UnsupportedOperationException expected) {
-                // Make sure the test only fails if the device is not meant to support Device
-                // ID attestation.
-                assertThat(isDeviceIdAttestationSupported()).isFalse();
-            } catch (StrongBoxUnavailableException expected) {
-                // This exception must only be thrown if StrongBox attestation was requested.
-                assertThat(useStrongBox && !hasStrongBox()).isTrue();
-            }
-        }
-    }
-
-    public void testAllVariationsOfDeviceIdAttestation() throws Exception {
-        assertAllVariantsOfDeviceIdAttestation(false /* useStrongBox */);
-    }
-
-    public void testAllVariationsOfDeviceIdAttestationUsingStrongBox() throws Exception {
-        assertAllVariantsOfDeviceIdAttestation(true /* useStrongBox */);
-    }
-
-    public void testProfileOwnerCannotAttestDeviceUniqueIds() throws Exception {
-        if (isDeviceOwner()) {
-            return;
-        }
-        int[] forbiddenModes = new int[] {ID_TYPE_SERIAL, ID_TYPE_IMEI, ID_TYPE_MEID};
-        for (int i = 0; i < forbiddenModes.length; i++) {
-            try {
-                for (SupportedKeyAlgorithm supportedKey : SUPPORTED_KEY_ALGORITHMS) {
-                    generateKeyAndCheckAttestation(
-                            supportedKey.keyAlgorithm,
-                            supportedKey.signatureAlgorithm,
-                            supportedKey.signaturePaddingSchemes,
-                            false /* useStrongBox */,
-                            forbiddenModes[i]);
-                    fail("Attestation of device UID (" + forbiddenModes[i] + ") should not be "
-                            + "possible from profile owner");
-                }
-            } catch (SecurityException e) {
-                assertThat(e.getMessage()).contains(
-                        "Calling identity is not authorized");
-            }
-        }
-    }
 
     public void testUniqueDeviceAttestationUsingDifferentAttestationCert() throws Exception {
         // This test is only applicable in modes where Device ID attestation can be performed
