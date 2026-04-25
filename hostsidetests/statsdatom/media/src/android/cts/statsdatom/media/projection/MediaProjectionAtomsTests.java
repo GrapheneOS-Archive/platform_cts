@@ -24,6 +24,7 @@ import static com.android.os.framework.FrameworkExtensionAtoms.MEDIA_PROJECTION_
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_APP_SELECTOR_DISPLAYED;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_CANCELLED;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_CAPTURING_IN_PROGRESS;
+import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_DISPLAY_SELECTED;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_INITIATED;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_STOPPED;
@@ -36,6 +37,7 @@ import static com.android.os.framework.FrameworkExtensionAtoms.mediaProjectionTa
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
@@ -243,6 +245,41 @@ public class MediaProjectionAtomsTests extends BaseHostJUnit4Test implements IBu
                             MEDIA_PROJECTION_STATE_APP_SELECTOR_DISPLAYED)
                     .inOrder();
         }
+    }
+
+    @Test
+    public void testMediaProjectionStateChanged_DisplaySelected() throws Exception {
+        assumeTrue("Skipping non-Large Screen UI", isLargeScreenUi());
+        // TODO(b/411157411): support MediaProjection on automotive targets
+        assumeFalse(DeviceUtils.hasFeature(getDevice(), DeviceUtils.FEATURE_AUTOMOTIVE));
+        final String testClass = ".MediaProjectionTests";
+        final String testMethod = "testMediaProjectionShowDisplaySelected";
+
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(),
+                DeviceUtils.STATSD_ATOM_TEST_PKG,
+                MEDIA_PROJECTION_STATE_CHANGED_FIELD_NUMBER);
+
+        DeviceUtils.runDeviceTestsOnStatsdApp(getDevice(), testClass, testMethod);
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        FrameworkExtensionAtoms.registerAllExtensions(registry);
+        List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+
+        assertThatMediaProjectionState(data)
+                .containsExactly(
+                        MEDIA_PROJECTION_STATE_INITIATED,
+                        MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED,
+                        MEDIA_PROJECTION_STATE_DISPLAY_SELECTED)
+                .inOrder();
+    }
+
+    private boolean isLargeScreenUi() throws Exception {
+        String cmd =
+                "cmd overlay lookup com.android.systemui "
+                        + "com.android.systemui:bool/config_enableLargeScreenScreencapture";
+        return "true".equalsIgnoreCase(getDevice().executeShellCommand(cmd).trim());
     }
 
     private static IterableSubject assertThatMediaProjectionState(List<EventMetricData> data) {

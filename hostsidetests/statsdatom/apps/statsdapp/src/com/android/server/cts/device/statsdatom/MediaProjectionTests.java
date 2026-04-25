@@ -25,11 +25,13 @@ import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.media.projection.MediaProjectionManager;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
@@ -57,6 +59,7 @@ public class MediaProjectionTests {
                             + SYSTEM_UI_PACKAGE
                             + ":id/screen_share_permission_dialog");
     private static final String SHARE_APP_WINDOW_TEST_TAG = "ShareAppWindowOption";
+    private static final String SHARE_ENTIRE_SCREEN_TEST_TAG = "ShareEntireScreenOption";
 
     // Builds from 24Q3 and earlier will have screen_share_mode_spinner, while builds from
     // 24Q4 onwards will have screen_share_mode_options, so need to check both options here
@@ -206,5 +209,55 @@ public class MediaProjectionTests {
                         Direction.DOWN, Until.findObject(By.res(ACCEPT_RESOURCE_ID)));
         startRecordingButton.click();
         mDevice.wait(Until.gone(By.res(MEDIA_PROJECTION_CONSENT_DIALOG)), TIMEOUT);
+    }
+
+    @Test
+    public void testMediaProjectionShowDisplaySelected() {
+        assumeFalse(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH));
+
+        mActivityRule.launchActivity(null);
+        mDevice.waitForIdle();
+
+        // Check for the new Large Screen UI (ShareTabOption)
+        mDevice.wait(Until.hasObject(By.res(SHARE_TAB_TEST_TAG)), TIMEOUT);
+
+        Log.d(TAG, "Found " + SHARE_TAB_TEST_TAG + ", attempting selection.");
+        if (clickObjectWithRetry(SHARE_ENTIRE_SCREEN_TEST_TAG)) {
+            Log.i(TAG, SHARE_ENTIRE_SCREEN_TEST_TAG + " selection confirmed. Success");
+        } else {
+            Log.e(TAG, SHARE_ENTIRE_SCREEN_TEST_TAG + " selection failed after retries.");
+        }
+        mDevice.waitForIdle();
+    }
+
+    private boolean clickObjectWithRetry(String testTag) {
+        BySelector selector = By.res(testTag);
+        for (int i = 0; i < 3; i++) {
+            UiObject2 object = mDevice.wait(Until.findObject(selector), TIMEOUT);
+            if (object == null) {
+                Log.w(TAG, "clickObjectWithRetry: attempt=" + i + ", element not found.");
+                continue;
+            }
+
+            if (object.isChecked() || object.isSelected()) {
+                Log.d(TAG, "clickObjectWithRetry: already checked/selected.");
+                return true;
+            }
+
+            Log.d(TAG, "clickObjectWithRetry: attempt=" + i + ", clicking.");
+            object.click();
+            mDevice.waitForIdle();
+
+            // Explicitly wait for the property to change on a fresh object lookup
+            for (int j = 0; j < 4; j++) {
+                SystemClock.sleep(500);
+                UiObject2 reFound = mDevice.findObject(selector);
+                if (reFound != null && (reFound.isChecked() || reFound.isSelected())) {
+                    Log.d(TAG, "clickObjectWithRetry: success.");
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }
