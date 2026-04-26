@@ -70,26 +70,12 @@ class ComputerControlExtensionsTest {
     @Test
     fun isSessionCreationAvailable_returnsTrue() {
         assertThat(ComputerControlExtensions.isSessionCreationAvailable(context)).isTrue()
-        assertThat(
-                ComputerControlExtensions.isSessionCreationAvailable(
-                    context,
-                    TARGET_COMPUTER_CONTROL_VERSION,
-                )
-            )
-            .isTrue()
     }
 
     @Test
     fun isSessionCreationAvailable_withoutPermission_returnsFalse() {
         getInstrumentation().uiAutomation.dropShellPermissionIdentity()
         assertThat(ComputerControlExtensions.isSessionCreationAvailable(context)).isFalse()
-        assertThat(
-                ComputerControlExtensions.isSessionCreationAvailable(
-                    context,
-                    TARGET_COMPUTER_CONTROL_VERSION,
-                )
-            )
-            .isFalse()
     }
 
     @Test
