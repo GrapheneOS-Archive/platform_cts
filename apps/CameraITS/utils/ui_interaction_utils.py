@@ -1328,16 +1328,22 @@ def get_jca_zoom_ratios(file_name, request_zoom_ratios):
   if not os.path.exists(file_name):
     raise FileNotFoundError(f'File not found: {file_name}')
   with open(file_name, 'r') as f:
-    for line in f.readlines():
-      if _CONTROL_ZOOM_RATIO_KEY in line and _RES_STR_PATTERN in line:
-        zoom_ratio = re.findall(r'\[(.*?)\]', line)
-        if len(zoom_ratio) != 1:
-          raise ValueError(f'Failed to parse zoom ratio: {line}')
-        try:
-          zoom_ratios.append(float(zoom_ratio[0]))
-        except ValueError as e:
-          logging.debug('Failed to parse zoom ratio: %s', line)
-          raise e
+    lines = f.readlines()
+
+  # Due to b/505193038: RES pattern not sent by TagMonitor.
+  check_res = any(_RES_STR_PATTERN in line for line in lines)
+  for line in lines:
+    if _CONTROL_ZOOM_RATIO_KEY in line:
+      if check_res and _RES_STR_PATTERN not in line:
+        continue
+      zoom_ratio = re.findall(r'\[(.*?)\]', line)
+      if len(zoom_ratio) != 1:
+        raise ValueError(f'Failed to parse zoom ratio: {line}')
+      try:
+        zoom_ratios.append(float(zoom_ratio[0]))
+      except ValueError as e:
+        logging.debug('Failed to parse zoom ratio: %s', line)
+        raise e
   logging.debug('zoom_ratios from JCA watch dump: %s', zoom_ratios)
   return match_zoom_ratios(zoom_ratios, request_zoom_ratios)
 
