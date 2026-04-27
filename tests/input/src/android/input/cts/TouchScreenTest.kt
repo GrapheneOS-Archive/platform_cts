@@ -25,6 +25,7 @@ import android.view.MotionEvent.ACTION_MOVE
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
 import com.android.cts.input.DebugInputRule
@@ -284,6 +285,57 @@ class TouchScreenTest {
         verifier.assertReceivedMotion(
             allOf(withMotionAction(MotionEvent.ACTION_UP), withConsistentEventTime)
         )
+    }
+
+    /**
+     * Simulates two consecutive taps (DOWN -> UP) at the same location within
+     * a short time threshold to ensure the input stack correctly reports
+     * them without dropping events.
+     */
+    @CddTest(requirement = "7.2.5/C-1-4")
+    @Test
+    fun testDoubleTap_ReportedAsConsecutiveFullClicks() {
+        val x = DEFAULT_WIDTH / 2
+        val y = DEFAULT_HEIGHT / 2
+
+        var pointer = touchScreen.touchDown(x, y)
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_DOWN))
+        pointer.lift()
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_UP))
+
+        pointer = touchScreen.touchDown(x, y)
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_DOWN))
+        pointer.lift()
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_UP))
+    }
+
+    /**
+     * For touchscreen devices, a fling is recognized by the application layer
+     * evaluating the velocity of a fast swipe. This test injects a high-velocity
+     * linear swipe (DOWN -> rapid MOVEs -> UP) and verifies that the framework
+     * dispatches the complete, unbroken sequence to the window.
+     */
+    @CddTest(requirement = "7.2.5/C-1-6")
+    @Test
+    fun testFlingGesture_HighVelocitySwipe() {
+        val startX = DEFAULT_WIDTH / 2
+        val startY = DEFAULT_HEIGHT / 2
+
+        val pointer = touchScreen.touchDown(startX, startY)
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_DOWN))
+
+        val steps = 5
+        val stepX = 40
+        var currentX = startX
+
+        for (i in 1..steps) {
+            currentX += stepX
+            pointer.moveTo(currentX, startY)
+            verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_MOVE))
+        }
+
+        pointer.lift()
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_UP))
     }
 
     // Verifies that each of the four corners of the touch screen (lt, rt, rb, lb) map to the
