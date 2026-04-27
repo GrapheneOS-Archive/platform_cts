@@ -23,6 +23,10 @@
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaCasTest#testClearKeyExceptions"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaCasTest#testClearKeySessionClosedAfterRelease"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaCasTest#testInvalidSystemIdFails"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaCodecListTest#testAllComponentInstantiation"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaCodecListTest#testCodecCharacterizations"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaCodecListTest#testLegacyComponentInstantiation"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaCodecListTest#testRegularComponentInstantiation"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaMetadataRetrieverTest#testThumbnailHDR10"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testAudioBufferReturn"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testPlayAudio"/>
@@ -31,8 +35,10 @@
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.NativeImageReaderTest#testSucceedsWithBufferConfigureAfterCreation"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ParamsTest#testPlaybackParamsSpeed"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ParamsTest#testPlaybackParamsSpeedChecks"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testCodecImportanceReclaimResource[160_c2.google.av1.encoder_video/av01_720_480]"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testReclaimResource[0_c2.exynos.h263.decoder_video/3gpp_32_32]"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testReclaimResource[1_c2.exynos.h263.decoder_video/3gpp_176_144]"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerTest#testAVCVideoCodecImportanceReclaimWithSetParamHighResolution"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ThumbnailUtilsTest#testCreateImageThumbnail_HEICSample[0]"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ThumbnailUtilsTest#testCreateImageThumbnail_HEICSample[2]"/>
 </configuration>
