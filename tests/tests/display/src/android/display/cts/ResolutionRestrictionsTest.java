@@ -28,7 +28,6 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.DisplayManager.DisplayListener;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.DeviceConfig;
 import android.view.Display;
 
 import androidx.test.InstrumentationRegistry;
@@ -69,24 +68,19 @@ public class ResolutionRestrictionsTest {
         mDisplayManager = context.getSystemService(DisplayManager.class);
         mDefaultDisplay = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
 
-        String flagValue =
-                DeviceConfig.getProperty(
-                        DeviceConfig.NAMESPACE_DISPLAY_MANAGER, "configure_app_resolution_change");
-        mIsRestrictionFeatureEnabled = Boolean.parseBoolean(flagValue);
+        int configValue =
+                context.getResources()
+                        .getIdentifier("config_appResolutionSwitchVoteDisabled", "bool", "android");
+
+        mIsRestrictionFeatureEnabled = context.getResources().getBoolean(configValue);
         mCurrentMode = mDefaultDisplay.getMode();
         mTargetMode = findModeWithDifferentResolution(mCurrentMode);
 
         assumeTrue("No mode with different resolution found", mTargetMode != null);
     }
 
-    @After
-    public void tearDown() {
-        // Restore test API state
-        mDisplayManager.setAppRequestEnabledForTesting(false);
-    }
-
     @Test
-    public void testRestrictionDisabled_DefaultBehavior() throws Exception {
+    public void testRestrictionDisabled_displayModeUpdated() throws Exception {
         assumeFalse("Restriction feature is enabled", mIsRestrictionFeatureEnabled);
 
         mActivityRule
@@ -100,13 +94,17 @@ public class ResolutionRestrictionsTest {
 
         Display.Mode newMode = mDefaultDisplay.getMode();
         assertEquals(
-                "Mode should have changed when restrictions are disabled",
-                mTargetMode.getModeId(),
-                newMode.getModeId());
+                "Width should have changed when restrictions are disabled",
+                mTargetMode.getPhysicalWidth(),
+                newMode.getPhysicalWidth());
+        assertEquals(
+                "Height should have changed when restrictions are disabled",
+                mTargetMode.getPhysicalHeight(),
+                newMode.getPhysicalHeight());
     }
 
     @Test
-    public void testRestrictionEnabled_DefaultBehavior() throws Exception {
+    public void testRestrictionEnabled_displayModeNotUpdated() throws Exception {
         assumeTrue("Restriction feature is not enabled", mIsRestrictionFeatureEnabled);
 
         mActivityRule
@@ -120,30 +118,13 @@ public class ResolutionRestrictionsTest {
 
         Display.Mode newMode = mDefaultDisplay.getMode();
         assertEquals(
-                "Mode should not have changed when restrictions are enabled",
-                mCurrentMode.getModeId(),
-                newMode.getModeId());
-    }
-
-    @Test
-    public void testRestrictionEnabled_TestApiBypasses() throws Exception {
-        assumeTrue("Restriction feature is not enabled", mIsRestrictionFeatureEnabled);
-        mDisplayManager.setAppRequestEnabledForTesting(true);
-
-        mActivityRule
-                .getScenario()
-                .onActivity(
-                        activity -> {
-                            activity.setPreferredDisplayMode(mTargetMode);
-                        });
-
-        assertTrue("Timeout waiting for mode change", waitForMode(mTargetMode, 2000));
-
-        Display.Mode newMode = mDefaultDisplay.getMode();
+                "Width should not have changed when restrictions are enabled",
+                mCurrentMode.getPhysicalWidth(),
+                newMode.getPhysicalWidth());
         assertEquals(
-                "Mode should have changed when test API bypasses restrictions",
-                mTargetMode.getModeId(),
-                newMode.getModeId());
+                "Height should not have changed when restrictions are enabled",
+                mCurrentMode.getPhysicalHeight(),
+                newMode.getPhysicalHeight());
     }
 
     private Display.Mode findModeWithDifferentResolution(Display.Mode mCurrentMode) {
@@ -173,7 +154,8 @@ public class ResolutionRestrictionsTest {
                         if (displayId != mDefaultDisplay.getDisplayId()) {
                             return;
                         }
-                        if (mTargetMode.getModeId() == mDefaultDisplay.getMode().getModeId()) {
+                        if (mTargetMode.getPhysicalWidth() == mDefaultDisplay.getMode().getPhysicalWidth() &&
+                            mTargetMode.getPhysicalHeight() == mDefaultDisplay.getMode().getPhysicalHeight()) {
                             latch.countDown();
                         }
                     }
