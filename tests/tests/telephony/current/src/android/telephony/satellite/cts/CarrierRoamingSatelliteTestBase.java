@@ -526,6 +526,25 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             return true;
         }
 
+        public void waitForExpectedMode(boolean expectedNtnMode, int maxRetry) {
+            int i = 0;
+            boolean currentNtnMode = getNtnMode();
+
+            for (; i < maxRetry && currentNtnMode != expectedNtnMode; i++) {
+                waitForModeChanged(1);
+                currentNtnMode = getNtnMode();
+                if (currentNtnMode == expectedNtnMode) {
+                    break;
+                }
+            }
+            assertTrue(
+                    "Timeout waiting for NTN mode to become "
+                            + expectedNtnMode
+                            + ". Reached max retry: "
+                            + maxRetry,
+                    i < maxRetry);
+        }
+
         public boolean waitForNtnEligible(int expectedNumOfEvents) {
             for (int i = 0; i < expectedNumOfEvents; i++) {
                 try {

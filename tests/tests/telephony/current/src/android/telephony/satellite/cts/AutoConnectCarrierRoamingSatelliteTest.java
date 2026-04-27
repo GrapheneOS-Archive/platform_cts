@@ -1319,6 +1319,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                 assertTrue(
                         "Failed to receive ntn=false state change",
                         ntnCallbackFalse.awaitStateChange(TIMEOUT));
+                roamingListener.waitForExpectedMode(false, 3);
                 logd(TAG, "Verify: Check the status of the roaming listener");
                 assertFalse("Should be in terrestrial mode", roamingListener.getNtnMode());
             } finally {
@@ -1335,16 +1336,24 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                 sMockModemManager.setSatelliteTechnology(
                         SLOT_ID_0, SatelliteTechnology.SAT_TECH_DTC);
                 assertNotNull(sMockModemManager.getAllSatellitePlmnList(SLOT_ID_0));
+
+                assertTrue(
+                        "Failed to receive ntn=true state change based on modem report",
+                        ntnCallbackTrue.awaitStateChange(TIMEOUT));
+
+                ServiceState serviceState = sTelephonyManager.getServiceState();
+                assertNotNull("ServiceState should not be null after state change", serviceState);
+
+                String operatorNumeric = serviceState.getOperatorNumeric();
+                assertNotNull("OperatorNumeric should not be null", operatorNumeric);
+
                 assertFalse(
                         "Should not be included in configured all plmn",
                         sMockModemManager
                                 .getAllSatellitePlmnList(SLOT_ID_0)
-                                .contains(
-                                        sTelephonyManager.getServiceState().getOperatorNumeric()));
-                assertTrue(
-                        "Failed to receive ntn=true state change based on modem report",
-                        ntnCallbackTrue.awaitStateChange(TIMEOUT));
-                assertTrue(roamingListener.waitForModeChanged(1));
+                                .contains(operatorNumeric));
+
+                roamingListener.waitForExpectedMode(true, 3);
                 assertTrue("Should be NTN mode", roamingListener.getNtnMode());
             } finally {
                 sTelephonyManager.unregisterTelephonyCallback(ntnCallbackTrue);
