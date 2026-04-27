@@ -23,30 +23,30 @@
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdDataTest#testEqualsIdenticalFilters_success"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdDataTest#testSetAdCounterKeysWithNullValueThrows"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdFiltersTest#testParcelAdFiltersAppInstallOnly_success"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionConfigTest#testBuildValidAdSelectionConfigCloneSuccess"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionFromOutcomesConfigTest#testEqualInputsHaveSameHashCode"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionOutcomeTest#testAdSelectionOutcomeWithSameValuesAreEqual"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionConfigTest#testBuildMinimalAdSelectionConfigWithDefaultsSuccess"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionFromOutcomesConfigTest#testBuildAdSelectionFromOutcomesConfigUnsetAdOutcomeIds"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionOutcomeTest#testAdSelectionOutcomeWithComponentAdsSameValuesAreEqual"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionOverrideRequestTest#testBuildValidAddAdSelectionOverrideRequestSuccess"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionSignalsTest#testAdSelectionSignalsDescribeContents"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdServicesCommonManagerTest#testRequestAdServicesModuleOverrides"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdServicesExceptionCtsTest#testAdServicesExceptionWithMessageCreation"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdServicesExceptionCtsTest#testAdServicesExceptionWithCauseAndMessageCreation"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdServicesJUnit4DeviceTest#testAdServicesState"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdTechIdentifierTest#testAdTechIdentifierDescribeContents"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdWithBidTest#testAdWithBidDescribeContents"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdWithBidTest#testBuildNullAdDataAdWithBidFails"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AddAdSelectionFromOutcomesOverrideRequestTest#testBuildsAddAdSelectionOverrideRequest"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AddAdSelectionOverrideRequestTest#testBuildsAddAdSelectionOverrideRequest"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AppInstallFiltersTest#testBuildNoSetters_success"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AppInstallFiltersTest#testBuildNullPackageNames_throws"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AppInstallFiltersTest#testToString"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.ComponentAdDataTest#testBuildComponentAdDataWitEmptyRenderIdThrows"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.CustomAudienceApiCtsTest#testRemoveCustomAudienceRemoteInfoOverride_shouldThrowDeprecatedException"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.CustomAudienceOverrideRequestTest#testBuildRemoveCustomAudienceOverrideRequestSuccess"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.CustomAudienceRequestTest#testBuildJoinCustomAudienceRequestSuccess"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.CustomAudienceOverrideRequestTest#testBuildAddCustomAudienceOverrideRequest_Success"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.CustomAudienceRequestTest#testBuildJoinCustomAudienceRequestSuccessWithAuctionServerRequestFlags"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.CustomAudienceTest#testBuildValidDelayedActivationCustomAudienceSuccess"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.DecisionLogicTest#testDescribeContents"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.FetchAndJoinCustomAudienceRequestTest#testBuildValidRequest_withExpirationTime_success"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.FrequencyCapFiltersTest#testParcelFrequencyCapFilters_success"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.GetAdSelectionDataOutcomeTest#testGetAdSelectionDataRequest_validInput_success"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.GetAdSelectionDataRequestTest#testGetAdSelectionDataRequest_withoutSellerConfiguration_success"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.GetAdSelectionDataRequestTest#getAdSelectionDataRequest_nullSeller_success"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.KeyedFrequencyCapTest#testSetNegativeCount_throws"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.PartialCustomAudienceTest#testEquals_Same"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.PerBuyerConfigurationTest#testPerBuyerConfiguration_notEqual"/>
@@ -57,12 +57,12 @@
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.ReportEventRequestTest#testBuildReportEventRequestSuccess_viewInputEvent"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.ReportImpressionRequestTest#testBuildsReportImpressionInput"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.ScheduleCustomAudienceUpdateRequestTest#testBuildValidRequest_withoutRequiredPartialCustomAudienceList_success"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.SellerConfigurationTest#testParcelSellerConfigurationWithoutPerBuyerConfiguration"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.SellerConfigurationTest#testSellerConfiguration_success"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.SignedContextualAdsTest#testBuildContextualAdsSuccess"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.TestAdSelectionManagerTest#testTestAdSelectionManager_overrideAdSelectionFromOutcomesConfigRemoteInfo_debugModeDisabled"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.TestAdSelectionManagerTest#testTestAdSelectionManager_removeAdSelectionConfigRemoteInfoOverride_debugModeDisabled"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.TrustedBiddingDataTest#testParcelValidTrustedBiddingDataSuccess"/>
     <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.UpdateAdCounterHistogramRequestTest#testSetInvalidType_throws"/>
-    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.UpdateSignalsRequestTest#testEqualsEqual"/>
+    <option name="compatibility:include-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.UpdateSignalsRequestTest#testSetUpdateUri"/>
     <!-- CtsAdServicesEndToEndTestMeasurement -->
     <option name="compatibility:include-filter" value="CtsAdServicesEndToEndTestMeasurement com.android.adservices.tests.cts.measurement.MeasurementManagerCtsTest#testMeasurementApiStatus_killSwitchGlobalOffWithCustomReceiver_returnDisabled"/>
     <option name="compatibility:include-filter" value="CtsAdServicesEndToEndTestMeasurement com.android.adservices.tests.cts.measurement.MeasurementManagerCtsTest#testRegisterSource_withLocalhostUriNonDebuggableCallerWithOsReceiver_fails"/>
@@ -167,10 +167,10 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_platformManager_platformAppFunctionService_success_nonParam"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_withExecuteAppFunctionPermission_functionMetadataNotFound_failsWithInvalidArgument[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#isAppFunctionEnabled_otherPackage_noPermission[IncludeRunOnPrimaryUser]"/>
+    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_disabledByDefault_fail[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_otherExistingTargetPackage_withSystemPermissionAndWithAllowlist[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_otherExistingTargetPackage_withSystemPermissionAndWithoutAllowlist[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_otherExistingTargetPackage_withWildcardAllowlist[IncludeRunOnPrimaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_otherNonExistingTargetPackage_withPermission[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_withAttribution_attributionNotPropagated[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#setAppFunctionEnabled_dynamicAppFunction_throws[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionPackageMetadataTest#parcelAndUnparcel"/>
@@ -214,10 +214,12 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.SearchAppFunctionsTest#searchAppFunctions_searchByScopeWithSingleScope_seeFilteredResult[IncludeRunOnPrimaryUser]"/>
     <!-- CtsAppJankTestCases -->
     <option name="compatibility:include-filter" value="CtsAppJankTestCases android.app.jank.cts.AppJankStatsTest#appJankStats_confirmReportingFlow"/>
+    <!-- CtsAppMetadataHostTestCases -->
+    <option name="compatibility:include-filter" value="CtsAppMetadataHostTestCases com.android.tests.appmetadata.host.AppMetadataTest#appMetadataViaSessionWithReboot"/>
     <!-- CtsAppSearchTestCases -->
     <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.app.AppSearchSessionCtsTest#testPutDocumentVariousBatches"/>
+    <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.app.GlobalSearchSessionCtsTest#testGlobalQuery_documentIdFilter"/>
     <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.app.GlobalSearchSessionPlatformServiceCtsTest#testPublicVisibility_inaccessibleHelperApp"/>
-    <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.appsindexer.AppFunctionCtsTest#indexAppFunctions_installAppWithNoAppFunction_retainIndexedFunctions"/>
     <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.appsindexer.AppFunctionCtsTest#indexApp_downgradeFromAppWithMultiService_functionsRemoved"/>
     <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.appsindexer.AppFunctionCtsTest#indexApp_multiService_functionsIndexedFromEnabledServices"/>
     <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.appsindexer.AppFunctionCtsTest#indexApp_multiService_serviceDisabledInRuntime_functionsRemoved"/>
@@ -225,6 +227,7 @@
     <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.appsindexer.AppFunctionCtsTest#indexApp_multiService_serviceEnabledInRuntime_functionsIndexed"/>
     <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.appsindexer.AppFunctionCtsTest#indexApp_onlyHandlingMultipleAppFunctionXmlFlagDisabled_onlyIndexesLastServiceFunctions"/>
     <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.appsindexer.AppFunctionCtsTest#indexApp_updateToAppWithMultiService_functionsIndexed"/>
+    <option name="compatibility:include-filter" value="CtsAppSearchTestCases android.app.appsearch.cts.appsindexer.AppFunctionCtsTest#indexApp_withAppLevelFunctions_updateToAppWithoutAppLevelFunctions"/>
     <!-- CtsAppSecurityHostTestCases -->
     <option name="compatibility:include-filter" value="CtsAppSecurityHostTestCases android.appsecurity.cts.HybridSignatureVerificationTest#testV32_onlyHybridBlock_succeeds"/>
     <option name="compatibility:include-filter" value="CtsAppSecurityHostTestCases android.appsecurity.cts.HybridSignatureVerificationTest#testV32_originalKeyAndHybridV32Enabled_succeeds"/>
@@ -285,7 +288,7 @@
     <!-- CtsAppSetIdEndToEndTest -->
     <option name="compatibility:include-filter" value="CtsAppSetIdEndToEndTest com.android.adservices.tests.appsetid.AppSetIdProviderTest#testAppSetIdProvider"/>
     <!-- CtsAppStartTestCases -->
-    <option name="compatibility:include-filter" value="CtsAppStartTestCases android.app.cts.ActivityManagerAppStartInfoTest#testLauncherStart"/>
+    <option name="compatibility:include-filter" value="CtsAppStartTestCases android.app.cts.ActivityManagerAppStartInfoTest#testActivityStart"/>
     <!-- CtsAppTestCases -->
     <option name="compatibility:include-filter" value="CtsAppTestCases android.app.cts.ActivityManagerTest#testGetUidFrozenState"/>
     <option name="compatibility:include-filter" value="CtsAppTestCases android.app.cts.ActivityManagerTest#testTrimMemActivityFg"/>
@@ -299,7 +302,7 @@
     <option name="compatibility:include-filter" value="CtsAppTestCases android.app.cts.sysui.StatusBarManagerTest#testShowPowerMenu_hasPermissionRole_succeeds"/>
     <!-- CtsAppWidgetHostTestCases -->
     <option name="compatibility:include-filter" value="CtsAppWidgetHostTestCases android.appwidget.cts.GeneratedPreviewsTest#testGeneratedPreviewPersistence"/>
-    <option name="compatibility:include-filter" value="CtsAppWidgetHostTestCases android.appwidget.cts.StatsTest#testWidgetMemoryStats"/>
+    <option name="compatibility:include-filter" value="CtsAppWidgetHostTestCases android.appwidget.cts.StatsTest#testWidgetInteractionEvent"/>
     <!-- CtsAttributionSourceTestCases -->
     <option name="compatibility:include-filter" value="CtsAttributionSourceTestCases android.attributionsource.cts.RuntimePermissionsAppOpTrackingTest#testMicRecognitionMicRecoWithAttribution"/>
     <!-- CtsAutoFillServiceTestCases -->
@@ -313,6 +316,7 @@
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.dialog.LoginActivityTest#testSingleItemFillDialog_fillByContinueButton"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.dialog.MultipleStepsSignInActivityTest#testShowFillDialog_backPrevPage_notShownFillDialog"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.dropdown.AuthenticationTest#testDatasetAuthTwoDatasets"/>
+    <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.dropdown.CheckoutActivityTest#testCustomizedSaveUi"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.dropdown.CheckoutActivityTest#testGetAutofillOptionsSorted"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.dropdown.DatasetFilteringDropdownTest#testFilter_resetFilter_chooseThird"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.dropdown.FillEventHistoryTest#testNoEvents_whenServiceReturnsFailure"/>
@@ -340,7 +344,7 @@
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.saveui.SimpleSaveActivityTest#testSave_launchIntent"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.saveui.SimpleSaveActivityTest#testTapHomeWhileDatasetPickerUiIsShowing"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.servicebehavior.DisableAutofillTest#testDisableActivityThenResetServiceToReenableIt"/>
-    <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.servicebehavior.FieldsClassificationTest#testHit_manyUserData_manyDetectableFields_differentClassificationAlgo"/>
+    <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.servicebehavior.FieldsClassificationTest#testHit_userDataAlgorithmIsReset"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.servicebehavior.MultiScreenLoginTest#testSaveBothFieldsCustomDescription_differentIds"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.AutofillIdTest#testGetViewId"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.AutofillIdTest#testInSession"/>
@@ -348,7 +352,7 @@
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.CompositeUserDataTest#testMerge_emptyGenericUserData"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.DatasetTest#testBuilder_setFilteredValueWithBothPresentation_nullInlinePresentation"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.FillResponseTest#testBuilder_setUserDataAfterAuthentication"/>
-    <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.ImageTransformationTest#twoOptionsMatch"/>
+    <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.ImageTransformationTest#twoOptionsMatchWithContentDescription"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.RegexValidatorTest#singleFieldValid"/>
     <option name="compatibility:include-filter" value="CtsAutoFillServiceTestCases android.autofillservice.cts.unittests.TextValueSanitizerTest#testSanitize_simpleMatch"/>
     <!-- CtsBRSTestCases -->
@@ -366,7 +370,7 @@
     <option name="compatibility:include-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptContentViewTest#testVerticalList_simpleBiometricAuth"/>
     <option name="compatibility:include-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptFallbackOptionsTest#testCredentialOnly_multipleFallbacks"/>
     <option name="compatibility:include-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptFallbackOptionsTest#testCredentialOnly_singleFallback"/>
-    <option name="compatibility:include-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptFallbackOptionsTest#testFallbackOptions_exceedsMaxOptions"/>
+    <option name="compatibility:include-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptFallbackOptionsTest#testFallbackOptions_customNegativeWithFallback"/>
     <option name="compatibility:include-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptFallbackOptionsTest#testFallbackOptions_fourFallbacks"/>
     <option name="compatibility:include-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptFallbackOptionsTest#testFallbackOptions_singleFallbackAsNegativeButton"/>
     <option name="compatibility:include-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptFallbackOptionsTest#testFallbackOptions_testDefaultCancel"/>
@@ -512,6 +516,7 @@
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#bluetoothQualityReportReadyCallbacks"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#discoverableTimeout"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#setPreferredAudioProfiles_getPreferredAudioProfiles"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothCsipSetCoordinatorTest#getConnectedDevices"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#connect_disconnect_with_cdm_association_withCmdOptionsDisabled"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#setAlias_getAlias"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#setAlias_getAlias_withCmdOptionsDisabled"/>
@@ -534,19 +539,19 @@
     <option name="compatibility:include-filter" value="CtsBroadcastTestCases android.app.cts.broadcasts.StickyBroadcastsTest#testBroadcastQueries"/>
     <!-- CtsCompanionDeviceManagerCoreTestCases -->
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.ActionResultTest#testMultipleServices_onPendingAction_receiveResultTogether"/>
-    <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.AssociateSelfManagedTest#test_associate_setDeviceIcon_invalid_icon"/>
+    <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.AssociateSelfManagedTest#get_deviceIcon_after_refresh_cache"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.AssociateTest#test_association_deviceId"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.DeviceEventDeviceLockedTest#test_ble_event_disappeared_before_device_unlocked"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.DeviceEventTest#test_association_removed_event"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.DeviceProfilesTest#test_supportedProfiles"/>
-    <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.DisassociateTest#test_disassociate_sameApp_singleAssociation"/>
+    <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.DisassociateTest#test_disassociate_sameApp_multipleAssociations"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.DumpSysTest#test_dump_multiDevice"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.ObservingDevicePresenceDeviceIdTest#test_devicePresenceDeviceId_notify_association_removed"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.ObservingDeviceUuidEventTest#test_observingDevicePresence_bothAssociationAndUuid"/>
-    <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.RetrieveAssociationsTest#test_getAssociationsByDeviceId_randomId"/>
+    <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.RetrieveAssociationsTest#test_getAssociationsByDeviceId_without_permission"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.SelfPresenceReportingTest#test_notifyAppears_from_onAssociationCreated"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.TransportsListenerTest#test_isSystemDataTransportAttached"/>
-    <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.continuity.TaskContinuityManagerEnforcesPermissionsTest#testRegisterRemoteTaskListener_failsWithoutPermission"/>
+    <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.continuity.TaskContinuityManagerEnforcesPermissionsTest#testSetHandoffForDeviceEnabled_failsWithoutPermission"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.crossdevicesync.AirplaneModeSyncTest#testAirplaneModeSyncControlledBySyncSetting"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.crossdevicesync.AirplaneModeSyncTest#testInboundAirplaneModeSync"/>
     <option name="compatibility:include-filter" value="CtsCompanionDeviceManagerCoreTestCases android.companion.cts.core.crossdevicesync.AirplaneModeSyncTest#testOutboundAirplaneModeSync"/>
@@ -790,6 +795,7 @@
     <option name="compatibility:include-filter" value="CtsContentProviderMultiUserTest android.packageinstaller.contentprovider.cts.multiuser.ContentProviderMultiUserTests#testResolveForUid_CrossUserPermissionHolders_All"/>
     <option name="compatibility:include-filter" value="CtsContentProviderMultiUserTest android.packageinstaller.contentprovider.cts.multiuser.ContentProviderMultiUserTests#testResolvingForUid"/>
     <!-- CtsContentProviderTestCases -->
+    <option name="compatibility:include-filter" value="CtsContentProviderTestCases android.content.cts.contentprovider.ContentProviderClientTest#testBulkInsertTimeout"/>
     <option name="compatibility:include-filter" value="CtsContentProviderTestCases android.content.cts.contentprovider.ContentProviderClientTest#testNoTimeoutAfterSuccessfulCall"/>
     <option name="compatibility:include-filter" value="CtsContentProviderTestCases android.content.cts.contentprovider.ContentProviderTest#createContentUriForUser_returnsCorrectUri"/>
     <!-- CtsContentProviderTestsWithVisibility -->
@@ -801,47 +807,53 @@
     <!-- CtsCredentialManagerTestCases -->
     <option name="compatibility:include-filter" value="CtsCredentialManagerTestCases android.credentials.cts.CtsCredentialDescriptionRegistryApiTest#testRegisterCredentialDescriptionRequest_nullRequest_throwsNPE"/>
     <option name="compatibility:include-filter" value="CtsCredentialManagerTestCases android.credentials.cts.CtsCredentialManagerDeviceTest#testCredentialManager_shouldExist"/>
-    <option name="compatibility:include-filter" value="CtsCredentialManagerTestCases android.credentials.cts.CtsCredentialProviderServiceDeviceTest#testGetCredentialManager_shouldSucceed"/>
+    <option name="compatibility:include-filter" value="CtsCredentialManagerTestCases android.credentials.cts.CtsCredentialProviderServiceDeviceTest#testCreatePasswordCredentialRequest_nullRequest_throwsNPE"/>
     <option name="compatibility:include-filter" value="CtsCredentialManagerTestCases android.credentials.cts.CtsCredentialViewTest#testClearCredentialManagerRequest"/>
     <option name="compatibility:include-filter" value="CtsCredentialManagerTestCases android.credentials.cts.CtsDevicePolicyTest#setCredentialManagerPolicy_allowlistAndSystemPolicy_allowsAllowlistedAndSystemProviders[IncludeRunOnSystemDeviceOwnerUser]"/>
     <option name="compatibility:include-filter" value="CtsCredentialManagerTestCases android.credentials.cts.CtsDevicePolicyTest#setCredentialManagerPolicy_packagePolicyWithLongPackageName_throwsException[IncludeRunOnSystemDeviceOwnerUser]"/>
     <option name="compatibility:include-filter" value="CtsCredentialManagerTestCases android.credentials.cts.CtsSettingsIntentTest#testCredentialManagerAutofillSettingsIntent"/>
     <!-- CtsDeleteKeepDataHostTestCases -->
     <option name="compatibility:include-filter" value="CtsDeleteKeepDataHostTestCases com.android.tests.deletekeepdata.host.DeleteKeepDataRebootTest#testDataPreservedWithFlagWithReboot"/>
-    <!-- CtsDeveloperVerificationHostTestCases -->
-    <option name="compatibility:include-filter" value="CtsDeveloperVerificationHostTestCases com.android.tests.developerverification.host.DeveloperVerificationHostsideTest#testReinstallingVerifierSucceeds"/>
-    <option name="compatibility:include-filter" value="CtsDeveloperVerificationHostTestCases com.android.tests.developerverification.host.DeveloperVerificationHostsideTest#testReinstallingVerifierUpdateOwnerSucceeds"/>
     <!-- CtsDeviceConfigTestCases -->
     <option name="compatibility:include-filter" value="CtsDeviceConfigTestCases android.deviceconfig.cts.DeviceConfigApiTests#testSetMonitorCallback"/>
     <!-- CtsDisplayStaticDeviceStateTestCases -->
     <option name="compatibility:include-filter" value="CtsDisplayStaticDeviceStateTestCases android.display.cts.staticdevicestatetests.DisplayManagerSingleDeviceStateTest#testDisplayCategoryBuiltIn_allDisplays"/>
     <!-- CtsDisplayTestCases -->
-    <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.BrightnessTest#testSetBrightness_unitPercentage[4]"/>
+    <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.BrightnessTest#testSetBrightness_unitPercentage[3]"/>
     <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.DisplayEventTest#testDisplayRefreshRateChangedEvent"/>
     <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.DisplayTest#testContextDisplay"/>
     <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.DisplayTest#testGetFrameRateVelocityMappingWithDisplay"/>
+    <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.ResolutionRestrictionsTest#testRestrictionDisabled_DefaultBehavior"/>
     <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.TopologyUpdateDeliveryTest#testTopologyUpdate"/>
     <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.TopologyUpdateDeliveryTest#testTopologyUpdateCached"/>
     <option name="compatibility:include-filter" value="CtsDisplayTestCases android.display.cts.VirtualDisplayTest#testRotateVirtualDisplay"/>
     <!-- CtsDomainVerificationDeviceStandaloneTestCases -->
-    <option name="compatibility:include-filter" value="CtsDomainVerificationDeviceStandaloneTestCases com.android.cts.packagemanager.verify.domain.device.standalone.DomainVerificationFilterGroupTests#resolveWithUriRelativeFilterGroups_wildcardDomains[BASE]"/>
+    <option name="compatibility:include-filter" value="CtsDomainVerificationDeviceStandaloneTestCases com.android.cts.packagemanager.verify.domain.device.standalone.DomainVerificationFilterGroupTests#setUriRelativeFilterGroup_rejectBadDomains[BASE]"/>
     <!-- CtsDownloadManagerInstaller -->
     <option name="compatibility:include-filter" value="CtsDownloadManagerInstaller android.app.cts.DownloadManagerInstallerTest#testSetDestinationUri_otherAppObbDir"/>
+    <!-- CtsDownloadManagerTestCases -->
+    <option name="compatibility:include-filter" value="CtsDownloadManagerTestCases android.app.cts.downloadmanager.DownloadManagerTest#testMinimumDownload"/>
     <!-- CtsDreamsTestCases -->
     <option name="compatibility:include-filter" value="CtsDreamsTestCases android.service.dreams.cts.DreamOverlayTest#testDreamOverlayAppearance"/>
     <option name="compatibility:include-filter" value="CtsDreamsTestCases android.service.dreams.cts.DreamServiceTest#testKeyHandling_SecureKeyguardConfirmKeyPromptsBouncer"/>
     <!-- CtsDynamicInstrumentationManagerTest -->
     <option name="compatibility:include-filter" value="CtsDynamicInstrumentationManagerTest android.os.instrumentation.cts.DynamicInstrumentationManagerTest#setDynamicInstrumentationEventConsumer"/>
+    <!-- CtsDynamicLinkerTestCases -->
+    <option name="compatibility:include-filter" value="CtsDynamicLinkerTestCases com.android.dynamiclinker.DynamicLinkerTest#testLoadLibInApkByFileName"/>
     <!-- CtsDynamicMimeChangedGroupAppUpdateHostTestCases -->
     <option name="compatibility:include-filter" value="CtsDynamicMimeChangedGroupAppUpdateHostTestCases android.dynamicmime.cts.ChangedGroupsAppUpdateTestCases#testUpdateRemoveEmptyGroup"/>
+    <!-- CtsDynamicMimeComplexFilterClearGroupRebootHostTestCases -->
+    <option name="compatibility:include-filter" value="CtsDynamicMimeComplexFilterClearGroupRebootHostTestCases android.dynamicmime.cts.ComplexFilterClearGroupRebootTestCases#testClearGroupWithoutIntersection"/>
     <!-- CtsDynamicMimeComplexFilterRebootHostTestCases -->
-    <option name="compatibility:include-filter" value="CtsDynamicMimeComplexFilterRebootHostTestCases android.dynamicmime.cts.ComplexFilterRebootTestCases#testRemoveIntersectionFromBothGroups"/>
+    <option name="compatibility:include-filter" value="CtsDynamicMimeComplexFilterRebootHostTestCases android.dynamicmime.cts.ComplexFilterRebootTestCases#testMimeGroupIntersectWithStaticType"/>
     <!-- CtsDynamicMimeHostTestCases -->
     <option name="compatibility:include-filter" value="CtsDynamicMimeHostTestCases android.dynamicmime.cts.TestCases#testDynamicMimeWithAppUpdate"/>
     <!-- CtsDynamicMimeRemoveRebootHostTestCases -->
     <option name="compatibility:include-filter" value="CtsDynamicMimeRemoveRebootHostTestCases android.dynamicmime.cts.RemoveRebootTestCases#testRemoveSameBaseType_keepWildcard"/>
     <!-- CtsDynamicMimeSingleAppGroupRebootHostTestCases -->
     <option name="compatibility:include-filter" value="CtsDynamicMimeSingleAppGroupRebootHostTestCases android.dynamicmime.cts.SingleAppGroupRebootTestCases#testDefinedGroupNotNullAfterRemove"/>
+    <!-- CtsDynamicMimeSingleAppRebootHostTestCases -->
+    <option name="compatibility:include-filter" value="CtsDynamicMimeSingleAppRebootHostTestCases android.dynamicmime.cts.SingleAppRebootTestCases#testResetWithoutIntersection"/>
     <!-- CtsFragmentTestCases -->
     <option name="compatibility:include-filter" value="CtsFragmentTestCases android.fragment.cts.FragmentLifecycleTest#runTransactionsOnChange"/>
     <option name="compatibility:include-filter" value="CtsFragmentTestCases android.fragment.cts.PostponedTransitionTest#saveWhilePostponed"/>
@@ -850,7 +862,6 @@
     <!-- CtsGpuProfilingDataTestCases -->
     <option name="compatibility:include-filter" value="CtsGpuProfilingDataTestCases android.graphics.gpuprofiling.cts.CtsGpuProfilingDataTest#testProfilingDataProducersAvailable"/>
     <!-- CtsGpuTestCases -->
-    <option name="compatibility:include-filter" value="CtsGpuTestCases android.gpu.cts.CameraGpuTest#testCameraImageCaptureAndRendering"/>
     <option name="compatibility:include-filter" value="CtsGpuTestCases android.gpu.vulkan.cts.VulkanDeqpLevelTest#testVulkanDeqpLevel"/>
     <option name="compatibility:include-filter" value="CtsGpuTestCases android.gpu.vulkan.cts.VulkanFeaturesTest#testVulkanExposedDeviceExtensions"/>
     <option name="compatibility:include-filter" value="CtsGpuTestCases android.gpu.vulkan.cts.VulkanFeaturesTest#testVulkanRequiredExtensions"/>
@@ -882,7 +893,6 @@
     <option name="compatibility:include-filter" value="CtsGraphicsTestCases android.graphics.drawable.cts.AnimatedImageDrawableTest#testRepeatCountInfinite"/>
     <option name="compatibility:include-filter" value="CtsGraphicsTestCases android.graphics.drawable.cts.AnimatedVectorDrawableParameterizedTest#testEmptyAnimatorSet[2]"/>
     <option name="compatibility:include-filter" value="CtsGraphicsTestCases android.graphics.drawable.cts.AnimationDrawableTest#testGetDurationTooHigh"/>
-    <option name="compatibility:include-filter" value="CtsGraphicsTestCases android.graphics.drawable.cts.AnimationDrawableTest#testSetVisible"/>
     <option name="compatibility:include-filter" value="CtsGraphicsTestCases android.graphics.drawable.cts.DrawableTest#testIsFilterBitmap"/>
     <option name="compatibility:include-filter" value="CtsGraphicsTestCases android.graphics.drawable.cts.GradientDrawableTest#testInflateGradientRadius"/>
     <option name="compatibility:include-filter" value="CtsGraphicsTestCases android.graphics.drawable.cts.NinePatchDrawableTest#testIsFilterBitmap"/>
@@ -893,12 +903,21 @@
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.AmazonLunaBluetoothTest#testAllMotions"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.EightBitDoM30BluetoothTest#testAllKeys"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.EightBitDoM30BluetoothTest#testAllMotions"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.EightBitDoM30UsbTest#testAllKeys"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.EightBitDoM30UsbTest#testAllMotions"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.EightBitDoPro2XboxModeBluetoothTest#testAllKeys"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.EightBitDoPro2XboxModeBluetoothTest#testAllMotions"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.EightBitDoSn30ProBluetoothTest#testAllKeys"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.EightBitDoSn30ProBluetoothTest#testAllMotions"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.GamesirT4ProBluetoothTest#testAllKeys"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.GamesirT4ProBluetoothTest#testAllMotions"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.GamesirT4ProBluetoothTest#testHomeKey"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.SonyDualshock4BluetoothTest#testAllTouch_legacy"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.SonyDualshock4UsbTest#testBattery"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualDeviceMirrorDisplayTest#virtualMouse_relativeEvent"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualDeviceMirrorDisplayTest#virtualStylus_touchEvent"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualDpadTest#sendKeyEvent"/>
-    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualInputDeviceGenericTest#inputDevice_withMotionRange_withNonDefaultViewBehavior[2]"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualInputDeviceGenericTest#inputDevice_withMotionRange_withDefaultViewBehavior[1]"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualKeyboardBounceKeysTest#virtualKeyboard_shouldNotApplyBounceKeysFilter"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualKeyboardKeyRemappingTest#virtualKeyboard_shouldNotApplyKeyRemapping"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualKeyboardSlowKeysTest#virtualKeyboard_shouldNotApplySlowKeysFilter"/>
@@ -908,7 +927,7 @@
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualRotaryEncoderTest#sendHighResScrollEvent[3]"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualStylusTest#sendTouchEvents_withTilt"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.virtualdevices.VirtualTouchscreenTest#sendTouchEvents_afterCancelledMotion"/>
-    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.lights.cts.tests.LightsManagerTest#testControlMultipleLights"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.lights.cts.tests.LightsManagerTest#testClearLight"/>
     <!-- CtsHibernationTestCases -->
     <option name="compatibility:include-filter" value="CtsHibernationTestCases android.hibernation.cts.AppHibernationIntegrationTest#testAppInfo_RemovePermissionsAndFreeUpSpaceToggleExists"/>
     <option name="compatibility:include-filter" value="CtsHibernationTestCases android.hibernation.cts.AppHibernationIntegrationTest#testUnusedApp_getsForceStopped"/>
@@ -918,9 +937,11 @@
     <option name="compatibility:include-filter" value="CtsHibernationTestCases android.hibernation.cts.AutoRevokeTest#testUnusedApp_getsPermissionRevoked"/>
     <option name="compatibility:include-filter" value="CtsHibernationTestCases android.hibernation.cts.AutoRevokeTest#testUnusedApp_uninstallApp"/>
     <!-- CtsHiddenApiBlocklistCurrentApiTestCases -->
-    <option name="compatibility:include-filter" value="CtsHiddenApiBlocklistCurrentApiTestCases android.signature.cts.api.current.HiddenApiTest#testSignatureFieldsThroughJni"/>
+    <option name="compatibility:include-filter" value="CtsHiddenApiBlocklistCurrentApiTestCases android.signature.cts.api.current.HiddenApiTest#testSignatureMethodsThroughReflection"/>
+    <!-- CtsHiddenApiBlocklistDebugClassTestCases -->
+    <option name="compatibility:include-filter" value="CtsHiddenApiBlocklistDebugClassTestCases android.signature.cts.api.blocklist.debug.DebugClassHiddenApiTest#testSignatureFieldsThroughJni"/>
     <!-- CtsHiddenApiBlocklistTestApiTestCases -->
-    <option name="compatibility:include-filter" value="CtsHiddenApiBlocklistTestApiTestCases android.signature.cts.api.test.HiddenApiTest#testSignatureFieldsThroughReflection"/>
+    <option name="compatibility:include-filter" value="CtsHiddenApiBlocklistTestApiTestCases android.signature.cts.api.test.HiddenApiTest#testSignatureMethodsThroughJni"/>
     <!-- CtsHiddenApiKillswitchSdkListTestCases -->
     <option name="compatibility:include-filter" value="CtsHiddenApiKillswitchSdkListTestCases android.signature.cts.api.SdkListKillswitchTest#testKillswitchMechanismFieldsThroughJni"/>
     <option name="compatibility:include-filter" value="CtsHiddenApiKillswitchSdkListTestCases android.signature.cts.api.SdkListKillswitchTest#testKillswitchMechanismFieldsThroughReflection"/>
@@ -934,7 +955,7 @@
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.calendar.CalendarRegressionTest#Test4136399"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.calendar.CompatibilityTest#TestGenericAPI"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.calendar.IBMCalendarTest#TestAmbiguousWallTimeAPIs"/>
-    <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.calendar.OrdinalMonthTest#TestAdd"/>
+    <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.calendar.OrdinalMonthTest#TestChineseCalendarSet"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.calendar.TemporalMonthCodeTest#TestChineseCalendarSetTemporalMonthCode"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.collator.CollationAPITest#TestClone"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.collator.CollationMiscTest#TestFrozeness"/>
@@ -943,7 +964,7 @@
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.format.DateFormatRegressionTest#Test4106807"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.format.DateFormatRoundTripTest#TestDateFormatRoundTrip"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.format.DateFormatTest#TestContext"/>
-    <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.format.DateIntervalFormatTest#TestClone"/>
+    <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.format.DateIntervalFormatTest#TestFormatCLDR"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.format.DateTimeGeneratorTest#TestClone"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.format.IntlTestDateFormatAPI#TestAPI"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.format.IntlTestDateFormatSymbols#TestSymbols"/>
@@ -957,7 +978,7 @@
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.impl.SimpleCacheTest#testConcurrency"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.iterator.TestUCharacterIterator#TestClone"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.lang.UnicodeSetStringSpanTest#TestSpan"/>
-    <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.lang.UnicodeSetTest#TestCloseOverLargeSets"/>
+    <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.lang.UnicodeSetTest#TestClone"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.normalizer.BasicTest#TestSkippable"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.normalizer.TestDeprecatedNormalizerAPI#TestNormalizerAPI"/>
     <option name="compatibility:include-filter" value="CtsIcuTestCases android.icu.dev.test.rbbi.BreakIteratorRegTest#TestRegUnreg"/>
@@ -990,6 +1011,7 @@
     <!-- CtsInputMethodServiceHostTestCases -->
     <option name="compatibility:include-filter" value="CtsInputMethodServiceHostTestCases android.inputmethodservice.cts.hostside.InputMethodServiceLifecycleTest#testSwitchToNextInputFull_callerCannotSeeTargetInput"/>
     <!-- CtsInputMethodTestCases -->
+    <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.AccessibilityInputMethodTest#testInvalidateInputFallback"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.EditTextImeSupportTest#testSetTextTriggersRestartInput"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.ExtractViewTest#testSetExtractView"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.FocusHandlingTest#testSoftInputStateAlwaysVisibleFocusEditorAfterLaunch"/>
@@ -998,7 +1020,7 @@
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.ImeInsetsVisibilityTest#testEditTextPositionAndPersistWhenAboveImeWindowShown"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.ImeSwitchingTest#testDevicePolicyIme"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.ImeSwitchingTest#testImeSwitchingWithoutWindowFocusAfterDisplayOffOn"/>
-    <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.InputConnectionEndToEndTest#testCommitCompletionAfterUnbindInput"/>
+    <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.InputConnectionEndToEndTest#testClearMetaKeyStates"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.InputConnectionHandlerTest#testReportFullscreenMode"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.InputConnectionLifecycleTest#verifyNoRaceBetweenInvalidateAndRestartInput"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.InputMethodManagerMultiDisplayTest#testShowInputMethodAndSubtypeEnablerOnNonDefaultDisplay"/>
@@ -1075,11 +1097,10 @@
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.MultiTouchTest#testMultiTouch[REVERSE_LANDSCAPE]"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.PointerCancelTest#testPointerCancelForSplitTouch"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.PointerIconTest#testLoadVectorIconNoShadow[MOUSE]"/>
-    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.SimultaneousTouchAndStylusTest#testLeftTouchRightStylusHover"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.TouchModeTest#testOnTouchModeChangeNotification"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.TouchScreenTest#testEventTime"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.TouchScreenTest#testSingleTouch"/>
-    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.TouchpadAbsoluteCaptureModeTest#testExitingCaptureCancelsFingers"/>
+    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.TouchpadAbsoluteCaptureModeTest#testButtonReleasedAfterTouchLifts_ReportedWithLift"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.TouchpadRelativeCaptureModeTest#testClickAndDrag"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.VirtualKeyboardTest#testCreateVirtualKeyboardOnUnownedDisplay"/>
     <!-- CtsInstallHostTestCases -->
@@ -1088,8 +1109,8 @@
     <option name="compatibility:include-filter" value="CtsInstallHostTestCases android.cts.install.host.InstallTest#testAbandonStagedSessionAfterReboot[SINGLE_APEX_Rollbacktrue]"/>
     <option name="compatibility:include-filter" value="CtsInstallHostTestCases android.cts.install.host.InstallTest#testStagedInstall[MULTIPLE_MIX_Rollbackfalse]"/>
     <option name="compatibility:include-filter" value="CtsInstallHostTestCases android.cts.install.host.InstallTest#testStagedInstall[SINGLE_APEX_Rollbacktrue]"/>
-    <option name="compatibility:include-filter" value="CtsInstallHostTestCases android.cts.install.host.SamegradeTest#testStagedSameGrade[MULTIPLE_MIX_Rollbackfalse]"/>
-    <option name="compatibility:include-filter" value="CtsInstallHostTestCases android.cts.install.host.UpgradeTest#testStagedUpgrade[SINGLE_APEX_Rollbackfalse]"/>
+    <option name="compatibility:include-filter" value="CtsInstallHostTestCases android.cts.install.host.SamegradeTest#testStagedSameGrade[MULTIPLE_MIX_Rollbacktrue]"/>
+    <option name="compatibility:include-filter" value="CtsInstallHostTestCases android.cts.install.host.UpgradeTest#testStagedUpgrade[SINGLE_APEX_Rollbacktrue]"/>
     <!-- CtsInstantAppsHostTestCases -->
     <option name="compatibility:include-filter" value="CtsInstantAppsHostTestCases android.appsecurity.cts.EphemeralTest#testExposedSystemActivities"/>
     <option name="compatibility:include-filter" value="CtsInstantAppsHostTestCases android.appsecurity.cts.EphemeralTest#testWebViewLoads"/>
@@ -1335,6 +1356,8 @@
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.android.system.OsTest#test_recvmsgNoThrow_EAGAIN"/>
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.android.system.OsTest#test_recvmsgNoThrow_EmptyPacket"/>
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.android.system.OsTest#test_recvmsgNoThrow_InvalidFd"/>
+    <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.android.system.OsTest#test_recvmsg_af_unix"/>
+    <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.android.system.OsTest#test_recvmsg_af_unix_with_address"/>
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.java.lang.CharacterTest#test_isWhitespace_180e"/>
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.java.lang.invoke.MethodHandlesTest#testfindSpecial_invokeSuperInterfaceBehaviour"/>
     <option name="compatibility:include-filter" value="CtsLibcoreTestCases libcore.java.time.chrono.ChronologyTest#test_isIsoBased"/>
@@ -1444,18 +1467,18 @@
     <option name="compatibility:include-filter" value="CtsMediaCUJSmallTest android.media.cujsmalltest.cts.CtsMediaShortFormPlaybackTest#testVideoPlayback[20_Mp3_Sine_AudioOffloadSeekTest]"/>
     <option name="compatibility:include-filter" value="CtsMediaCUJSmallTest android.media.cujsmalltest.cts.CtsMediaShortFormPlaybackTest#testVideoPlayback[9_Hevc_720p_15sec_PinchToZoomTest]"/>
     <!-- CtsMediaCodecTestCases -->
-    <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.DecodeEditEncodeTest#testVideoEdit[18_c2.exynos.vp9.encoder_c2.exynos.vp9.decoder_video/x-vnd.on2.vp9_176x144_1000kbps_rgba1010102]"/>
+    <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.DecodeEditEncodeTest#testVideoEdit[5_c2.exynos.hevc.encoder_c2.exynos.hevc.decoder_video/hevc_1280x720_6000kbps_rgba8888]"/>
     <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.EncodeDecodeTest#testEncodeDecodeVideoFromBufferToBuffer[0_c2.exynos.h264.encoder_c2.exynos.h264.decoder]"/>
     <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.EncodeDecodeTest#testEncodeDecodeVideoFromBufferToBuffer[1_c2.exynos.h264.encoder_c2.exynos.h264.decoder]"/>
     <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.EncodeDecodeTest#testEncodeDecodeVideoFromBufferToSurface[0_c2.exynos.h264.encoder_c2.exynos.h264.decoder]"/>
     <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.EncodeDecodeTest#testEncodeDecodeVideoFromBufferToSurface[2_c2.exynos.h264.encoder_c2.exynos.h264.decoder]"/>
     <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.EncodeDecodeTest#testEncodeDecodeVideoFromBufferToSurface[4_c2.exynos.vp8.encoder_c2.exynos.vp8.decoder]"/>
-    <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.EncodeDecodeTest#testEncodeDecodeVideoFromSurfaceToPersistentSurfaceNdk[1_c2.exynos.h264.encoder_c2.exynos.h264.decoder]"/>
+    <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.EncodeDecodeTest#testEncodeDecodeVideoFromSurfaceToPersistentSurface[1_c2.exynos.h264.encoder_c2.exynos.h264.decoder]"/>
     <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.MediaCodecCapabilitiesTest#testAllNonTunneledVideoCodecsSupportFlexibleYUV"/>
-    <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.MediaCodecInstancesTest#testGetMaxSupportedInstances"/>
+    <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.MediaCodecInstancesTest#testGetMaxSupportedInstances[0]"/>
     <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.MediaCodecTest#testFlushAfterFirstBuffer"/>
     <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.VideoCodecTest#testAsyncEncode[0_c2.exynos.vp8.encoder_video/x-vnd.on2.vp8_2]"/>
-    <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.VideoEncodingStatisticsTest#testEncodingStatisticsAvgQp[2_c2.exynos.hevc.encoder_video/hevc_2]"/>
+    <option name="compatibility:include-filter" value="CtsMediaCodecTestCases android.media.codec.cts.VideoEncodingStatisticsTest#testEncodingStatisticsAvgQp[0_c2.exynos.h264.encoder_video/avc_2]"/>
     <!-- CtsMediaDecoderTestCases -->
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.AdaptivePlaybackTest#test_adaptiveSkipAhead[0_c2.exynos.h264.decoder]"/>
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.DecodeOnlyTest#testNonTunneledTrickPlayVp9"/>
@@ -1468,19 +1491,19 @@
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.DecoderTestIamf#testIamfChannelMask[0: file=iamf_7_1_4_opus_no_video.mp4 mask=743,676 expected=12 break=true]"/>
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.DecoderTestIamf#testIamfChannelMask[4: file=iamf_7_1_4_opus_no_video.mp4 mask=12 expected=2 break=false]"/>
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.DecoderTestXheAac#testDecodeUsacDrcOutputLoudnessM4a"/>
+    <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.DecoderTestXheAac#testDecodeUsacSyncSampleSeekingM4a"/>
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.HDRDecoderTest#testHdrMetadata[1_c2.exynos.hevc.decoder_static_video/hevc]"/>
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.HdrToSdrDecoderTest#testHdrToSdr[1_c2.exynos.hevc.decoder_video/hevc_video_1280x720_hevc_hdr10_static_3mbps.mp4]"/>
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.ImageReaderDecoderTest#decodeTest[98_video/av01_c2.google.av1.decoder_128x128_10bit_swirl_imagereader]"/>
-    <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.NativeDecoderTest#testDataSourceWithCallback"/>
     <option name="compatibility:include-filter" value="CtsMediaDecoderTestCases android.media.decoder.cts.VideoDecoderPerfTest#testPerf[4_c2.exynos.h263.decoder_qcif]"/>
     <!-- CtsMediaDrmFrameworkTestCases -->
-    <option name="compatibility:include-filter" value="CtsMediaDrmFrameworkTestCases android.media.drmframework.cts.MediaDrmClearkeyTest#testGetKeyRequestDefaultUrl"/>
-    <option name="compatibility:include-filter" value="CtsMediaDrmFrameworkTestCases android.media.drmframework.cts.MediaDrmCodecBlockModelTest#testDecodeShortEncryptedVideoWithBlockPerBuffer[4_c2.google.av1.decoder_{2}]"/>
+    <option name="compatibility:include-filter" value="CtsMediaDrmFrameworkTestCases android.media.drmframework.cts.MediaDrmCodecBlockModelTest#testDecodeShortEncryptedVideoWithSharedBlock[4_c2.google.av1.decoder_{2}]"/>
     <!-- CtsMediaEditingTestCases -->
     <option name="compatibility:include-filter" value="CtsMediaEditingTestCases android.media.mediaediting.cts.TranscodeQualityTest#transcodeTest[6_transcode_hevc_To_avc_1920x1080_30fps__ssim]"/>
     <option name="compatibility:include-filter" value="CtsMediaEditingTestCases android.media.mediaediting.cts.TransformHdrToSdrToneMapTest#transformHdrToSdrTest[3_transformHdrToSdr_avc_800x640_24fps_10bit]"/>
     <option name="compatibility:include-filter" value="CtsMediaEditingTestCases android.media.mediaediting.cts.TransformReverseTransformIdentityTest#transformTest[1_transform_ScaleX_2_ScaleY_1_hevc_720_480_to_1440_480]"/>
-    <option name="compatibility:include-filter" value="CtsMediaEditingTestCases android.media.mediaediting.cts.VideoResolutionTest#transformTest[4_transform_avc_1920_1080_to_480_360]"/>
+    <option name="compatibility:include-filter" value="CtsMediaEditingTestCases android.media.mediaediting.cts.VideoResolutionTest#transformTest[11_transform_avc_1920_1080_to_360_240]"/>
+    <option name="compatibility:include-filter" value="CtsMediaEditingTestCases android.media.mediaediting.cts.VideoResolutionTest#transformTest[9_transform_avc_1920_1080_to_640_322]"/>
     <!-- CtsMediaEncoderTestCases -->
     <option name="compatibility:include-filter" value="CtsMediaEncoderTestCases android.media.encoder.cts.EncDecTestXheAac#testXheAacOnePassCBR128"/>
     <option name="compatibility:include-filter" value="CtsMediaEncoderTestCases android.media.encoder.cts.EncDecTestXheAac#testXheAacOnePassCBR16_VerifyBandwidth"/>
@@ -1492,7 +1515,7 @@
     <option name="compatibility:include-filter" value="CtsMediaEncoderTestCases android.media.encoder.cts.EncoderTestXheAac#testXheAacOnePassSilence44100"/>
     <option name="compatibility:include-filter" value="CtsMediaEncoderTestCases android.media.encoder.cts.VideoEncoderTest#testEncode[253_c2.exynos.hevc.encoder_video/hevc_7,680x4,320_true_TEST_MODE_SPECIFIC]"/>
     <!-- CtsMediaExtractorTestCases -->
-    <option name="compatibility:include-filter" value="CtsMediaExtractorTestCases android.media.extractor.cts.MediaExtractorTest#testDolbyVisionMediaExtractorProfileDvavSe"/>
+    <option name="compatibility:include-filter" value="CtsMediaExtractorTestCases android.media.extractor.cts.MediaExtractorTest#testDolbyVisionMediaExtractorProfileDvav1"/>
     <!-- CtsMediaPlayerTestCases -->
     <option name="compatibility:include-filter" value="CtsMediaPlayerTestCases android.media.player.cts.MediaPlayerTest#testSetPlaybackParamsZeroSpeed"/>
     <!-- CtsMediaProjectionTestCases -->
@@ -1585,18 +1608,18 @@
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.MediaRouter2Test#setRouteListingPreference_withSamePreference_doesNotCallOnRouteListingPreferenceChanged"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#appCallsTransferToWhileDialogOpen_dialogUpdates"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#providerReleasesSessionWhileDialogOpen_dialogUpdates"/>
+    <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#selectOneRoute_thenTransferToThisDevice_sessionTransferred"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#showSystemOutputSwitcher_customOrdering_routesAreOrderedAccordingToPreference"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#showSystemOutputSwitcher_deviceTypes_routesRenderWithAppropriateIcons"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#showSystemOutputSwitcher_ongoingSessionRoute_rendersWithIcon"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#showSystemOutputSwitcher_showsSystemSubtextForRoute"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#showSystemOutputSwitcher_suggestedRoute_isPrioritizedInList"/>
-    <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#streamExpansion_addSecondRoute_eventsFire"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#streamExpansion_deselectRouteUsingController_dialogUpdates"/>
     <option name="compatibility:include-filter" value="CtsMediaRouterTestCases android.media.router.cts.OutputSwitcherTest#streamExpansion_selectSecondRouteUsingController_dialogUpdates"/>
     <!-- CtsMediaSessionTestCases -->
+    <option name="compatibility:include-filter" value="CtsMediaSessionTestCases android.media.session.cts.MediaSession2ServiceTest#testGetSessions[INITIAL_USER]"/>
     <option name="compatibility:include-filter" value="CtsMediaSessionTestCases android.media.session.cts.MediaSessionManagerTest#testRemoteUserInfo[INITIAL_USER]"/>
     <option name="compatibility:include-filter" value="CtsMediaSessionTestCases android.media.session.cts.MediaSessionManagerTest#testRemoveOnActiveSessionsChangedForPackageListener_doNotUpdateChangesInSession[INITIAL_USER]"/>
-    <option name="compatibility:include-filter" value="CtsMediaSessionTestCases android.media.session.cts.MediaSessionManagerTest#testSession2TokensNotChangedBySession1[INITIAL_USER]"/>
     <option name="compatibility:include-filter" value="CtsMediaSessionTestCases android.media.session.cts.MediaSessionManagerTest#testSetOnVolumeKeyLongPressListener[INITIAL_USER]"/>
     <option name="compatibility:include-filter" value="CtsMediaSessionTestCases android.media.session.cts.MediaSessionTest#testCreateSessionWithDifferentPackageName_resolvesToRealPackageName[INITIAL_USER]"/>
     <!-- CtsMediaStressTestCases -->
@@ -1604,12 +1627,12 @@
     <!-- CtsMediaV2TestCases -->
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.AdaptivePlaybackTest#testAdaptivePlayback[0_c2.exynos.h264.decoder_video/avc]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.AdaptivePlaybackTest#testAdaptivePlayback[6_c2.exynos.vp9.decoder_video/x-vnd.on2.vp9]"/>
+    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderBlockModelMultiAccessUnitTest#testReconfigure[1_c2.dolby.eac3.decoder.ac3_audio/ac3]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderBlockModelMultiAccessUnitTest#testReconfigure[2_c2.dolby.eac3.decoder.eac3_audio/eac3]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderBlockModelMultiAccessUnitTest#testSimpleDecode[2_c2.dolby.eac3.decoder.eac3_audio/eac3]"/>
-    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderBlockModelMultiAccessUnitTest#testSimpleDecode[3_c2.dolby.eac3.decoder.eac3_audio/eac3]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderBlockModelTest#testSimpleDecode[0_c2.dolby.eac3.decoder.ac3_audio/ac3]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderBlockModelTest#testSimpleDecode[1_c2.dolby.eac3.decoder.ac3_audio/ac3]"/>
-    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderDetachedSurfaceTest#testFeatureDetachedSurface[43_c2.google.av1.decoder_video/av01_5]"/>
+    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderDetachedSurfaceTest#testFeatureDetachedSurface[14_c2.exynos.hevc.decoder_video/hevc_13]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderMultiAccessUnitTest#testSimpleDecode[1_c2.dolby.eac3.decoder.ac3_audio/ac3]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderMultiAccessUnitTest#testSimpleDecode[3_c2.dolby.eac3.decoder.eac3_audio/eac3]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.CodecDecoderPauseTest#testPause[0_c2.dolby.eac3.decoder.ac3_audio/ac3]"/>
@@ -1646,10 +1669,11 @@
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.DecoderDynamicColorAspectTest#testDynamicColorAspect[2_c2.exynos.hevc.decoder_video/hevc]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.DecoderHDRInfoTest#testHDRInfo[5_c2.exynos.hevc.decoder_video/hevc]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.DecoderPushBlankBufferOnStopTest#testSimpleDecodeToSurface[9_c2.exynos.vp8.decoder_video/x-vnd.on2.vp8_pushNone]"/>
+    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.EncodeDecodeAccuracyTest#testEncodeDecodeAccuracyRGB[18_c2.google.av1.encoder_video/av01_720_576_3000kbps_30fps_2_2_3_surfacergb888]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.EncoderColorAspectsTest#testColorAspects[1169_c2.google.av1.encoder_video/av01_limited_unspecified_unspecified_surfacergb888]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.EncoderHDRInfoTest#testHDRInfo[1_c2.exynos.hevc.encoder_video/hevc_512kbps_352x288_yuvp010_hdrdynamicinfo_0-bframes]"/>
-    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.EncoderLevelTest#testVideoEncodeLevels[157_c2.exynos.vp9.encoder_video/x-vnd.on2.vp9_512kbps_352x288_30fps_yuvp010_64-level]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.EncoderLevelTest#testVideoEncodeLevels[4_c2.exynos.h263.encoder_video/3gpp_64kbps_176x144_15fps_yuv420flexible_2-level]"/>
+    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.EncoderLevelTest#testVideoEncodeLevels[74_c2.exynos.hevc.encoder_video/hevc_512kbps_512x512_30fps_yuv420flexible_16384-level]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.EncoderProfileLevelTest#testValidateProfileLevel[362_c2.exynos.h264.encoder_video/avc_64kbps_128x96_30fps_yuv420flexible_1_2-bframes]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.EncoderProfileLevelTest#testValidateProfileLevel[727_c2.exynos.hevc.encoder_video/hevc_6000kbps_540x4096_30fps_yuvp010_1024_2-bframes]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.NativeAMediaCodecInfoTest#testAMediaCodecInfoGetVideoCapsGetSupportForNative[11_c2.exynos.mpeg4.encoder_video/mp4v-es]"/>
@@ -1657,19 +1681,21 @@
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.NativeAMediaCodecInfoTest#testAMediaCodecInfoNative[19_c2.google.av1.encoder_video/av01]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.NativeAMediaCodecInfoTest#testAMediaCodecInfoNative[5_c2.exynos.h264.decoder.secure_video/avc]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.NativeAMediaCodecInfoTest#testAMediaCodecInfoNative[9_c2.exynos.hevc.encoder_video/hevc]"/>
-    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.NativeAMediaCodecStoreTest#testGetNextCodecForFormat"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.VideoEncoderParamTest#testSetForceSyncFrameNative[0_c2.exynos.h263.encoder_video/3gpp]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.VideoEncoderTest#testEncodeAndValidate[22_c2.exynos.hevc.encoder_video/hevc_1600kbps_720x480_yuv420flexible_0-bframes]"/>
+    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.VideoTranscoderTest#testTranscode[102_c2.exynos.hevc.encoder_video/hevc_c2.exynos.vp9.decoder_video/x-vnd.on2.vp9_512kbps_30fps_surfacergb888_tonemapyes_surface]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.VideoTranscoderTest#testTranscode[119_c2.exynos.hevc.encoder_video/hevc_c2.android.apv.decoder_video/apv_512kbps_30fps_yuvp010_tonemapno_surface]"/>
-    <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.VideoTranscoderTest#testTranscode[250_c2.google.av1.encoder_video/av01_c2.android.av1.decoder_video/av01_512kbps_30fps_surfaceabgr2101010_tonemapno_surface]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.VideoTranscoderTest#testTranscode[71_c2.exynos.hevc.encoder_video/hevc_c2.android.vp8.decoder_video/x-vnd.on2.vp8_512kbps_30fps_yuv420flexible_surface]"/>
     <option name="compatibility:include-filter" value="CtsMediaV2TestCases android.mediav2.cts.VideoTranscoderTest#testTranscode[75_c2.exynos.hevc.encoder_video/hevc_c2.android.vp9.decoder_video/x-vnd.on2.vp9_512kbps_30fps_yuv420flexible_surface]"/>
+    <!-- CtsMockingDebuggableTestCases -->
+    <option name="compatibility:include-filter" value="CtsMockingDebuggableTestCases com.android.dx.mockito.tests.Stress#mockALot"/>
     <!-- CtsModernMediaProviderTests -->
     <option name="compatibility:include-filter" value="CtsModernMediaProviderTests android.provider.cts.media.modern.MediaStoreTest#testMediaStoreOpenFile_wrongAuthority[0]"/>
     <option name="compatibility:include-filter" value="CtsModernMediaProviderTests android.provider.cts.media.modern.MediaStore_FilesTest#testStandardSorting[1]"/>
     <option name="compatibility:include-filter" value="CtsModernMediaProviderTests android.provider.cts.media.modern.MediaStore_Images_MediaTest#testHasGainMapColumn_flagEnabled[0]"/>
     <option name="compatibility:include-filter" value="CtsModernMediaProviderTests android.provider.cts.media.modern.SearchMediaServiceTest#testDefaultService_searchSortedByRelevance"/>
     <option name="compatibility:include-filter" value="CtsModernMediaProviderTests android.provider.cts.media.modern.SearchMediaServiceTest#testDefaultService_searchSortedByTime"/>
+    <option name="compatibility:include-filter" value="CtsModernMediaProviderTests android.provider.cts.media.modern.SearchMediaServiceTest#testSearchMedia_searchTextTooLong_returnsException"/>
     <option name="compatibility:include-filter" value="CtsModernMediaProviderTests android.provider.cts.media.modern.SearchMediaServiceTest#testSearchWithoutIndexingNewData"/>
     <!-- CtsMotionCuesTestCases -->
     <option name="compatibility:include-filter" value="CtsMotionCuesTestCases android.motioncues.cts.MotionCuesTest#testSessionEnd_clearsState"/>
@@ -1682,8 +1708,8 @@
     <option name="compatibility:include-filter" value="CtsMultiUserTestCases android.multiuser.cts.UserManagerTest#testGetRemainingCreatableUserCount"/>
     <option name="compatibility:include-filter" value="CtsMultiUserTestCases android.multiuser.cts.UserManagerTest#testIsAdminUserForOtherUserContextWithPermission"/>
     <option name="compatibility:include-filter" value="CtsMultiUserTestCases android.multiuser.cts.UserManagerTest#testIsMainUser_trueForAtMostOneUser"/>
-    <option name="compatibility:include-filter" value="CtsMultiUserTestCases android.multiuser.cts.UserManagerTest#testIsUserRunning_stoppedProfileOfCurrentUser"/>
     <option name="compatibility:include-filter" value="CtsMultiUserTestCases android.multiuser.cts.UserManagerTest#testIsUserRunning_stoppedSecondaryUser"/>
+    <option name="compatibility:include-filter" value="CtsMultiUserTestCases android.multiuser.cts.UserManagerTest#testRequestQuietModeOnManaged_shouldSendProfileUnavailableBroadcast"/>
     <option name="compatibility:include-filter" value="CtsMultiUserTestCases android.multiuser.cts.UserVisibilityTest#testIsUserVisible_stoppedProfileOfCurrentUser"/>
     <!-- CtsNNAPIJavaTestCases -->
     <option name="compatibility:include-filter" value="CtsNNAPIJavaTestCases android.neuralnetworks.cts.ModelAssetTest#testCompileModelFromAsset[google-edgetpu]"/>
@@ -1799,14 +1825,17 @@
     <option name="compatibility:include-filter" value="CtsNativeMediaAAudioTestCases android.nativemedia.aaudio.AAudioTests#Offload_AAudioOffloadTest_testPlaybackParameters_7"/>
     <!-- CtsNativeNdkAllowlistTest -->
     <option name="compatibility:include-filter" value="CtsNativeNdkAllowlistTest android.nativeservice.test.NativeNdkAllowlistTest#testBannedFunctions[AAssetDir_close]"/>
-    <option name="compatibility:include-filter" value="CtsNativeNdkAllowlistTest android.nativeservice.test.NativeNdkAllowlistTest#testBannedFunctions[vkCmdEndRenderPass]"/>
+    <option name="compatibility:include-filter" value="CtsNativeNdkAllowlistTest android.nativeservice.test.NativeNdkAllowlistTest#testBannedFunctions[glGetQueryObjectuiv]"/>
     <!-- CtsNativeServiceTest -->
     <option name="compatibility:include-filter" value="CtsNativeServiceTest android.nativeservice.test.NativeAppZygoteServiceTest#testCallAfterUnbind"/>
     <option name="compatibility:include-filter" value="CtsNativeServiceTest android.nativeservice.test.NativeServiceTest#testCallAfterUnbind"/>
+    <!-- CtsNdkBinderTestCases -->
+    <option name="compatibility:include-filter" value="CtsNdkBinderTestCases android.binder.cts.JavaClientTest#testEmptyParcelableHolder[class android.binder.cts.NativeService$Local]"/>
     <!-- CtsNetHttpTestCases -->
+    <option name="compatibility:include-filter" value="CtsNetHttpTestCases android.net.http.cts.BidirectionalStreamTest#testBidirectionalStream_isDelayRequestHeadersUntilFirstFlushEnabled"/>
     <option name="compatibility:include-filter" value="CtsNetHttpTestCases android.net.http.cts.HttpEngineTest#testHttpEngine_AddPublicKeyPins"/>
     <option name="compatibility:include-filter" value="CtsNetHttpTestCases android.net.http.cts.ProxyOptionsTest#testUnknownAllProxiesFailedBehavior_throws"/>
-    <option name="compatibility:include-filter" value="CtsNetHttpTestCases android.net.http.cts.ProxyTest#testInvalidPort_throws"/>
+    <option name="compatibility:include-filter" value="CtsNetHttpTestCases android.net.http.cts.ProxyTest#testNullHost_throws"/>
     <!-- CtsNetSecConfigBasicDebugDisabledTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecConfigBasicDebugDisabledTestCases android.security.net.config.cts.BasicDebugOverrideDisabledTest#testDefaultConfig"/>
     <!-- CtsNetSecConfigBasicDebugEnabledTestCases -->
@@ -1824,18 +1853,16 @@
     <option name="compatibility:include-filter" value="CtsNetSecConfigCustomTrustManagerTestCases android.security.net.config.cts.CustomTrustManagerTest#testKeystoreTrustManager_succeeds"/>
     <!-- CtsNetSecConfigDownloadManagerTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecConfigDownloadManagerTestCases android.security.net.config.cts.DownloadManagerTest#testConfigTrustedCaAccepted"/>
-    <!-- CtsNetSecConfigEncryptedClientHelloTestCases -->
-    <option name="compatibility:include-filter" value="CtsNetSecConfigEncryptedClientHelloTestCases android.security.net.config.cts.ECHNetworkSecurityConfigTest#testDomainEncryptionMode_opportunisticDefault"/>
     <!-- CtsNetSecConfigInvalidPinTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecConfigInvalidPinTestCases android.security.net.config.cts.InvalidPinTest#testDefaultDomainUnaffected"/>
     <!-- CtsNetSecConfigLocalhostCleartextTestCases -->
-    <option name="compatibility:include-filter" value="CtsNetSecConfigLocalhostCleartextTestCases android.security.net.config.cts.LocalhostCleartextTest#connectInCleartextOnIpV4127_0_0_1_connectionSucceeds"/>
+    <option name="compatibility:include-filter" value="CtsNetSecConfigLocalhostCleartextTestCases android.security.net.config.cts.LocalhostCleartextTest#connectInCleartextOnIpV4Localhost_connectionSucceeds"/>
     <!-- CtsNetSecConfigLocalhostCleartextWithNscTestCases -->
-    <option name="compatibility:include-filter" value="CtsNetSecConfigLocalhostCleartextWithNscTestCases android.security.net.config.cts.LocalhostCleartextWithNscTest#connectInCleartextOnIpV4Localhost_connectionSucceeds"/>
+    <option name="compatibility:include-filter" value="CtsNetSecConfigLocalhostCleartextWithNscTestCases android.security.net.config.cts.LocalhostCleartextWithNscTest#connectInCleartextOnIpV4127_0_0_42_connectionSucceeds"/>
     <!-- CtsNetSecConfigLocalhostTlsBaseConfigTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecConfigLocalhostTlsBaseConfigTestCases android.security.net.config.cts.LocalhostTlsBaseConfigTest#connectInCleartextOnIpV4Localhost_connectionSucceeds"/>
     <!-- CtsNetSecConfigLocalhostTlsTestCases -->
-    <option name="compatibility:include-filter" value="CtsNetSecConfigLocalhostTlsTestCases android.security.net.config.cts.LocalhostTlsTest#connectWithTlsOnIpV6Localhost_connectionSucceeds"/>
+    <option name="compatibility:include-filter" value="CtsNetSecConfigLocalhostTlsTestCases android.security.net.config.cts.LocalhostTlsTest#connectInCleartextOnIpV6Localhost_connectionFails"/>
     <!-- CtsNetSecConfigNestedDomainConfigTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecConfigNestedDomainConfigTestCases android.security.net.config.cts.NestedDomainConfigTest#testRootDomainConfig"/>
     <!-- CtsNetSecEncryptedClientHelloTestCases -->
@@ -1854,7 +1881,6 @@
     <!-- CtsNetSecPolicyUsesCleartextTrafficUnspecifiedTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecPolicyUsesCleartextTrafficUnspecifiedTestCases android.security.net.config.cts.NetworkSecurityPolicyCleartextUnspecifiedTest#testTlsDownloadManagerAllowed"/>
     <!-- CtsNfcTestCases -->
-    <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.ApduServiceInfoTest#test_getShouldAutoTransact_overwrite"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.ApduServiceInfoTest#test_offHostService_addPollingLoopPatternFilter_sameFilterTwice"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.ApduServiceInfoTest#test_onHostService_removePollingLoopPatternFilter"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.CardEmulationTest#testAidResolutionWithRoleHolder"/>
@@ -1870,13 +1896,13 @@
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.CardEmulationTest#testSupportsAidPrefixRegistration"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.GestureExchangePermissionTest#testAtMostOneAppDeclaresGestureExchangePermission"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testAdapterState"/>
+    <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testAllowOneTransaction"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testDisallowTransaction_walletRoleEnabled"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testEnableAndDisablePersist"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testIgnore"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testOemExtensionCallback"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testSendVendorCmd_payloadSize255"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testSendVendorCmd_payloadSize256_shouldNoResponse"/>
-    <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testShouldDefaultToObserveModeAfterNfcOffOn"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAdapterTest#testShouldDefaultToObserveModeWithNfcOff"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAntennaLocationApiTest#testGetNfcAntennaInfo"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.NfcAntennaLocationApiTest#testNfcAntennaInfoConstructor"/>
@@ -1893,9 +1919,8 @@
     <!-- CtsNotificationTestCases -->
     <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.NotificationManagerTest#testAutogrouping_sparseGroups"/>
     <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.NotificationManagerTest#testRankingUpdateSentWithPressure"/>
+    <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.NotificationManagerZenTest#testIndividualRuleIntent_resolvesToActivity"/>
     <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.NotificationManagerZenTest#testPriorityInterceptsMediaSystemOther"/>
-    <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.NotificationManagerZenTest#testPriorityStarredMessages"/>
-    <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.NotificationTemplateTest#testCallStyle_hidesVerification_whenNotProvided"/>
     <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.SensitiveNotificationRedactionTest#testE2ERedaction_shouldNotRedact"/>
     <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.SensitiveNotificationRedactionTest#testE2ERedaction_shouldRedact"/>
     <option name="compatibility:include-filter" value="CtsNotificationTestCases android.app.notification.current.cts.SensitiveNotificationRedactionTest#testListenerWithCdmAssociationGetsUnredacted"/>
@@ -1906,9 +1931,9 @@
     <option name="compatibility:include-filter" value="CtsNpuManagerTestCases android.npumanager.cts.CtsNpuManagerBufferTest#CtsNpuManagerBufferTest_FreeNullRequest"/>
     <!-- CtsOnDeviceIntelligenceServiceTestCases -->
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.BundleValidationTest#canSendNestedBundleWithSameConstraints"/>
+    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest#serviceUnbindsWhenCallbackIsNotPopulatedAfterIdleTimeout"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest#testDefaultServiceMethods"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest#testEmbeddingModel_getStatus"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest#testGenerateImageDescription"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest#testGenerateLargeEmbeddings"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest#testImageDescriptionModel_getStatus"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest#testModelDownload"/>
@@ -1955,7 +1980,7 @@
     <!-- CtsOsTestCases -->
     <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.BuildTest#testBuildConstants"/>
     <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.ConditionVariableTest#testConditionVariable"/>
-    <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.DebugTest#testGetRuntimeStat"/>
+    <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.DebugTest#testGetRuntimeStats"/>
     <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.FileObserverTest#testFileObserver"/>
     <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.FileObserverTest#testFileObserverExternal"/>
     <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.FileObserverTest#testFileObserverExternalStorageDirectory"/>
@@ -2018,8 +2043,8 @@
     <option name="compatibility:include-filter" value="CtsPackageInstallerCUJInstallationTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaIntentActionViewTest#update_noLaunchGrantPermission_backKey_failed"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallerCUJInstallationTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaIntentActionViewTest#update_noLaunchGrantPermission_touchOutside_failed"/>
     <!-- CtsPackageInstallerCUJInstallationViaIntentForResultTestCases -->
-    <option name="compatibility:include-filter" value="CtsPackageInstallerCUJInstallationViaIntentForResultTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaIntentForResultTest#newInstall_noLaunchGrantPermission_installButton_success"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallerCUJInstallationViaIntentForResultTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaIntentForResultTest#update_noLaunchGrantPermission_touchOutside_failed"/>
+    <option name="compatibility:include-filter" value="CtsPackageInstallerCUJInstallationViaIntentForResultTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaIntentForResultTest#update_noLaunchGrantPermission_updateButton_success"/>
     <!-- CtsPackageInstallerCUJInstallationViaSessionTestCases -->
     <option name="compatibility:include-filter" value="CtsPackageInstallerCUJInstallationViaSessionTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaSessionTest#newInstall_noLaunchGrantPermission_installButton_success"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallerCUJInstallationViaSessionTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaSessionTest#update_noLaunchGrantPermission_backKey_failed"/>
@@ -2029,7 +2054,6 @@
     <option name="compatibility:include-filter" value="CtsPackageInstallerCUJUpdateOwnerShipTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaIntentForResultWithUpdateOwnershipTest#noLaunchGrantPermission_touchOutside_failed"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallerCUJUpdateOwnerShipTestCases android.packageinstaller.criticaluserjourney.cts.InstallationViaIntentWithUpdateOwnershipTest#disableEntry_noLaunchGrantPermission_updateAnyway_success"/>
     <!-- CtsPackageInstallerCUJUpdateSelfTestCases -->
-    <option name="compatibility:include-filter" value="CtsPackageInstallerCUJUpdateSelfTestCases android.packageinstaller.criticaluserjourney.cts.UpdateSelfViaIntentTest#noLaunchGrantPermission_update_success"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallerCUJUpdateSelfTestCases android.packageinstaller.criticaluserjourney.cts.UpdateSelfViaSessionTest#noLaunchGrantPermission_touchOutside_failed"/>
     <!-- CtsPackageManagerHostTestCases -->
     <option name="compatibility:include-filter" value="CtsPackageManagerHostTestCases android.appsecurity.cts.ApplicationVisibilityTest#testApplicationListOtherUserCrossUserNoGrant"/>
@@ -2058,7 +2082,7 @@
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.ApplicationInfoTest#testGetApplicationInfo_getAttributionsLongAndGetAppLockInfoFlags_withPermission_returnsCorrectInfo"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.ApplicationInfoTest#testGetApplicationInfo_managedProfile_returnsIsAppLockSupportedFalse"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.ApplicationInfoTest#testGetApplicationInfo_supervisedUser_returnsIsAppLockSupportedFalse"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.ChecksumsTest#testInstallerSignedChecksumsInvalidSignature"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.ChecksumsTest#testInstallerSignedChecksumsInvalidChecksum"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.DeveloperVerifierServiceTest#testSetVerificationPolicyFails"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.FeatureTest#testDeviceAdminSupported"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.InstallDontKillTest#testDontKill_oldPathsDeletedAfterFullUpdate"/>
@@ -2111,6 +2135,8 @@
     <!-- CtsPccSandboxManagerNativeTest -->
     <option name="compatibility:include-filter" value="CtsPccSandboxManagerNativeTest PccSandboxManagerNativeTest#CanCallWriteToAuditLog"/>
     <!-- CtsPdfModuleTestCases -->
+    <option name="compatibility:include-filter" value="CtsPdfModuleTestCases android.graphics.pdf.cts.module.FormWidgetInfoTest#testUnknownWidget"/>
+    <option name="compatibility:include-filter" value="CtsPdfModuleTestCases android.graphics.pdf.cts.module.FormWidgetInfoTest#testUnknownWidget_readOnly"/>
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases android.graphics.pdf.cts.module.PdfRendererPreVTest#testAddPdfHighlightAnnotation"/>
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases android.graphics.pdf.cts.module.PdfRendererPreVTest#testGetAndRemovePageObjectInPdfWithUnsupportedPageObjects"/>
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases android.graphics.pdf.cts.module.PdfRendererTest#testAddPdfHighlightAnnotation"/>
@@ -2155,13 +2181,13 @@
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PermissionTest23#testRevokeAffectsWholeGroup"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PermissionUpgradeTest#testUpgradeKeepsPermissions"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PermissionUsageInfoTest#testPermissionUsageInfo"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PhotoPickerPermissionTest#testGrantAllPhotosInSettings"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PhotoPickerPermissionTest#testSelectPhotosInSettingsExplicit"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PhotoPickerPermissionTest#testSelectPhotosInSettingsImplicit"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.ReviewAccessibilityServicesTest#testActivityShowsMultipleEnabledAccessibilityServices"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.ReviewAccessibilityServicesTest#testClickingIndividualGoesToIndividualSettingsWhenMultipleServicesEnabled"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.SafetyLabelChangesJobServiceTest#runNotificationJob_packageSourceDownloadedFile_aslInApk_doesNotShowNotification"/>
     <!-- CtsPersonalContextTestCases -->
-    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testPersonalContextMode_setPersonalContextModeEnabled_succeeds"/>
+    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testPersonalContextMode_setPersonalContextModeEnabled_toggle"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.RenderTokenTest#testComparable"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.RenderTokenTest#testParcelUnparcel"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.RenderTokenTest#testParcelUnparcel_nullTag"/>
@@ -2268,7 +2294,6 @@
     <option name="compatibility:include-filter" value="CtsQuickAccessWalletTestCases android.quickaccesswallet.cts.QuickAccessWalletClientTest#testRemoveListener_sendEvent_shouldNotBeDelivered"/>
     <!-- CtsRenderscriptTestCases -->
     <option name="compatibility:include-filter" value="CtsRenderscriptTestCases android.renderscript.cts.KernelInputTest#testInputNotModified_char"/>
-    <option name="compatibility:include-filter" value="CtsRenderscriptTestCases android.renderscript.cts.ReduceTest#testMode"/>
     <!-- CtsResourcesConfigChangeTestCases -->
     <option name="compatibility:include-filter" value="CtsResourcesConfigChangeTestCases android.resources.cts.CtsHandleConfigChangeHostTests#testOverlayLayoutRes"/>
     <!-- CtsRoleMultiUserTestCases -->
@@ -2303,7 +2328,6 @@
     <option name="compatibility:include-filter" value="CtsScopedStorageCompatHostTest android.cts.compatchanges.host.TrashBehaviorHostTest#testMarkFileAsTrashed_NoPerm"/>
     <option name="compatibility:include-filter" value="CtsScopedStorageCompatHostTest android.cts.compatchanges.host.TrashBehaviorHostTest#testRestoreFileAlreadyExists_Enabled"/>
     <!-- CtsScopedStorageDeviceOnlyTest -->
-    <option name="compatibility:include-filter" value="CtsScopedStorageDeviceOnlyTest android.scopedstorage.cts.device.StableUrisTest#testGenerationModifiedIsMonotonicallyIncreasing[volume=external]"/>
     <option name="compatibility:include-filter" value="CtsScopedStorageDeviceOnlyTest android.scopedstorage.cts.device.StorageOtherAndOwnedFilesTest#test_latestSelectionOnly_noGrantsPresent"/>
     <option name="compatibility:include-filter" value="CtsScopedStorageDeviceOnlyTest android.scopedstorage.cts.device.StorageOtherAndOwnedFilesTest#test_latestSelectionOnly_withOwnedAndGrantedItems"/>
     <!-- CtsSdkExtensionsTestCases -->
@@ -2328,10 +2352,10 @@
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules[id=_domain__coredomain__appdomain__vendor_init___core_property_type_extended_core_property_type_exported_config_prop_exported_default_prop_exported_dumpstate_prop_exported_system_prop_exported3_system_prop_usb_control_prop__nfc_prop__powerctl_prop__radio_prop__property_service_set_2]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules[id=_domain__coredomain__next_boot_prop_file___append_create_link_unlink_relabelfrom_rename_setattr_write__open_read_ioctl_lock_watch_watch_mount_watch_sb_watch_with_perm_watch_reads__4]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules[id=_domain__init__dumpstate__hal_wifi_server__wificond__vendor_init___wifi_hal_prop__property_service_set_2]"/>
-    <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules[id=_domain__init__system_server__zygote__app_zygote__webview_zygote__zygote_next__native_app_zygote__native_webview_zygote__system_unsolzygote_socket_sock_file__open_write__0]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules[id=_domain__system_suspend__hal_system_suspend_service_service_manager_add_0]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules[id=dumpstate__vold__binder_call_0]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules[id=hal_omx_server_domain__udp_socket_rawip_socket____0]"/>
+    <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules[id=mmd__domain__mmd__su__heapprofd__memfd_file__write_0]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTestVendor#testNeverallowRules[ver=202504;id=_domain__atrace__bluetooth__dumpstate__system_suspend__system_server__traceur_app__system_suspend_control_service_service_manager_find_0]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTestVendor#testNeverallowRules[ver=202504;id=_domain__coredomain__hal_wifi_server__wificond___wifi_prop__property_service_set_2]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTestVendor#testNeverallowRules[ver=202504;id=_domain__hwservicemanager__hidl_manager_hwservice_hwservice_manager_add_0]"/>
@@ -2342,6 +2366,7 @@
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTestVendor#testNeverallowRules[ver=202604;id=_coredomain__appdomain__data_between_core_and_vendor_violators__init__vold_prepare_subdirs___data_file_type__core_data_file_type__app_data_file_type__vendor_data_file__dir___0]"/>
     <option name="compatibility:include-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTestVendor#testNeverallowRules[ver=202604;id=_domain__coredomain___system_property_type_system_internal_property_type__system_restricted_property_type__system_public_property_type__file___append_create_link_unlink_relabelfrom_rename_setattr_write__open_read_ioctl_lock_watch_watch_mount_watch_sb_watch_with_perm_watch_reads__4]"/>
     <!-- CtsSecurityTestCases -->
+    <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.BUG_469077650.Bug_469077650#testIsUserVisible"/>
     <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.CameraPermissionTest#testAppStreaming1"/>
     <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.CameraPermissionTest#testAppStreaming2_opChanged_softDenial_cameraMute"/>
     <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.CameraPermissionTest#testAppStreamingNdk"/>
@@ -2374,7 +2399,7 @@
     <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.advancedprotection.DisallowNonToolAccessibilityServicesTest#testDisableProtection_apiV2Enabled"/>
     <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.advancedprotection.DisallowNonToolAccessibilityServicesTest#testEnableProtection_apiV2Enabled"/>
     <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.authenticationpolicy.AuthenticationPolicyManagerTest#enableSecureLockDeviceParams_getMessage_returnsConstructedMessage"/>
-    <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.authenticationpolicy.AuthenticationPolicyManagerTest#testGetSecureLockDeviceAvailability_withPermission_doesNotThrowException"/>
+    <option name="compatibility:include-filter" value="CtsSecurityTestCases android.security.cts.authenticationpolicy.AuthenticationPolicyManagerTest#testIsSecureLockDeviceEnabled_withPermission_doesNotThrowException"/>
     <!-- CtsSecurityTestCases_multiuser -->
     <option name="compatibility:include-filter" value="CtsSecurityTestCases_multiuser android.security.cts.advancedprotection.AdvancedProtectionManagerTest#testRegisterFeatureCallback[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsSecurityTestCases_multiuser android.security.cts.advancedprotection.AdvancedProtectionManagerTest#testUnregisterCallback[IncludeRunOnPrimaryUser]"/>
@@ -2431,7 +2456,6 @@
     <option name="compatibility:include-filter" value="CtsSoundTriggerPccTestCases android.soundtrigger.cts.SoundTriggerManagerTest#testStartRecognitionFails_whenMissingRecordPermission"/>
     <option name="compatibility:include-filter" value="CtsSoundTriggerPccTestCases android.soundtrigger.cts.SoundTriggerManagerTest#testStartRecognitionSucceeds_whenHoldingPermissions"/>
     <!-- CtsStopAndKillHostTest -->
-    <option name="compatibility:include-filter" value="CtsStopAndKillHostTest com.android.cts.packagemanager.stopandkill.CtsStopAndKillHostTest#testUpdate_activityAlias_flagDisabled_doesNotStopApp"/>
     <option name="compatibility:include-filter" value="CtsStopAndKillHostTest com.android.cts.packagemanager.stopandkill.CtsStopAndKillHostTest#testUpdate_sharedUid_forceKillsUpdatingPackage"/>
     <option name="compatibility:include-filter" value="CtsStopAndKillHostTest com.android.cts.packagemanager.stopandkill.CtsStopAndKillHostTest#testUpdate_sharedUid_noSiblingRunning_waitsFullTimeout"/>
     <option name="compatibility:include-filter" value="CtsStopAndKillHostTest com.android.cts.packagemanager.stopandkill.CtsStopAndKillHostTest#testUpdate_sharedUid_waitsOnlyThreeSeconds"/>
@@ -2451,6 +2475,7 @@
     <option name="compatibility:include-filter" value="CtsSupervisionTestCases android.supervision.cts.SupervisionCredentialsTest#createConfirmSupervisionCredentialsIntent_supervisionNotEnabled_returnsNull"/>
     <option name="compatibility:include-filter" value="CtsSupervisionTestCases android.supervision.cts.SupervisionPolicyTest#disableSupervision_clearsPoliciesAndUnblocksApps"/>
     <option name="compatibility:include-filter" value="CtsSupervisionTestCases android.supervision.cts.SupervisionPolicyTest#setPolicy_multiplePolicies_successfullyApplied"/>
+    <option name="compatibility:include-filter" value="CtsSupervisionTestCases android.supervision.cts.SupervisionPolicyTest#setPolicy_multipleSupervisionApps_mostRecentPolicyApplied"/>
     <option name="compatibility:include-filter" value="CtsSupervisionTestCases android.supervision.cts.SupervisionPolicyTest#setPolicy_packagePolicy_allowed_successfullyUnhidesApp"/>
     <option name="compatibility:include-filter" value="CtsSupervisionTestCases android.supervision.cts.SupervisionPolicyTest#setPolicy_packagePolicy_blocked_successfullyHidesApp"/>
     <option name="compatibility:include-filter" value="CtsSupervisionTestCases android.supervision.cts.SupervisionResetPasswordWithTokenTest#clearResetPasswordToken_noPermission_throwsException"/>
@@ -2499,11 +2524,11 @@
     <option name="compatibility:include-filter" value="CtsSyncContentHostTestCases android.content.cts.ContextCrossProfileHostTest#testBindServiceAsUser_sameProfileGroup_differentPackage_withAcrossProfilesAppOp_throwsException"/>
     <option name="compatibility:include-filter" value="CtsSyncContentHostTestCases android.content.cts.ContextCrossProfileHostTest#testCreateContextAsUser_sameProfileGroup_withInteractAcrossUsersPermission_createsContext"/>
     <!-- CtsSystemApiSignatureTestCases -->
-    <option name="compatibility:include-filter" value="CtsSystemApiSignatureTestCases android.signature.cts.api.system.SignatureTest#testCannotAccessUnexpectedClasses"/>
+    <option name="compatibility:include-filter" value="CtsSystemApiSignatureTestCases android.signature.cts.api.system.SignatureTest#testRuntimeCompatibilityWithPreviousApis"/>
     <!-- CtsSystemUiHostTestCases -->
     <option name="compatibility:include-filter" value="CtsSystemUiHostTestCases android.host.systemui.ActiveTileServiceTest#testClick"/>
     <option name="compatibility:include-filter" value="CtsSystemUiHostTestCases android.host.systemui.CompatChangesTileServiceTest#testStartActivityWithIntent_doesNotRequirePendingIntent_lauchesSuccessfully"/>
-    <option name="compatibility:include-filter" value="CtsSystemUiHostTestCases android.host.systemui.TileServiceTest#testClick"/>
+    <option name="compatibility:include-filter" value="CtsSystemUiHostTestCases android.host.systemui.TileServiceTest#testSetNullPendingIntentDoesNotStartActivity"/>
     <!-- CtsSystemUiTestCases -->
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FF007FB4_FFB16407_CMF]"/>
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.DynamicColorsTest#testDynamicColors[low_FFB9577A_FF008673_TONAL_SPOT]"/>
@@ -2525,7 +2550,7 @@
     <option name="compatibility:include-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingBasicEmergencyCallTest#testAddEmergencyCallWithTransactionalCall"/>
     <option name="compatibility:include-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingManagedHoldRestrictionTest#testActive0_Answer0"/>
     <option name="compatibility:include-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingManagedHoldRestrictionTest#testActive0_Answer1"/>
-    <option name="compatibility:include-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingMmiTest#testInCallMmiCodeAllowed"/>
+    <option name="compatibility:include-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingMmiTest#testInCallMmiCodeBlocked"/>
     <option name="compatibility:include-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingMultiCallEmergencyCallTest#testMultiCallEcc[[MC,MC,MC], 1st + 2nd call holdable and is 2nd call outgoing: [true,true,true], 1st + 2nd call states after placing 2nd call, 1st + 2nd call states after placing ECC, and expected number of calls disconnected: [3,4,3,7,1]]"/>
     <option name="compatibility:include-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingMultiCallEmergencyCallTest#testMultiCallEcc[[MCC,MC,MC], 1st + 2nd call holdable and is 2nd call outgoing: [true,true,true], 1st + 2nd call states after placing 2nd call, 1st + 2nd call states after placing ECC, and expected number of calls disconnected: [3,4,7,3,1]]"/>
     <option name="compatibility:include-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingMultiCallEmergencyCallTest#testMultiCallEcc[[SMC,MC,MC], 1st + 2nd call holdable and is 2nd call outgoing: [true,false,true], 1st + 2nd call states after placing 2nd call, 1st + 2nd call states after placing ECC, and expected number of calls disconnected: [3,4,7,3,1]]"/>
@@ -2547,8 +2572,9 @@
     <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.MmsTest#testMmsInsert_withRestrictedBitSetToTrue_verifyRestrictedBitIsSet"/>
     <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.MmsTest#testSubqueryNotAllowed"/>
     <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.MmsTest#updateRestrictedMms_toUnRestricted_moreThanOneRowAtOnce_throwsException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.ServiceStateTest#testDataNetworkType_noChangeObserved"/>
     <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.SmsConversationTest#testQueryConversation_usingRestrictedInWhereClause_returnsCorrectMessages"/>
-    <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.SmsTest#testOtpSms_standardAppCantRead"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.SmsTest#testOtpSms_appWithCarrierPrivilegeCanRead"/>
     <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.SmsTest#testSubqueryNotAllowed"/>
     <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.SmsTest#updateRestrictedSms_toUnrestricted_moreThanOneRowAtOnce_throwsException"/>
     <option name="compatibility:include-filter" value="CtsTelephonyProviderTestCases android.telephonyprovider.cts.ThreadsTest#testThreadDeletion_doNotReuseThreadIdsFromEmptyThreads"/>
@@ -2565,7 +2591,7 @@
     <!-- CtsTextTestCases -->
     <option name="compatibility:include-filter" value="CtsTextTestCases android.content.cts.ShowSecretsSettingTest#testCallback_onExecutor"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.content.cts.ShowSecretsSettingTest#testCallback_onMainLooper"/>
-    <option name="compatibility:include-filter" value="CtsTextTestCases android.content.cts.ShowSecretsSettingTest#testSettingWithoutPermission"/>
+    <option name="compatibility:include-filter" value="CtsTextTestCases android.content.cts.ShowSecretsSettingTest#testDefaults"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.cts.EmojiTest#testEmojiGlyphWebView"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.cts.FontVariationSettingsTest#testFontVariationSettingsEffectiveMerge"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.cts.PaintFontMetricsForLocaleTest#testExtentForRoboto"/>
@@ -2573,7 +2599,7 @@
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.cts.StaticLayoutGetLineLeftRightTest#testGetLineLeft[leadingMargin 17 align ALIGN_OPPOSITE dir DIR_RTL]"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.cts.TypefaceTest#testTypefaceBuilder_customFallback"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.fonts.FontManagerTest#fontManager_FontFamily_getPriority"/>
-    <option name="compatibility:include-filter" value="CtsTextTestCases android.text.fonts.FontManagerTest#fontManager_NotoColorEmojiAvailable"/>
+    <option name="compatibility:include-filter" value="CtsTextTestCases android.text.fonts.FontManagerTest#fontManager_PostScriptName"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.fonts.SystemFontsTest#testAdjustmentPreserveWidth[0]"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.fonts.SystemFontsTest#testItalicAdjustment[0]"/>
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.fonts.SystemFontsTest#testWeightAdjustment[0]"/>
@@ -2609,8 +2635,8 @@
     <option name="compatibility:include-filter" value="CtsTimeTestCases android.app.time.cts.NetworkTimeUpdateServiceSntpTest#testNetworkTimeUpdate"/>
     <option name="compatibility:include-filter" value="CtsTimeTestCases android.app.time.cts.TimeManagerTest#testTimeStateAndConfirmation"/>
     <!-- CtsTrustTokenServiceTestCases -->
-    <option name="compatibility:include-filter" value="CtsTrustTokenServiceTestCases android.trusttoken.cts.TrustTokenRequestTest#build_emptyPublicKeys_doesNotThrow"/>
     <option name="compatibility:include-filter" value="CtsTrustTokenServiceTestCases android.trusttoken.cts.TrustTokenRequestTest#build_nullPublicKeys_doesNotThrow"/>
+    <option name="compatibility:include-filter" value="CtsTrustTokenServiceTestCases android.trusttoken.cts.TrustTokenRequestTest#getters"/>
     <option name="compatibility:include-filter" value="CtsTrustTokenServiceTestCases android.trusttoken.cts.TrustTokenRequestTest#parcelable"/>
     <option name="compatibility:include-filter" value="CtsTrustTokenServiceTestCases android.trusttoken.cts.TrustTokenRequestTest#parcelable_corruptedParcel_throws"/>
     <option name="compatibility:include-filter" value="CtsTrustTokenServiceTestCases android.trusttoken.cts.TrustTokenResponseTest#addIntermediateCertificate_null_throws"/>
@@ -2633,7 +2659,6 @@
     <option name="compatibility:include-filter" value="CtsUiRenderingTestCases android.uirendering.cts.testclasses.RenderNodeTests#testBitmapRenderEffect"/>
     <option name="compatibility:include-filter" value="CtsUiRenderingTestCases android.uirendering.cts.testclasses.SurfaceViewTests#surfaceViewOffscreenDoesNotPeekThrough"/>
     <option name="compatibility:include-filter" value="CtsUiRenderingTestCases android.uirendering.cts.testclasses.TextureViewTests#testReuseSurfaceTexture"/>
-    <option name="compatibility:include-filter" value="CtsUiRenderingTestCases android.uirendering.cts.testclasses.ViewAnimationUtilsTests#testCreateCircularReveal"/>
     <!-- CtsUpdateOwnershipEnforcementTestCases -->
     <option name="compatibility:include-filter" value="CtsUpdateOwnershipEnforcementTestCases android.packageinstaller.install.cts.UpdateOwnershipEnforcementTest#updateArchivedAppViaSessionByNonOwner_showConfirmDialog"/>
     <!-- CtsUprobeStatsTest -->
@@ -2701,7 +2726,7 @@
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.FocusFinderTest#testBasicFocusOrder"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.FrameMetricsListenerTest#testMultipleListeners"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.HandwritingBoundsOffsetTest#setHandwritingBoundsOffsets"/>
-    <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.HoverTest#testHoverMove"/>
+    <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.HoverTest#testRemoveAfterExit"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.PixelCopyTest#testRequestGetters"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.PointerCaptureTest#testPointerCaptureChangeDispatch"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.ScaleGestureDetectorTest#classifiedPinch_scaleFactor_takesHistoryIntoAccount"/>
@@ -2717,6 +2742,7 @@
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.ViewConfigurationTest#testIsFocusNavigationEnabled"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.ViewGroupTest#testTouchscreenBlocksFocus"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.ViewReceiveContentTest#testPerformReceiveContent"/>
+    <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.ViewScrollToTopTest#testViewDispatchScrollToTop_callsOnScrollToTop"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.ViewScrollToTopTest#testViewOnScrollToTop_defaultReturnsFalse"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.ViewTest#testOnTouchEventScroll"/>
     <option name="compatibility:include-filter" value="CtsViewTestCases android.view.cts.ViewTreeObserverTest#testRemoveOnGlobalFocusChangeListener"/>
@@ -2736,7 +2762,7 @@
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.ActivityBlockingTest#blockedActivity_startModeSetToAllowed_passedToListener"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.ActivityBlockingTest#publicDisplay_shouldLaunchActivity"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.ActivityInterceptionTest#interceptorRegistered_withExplicitAction_intentWithoutActionShouldLaunch"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.ActivityManagementTest#activityListener_shouldCallOnActivityLaunchRequestedAndOnTopActivityChange"/>
+    <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.ActivityManagementTest#activityChanged_topActivitySecureStateSame_shouldNotCallSecureWindowCallbacks"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.DefaultCameraAccessTest#appsInVirtualDevice_withCustomCameraAccessPolicy_shouldNotHaveAccessToCamera"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.DeviceAssociationTest#updateDeviceId_invalidDeviceId_shouldThrowIllegalArgumentException"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.RecentTasksTest#activityLaunchedOnUntrustedDisplayWithCustomRecentPolicy_includedInRecents"/>
@@ -2745,7 +2771,7 @@
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.VirtualDeviceHomeTest#virtualDeviceHome_publicVirtualDisplay"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.VirtualDevicePermissionTest#permissionDialogInDynamicBlocklist_streamingEnabled_showsBlockedDialog"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.VirtualDevicePermissionTest#signaturePermissionGranted_appRunningOnVirtualDevice_hasPermissionGranted"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.VirtualDeviceTouchModeTest#setDisplayInTouchMode_untrustedDisplay_throws"/>
+    <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.VirtualDeviceTouchModeTest#setDisplayInTouchMode_setsDisplayInTouchMode"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.VirtualDeviceUiModeTest#setDisplayUiModeTypeAndNightModeToCurrent_doesNotTriggerConfigChange"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.VirtualDeviceViewConfigurationTest#getScaledTouchSlop_customValueOnVirtualDevice"/>
     <!-- CtsVirtualDevicesAudioTestCases -->
@@ -2754,17 +2780,14 @@
     <!-- CtsVirtualDevicesCameraCtsTestCases -->
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.camera.cts.HeifWriterTest#testHeif[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureRawTest#testManualAutoSwitch[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureRawTest#testManualAutoSwitch[adoptShellPerm=true]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureRawTest#testMetadataRoundDown[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureRawTest#testRawSensorSize[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureRawTest#testTimestamp[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureTest#testJpegBurst[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureTest#testYuvBurstWithStillBokeh[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureTest#testYuvBurst[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.BurstCaptureTest#testYuvBurst[adoptShellPerm=true]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.CameraDeviceSetupTest#testCameraDeviceSetupCreationFailure[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.CameraDeviceSetupTest#testCameraDeviceSetupCreationSuccessful[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.CameraDeviceSetupTest#testCameraDeviceSetupCreationSuccessful[adoptShellPerm=true]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.CameraDeviceSetupTest#testCameraDeviceSetupSupport[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.CameraDeviceSetupTest#testCameraDeviceSetupTemplates[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.CameraDeviceSetupTest#testFeatureCombinationQueryConsistency[adoptShellPerm=false]"/>
@@ -2973,89 +2996,14 @@
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageReaderTest#testUsageRespected[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageReaderTest#testY8[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageReaderTest#testYUV420_888_StandardAGTM[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageReaderTest#testYuvAndJpegWithUsageFlag[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageReaderTest#testYuvAndJpeg[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testAbandonedSurfaceExceptions[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testGetFence[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testGetPlanesAndFence[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testSetFence[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testWriterBuilderDefault[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testWriterBuilderSetHardwareBufferFormatAndDataSpace[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testWriterBuilderSetImageFormatAndSize[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testWriterBuilderWithBLOB[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testWriterFormatOverride[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testWriterReaderBlobFormats[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testWriterWithImageFormatOverride[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testYuvImageWriterReaderOperationAlt[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ImageWriterTest#testYuvImageWriterReaderOperation[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testActivePhysicalId[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testBasicLogicalPhysicalStreamCombination[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testBasicPhysicalRequests[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testBasicPhysicalStreaming[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testDefaultFov[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testInvalidPhysicalCameraIdInOutputConfiguration[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testInvalidPhysicalCameraRequests[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testLogicalCameraAdditionalResult[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testLogicalCameraZoomSwitch[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionCaptureCharacteristics[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderConcurrencyWithBufferQueueLimit[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderConcurrentReadersWithReadoutMonotonicTimestamp[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderConcurrentReadersWithReadoutTimestamp[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderConcurrentReadersWithSensorTimestamp[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderConcurrentReaders[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderFlexibleYuv[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderJpeg[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderPrivateUsageWithBuilder[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderPrivateUsage[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderPrivate[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderRaw[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderRepeatingFlexibleYuv[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderRepeatingJpeg[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderRepeatingPrivateUsage[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderRepeatingPrivate[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderRepeatingRaw[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionMandatoryStreamCombinationTest[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionReprocessCaptureTest#testMultiResolutionMandatoryStreamCombinationTest[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionReprocessCaptureTest#testMultiResolutionOpaqueToJpegReprocessing[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionReprocessCaptureTest#testMultiResolutionOpaqueToYuvReprocessing[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionReprocessCaptureTest#testMultiResolutionReprocessCharacteristics[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionReprocessCaptureTest#testMultiResolutionYuvToJpegReprocessing[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiResolutionReprocessCaptureTest#testMultiResolutionYuvToYuvReprocessing[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testDualCameraPreview[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testDualTextureViewAndImageReaderPreview[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testDualTextureViewPreview[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testPreviewMirroringForSharedSurfaces[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testSharedSurfaceBasic[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testSharedSurfaceImageReaderSwitch[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testSharedSurfaceLimit[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testSharedSurfaceSwitch[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testSharedSurfaceYUVImageReaderSwitch[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testSharedSurfaces[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testTextureImageWriterReaderOperation[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testTextureViewPreviewWithImageReader[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testTextureViewPreviewWithMirroring[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.MultiViewTest#testTextureViewPreview[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceCaptureFailure[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceCreateCaptureRequest[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceLogicalPhysicalSettingsWithV2Callbacks[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceLogicalPhysicalSettings[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceLogicalPhysicalStreamingWithV2Callbacks[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceLogicalPhysicalStreaming[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceOpenAndClose[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDevicePrepareSurface[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDevicePreviewWithSessionParameters[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceSessionOpenAndClose[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceSharedOutputUpdate[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceSimplePreviewWithV2Callbacks[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraDeviceTest#testCameraDeviceSimplePreview[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraManagerTest#testCameraManagerAvailabilityCallback[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.NativeCameraManagerTest#testCameraManagerCameraCharacteristics[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.PerformanceTest#testMultipleCapture"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.PropertyTest#getRotationOverrideInternal_landscapeToPortraitDisabled_returnsOverrideNone"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ReadoutTimestampTest#testReadoutTimestamp"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.RobustnessTest#testMandatoryOutputCombinations[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.StaticMetadataTest#testDeviceType[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.StillCaptureTest#testAePrecaptureTriggerCancelJpegCapture[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.StillCaptureTest#testAfRegions[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.SurfaceViewPreviewTest#testCameraPreview[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.camera2.cts.ZoomCaptureTest#test10bitLogicalZoomCapture[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraCtsTestCases android.hardware.cts.CameraGLTest#testSetPreviewTextureBothCallbacks"/>
@@ -3071,6 +3019,9 @@
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCameraXTest#virtualDeviceContext_takePicture_withCharacteristics[2]"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCaptureTest#captureImage_fatalTimeout_reportsErrors"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCaptureTest#captureImage_hasCorrectDeviceTypeInResult"/>
+    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCaptureTest#captureImage_multistream_notifyRequestError_reportsFailure"/>
+    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCaptureTest#captureImage_notifyError_verifiesSpecificFramesAndContent"/>
+    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCaptureTest#captureImage_notifyRequestError_reportsFailure"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCaptureTest#captureImage_withCustomCharacteristics_hasCorrectDeviceTypeInResult"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCaptureTest#captureImage_withInput_succeeds_JPEG"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraCaptureTest#captureMultipleImages_motionCapture_noDuplication"/>
@@ -3080,6 +3031,7 @@
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraConfigTest#parcelAndUnparcelCharacteristics_matches"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraServiceTest#virtualCameraService_crash_notifiesStreamClosed"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraTest#createVirtualCamera_withPerFrameMetadataEnabled_succeeds"/>
+    <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraTest#virtualCamera_captureResponse_notifyError_triggersOnCaptureFailed"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraTest#virtualCamera_closeSession_closesCurrentSession"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraTest#virtualCamera_closeSession_closesCurrentSession_multiStream"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesCameraTestCases android.virtualdevice.cts.camera.VirtualCameraTest#virtualCamera_closeSession_noActiveSession_doesNotThrow"/>
@@ -3090,7 +3042,6 @@
     <option name="compatibility:include-filter" value="CtsVirtualDevicesComputerControlTests android.virtualdevice.cts.computercontrol.ComputerControlExtensionsTest#testRequestSession_bindingFromVirtualDeviceOwner_succeedWithDeviceLocked"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesComputerControlTests android.virtualdevice.cts.computercontrol.ComputerControlExtensionsTest#testRequestSession_pretendingToRunOnVirtualDevice_failWithDeviceLocked"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesComputerControlTests android.virtualdevice.cts.computercontrol.ComputerControlExtensionsTest#testSession_createsVirtualDeviceWithComputerControlProfile"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesComputerControlTests android.virtualdevice.cts.computercontrol.ComputerControlInteractionTest#testInsertText"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesComputerControlTests android.virtualdevice.cts.computercontrol.ComputerControlInteractionTest#testInsertText_combinations"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesComputerControlTests android.virtualdevice.cts.computercontrol.ComputerControlInteractionTest#testLongPress_edge"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesComputerControlTests android.virtualdevice.cts.computercontrol.ComputerControlMultiUserTest#testRequestSession_primaryUser_succeeds"/>
@@ -3115,7 +3066,7 @@
     <!-- CtsVoiceInteractionTestCases -->
     <option name="compatibility:include-filter" value="CtsVoiceInteractionTestCases android.voiceinteraction.cts.AlwaysOnHotwordDetectorTest#testAbortRecognitionAndOnResourceAvailable_recognitionPausedAndResumed"/>
     <option name="compatibility:include-filter" value="CtsVoiceInteractionTestCases android.voiceinteraction.cts.DirectActionsTest#testVoiceInteractorDestroy"/>
-    <option name="compatibility:include-filter" value="CtsVoiceInteractionTestCases android.voiceinteraction.cts.HotwordDetectionServiceBasicTest#testHotwordDetectionService_onDetectFromWearable_doesNotNoteRecordAudioOp"/>
+    <option name="compatibility:include-filter" value="CtsVoiceInteractionTestCases android.voiceinteraction.cts.HotwordDetectionServiceBasicTest#testHotwordDetectionService_onRejectWearableHotword_notifiesWearable"/>
     <option name="compatibility:include-filter" value="CtsVoiceInteractionTestCases android.voiceinteraction.cts.HotwordDetectionServiceStressTest#testHotwordDetectionService_onDetectFromExternalSource_success"/>
     <option name="compatibility:include-filter" value="CtsVoiceInteractionTestCases android.voiceinteraction.cts.PccHotwordDetectionServiceTest#testHotwordDetectionService_isRunningInPcc"/>
     <option name="compatibility:include-filter" value="CtsVoiceInteractionTestCases android.voiceinteraction.cts.VoiceInteractionManifestAttributesTest#testAssistStructureOnly_hasPermission"/>
@@ -3144,7 +3095,6 @@
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.AbsListViewTest#testAccessStackFromBottom"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.AbsListViewTest#testCheckedItemsUnderMultipleModalChoiceMode"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.AbsListView_ScrollTest#testListScrollAndEmulateDownwardsFlingGesture"/>
-    <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.AbsSeekBarTest#testAccessKeyProgressIncrement"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.ActionMenuViewTest#testMenuOverflowIcon"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.AdapterViewTest#testAccessOnItemSelectedListener"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.AutoCompleteTextViewTest#refreshAutoCompleteResults_dropDownAlwaysVisible"/>
@@ -3155,11 +3105,9 @@
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.ExpandableListViewTest#testSetSelectedGroup"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.ExpandableListViewWithHeadersTest#testContextMenus"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.FilterTest#testFilter1"/>
-    <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.FrameLayoutTest#testSetForegroundGravity"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.GalleryTest#testSetGravity"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.GridViewTest#testSmoothScrollByOffset"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.HorizontalScrollViewTest#testSurfaceViewStretchAtEndWithScale"/>
-    <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.LinearLayoutTest#testDividersInRTLHorizontalLayout"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.ListPopupWindowTest#testDismissalOutsideModal"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.ListViewTest#testSetSelection"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.MagnifierTest#testWindowPosition_isClampedInsideMainApplicationWindow_bottomRight"/>
@@ -3170,7 +3118,6 @@
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.PopupWindowTest#testShowAsDropDown_ClipToScreen_TooBig"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.PopupWindowTest#testUpdatePositionAndDimension"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.ProgressBarTest#testAnimationNotOverwriteNewProgress"/>
-    <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.RelativeLayout_LayoutParamsTest#testConstructor"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.RemoteViewsFixedCollectionAdapterTest#testSerializationSize_largeCollectionInLandPortRemoteViews[isProtoTest=true]"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.RemoteViewsFixedCollectionAdapterTest#testSerializationSize_largeCollectionInSizedRemoteViews[isProtoTest=true]"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.RemoteViewsFixedCollectionAdapterTest#testSerializationSize_largeCollectionInSizedRemoteViews_multiPackage[isProtoTest=true]"/>
@@ -3197,7 +3144,6 @@
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.SimpleExpandableListAdapterTest#testNewChildView"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.SlidingDrawerTest#testAnimateOpenAndClose"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.SpinnerTest#testDropDownMetricsDialogMode"/>
-    <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.SwitchTest#testAccessThumbDrawable"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TabHostTest#testClearAllTabs"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TabWidgetTest#testStripDrawables"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TableLayoutTest#testSetOnHierarchyChangeListener"/>
@@ -3206,7 +3152,7 @@
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TextViewFontScalingTest#testNonLinearFontScaling_overwriteXml_testLineHeightAttrSpAndSetTextSizeSpAfter"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TextViewFontScalingTest#testNonLinearFontScaling_styleXml_testLineHeightAttrSpAndTextSizeAttrSp"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TextViewFontScalingTest#testNonLinearFontScaling_testSetLineHeightSpFirstAndSetTextSizeSpAfter"/>
-    <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TextViewHandwritingGestureTest#performInsertModeGesture_aboveFirstLineWithinMargin"/>
+    <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TextViewHandwritingGestureTest#performInsertGesture_betweenLines_shouldFallback"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TextViewMouseInteractionTest#testFloatingToolbarByTouch"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TextViewPrecomputedTextTest#setText[344]"/>
     <option name="compatibility:include-filter" value="CtsWidgetTestCases android.widget.cts.TextViewTest#testFontWeightAdjustment_emptyAxes"/>
@@ -3226,16 +3172,16 @@
     <!-- CtsWindowManagerBackgroundActivityTestCases -->
     <option name="compatibility:include-filter" value="CtsWindowManagerBackgroundActivityTestCases android.server.wm.ActivitySecurityModelEmbeddingTest#testEmbeddedLaunchesActivity_launchAllowedOnlyOnTop"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerBackgroundActivityTestCases android.server.wm.ActivitySecurityModelTest#testActivitySandwichWithSystem_launchAllowed"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerBackgroundActivityTestCases android.server.wm.BackgroundActivityLaunchTest#testActivityBlockedFromBgActivityInFgTask"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerBackgroundActivityTestCases android.server.wm.BackgroundActivityLaunchTest#testAppCannotStartBgActivityAfterHomeButton"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerBackgroundActivityTestCases android.server.wm.BackgroundActivityLaunchTest#testAppWidgetConfigNoBalBypass"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerBackgroundActivityTestCases android.server.wm.BackgroundActivityLaunchTest#testPI_onlySenderAllowsBALwithoutOptInIntentSender_isBlocked"/>
     <!-- CtsWindowManagerDeviceActivity -->
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.ActivityRecordInputSinkTests#testOverlappingActivityInSameTaskTrampolineDifferentUidOptIn_AllowsTouches"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.ActivityVisibilityTests#testTurnScreenOnAttrRemove_NoLockScreen"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.ConfigChangeTests#testKeyboardConfigChange_keyboardResources_relaunch"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.ConfigChangeTests#testNavigationConfigChange_navigationResources_relaunch"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.ConfigChangeTests#testNavigationConfigChange_relaunch"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.ConfigurationCallbacksTest#testDisplayResizeForDisplayBoundsOnly"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.ConfigurationCallbacksTest#testDisplayRotate"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.HandoffActivityTests#onHandoffActivityDataRequested_returnsHandoffActivityData"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.StartActivityAsUserTests#startActivityAsInvalidUserWithOptions"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.StartActivityAsUserTests#startActivityAsValidUserWithOptions"/>
@@ -3248,11 +3194,11 @@
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.lifecycle.ActivityLifecycleTests#testRestoreFromKill"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.lifecycle.ActivityLifecycleTests#testSingleLaunch"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.lifecycle.ActivityLifecycleTests#testTranslucentMovedIntoStack"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.lifecycle.ActivityLifecycleTopResumedStateTests#testTopPositionSwitchAcrossDisplays"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.activity.lifecycle.ActivityLifecycleTopResumedStateTests#testFinishOnDifferentDisplay_focused"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceActivity android.server.wm.intent.IntentTests#verify[relinquishTaskIdentity/request_change_affinity-request_same_task_with_changed_affinity-same_task.json]"/>
     <!-- CtsWindowManagerDeviceAnimations -->
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceAnimations android.server.wm.animations.BlurTests#testBackgroundBlurSimple"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceAnimations android.server.wm.animations.BlurTests#testBlurBehindWithZeroDimAmount"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceAnimations android.server.wm.animations.BlurTests#testNoBackgroundBlurForNonTranslucentWindow"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceAnimations android.server.wm.animations.DisplaySizeTest#testCompatibilityDialog"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceAnimations android.server.wm.animations.KeepScreenOnTests#testKeepScreenOn_activityNotForeground_screenTurnsOff"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceAnimations android.server.wm.animations.KeepScreenOnTests#testKeepScreenOn_activityOnVirtualDisplayNotForeground_screenTurnsOff"/>
@@ -3283,7 +3229,6 @@
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceInput android.server.wm.input.WindowUntrustedTouchTest#testWhenExitAnimationAboveThresholdFromSameUid_allowsTouch"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceInput android.server.wm.input.WindowUntrustedTouchTest#testWhenOneActivityWindowWithZeroOpacityNoOptIn_blocksTouch"/>
     <!-- CtsWindowManagerDeviceInsets -->
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceInsets android.server.wm.insets.DisplayCutoutTests#testDisplayCutout_always[SCREEN_ORIENTATION_LANDSCAPE(0)]"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceInsets android.server.wm.insets.WindowInsetsControllerTests#testSetSystemBarsAppearance"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceInsets android.server.wm.insets.WindowInsetsControllerTests#testSetSystemBarsBehavior_systemGesture_showTransientBarsBySwipe"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceInsets android.server.wm.insets.WindowInsetsControllerTests#testSystemUiVisibilityCallbackCausedByInsets"/>
@@ -3325,8 +3270,8 @@
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceTaskFragment android.server.wm.taskfragment.TaskFragmentOrganizerTest#testDeleteTaskFragmentWithActivity"/>
     <!-- CtsWindowManagerDeviceWindow -->
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceWindow android.server.wm.window.CrossAppDragAndDropTests#testGlobalSameAppWithSameUids[CrossDisplay]"/>
-    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceWindow android.server.wm.window.MultiWindowTests#testDisallowReparentOperationToLeafTask"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerDeviceWindow android.server.wm.window.ScreenRecordingCallbackTests#testPartialScreenSharingNotRecorded"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerDeviceWindow android.server.wm.window.WindowPolicyTests#testLayoutParamsLayoutInDisplayCutoutMode_unspecified"/>
     <!-- CtsWindowManagerHostTestCases -->
     <option name="compatibility:include-filter" value="CtsWindowManagerHostTestCases com.android.cts.windowmanager.deviceside.PersistsAcrossRebootsTest#testPersistsAcrossReboots"/>
     <!-- CtsWindowManagerJetpackTestCases -->
@@ -3342,6 +3287,7 @@
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.area.ExtensionRearDisplayTest#testGetRearDisplayMetrics_invalidRearDisplayAddress"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.ActivityEmbeddingBoundsTests#testLayoutDirection_BottomToTop"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.ActivityEmbeddingCrossUidTests#testUntrustedCrossUidActivityEmbeddingRestoreFromPip_failWhenAppNotOptIn"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.ActivityEmbeddingDividerTests#testSetDividerAttributes_splitCalculator"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.ActivityEmbeddingFocusTests#testMoveFocusToAdjacentWindow_dpadArrows"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.ActivityEmbeddingIntegrationTests#testClearSplitInfoCallback"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.ActivityEmbeddingPolicyTests#testIgnoreOrientationRequestForActivityEmbeddingSplitsOnSecondaryDisplay"/>
@@ -3349,6 +3295,9 @@
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.MultiDisplayActivityEmbeddingBoundsTests#testParentWindowMetricsPredicate"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.MultiDisplayActivityEmbeddingLaunchTests#testActivityFinishAndLaunchNewActivity"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.MultiDisplayActivityEmbeddingPlaceholderTests#testPlaceholderLaunchOnSecondaryDisplay"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.PinActivityStackTests#testUnpinTopActivityStack"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.SplitAttributesCalculatorTest#testSetAndClearSplitAttributesCalculator"/>
+    <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.embedding.SplitAttributesRuntimeApisTests#testUpdateSplitAttributes[EXPAND]"/>
     <option name="compatibility:include-filter" value="CtsWindowManagerJetpackTestCases android.server.wm.jetpack.layout.ExtensionWindowLayoutComponentTest#testWindowLayoutComponent_windowLayoutInfoListener_deviceStateChanged"/>
     <!-- CtsWindowManagerTestCases -->
     <option name="compatibility:include-filter" value="CtsWindowManagerTestCases android.content.wm.cts.ContextGetDisplayTest#testGetDisplayFromWindowContextWithSecondaryDisplay"/>
@@ -3357,8 +3306,7 @@
     <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.EncodeDecodeTest#testEncodeDecodeVideoFromBufferToBuffer[1_c2.android.avc.encoder_c2.android.avc.decoder]"/>
     <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.EncodeVirtualDisplayTest#testEncodeVirtualDisplay[1_c2.android.avc.encoder_AVCLevel3]"/>
     <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.MediaCodecCapabilitiesTest#testAllNonTunneledVideoCodecsSupportFlexibleYUV"/>
-    <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.MediaCodecInstancesTest#testGetMaxSupportedInstances"/>
-    <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.MediaCodecTest#testConcurrentAudioVideoEncodings"/>
+    <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.MediaCodecInstancesTest#testGetMaxSupportedInstances[0]"/>
     <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.VideoCodecTest#testAsyncEncode[4_c2.android.avc.encoder_video/avc_2]"/>
     <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.VideoCodecTest#testAsyncEncode[5_c2.android.avc.encoder_video/avc_1]"/>
     <option name="compatibility:include-filter" value="MctsMediaCodecTestCases android.media.codec.cts.VideoCodecTest#testAsyncEncode[6_c2.android.hevc.encoder_video/hevc_2]"/>
@@ -3371,18 +3319,14 @@
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderConformanceTest#testDecoderConformance[77_c2.android.vp9.decoder]"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderLowLatencyTest#testLowLatencyVideoSdk[9_video/av01_c2.android.av1-dav1d.decoder]"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderRenderTest#onFrameRendered_indicatesAllFramesRendered_toTexture_vp9"/>
-    <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTest#testDecode51M4a"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTest#testDecodeAacTs"/>
-    <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTest#testDecodeM4aWithEOSOnLastBuffer"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTestAacDrc#testDecodeAacDrcOutputLoudnessM4a"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTestAacFormat#testHeAacM4aMultichannelDownmix"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTestIamf#testIamfChannelMask[0: file=iamf_7_1_4_opus_no_video.mp4 mask=743,676 expected=12 break=true]"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTestIamf#testIamfChannelMask[2: file=iamf_7_1_4_opus_no_video.mp4 mask=252 expected=6 break=true]"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTestXheAac#testDecodeUsacDrcEffectTypeM4a"/>
-    <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.DecoderTestXheAac#testDecodeUsacSyncSampleSeekingM4a"/>
-    <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.HDRDecoderTest#testHdrMetadata[1_c2.android.av1.decoder_static_video/av01]"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.HdrToSdrDecoderTest#testHdrToSdr[4_c2.android.hevc.decoder_video/hevc_video_h265_hdr10plus.mp4]"/>
-    <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.ImageReaderDecoderTest#decodeTest[113_video/av01_c2.android.av1.decoder_132x130_8bit_swirl_image]"/>
+    <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.ImageReaderDecoderTest#decodeTest[92_video/av01_c2.android.av1-dav1d.decoder_136x144_8bit_swirl_imagereader]"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.NativeDecoderTest#testDataSourceWithCallback"/>
     <option name="compatibility:include-filter" value="MctsMediaDecoderTestCases android.media.decoder.cts.VideoDecoderPerfTest#testPerf[17_c2.android.vp8.decoder_hd]"/>
     <!-- MctsMediaDrmFrameworkTestCases -->
@@ -3396,19 +3340,25 @@
     <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.EncDecTestXheAac#testXheAacOnePassVerifyLoudness"/>
     <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.EncoderBlockModelTest#testEncoderBlockModel[0_c2.android.aac.encoder_audio/mp4a-latm]"/>
     <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.EncoderBlockModelTest#testEncoderBlockModel[6_c2.android.avc.encoder_video/avc]"/>
-    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.EncoderTest#testEncoders[60_c2.android.aac.encoder_audio/mp4a-latm_5_128,000_44,100_2]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.EncoderTest#testEncoders[22_c2.android.aac.encoder_audio/mp4a-latm_2_128,000_11,025_1]"/>
     <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.EncoderTestXheAac#testXheAacOnePassSilence44100"/>
-    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testBackwardFrameDroppedWithoutFixedPtsGap"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testBackwardFrameDroppedWithoutFixedPtsGap[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testBackwardFramePreservedWithFixedPtsGap[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testCaptureFps[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testCreateInputSurfaceSuspendedResumeWithTime[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testCreateInputSurfaceSuspendedResume[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testMaxFps[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testMaxPtsGap[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testOffsetTime[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testRepeatPreviousFrameAfter[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testSuspendedResumeWithTime[0_c2.android.apv.encoder_video/apv]"/>
+    <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.SurfaceEncodeTimestampTest#testSuspendedResume[0_c2.android.apv.encoder_video/apv]"/>
     <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.VideoEncoderTest#testEncode[0_c2.android.avc.encoder_video/avc_176x144_false_TEST_MODE_DETAILED]"/>
     <option name="compatibility:include-filter" value="MctsMediaEncoderTestCases android.media.encoder.cts.VideoEncoderTest#testEncode[455_c2.android.vp9.encoder_video/x-vnd.on2.vp9_1,792x238_true_TEST_MODE_SPECIFIC]"/>
     <!-- MctsMediaExtractorTestCases -->
     <option name="compatibility:include-filter" value="MctsMediaExtractorTestCases android.media.extractor.cts.MediaExtractorTest#testDolbyVisionMediaExtractorProfileDvav1_2"/>
     <!-- MctsMediaMiscTestCases -->
-    <option name="compatibility:include-filter" value="MctsMediaMiscTestCases android.media.misc.cts.MediaCodecListTest#testCodecCharacterizations"/>
-    <option name="compatibility:include-filter" value="MctsMediaMiscTestCases android.media.misc.cts.NativeDecoderTest#testAMediaDataSourceClose"/>
-    <option name="compatibility:include-filter" value="MctsMediaMiscTestCases android.media.misc.cts.NativeDecoderTest#testMediaFormat"/>
     <option name="compatibility:include-filter" value="MctsMediaMiscTestCases android.media.misc.cts.NativeImageReaderTest#testSucceedsWithBufferConfigureAfterCreation"/>
-    <option name="compatibility:include-filter" value="MctsMediaMiscTestCases android.media.misc.cts.ThumbnailUtilsTest#testCreateImageThumbnail_HEICSample[2]"/>
     <!-- MctsMediaParserTestCases -->
     <option name="compatibility:include-filter" value="MctsMediaParserTestCases android.media.mediaparser.cts.MediaParserTest#testTrackAwareSeeking"/>
     <option name="compatibility:include-filter" value="MctsMediaParserTestCases android.media.mediaparser.cts.MediaParserTest#testTrackDurationEmission"/>
@@ -3440,21 +3390,20 @@
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.DecoderColorAspectsTest#testColorAspects[22_c2.android.mpeg4.decoder_video/mp4v-es_1_8_1]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.DecoderDynamicColorAspectTest#testDynamicColorAspect[5_c2.android.vp9.decoder_video/x-vnd.on2.vp9]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.DecoderHDRInfoTest#testHDRInfo[7_c2.android.vp9.decoder_video/x-vnd.on2.vp9]"/>
-    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.DecoderPushBlankBufferOnStopTest#testSimpleDecodeToSurface[13_c2.android.av1.decoder_video/av01_pushBlank]"/>
+    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.DecoderPushBlankBufferOnStopTest#testSimpleDecodeToSurface[12_c2.android.av1-dav1d.decoder_video/av01_pushBlank]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncodeDecodeAccuracyTest#testEncodeDecodeAccuracyRGB[0_c2.android.avc.encoder_video/avc_720_480_3000kbps_30fps_2_4_3_surfacergb888]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncodeDecodeAccuracyTest#testEncodeDecodeAccuracyRGB[10_c2.android.vp8.encoder_video/x-vnd.on2.vp8_720_480_3000kbps_30fps_2_4_3_surfacergb888]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncodeDecodeAccuracyTest#testEncodeDecodeAccuracyRGB[11_c2.android.vp8.encoder_video/x-vnd.on2.vp8_720_576_3000kbps_30fps_2_2_3_surfacergb888]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncodeDecodeAccuracyTest#testEncodeDecodeAccuracyRGB[12_c2.android.vp9.encoder_video/x-vnd.on2.vp9_720_480_3000kbps_30fps_2_4_3_surfacergb888]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncodeDecodeAccuracyTest#testEncodeDecodeAccuracyRGB[17_c2.android.apv.encoder_video/apv_720_480_30000kbps_30fps_2_4_3_surfacergb888]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncodeDecodeAccuracyTest#testEncodeDecodeAccuracyRGB[18_c2.android.apv.encoder_video/apv_720_576_30000kbps_30fps_2_2_3_surfacergb888]"/>
-    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncoderColorAspectsTest#testColorAspects[1326_c2.android.av1.encoder_video/av01_unknown_bt2020_hlg_yuvp010]"/>
-    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncoderLevelTest#testVideoEncodeLevels[191_c2.android.apv.encoder_video/apv_3000kbps_352x288_30fps_yuvp010_8200-level]"/>
+    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.EncoderColorAspectsTest#testColorAspects[1311_c2.android.av1.encoder_video/av01_limited_bt601ntsc_sdr_surfacergb888]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.NativeAMediaCodecInfoTest#testAMediaCodecInfoGetAudioCapabilitiesNative[11_c2.android.iamf.decoder_audio/iamf]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.NativeAMediaCodecInfoTest#testAMediaCodecInfoGetVideoCapsGetSupportForNative[28_c2.android.hevc.decoder_video/hevc]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.NativeAMediaCodecInfoTest#testAMediaCodecInfoNative[7_c2.android.flac.encoder_audio/flac]"/>
     <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.VideoDecoderCropParamTest#testAdaptivePlayback[3_c2.android.hevc.decoder_video/hevc]"/>
-    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.VideoEncoderParamTest#testAdaptiveBitRateNative[2_c2.android.avc.encoder_video/avc]"/>
-    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.VideoTranscoderTest#testTranscode[231_c2.android.apv.encoder_video/apv_c2.android.av1.decoder_video/av01_8000kbps_30fps_yuvp010_tonemapno_surface]"/>
+    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.VideoEncoderParamTest#testSetForceSyncFrameNative[1_c2.android.avc.encoder_video/avc]"/>
+    <option name="compatibility:include-filter" value="MctsMediaV2TestCases android.mediav2.cts.VideoTranscoderTest#testTranscode[291_c2.android.av1.encoder_video/av01_c2.android.av1.decoder_video/av01_512kbps_30fps_yuvp010_tonemapno_surface]"/>
     <!-- MctsVideoTestCases -->
     <option name="compatibility:include-filter" value="MctsVideoTestCases android.video.cts.VideoEncoderDecoderTest#testPerf[video/av01_c2.android.av1.encoder_320x240_0]"/>
     <option name="compatibility:include-filter" value="MctsVideoTestCases android.video.cts.VideoEncoderDecoderTest#testPerf[video/avc_c2.android.avc.encoder_720x480_0]"/>
@@ -3508,11 +3457,4 @@
     <option name="compatibility:include-filter" value="art_standalone_libartpalette_tests art_standalone_libartpalette_tests64.PaletteClientTest#PaletteWaitPrivateWithBlockerHint"/>
     <!-- odsign_e2e_tests -->
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileCreationTimeAfterVmStartAndBeforeReboot"/>
-    <!-- Exclude the failing tests in CtsLocationFineTestCases -->
-    <option name="compatibility:exclude-filter" value="CtsLocationFineTestCases android.location.cts.fine.ScanningSettingsTest#testWifiScanningSettings"/>
-    <!-- Exclude the failing tests in CtsKeystoreTestCases -->
-    <option name="compatibility:exclude-filter" value="CtsKeystoreTestCases android.keystore.cts.SignatureTest#testMlDsaInitVerifyRejectsForeignKey"/>
-    <option name="compatibility:exclude-filter" value="CtsKeystoreTestCases android.keystore.cts.SignatureTest#testValidSignatureGeneratedForEmptyMessageByLimitedUseKey"/>
-    <!-- Exclude the failing tests in CtsWattsonTestCases -->
-    <option name="compatibility:exclude-filter" value="CtsWattsonTestCases android.wattson.cts.WattsonHostTest#testBouncyBallPower"/>
 </configuration>
