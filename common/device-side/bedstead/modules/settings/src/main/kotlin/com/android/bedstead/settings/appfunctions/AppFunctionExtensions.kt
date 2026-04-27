@@ -64,12 +64,16 @@ private fun GenericDocument.asPerScreenDeviceStates(): PerScreenDeviceStates {
     )
 }
 
-private fun GenericDocument.asDeviceStateItem() = DeviceStateItem(
-    key = getPropertyString("key")!!,
-    jsonValue = getPropertyString("jsonValue"),
-    name = getPropertyDocument("name")?.asLocalizedString(),
-    purpose = getPropertyString("purpose")
-)
+private fun GenericDocument.asDeviceStateItem(): DeviceStateItem {
+    val key = getPropertyString("key")!!
+    return DeviceStateItem(
+        key = key,
+        jsonValue = getPropertyString("jsonValue"),
+        name = getPropertyDocument("name")?.asLocalizedString(),
+        purpose = getPropertyString("purpose"),
+        metadata = AppFunctionsComponent.findItemMetadata(key)
+    )
+}
 
 private fun GenericDocument.asLocalizedString() = LocalizedString(
     english = getPropertyString("english")!!,
