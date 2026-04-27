@@ -17,6 +17,7 @@
 package android.view.cts.surfacevalidator;
 
 import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
+import static android.view.WindowInsets.Type.systemBars;
 import static android.view.cts.surfacevalidator.CapturedActivity.STORAGE_DIR;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
@@ -30,6 +31,7 @@ import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Environment;
@@ -43,6 +45,7 @@ import android.view.SurfaceControl;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsAnimation;
 import android.view.WindowManager;
@@ -179,11 +182,13 @@ public class ASurfaceControlTestActivity extends Activity {
 
         final CountDownLatch countDownLatch = new CountDownLatch(1);
         UiAutomation uiAutomation = mInstrumentation.getUiAutomation();
-        mHandler.post(() -> {
-            mScreenshot = uiAutomation.takeScreenshot(getWindow());
-            mParent.removeAllViews();
-            countDownLatch.countDown();
-        });
+        Window window = getWindow();
+        mHandler.post(
+                () -> {
+                    mScreenshot = uiAutomation.takeScreenshot(window);
+                    mParent.removeAllViews();
+                    countDownLatch.countDown();
+                });
 
         try {
             assertTrue("Timed out waiting for screenshot",
@@ -197,7 +202,7 @@ public class ASurfaceControlTestActivity extends Activity {
         Bitmap swBitmap = mScreenshot.copy(Bitmap.Config.ARGB_8888, false);
         mScreenshot.recycle();
 
-        int numMatchingPixels = pixelChecker.getNumMatchingPixels(swBitmap);
+        int numMatchingPixels = pixelChecker.getNumMatchingPixels(swBitmap, window);
 
         int checkedPixels = 0;
         for (Rect bounds : pixelChecker.getBoundsToCheck(swBitmap)) {
@@ -277,13 +282,16 @@ public class ASurfaceControlTestActivity extends Activity {
             mLogWhenNoMatch = logWhenNoMatch;
         }
 
-        int getNumMatchingPixels(Bitmap bitmap) {
+        int getNumMatchingPixels(Bitmap bitmap, Window window) {
             int numMatchingPixels = 0;
             int numErrorsLogged = 0;
+            Insets insets = window.getDecorView().getRootWindowInsets().getInsets(systemBars());
+            int offsetX = OFFSET_X + insets.left;
+            int offsetY = OFFSET_Y + insets.top;
             for (Rect boundsToCheck : getBoundsToCheck(bitmap)) {
                 for (int x = boundsToCheck.left; x < boundsToCheck.right; x++) {
                     for (int y = boundsToCheck.top; y < boundsToCheck.bottom; y++) {
-                        int color = bitmap.getPixel(x + OFFSET_X, y + OFFSET_Y);
+                        int color = bitmap.getPixel(x + offsetX, y + offsetY);
                         if (getExpectedColor(x, y).matchesColor(color)) {
                             numMatchingPixels++;
                         } else if (DEBUG && mLogWhenNoMatch && numErrorsLogged < 100) {
