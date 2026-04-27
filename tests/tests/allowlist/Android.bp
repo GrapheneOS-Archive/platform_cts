@@ -25,6 +25,7 @@ android_test {
     min_sdk_version: "36",
     srcs: [
         "src/**/*.kt",
+        "src/**/*.java",
     ],
     defaults: ["cts_defaults"],
     static_libs: [
