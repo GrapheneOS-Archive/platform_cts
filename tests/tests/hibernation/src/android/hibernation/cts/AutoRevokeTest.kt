@@ -224,7 +224,6 @@ class AutoRevokeTest {
 
                 // Run
                 runAppHibernationJob(context, LOG_TAG)
-                Thread.sleep(5)
 
                 // Verify
                 openUnusedAppsNotification()
