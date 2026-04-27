@@ -31,7 +31,7 @@ import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsersOnDefaultDisplay;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported;
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported;
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported;
 import com.android.bedstead.nene.TestApis;
@@ -222,7 +222,7 @@ public final class UserManagerHelperLiteTest extends AbstractCarBuiltinTestCase 
     @Test
     @ApiTest(apis = {"android.car.builtin.os.UserManagerHelper#"
             + "isVisibleBackgroundUsersOnDefaultDisplaySupported(UserManager)"})
-    @RequireNotVisibleBackgroundUsersOnDefaultDisplay(
+    @RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported(
             reason = "Because test is testing exactly that")
     public void testIsVisibleBackgroundUsersOnDefaultDisplaySupported_not() {
         expectWithMessage("Visible background Users on default display not supported").that(

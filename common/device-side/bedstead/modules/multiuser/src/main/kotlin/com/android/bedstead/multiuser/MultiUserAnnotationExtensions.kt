@@ -29,7 +29,7 @@ import com.android.bedstead.multiuser.annotations.RequireMaxRunningUsersAtLeast
 import com.android.bedstead.multiuser.annotations.RequireSwitchableUserSupport
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsersOnDefaultDisplay
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported
 import com.android.bedstead.multiuser.annotations.RequirePrivateSpaceSupported
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnSingleUser
@@ -114,7 +114,7 @@ fun RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported.logic() {
     }
 }
 
-fun RequireNotVisibleBackgroundUsersOnDefaultDisplay.logic() {
+fun RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported.logic() {
     if (users().isVisibleBackgroundUsersOnDefaultDisplaySupported()) {
         val message = "Device supports visible background users on default display, " +
                 "but test requires that it doesn't. Reason: $reason"
