@@ -230,19 +230,20 @@ public class MediaProjectionAtomsTests extends BaseHostJUnit4Test implements IBu
         List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
 
         // In the case where an OEMs doesn't support partial screenshare, this atom won't be logged,
-        // so we only assert on it being emitted conditionally.
-        if (data.size() <= 2) {
-            assertThatMediaProjectionState(data)
-                    .containsExactly(
-                            MEDIA_PROJECTION_STATE_INITIATED,
-                            MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED)
-                    .inOrder();
-        } else {
+        // so we only assert on it being emitted conditionally. However, for the new Large Screen
+        // UI, we expect the app selector to be reachable.
+        if (isLargeScreenUi() || data.size() > 2) {
             assertThatMediaProjectionState(data)
                     .containsExactly(
                             MEDIA_PROJECTION_STATE_INITIATED,
                             MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED,
                             MEDIA_PROJECTION_STATE_APP_SELECTOR_DISPLAYED)
+                    .inOrder();
+        } else {
+            assertThatMediaProjectionState(data)
+                    .containsExactly(
+                            MEDIA_PROJECTION_STATE_INITIATED,
+                            MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED)
                     .inOrder();
         }
     }

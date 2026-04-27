@@ -142,35 +142,10 @@ public class MediaProjectionTests {
                 mDevice.wait(Until.hasObject(By.res(SHARE_TAB_TEST_TAG)), TIMEOUT);
         if (isLargeScreenUi) {
             Log.d(TAG, "Compose permission UI detected via testTag: " + SHARE_TAB_TEST_TAG);
-            UiObject2 appWindowOption =
-                    mDevice.wait(
-                            Until.findObject(By.res(SHARE_APP_WINDOW_TEST_TAG).clickable(true)),
-                            TIMEOUT);
-
-            if (appWindowOption == null) {
-                Log.e(
-                        TAG,
-                        "Could not find 'App Window' option with testTag: "
-                                + SHARE_APP_WINDOW_TEST_TAG);
-                return;
-            }
-
-            if (appWindowOption.isChecked()) {
-                Log.d(TAG, "ShareAppWindowOption is already checked. Success.");
-                return;
-            }
-
-            Log.d(TAG, "Found ShareAppWindowOption, clicking it.");
-
-            appWindowOption.click();
-            mDevice.waitForIdle();
-
-            if (mDevice.wait(
-                    Until.hasObject(By.res(SHARE_APP_WINDOW_TEST_TAG).checked(true)), TIMEOUT)) {
-                Log.d(TAG, "ShareAppWindowOption is checked. Success.");
-
+            if (clickObjectWithRetry(SHARE_APP_WINDOW_TEST_TAG)) {
+                Log.i(TAG, SHARE_APP_WINDOW_TEST_TAG + " selection confirmed. Success");
             } else {
-                Log.w(TAG, "Failed to select ShareAppWindowOption within timeout.");
+                Log.e(TAG, SHARE_APP_WINDOW_TEST_TAG + " selection failed after retries.");
             }
             return;
         }
