@@ -127,6 +127,7 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
         [f'tcp:{_APP_SIDE_SERVER_PORT}', f'tcp:{_HOST_SIDE_SERVER_PORT}']
     )
     self.aligned = False
+    self.result_commands = []
 
   def teardown_class(self):
     if self.server_process:
@@ -142,6 +143,8 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
     )
     self._scroll_and_click_test(_SECURE_PLAYBACK_CTS_VERIFIER_TEST_LIST_NAME)
     time.sleep(_APP_START_WAIT_TIME_SEC)
+    for command in self.result_commands:
+      self.dut.adb.shell(command)
     passed_or_skipped = len(self.results.passed) + len(self.results.skipped)
     if passed_or_skipped == len(self.results.requested):
       logging.info('All tests passed or skipped')
@@ -179,7 +182,7 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
 
   def teardown_test(self):
     super().teardown_test()
-    self.dut.adb.shell(
+    self.result_commands.append(
         f'am broadcast -a {_ACTION_SECURE_PLAYBACK_RESULT} '
         f'--es {_SECURE_PLAYBACK_RESULTS_KEY} INCOMPLETE '
         f'--es {_SECURE_PLAYBACK_CODEC_NAME} {self.codec_name} '
