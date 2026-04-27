@@ -20,7 +20,7 @@ import android.os.Environment;
 import android.os.Process;
 import android.util.Log;
 
-import androidx.test.InstrumentationRegistry;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.SystemUtil;
 
@@ -560,16 +560,55 @@ public class SensorCtsHelper {
     }
 
     public static void makeMyPackageActive() throws IOException {
-        final String command = "cmd sensorservice reset-uid-state "
-                +  InstrumentationRegistry.getTargetContext().getPackageName()
-                + " --user " + Process.myUserHandle().getIdentifier();
+        final String command =
+                "cmd sensorservice reset-uid-state "
+                        + InstrumentationRegistry.getInstrumentation()
+                                .getTargetContext()
+                                .getPackageName()
+                        + " --user "
+                        + Process.myUserHandle().getIdentifier();
         SystemUtil.runShellCommand(InstrumentationRegistry.getInstrumentation(), command);
     }
 
     public static void makeMyPackageIdle() throws IOException {
-        final String command = "cmd sensorservice set-uid-state "
-                + InstrumentationRegistry.getTargetContext().getPackageName() + " idle"
-                + " --user " + Process.myUserHandle().getIdentifier();
+        final String command =
+                "cmd sensorservice set-uid-state "
+                        + InstrumentationRegistry.getInstrumentation()
+                                .getTargetContext()
+                                .getPackageName()
+                        + " idle"
+                        + " --user "
+                        + Process.myUserHandle().getIdentifier();
         SystemUtil.runShellCommand(InstrumentationRegistry.getInstrumentation(), command);
+    }
+
+    /**
+     * Waits for the package to become idle. This method polls the UID state using 'cmd
+     * sensorservice get-uid-state' and waits until it returns "idle" or times out after 5 seconds.
+     *
+     * @throws IOException if there is an error running the shell command.
+     * @throws AssertionError if the package does not become idle within the timeout.
+     */
+    public static void waitForPackageIdle() throws IOException {
+        final String command =
+                "cmd sensorservice get-uid-state "
+                        + InstrumentationRegistry.getInstrumentation()
+                                .getTargetContext()
+                                .getPackageName()
+                        + " --user "
+                        + Process.myUserHandle().getIdentifier();
+        long timeoutNs = TimeUnit.SECONDS.toNanos(5);
+        long startNs = System.nanoTime();
+        while (System.nanoTime() - startNs < timeoutNs) {
+            String output =
+                    SystemUtil.runShellCommand(
+                            InstrumentationRegistry.getInstrumentation(),
+                            command);
+            if (output != null && output.trim().equals("idle")) {
+                return;
+            }
+            android.os.SystemClock.sleep(100);
+        }
+        org.junit.Assert.fail("Package did not become idle within 5 seconds timeout");
     }
 }
