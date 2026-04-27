@@ -25,7 +25,7 @@ message StartTestResponse {
 
 message EndTestRequest {
   string test_name = 1;
-  TestResult result = 2;
+  StsTestResult result = 2;
   string failure_message = 3;
 }
 
@@ -33,7 +33,7 @@ message EndTestResponse {
   bool acknowledged = 1;
 }
 
-enum TestResult {
+enum StsTestResult {
   TEST_RESULT_UNKNOWN = 0;
   TEST_RESULT_PASSED = 1;
   TEST_RESULT_FAILED = 2;
