@@ -217,8 +217,7 @@ class PeripheralCustomizationTest {
             val productId = device.productId
 
             val trigger = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F1)
-            val action =
-                    SystemAction(SystemAction.PERIPHERAL_CUSTOMIZATION_ACTION_TYPE_VOLUME_MUTE)
+            val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_VOLUME_MUTE)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
 
