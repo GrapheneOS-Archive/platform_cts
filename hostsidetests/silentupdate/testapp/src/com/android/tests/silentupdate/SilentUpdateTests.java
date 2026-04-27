@@ -70,8 +70,8 @@ import java.util.function.Supplier;
 @RunWith(JUnit4.class)
 public class SilentUpdateTests {
     private static final String CURRENT_APK = "SilentInstallCurrent.apk";
-    private static final String T_APK = "SilentInstallT.apk";
     private static final String U_APK = "SilentInstallU.apk";
+    private static final String V_APK = "SilentInstallV.apk";
     private static final String INSTALLER_PACKAGE_NAME = "com.android.tests.silentupdate";
     static final long SILENT_UPDATE_THROTTLE_TIME_SECOND = 10;
 
@@ -143,19 +143,19 @@ public class SilentUpdateTests {
     }
 
     @Test
-    public void updatePreUApp_RequiresUserAction() throws Exception {
+    public void updatePreVApp_RequiresUserAction() throws Exception {
         Assert.assertEquals(
-                "Updating to a pre-U app should require user action",
+                "Updating to a pre-V app should require user action",
                 PackageInstaller.STATUS_PENDING_USER_ACTION,
-                silentInstallResource(T_APK));
+                silentInstallResource(U_APK));
     }
 
     @Test
-    public void updateUApp_RequiresNoUserAction() throws Exception {
+    public void updateVApp_RequiresNoUserAction() throws Exception {
         Assert.assertEquals(
-                "Updating to an U app should not require user action",
+                "Updating to a V app should not require user action",
                 PackageInstaller.STATUS_SUCCESS,
-                silentInstallResource(U_APK));
+                silentInstallResource(V_APK));
     }
 
     @Test
