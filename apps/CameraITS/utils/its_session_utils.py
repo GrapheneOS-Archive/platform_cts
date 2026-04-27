@@ -71,7 +71,8 @@ SUB_CAMERA_SEPARATOR = '.'
 TABLET_ALLOWLIST = (
     'dragon',  # Google Pixel C
     'hnhey-q',  # Honor Pad 8
-    'hnrol-m1',  # Honor Pad V9
+    'hnrol-m',  # Honor Pad V9 China
+    'hnrol-m1',  # Honor Pad V9 Global
     'hwcmr09',  # Huawei MediaPad M5
     'x306f',  # Lenovo Tab M10 HD (Gen 2)
     'x606f',  # Lenovo Tab M10 Plus
