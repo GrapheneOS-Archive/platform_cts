@@ -653,6 +653,9 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                     .put(
                             "/apex/com.google.android.gmssystem/priv-app/PrebuiltGmsCoreTv/PrebuiltGmsCoreTv.apk",
                             PREBUILT_GMSCORE_APK_IN_APEX_BURNDOWN_LIST)
+                    .put(
+                            "/apex/com.google.android.gmssystem/priv-app/GmsCoreAuto/GmsCoreAuto.apk",
+                            PREBUILT_GMSCORE_APK_IN_APEX_BURNDOWN_LIST)
                     .build();
 
     // Bluetooth has not been updated on pre-u device
