@@ -612,6 +612,39 @@ public class EmbeddedPhotoPickerFeatureInfoTest {
                 .isEqualTo(original.getUiCustomizationParams().getAspectRatio());
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public void testIsCollapsedModeScrollingEnabled_default_isFalse() {
+        final EmbeddedPhotoPickerFeatureInfo info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder().build();
+
+        assertWithMessage("Expected scrolling in collapsed to be false")
+                .that(info.isCollapsedModeScrollingEnabled())
+                .isFalse();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public void testIsCollapsedModeScrollingEnabled_valueSet_returnsSetBoolean() {
+        EmbeddedPhotoPickerFeatureInfo info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder()
+                        .setCollapsedModeScrollingEnabled(true)
+                        .build();
+
+        assertWithMessage("Expected scrolling in collapsed to be true")
+                .that(info.isCollapsedModeScrollingEnabled())
+                .isTrue();
+
+        info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder()
+                        .setCollapsedModeScrollingEnabled(false)
+                        .build();
+
+        assertWithMessage("Expected scrolling in collapsed to be false")
+                .that(info.isCollapsedModeScrollingEnabled())
+                .isFalse();
+    }
+
     private static <T extends Throwable> void assertThrows(
             Class<T> clazz, Runnable r, String message) {
         try {
