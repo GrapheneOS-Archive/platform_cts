@@ -3541,7 +3541,7 @@ package android.app.time {
     method @NonNull public android.app.time.TimeConfiguration.Builder setAutoDetectionEnabled(boolean);
   }
 
-  public final class TimeManager {
+  @FlaggedApi("android.timezone.flags.enable_home_time_zone_api") public final class TimeManager {
     method @RequiresPermission(android.Manifest.permission.MANAGE_TIME_AND_ZONE_DETECTION) public void addTimeZoneDetectorListener(@NonNull java.util.concurrent.Executor, @NonNull android.app.time.TimeManager.TimeZoneDetectorListener);
     method @RequiresPermission(android.Manifest.permission.MANAGE_TIME_AND_ZONE_DETECTION) public boolean confirmTime(@NonNull android.app.time.UnixEpochTime);
     method @RequiresPermission(android.Manifest.permission.MANAGE_TIME_AND_ZONE_DETECTION) public boolean confirmTimeZone(@NonNull String);
