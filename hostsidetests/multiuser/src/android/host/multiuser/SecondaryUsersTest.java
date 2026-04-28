@@ -56,7 +56,7 @@ public final class SecondaryUsersTest extends BaseMultiUserTest {
 
     @Rule
     public final CheckFlagsRule flags =
-            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
 
     @Override
     @Before
