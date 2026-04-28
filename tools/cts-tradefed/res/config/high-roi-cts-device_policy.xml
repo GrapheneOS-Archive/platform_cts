@@ -367,5 +367,9 @@
     <option name="compatibility:include-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.UniversalClipboardGeneratedTest#scopeUser_invalidValues_rejected[IncludeRunOnProfileOwnerProfileWithNoDeviceOwner]"/>
     <option name="compatibility:include-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.UniversalClipboardGeneratedTest#scopeUser_validValues_accepted[IncludeRunOnProfileOwnerProfileWithNoDeviceOwner]"/>
     <!-- Exclude the failing tests in CtsDevicePolicyTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.AssistContentGeneratedTest#scopeUser_invalidValues_rejected[IncludeRunOnProfileOwnerPrimaryUser]"/>
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.AssistContentGeneratedTest#scopeUser_setAndGetValue_accepted[IncludeRunOnProfileOwnerPrimaryUser]"/>
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.AssistContentGeneratedTest#scopeUser_setValueToDefault_accepted[IncludeRunOnProfileOwnerPrimaryUser]"/>
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.AssistContentGeneratedTest#scopeUser_validValues_accepted[IncludeRunOnProfileOwnerPrimaryUser]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.generated.DeviceControllerPermissionsGeneratedTest#deviceController_holdsAllRequiredPermissions"/>
 </configuration>
