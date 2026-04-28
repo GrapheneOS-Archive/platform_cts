@@ -17,14 +17,15 @@
 id: "7.5/H-1-10"
 group: GROUP_CAMERA
 name: "Camera Ultrawide Zoom Ratio"
+abbreviated_spec: "Min ZOOM_RATIO < 1.0 if ultrawide RGB present"
 description: "Minimum zoom ratio for ultrawide cameras"
+specification:
+  "MUST have min ZOOM_RATIO < 1.0 for the primary cameras if there is an "
+  "ultrawide RGB camera facing the same direction."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST have min ZOOM_RATIO < 1.0 for the primary cameras if there is an "
-      "ultrawide RGB camera facing the same direction."
     required_values {
       key: "front_camera_ultrawide_zoom_req_met"
       value {
@@ -43,9 +44,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST have min ZOOM_RATIO < 1.0 for the primary cameras if there is an "
-      "ultrawide RGB camera facing the same direction."
     required_values {
       key: "front_camera_ultrawide_zoom_req_met"
       value {
@@ -64,9 +62,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST have min ZOOM_RATIO < 1.0 for the primary cameras if there is an "
-      "ultrawide RGB camera facing the same direction."
     required_values {
       key: "front_camera_ultrawide_zoom_req_met"
       value {
@@ -85,9 +80,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST have min ZOOM_RATIO < 1.0 for the primary cameras if there is an "
-      "ultrawide RGB camera facing the same direction."
     required_values {
       key: "front_camera_ultrawide_zoom_req_met"
       value {
