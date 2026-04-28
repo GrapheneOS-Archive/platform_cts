@@ -44,6 +44,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.util.Arrays;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
@@ -95,7 +96,7 @@ public class InstallUtilTest {
                 int n2 = is2.read(buf2);
                 assertThat(n1).isEqualTo(n2);
                 if (n1 == -1) break;
-                assertThat(buf1).isEqualTo(buf2);
+                assertThat(Arrays.copyOf(buf1, n1)).isEqualTo(Arrays.copyOf(buf2, n2));
             }
         }
     }
