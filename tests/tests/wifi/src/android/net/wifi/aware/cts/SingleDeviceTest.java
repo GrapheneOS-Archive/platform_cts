@@ -1391,7 +1391,9 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             return;
         }
         Characteristics characteristics = mWifiAwareManager.getCharacteristics();
-        if (!characteristics.isPeriodicRangingSupported()) {
+        if (!characteristics.isPeriodicRangingSupported()
+                || !mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)) {
             return;
         }
         final String serviceName = "PublishName";
@@ -1842,7 +1844,9 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             return;
         }
         Characteristics characteristics = mWifiAwareManager.getCharacteristics();
-        if (!characteristics.isPeriodicRangingSupported()) {
+        if (!characteristics.isPeriodicRangingSupported()
+                || !mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)) {
             return;
         }
         final String serviceName = "SubscribeName";
@@ -1910,6 +1914,7 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         Characteristics characteristics = mWifiAwareManager.getCharacteristics();
 
         if (!characteristics.isPeriodicRangingSupported()
+                || !mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)
                 || characteristics.getSupportedPeriodicRangingIntervals()
                         == Characteristics.SUPPORTED_PERIODIC_RANGING_INTERVAL_NONE) {
             return;
