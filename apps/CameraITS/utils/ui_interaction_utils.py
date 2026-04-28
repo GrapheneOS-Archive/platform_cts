@@ -573,11 +573,6 @@ def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
             f' not found even after scrolling!')
       else:
         logging.debug('Found %s after scrolling.', stabilization_mode_res_id)
-    else:
-      # No scrollable element found on the screen
-      dut.take_screenshot(log_path, prefix='no_scrollable_for_video_quality')
-      raise AssertionError(
-          f'Cannot find "{stabilization_mode_res_id}" and no scrollable view found.')
 
   dut.ui(res=stabilization_mode_res_id).click()
   time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
