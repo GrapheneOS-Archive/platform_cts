@@ -205,6 +205,14 @@ class UiInteractionUtilsTest(unittest.TestCase):
     )
     npt.assert_array_almost_equal([1.01, 2.03, 3.01], matched_zoom_ratios)
 
+  def test_match_zoom_ratios_duplicated_result_ratios_throughout(self):
+    request_zoom_ratios = [0.64, 1.0, 2.0, 3.0]
+    result_zoom_ratios = [0.64, 0.64, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]
+    matched_zoom_ratios = ui_interaction_utils.match_zoom_ratios(
+        result_zoom_ratios, request_zoom_ratios
+    )
+    npt.assert_array_almost_equal([0.64, 1.0, 2.0, 3.0], matched_zoom_ratios)
+
 
 if __name__ == '__main__':
   unittest.main()
