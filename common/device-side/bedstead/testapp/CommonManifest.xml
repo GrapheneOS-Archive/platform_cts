@@ -296,9 +296,9 @@
             android:enabled="true"
             android:exported="true"
             android:process=":remote"
-            android:permission="android.permission.BIND_CONTENT_RESTRICTION_SERVICE">
+            android:permission="android.permission.BIND_CONTENT_SAFETY_SERVICE">
             <intent-filter>
-                <action android:name="android.app.action.CONTENT_RESTRICTION_SERVICE"/>
+                <action android:name="android.app.action.CONTENT_SAFETY_SERVICE"/>
             </intent-filter>
         </service>
 
