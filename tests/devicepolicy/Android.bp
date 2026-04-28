@@ -47,9 +47,6 @@ android_test {
         "bedstead-enterprise",
         "bedstead-contentsuggestions",
         "cts-security-test-support-library",
-        "bouncycastle-unbundled",
-        "bouncycastle-bcpkix-unbundled",
-        "cbor-java",
         "bedstead-bluetooth",
     ],
     srcs: [
@@ -88,6 +85,7 @@ android_test {
         "bedstead-root",
         "bedstead-enterprise",
         "bedstead-contentsuggestions",
+        "cts-security-test-support-library",
         "bedstead-bluetooth",
     ],
     srcs: [

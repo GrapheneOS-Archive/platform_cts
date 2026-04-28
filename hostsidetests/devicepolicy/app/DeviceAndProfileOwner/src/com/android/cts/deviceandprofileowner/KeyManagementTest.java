@@ -15,7 +15,7 @@
  */
 package com.android.cts.deviceandprofileowner;
 
-import static android.app.admin.DevicePolicyManager.ID_TYPE_INDIVIDUAL_ATTESTATION;
+
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -23,19 +23,9 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static java.util.Collections.singleton;
 
 import android.content.ComponentName;
-import android.content.pm.PackageManager;
-import android.content.res.AssetManager;
-import android.keystore.cts.Attestation;
-import android.keystore.cts.AuthorizationList;
-import android.keystore.cts.util.TestUtils;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Process;
-import android.security.AttestedKeyPair;
 import android.security.KeyChain;
-import android.security.KeyChainAliasCallback;
 import android.security.KeyChainException;
-import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
 import androidx.test.uiautomator.UiDevice;
@@ -43,31 +33,16 @@ import androidx.test.uiautomator.UiDevice;
 import com.android.compatibility.common.util.FakeKeys.FAKE_RSA_1;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UnsupportedEncodingException;
-import java.net.URLEncoder;
-import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
-import java.security.KeyPair;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
-import java.security.PublicKey;
-import java.security.Signature;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
-import java.security.cert.CertificateParsingException;
-import java.security.cert.X509Certificate;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 public class KeyManagementTest extends BaseDeviceAdminTest {
     private static final long KEYCHAIN_TIMEOUT_MINS = 6;
@@ -146,279 +121,6 @@ public class KeyManagementTest extends BaseDeviceAdminTest {
         assertGranted(grant, false);
     }
 
-    private List<Certificate> loadCertificateChain(String assetName) throws Exception {
-        final Collection<Certificate> certs = loadCertificatesFromAsset(assetName);
-        final ArrayList<Certificate> certChain = new ArrayList(certs);
-        // Check the cert chain
-        assertThat(certs.size()).isGreaterThan(1);
-        for (int i = 1; i < certChain.size(); i++) {
-            certChain.get(i - 1).verify(certChain.get(i).getPublicKey());
-        }
-        return certChain;
-    }
-
-    byte[] signDataWithKey(String algoIdentifier, PrivateKey privateKey) throws Exception {
-        byte[] data = new String("hello").getBytes();
-        Signature sign = Signature.getInstance(algoIdentifier);
-        sign.initSign(privateKey);
-        sign.update(data);
-        return sign.sign();
-    }
-
-    void verifySignature(String algoIdentifier, PublicKey publicKey, byte[] signature)
-            throws Exception {
-        byte[] data = new String("hello").getBytes();
-        Signature verify = Signature.getInstance(algoIdentifier);
-        verify.initVerify(publicKey);
-        verify.update(data);
-        assertThat(verify.verify(signature)).isTrue();
-    }
-
-    void verifySignatureOverData(String algoIdentifier, KeyPair keyPair) throws Exception {
-        verifySignature(algoIdentifier, keyPair.getPublic(),
-                signDataWithKey(algoIdentifier, keyPair.getPrivate()));
-    }
-
-
-    private void validateDeviceIdAttestationData(Certificate leaf,
-            String expectedSerial, String expectedImei, String expectedMeid)
-            throws CertificateParsingException {
-        Attestation attestationRecord = Attestation.loadFromCertificate((X509Certificate) leaf);
-        AuthorizationList teeAttestation = attestationRecord.getTeeEnforced();
-        assertThat(teeAttestation).isNotNull();
-        final String platformReportedBrand =
-                TestUtils.isPropertyEmptyOrUnknown(Build.BRAND_FOR_ATTESTATION)
-                ? Build.BRAND : Build.BRAND_FOR_ATTESTATION;
-        assertThat(teeAttestation.getBrand()).isEqualTo(platformReportedBrand);
-        final String platformReportedDevice =
-                TestUtils.isPropertyEmptyOrUnknown(Build.DEVICE_FOR_ATTESTATION)
-                        ? Build.DEVICE : Build.DEVICE_FOR_ATTESTATION;
-        assertThat(teeAttestation.getDevice()).isEqualTo(platformReportedDevice);
-        final String platformReportedProduct =
-                TestUtils.isPropertyEmptyOrUnknown(Build.PRODUCT_FOR_ATTESTATION)
-                ? Build.PRODUCT : Build.PRODUCT_FOR_ATTESTATION;
-        assertThat(teeAttestation.getProduct()).isEqualTo(platformReportedProduct);
-        final String platformReportedManufacturer =
-                TestUtils.isPropertyEmptyOrUnknown(Build.MANUFACTURER_FOR_ATTESTATION)
-                        ? Build.MANUFACTURER : Build.MANUFACTURER_FOR_ATTESTATION;
-        assertThat(teeAttestation.getManufacturer()).isEqualTo(platformReportedManufacturer);
-        final String platformReportedModel =
-                TestUtils.isPropertyEmptyOrUnknown(Build.MODEL_FOR_ATTESTATION)
-                ? Build.MODEL : Build.MODEL_FOR_ATTESTATION;
-        assertThat(teeAttestation.getModel()).isEqualTo(platformReportedModel);
-        assertThat(teeAttestation.getSerialNumber()).isEqualTo(expectedSerial);
-        assertThat(teeAttestation.getImei()).isEqualTo(expectedImei);
-        assertThat(teeAttestation.getMeid()).isEqualTo(expectedMeid);
-    }
-
-    private void validateAttestationRecord(List<Certificate> attestation, byte[] providedChallenge)
-            throws CertificateParsingException {
-        assertThat(attestation).isNotNull();
-        assertThat(attestation.size()).isGreaterThan(1);
-        X509Certificate leaf = (X509Certificate) attestation.get(0);
-        Attestation attestationRecord = Attestation.loadFromCertificate(leaf);
-        assertThat(attestationRecord.getAttestationChallenge()).isEqualTo(providedChallenge);
-    }
-
-    private void validateSignatureChain(List<Certificate> chain, PublicKey leafKey)
-            throws GeneralSecurityException {
-        X509Certificate leaf = (X509Certificate) chain.get(0);
-        PublicKey keyFromCert = leaf.getPublicKey();
-        assertThat(keyFromCert.getEncoded()).isEqualTo(leafKey.getEncoded());
-        // Check that the certificate chain is valid.
-        for (int i = 1; i < chain.size(); i++) {
-            X509Certificate intermediate = (X509Certificate) chain.get(i);
-            PublicKey intermediateKey = intermediate.getPublicKey();
-            leaf.verify(intermediateKey);
-            leaf = intermediate;
-        }
-
-        // leaf is now the root, verify the root is self-signed.
-        PublicKey rootKey = leaf.getPublicKey();
-        leaf.verify(rootKey);
-    }
-
-    private boolean isDeviceIdAttestationSupported() {
-        return mDevicePolicyManager.isDeviceIdAttestationSupported();
-    }
-
-    private boolean isDeviceIdAttestationRequested(int deviceIdAttestationFlags) {
-        return deviceIdAttestationFlags != 0;
-    }
-
-    /**
-     * Generates a key using DevicePolicyManager.generateKeyPair using the given key algorithm,
-     * then test signing and verifying using generated key.
-     * If {@code signaturePaddings} is not null, it is added to the key parameters specification.
-     * Returns the Attestation leaf certificate.
-     */
-    private Certificate generateKeyAndCheckAttestation(
-            String keyAlgorithm, String signatureAlgorithm,
-            String[] signaturePaddings, boolean useStrongBox,
-            int deviceIdAttestationFlags) throws Exception {
-        final String alias =
-                String.format("com.android.test.attested-%s", keyAlgorithm.toLowerCase());
-        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
-        try {
-            KeyGenParameterSpec.Builder specBuilder =  new KeyGenParameterSpec.Builder(
-                    alias,
-                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                    .setDigests(KeyProperties.DIGEST_SHA256)
-                    .setAttestationChallenge(attestationChallenge)
-                    .setIsStrongBoxBacked(useStrongBox);
-            if (signaturePaddings != null) {
-                specBuilder.setSignaturePaddings(signaturePaddings);
-            }
-
-            KeyGenParameterSpec spec = specBuilder.build();
-            AttestedKeyPair generated = mDevicePolicyManager.generateKeyPair(
-                    getWho(), keyAlgorithm, spec, deviceIdAttestationFlags);
-            // If Device ID attestation was requested, check it succeeded if and only if device ID
-            // attestation is supported.
-            if (isDeviceIdAttestationRequested(deviceIdAttestationFlags)) {
-                if (generated == null) {
-                    assertWithMessage(
-                                    String.format(
-                                            "Failed getting Device ID attestation for key algorithm"
-                                                    + " %s, with flags %s, despite device declaring"
-                                                    + " support.",
-                                            keyAlgorithm, deviceIdAttestationFlags))
-                            .that(isDeviceIdAttestationSupported())
-                            .isFalse();
-                    return null;
-                } else {
-                    assertWithMessage(
-                            String.format(
-                                    "Device ID attestation for key "
-                                    + "algorithm %s, with flags %d should not have succeeded.",
-                                    keyAlgorithm, deviceIdAttestationFlags))
-                            .that(isDeviceIdAttestationSupported())
-                            .isTrue();
-                }
-            } else {
-                assertWithMessage(
-                        String.format(
-                                "Key generation (of type %s) must succeed when Device ID "
-                                + "attestation was not requested.",
-                                keyAlgorithm))
-                        .that(generated)
-                        .isNotNull();
-            }
-            final KeyPair keyPair = generated.getKeyPair();
-            verifySignatureOverData(signatureAlgorithm, keyPair);
-            List<Certificate> attestation = generated.getAttestationRecord();
-            validateAttestationRecord(attestation, attestationChallenge);
-            validateSignatureChain(attestation, keyPair.getPublic());
-            return attestation.get(0);
-        } catch (UnsupportedOperationException ex) {
-            assertWithMessage(
-                    String.format(
-                            "Unexpected failure while generating key %s with ID flags %d: %s",
-                            keyAlgorithm, deviceIdAttestationFlags, ex))
-                    .that(
-                            isDeviceIdAttestationRequested(deviceIdAttestationFlags)
-                            && !isDeviceIdAttestationSupported())
-                    .isTrue();
-            return null;
-        } finally {
-            assertThat(mDevicePolicyManager.removeKeyPair(getWho(), alias)).isTrue();
-        }
-    }
-
-
-
-
-    public void testUniqueDeviceAttestationUsingDifferentAttestationCert() throws Exception {
-        // This test is only applicable in modes where Device ID attestation can be performed
-        // _and_ the device has StrongBox, which is provisioned with individual attestation
-        // certificates.
-        // The functionality tested should equally work for when the Profile Owner can perform
-        // Device ID attestation, but since the underlying StrongBox implementation cannot
-        // differentiate between PO and DO modes, for simplicity, it is only tested in DO mode.
-        if (!isDeviceOwner() || !hasStrongBox() || !isUniqueDeviceAttestationSupported()) {
-            return;
-        }
-        final String no_id_alias = "com.android.test.key_attested";
-        final String dev_unique_alias = "com.android.test.individual_dev_attested";
-
-        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
-        try {
-            KeyGenParameterSpec specKeyAttOnly = new KeyGenParameterSpec.Builder(
-                    no_id_alias,
-                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                    .setDigests(KeyProperties.DIGEST_SHA256)
-                    .setAttestationChallenge(attestationChallenge)
-                    .setIsStrongBoxBacked(true)
-                    .build();
-
-            AttestedKeyPair attestedKeyPair = mDevicePolicyManager.generateKeyPair(
-                    getWho(), KeyProperties.KEY_ALGORITHM_EC, specKeyAttOnly,
-                    0 /* device id attestation flags */);
-            assertWithMessage(
-                    String.format("Failed generating a key with attestation in StrongBox."))
-                    .that(attestedKeyPair)
-                    .isNotNull();
-
-            KeyGenParameterSpec specIndividualAtt = new KeyGenParameterSpec.Builder(
-                    dev_unique_alias,
-                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                    .setDigests(KeyProperties.DIGEST_SHA256)
-                    .setAttestationChallenge(attestationChallenge)
-                    .setIsStrongBoxBacked(true)
-                    .build();
-
-            AttestedKeyPair individuallyAttestedPair = mDevicePolicyManager.generateKeyPair(
-                    getWho(), KeyProperties.KEY_ALGORITHM_EC, specIndividualAtt,
-                    ID_TYPE_INDIVIDUAL_ATTESTATION /* device id attestation flags */);
-            assertWithMessage(
-                    String.format("Failed generating a key for unique attestation in StrongBox."))
-                    .that(individuallyAttestedPair)
-                    .isNotNull();
-
-            X509Certificate keyAttestationIntermediate = (X509Certificate)
-                    attestedKeyPair.getAttestationRecord().get(1);
-            X509Certificate devUniqueAttestationIntermediate = (X509Certificate)
-                    individuallyAttestedPair.getAttestationRecord().get(1);
-            assertWithMessage("Device unique attestation intermediate certificate"
-                    + " should be different to the key attestation certificate.")
-                    .that(devUniqueAttestationIntermediate.getEncoded())
-                    .isNotEqualTo(keyAttestationIntermediate.getEncoded());
-        } finally {
-            mDevicePolicyManager.removeKeyPair(getWho(), no_id_alias);
-            mDevicePolicyManager.removeKeyPair(getWho(), dev_unique_alias);
-        }
-    }
-
-    public void testUniqueDeviceAttestationFailsWhenUnsupported() {
-        if (!isDeviceOwner() || !hasStrongBox()) {
-            return;
-        }
-
-        if (isUniqueDeviceAttestationSupported()) {
-            // testUniqueDeviceAttestationUsingDifferentAttestationCert is the positive test case.
-            return;
-        }
-
-        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
-        final String someAlias = "com.android.test.should_not_exist";
-        try {
-            KeyGenParameterSpec specIndividualAtt = new KeyGenParameterSpec.Builder(
-                    someAlias,
-                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
-                    .setDigests(KeyProperties.DIGEST_SHA256)
-                    .setAttestationChallenge(attestationChallenge)
-                    .setIsStrongBoxBacked(true)
-                    .build();
-
-            AttestedKeyPair individuallyAttestedPair = mDevicePolicyManager.generateKeyPair(
-                    getWho(), KeyProperties.KEY_ALGORITHM_EC, specIndividualAtt,
-                    ID_TYPE_INDIVIDUAL_ATTESTATION /* device id attestation flags */);
-            fail("When unique attestation is not supported, key generation should fail.");
-        }catch (UnsupportedOperationException expected) {
-        } finally {
-            mDevicePolicyManager.removeKeyPair(getWho(), someAlias);
-        }
-    }
 
 
 
@@ -462,63 +164,15 @@ public class KeyManagementTest extends BaseDeviceAdminTest {
                 new ByteArrayInputStream(cert));
     }
 
-    private Collection<Certificate> loadCertificatesFromAsset(String assetName) {
-        try {
-            final CertificateFactory certFactory = CertificateFactory.getInstance("X.509");
-            AssetManager am = mActivity.getAssets();
-            InputStream is = am.open(assetName);
-            return (Collection<Certificate>) certFactory.generateCertificates(is);
-        } catch (IOException | CertificateException e) {
-            e.printStackTrace();
-        }
-        return null;
-    }
 
 
 
-    private class KeyChainAliasFuture implements KeyChainAliasCallback {
-        private final CountDownLatch mLatch = new CountDownLatch(1);
-        private String mChosenAlias = null;
 
-        @Override
-        public void alias(final String chosenAlias) {
-            mChosenAlias = chosenAlias;
-            mLatch.countDown();
-        }
 
-        public KeyChainAliasFuture(String alias)
-                throws UnsupportedEncodingException {
-            /* Pass the alias as a GET to an imaginary server instead of explicitly asking for it,
-             * to make sure the DPC actually has to do some work to grant the cert.
-             */
-            final Uri uri =
-                    Uri.parse("https://example.org/?alias=" + URLEncoder.encode(alias, "UTF-8"));
-            KeyChain.choosePrivateKeyAlias(mActivity, this,
-                    null /* keyTypes */, null /* issuers */, uri, null /* alias */);
-        }
-
-        public String get() throws InterruptedException {
-            assertWithMessage("Chooser timeout")
-                    .that(mLatch.await(KEYCHAIN_TIMEOUT_MINS, TimeUnit.MINUTES))
-                    .isTrue();
-            return mChosenAlias;
-        }
-    }
 
     private ComponentName getWho() {
         return ADMIN_RECEIVER_COMPONENT;
     }
 
-    boolean hasStrongBox() {
-        return mActivity.getPackageManager()
-            .hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE);
-    }
 
-    boolean isUniqueDeviceAttestationSupported() {
-        return mDevicePolicyManager.isUniqueDeviceAttestationSupported();
-    }
-
-    private boolean isAttestationSupported() {
-        return Build.VERSION.DEVICE_INITIAL_SDK_INT >= Build.VERSION_CODES.O;
-    }
 }

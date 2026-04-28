@@ -17,9 +17,10 @@
 package android.devicepolicy.cts;
 
 import static android.app.admin.DevicePolicyManager.ID_TYPE_BASE_INFO;
-import static android.app.admin.DevicePolicyManager.ID_TYPE_SERIAL;
 import static android.app.admin.DevicePolicyManager.ID_TYPE_IMEI;
+import static android.app.admin.DevicePolicyManager.ID_TYPE_INDIVIDUAL_ATTESTATION;
 import static android.app.admin.DevicePolicyManager.ID_TYPE_MEID;
+import static android.app.admin.DevicePolicyManager.ID_TYPE_SERIAL;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpcOnly;
@@ -367,7 +368,8 @@ public final class GenerateKeyPairTest {
         // skip the test here manually.
         DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
         if (deviceOwner != null) {
-            assumeFalse("Exclude Financed Device Owner",
+            assumeFalse(
+                    "Exclude Financed Device Owner",
                     deviceOwner.getType() == DeviceOwnerType.FINANCED);
         }
 
@@ -429,6 +431,116 @@ public final class GenerateKeyPairTest {
                                     spec,
                                     deviceIdAttestationFlags);
                 });
+    }
+
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagementWithDeviceIdAttestation.class)
+    public void generateKeyPair_uniqueDeviceAttestation_differentCerts() throws Exception {
+        assumeTrue("Device declares no StrongBox support", hasStrongBox());
+        assumeTrue(
+                "Device does not support unique device attestation",
+                dpc(sDeviceState).devicePolicyManager().isUniqueDeviceAttestationSupported());
+
+        final String noIdAlias = "com.android.test.key_attested";
+        final String devUniqueAlias = "com.android.test.individual_dev_attested";
+        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
+
+        try {
+            KeyGenParameterSpec specKeyAttOnly =
+                    new KeyGenParameterSpec.Builder(
+                                    noIdAlias,
+                                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                            .setDigests(KeyProperties.DIGEST_SHA256)
+                            .setAttestationChallenge(attestationChallenge)
+                            .setIsStrongBoxBacked(true)
+                            .build();
+
+            AttestedKeyPair attestedKeyPair =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .generateKeyPair(
+                                    dpc(sDeviceState).componentName(),
+                                    KeyProperties.KEY_ALGORITHM_EC,
+                                    specKeyAttOnly,
+                                    0);
+
+            assertThat(attestedKeyPair).isNotNull();
+
+            KeyGenParameterSpec specIndividualAtt =
+                    new KeyGenParameterSpec.Builder(
+                                    devUniqueAlias,
+                                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                            .setDigests(KeyProperties.DIGEST_SHA256)
+                            .setAttestationChallenge(attestationChallenge)
+                            .setIsStrongBoxBacked(true)
+                            .build();
+
+            AttestedKeyPair individuallyAttestedPair =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .generateKeyPair(
+                                    dpc(sDeviceState).componentName(),
+                                    KeyProperties.KEY_ALGORITHM_EC,
+                                    specIndividualAtt,
+                                    ID_TYPE_INDIVIDUAL_ATTESTATION);
+
+            assertThat(individuallyAttestedPair).isNotNull();
+
+            X509Certificate keyAttestationIntermediate =
+                    (X509Certificate) attestedKeyPair.getAttestationRecord().get(1);
+            X509Certificate devUniqueAttestationIntermediate =
+                    (X509Certificate) individuallyAttestedPair.getAttestationRecord().get(1);
+
+            assertThat(devUniqueAttestationIntermediate.getEncoded())
+                    .isNotEqualTo(keyAttestationIntermediate.getEncoded());
+        } finally {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), noIdAlias);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), devUniqueAlias);
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagementWithDeviceIdAttestation.class)
+    public void generateKeyPair_uniqueDeviceAttestation_unsupported_throwsException()
+            throws Exception {
+        assumeTrue("Device declares no StrongBox support", hasStrongBox());
+        assumeFalse(
+                "Device supports unique device attestation",
+                dpc(sDeviceState).devicePolicyManager().isUniqueDeviceAttestationSupported());
+
+        final String someAlias = "com.android.test.should_not_exist";
+        byte[] attestationChallenge = new byte[] {0x01, 0x02, 0x03};
+
+        try {
+            KeyGenParameterSpec specIndividualAtt =
+                    new KeyGenParameterSpec.Builder(
+                                    someAlias,
+                                    KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                            .setDigests(KeyProperties.DIGEST_SHA256)
+                            .setAttestationChallenge(attestationChallenge)
+                            .setIsStrongBoxBacked(true)
+                            .build();
+
+            assertThrows(
+                    UnsupportedOperationException.class,
+                    () -> {
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .generateKeyPair(
+                                        dpc(sDeviceState).componentName(),
+                                        KeyProperties.KEY_ALGORITHM_EC,
+                                        specIndividualAtt,
+                                        ID_TYPE_INDIVIDUAL_ATTESTATION);
+                    });
+        } finally {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), someAlias);
+        }
     }
 
     private static void validateAttestationRecord(
