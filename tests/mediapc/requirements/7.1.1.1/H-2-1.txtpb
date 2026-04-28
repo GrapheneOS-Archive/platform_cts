@@ -17,12 +17,18 @@
 id: "7.1.1.1/H-2-1"
 group: GROUP_HARDWARE
 name: "Screen Resolution"
+specification:
+  "MUST have screen resolution of at least {{if eq .short_resolution_pixels "
+  "240}}QVGA ({{.long_resolution_pixels}} x "
+  "{{.short_resolution_pixels}}){{else}}{{.short_resolution_pixels}}p{{end}}."
+abbreviated_spec:
+  "≥{{if eq .short_resolution_pixels 240}}QVGA({{.long_resolution_pixels}} X "
+  "{{.short_resolution_pixels}}){{else}}{{.short_resolution_pixels}}p{{end}}"
 description: "- Screen resolution"
 specs {
   key: 1
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_1
-    specification: "MUST have screen resolution of at least QVGA (320 x 240)."
     required_values {
       key: "long_resolution_pixels"
       value {
@@ -41,7 +47,6 @@ specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification: "MUST have screen resolution of at least 720p."
     required_values {
       key: "long_resolution_pixels"
       value {
@@ -60,7 +65,6 @@ specs {
   key: 20
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
-    specification: "MUST have screen resolution of at least 1080p."
     required_values {
       key: "long_resolution_pixels"
       value {
@@ -79,7 +83,6 @@ specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification: "MUST have screen resolution of at least 1080p."
     required_values {
       key: "long_resolution_pixels"
       value {
@@ -98,7 +101,6 @@ specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification: "MUST have screen resolution of at least 1080p."
     required_values {
       key: "long_resolution_pixels"
       value {
@@ -117,7 +119,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification: "MUST have screen resolution of at least 1080p."
     required_values {
       key: "long_resolution_pixels"
       value {
@@ -136,7 +137,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification: "MUST have screen resolution of at least 1080p."
     required_values {
       key: "long_resolution_pixels"
       value {
@@ -155,7 +155,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification: "MUST have screen resolution of at least 1080p."
     required_values {
       key: "long_resolution_pixels"
       value {
