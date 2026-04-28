@@ -164,9 +164,8 @@ public class VibratorStatsTests extends BaseHostJUnit4Test implements IBuildRece
 
     @Test
     public void testVibrationReportedPredefinedVibration() throws Exception {
-        if (!isVibratorSupportedOnDevice()) {
-            return;
-        }
+        assumeTrue(isVibratorSupportedOnDevice());
+        assumeTrue(isPredefinedEffectClickSupportedOnDevice());
 
         List<EventMetricData> data = runVibratorDeviceTests(
                 Atom.VIBRATION_REPORTED_FIELD_NUMBER, "testPredefinedClickVibration");
@@ -175,6 +174,11 @@ public class VibratorStatsTests extends BaseHostJUnit4Test implements IBuildRece
                 atom -> atom.getVibrationReported().getVibrationType().getNumber());
         assertSingleValueOccurred(/* expectedValue= */ 1, data,
                 atom -> atom.getVibrationReported().getHalPerformCount());
+    }
+
+    private boolean isPredefinedEffectClickSupportedOnDevice() throws Exception {
+        return DeviceUtils.checkDeviceFor(
+                getDevice(), "checkVibratorPredefinedEffectClickSupported");
     }
 
     private boolean isVibratorSupportedOnDevice() throws Exception {
