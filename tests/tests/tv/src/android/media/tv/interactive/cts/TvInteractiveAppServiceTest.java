@@ -537,10 +537,10 @@ public class TvInteractiveAppServiceTest {
         mRecordingTunedCondition.close();
         mTvRecordingClient = new TvRecordingClient(
                 mActivity, "tag", mRecordingCallback, new Handler(Looper.getMainLooper()));
+        mTvRecordingClient.setTvInteractiveAppView(mTvIAppView, "recording_id1");
         mTvRecordingClient.tune(mTvInputInfo.getId(), CHANNEL_0);
         Assert.assertTrue(mRecordingTunedCondition.block(LONGER_TIME_OUT_MS));
         mRecordingSession = StubTvInputService2.sStubRecordingSession;
-        mTvRecordingClient.setTvInteractiveAppView(mTvIAppView, "recording_id1");
     }
 
     private Executor getExecutor() {
