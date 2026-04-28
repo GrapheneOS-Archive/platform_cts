@@ -82,9 +82,11 @@ class BluetoothLeAudioPeripheralTest {
 
     @After
     fun tearDown() {
-        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
-            if (BluetoothProfile.LE_AUDIO_PERIPHERAL in adapter.getSupportedProfiles()) {
-                adapter.closeProfileProxy(BluetoothProfile.LE_AUDIO_PERIPHERAL, service)
+        if (::service.isInitialized) {
+            Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+                if (BluetoothProfile.LE_AUDIO_PERIPHERAL in adapter.getSupportedProfiles()) {
+                    adapter.closeProfileProxy(BluetoothProfile.LE_AUDIO_PERIPHERAL, service)
+                }
             }
         }
     }
