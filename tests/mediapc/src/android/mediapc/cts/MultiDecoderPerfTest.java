@@ -96,9 +96,10 @@ public class MultiDecoderPerfTest extends MultiCodecPerfTestBase {
     }
 
     /**
-     * This test validates that the decoder can support at least 6 concurrent 720p 30fps
-     * decoder instances. Also ensures that all the concurrent sessions succeed in decoding
-     * with meeting the expected frame rate.
+     * This test validates that the decoder can support the required concurrent 720p 30fps decoder
+     * instances based on the Media Performance Class (e.g., 2 for MPC 10, 4 for MPC 20, 6 for MPC
+     * 30 and above). Also ensures that all the concurrent sessions succeed in decoding with meeting
+     * the expected frame rate.
      */
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)

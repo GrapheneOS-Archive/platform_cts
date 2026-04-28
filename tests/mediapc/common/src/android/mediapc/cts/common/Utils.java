@@ -228,14 +228,26 @@ public final class Utils {
     }
 
     public static boolean meetsAvcCodecPreconditions() {
+        int perfClass = Utils.getPerfClass();
+        int required720pInstances = 6;
+
+        if (perfClass == AutoConstants.MPC_10) {
+            required720pInstances = 2;
+        } else if (perfClass == AutoConstants.MPC_20) {
+            required720pInstances = 4;
+        }
+
         // AVC Codec performance class minimum pre-requisites:
         //
         // CDD - [5.1/H-1-2] & [5.1/H-1-4]
-        // - 720@30fps encoding support (6 instances concurrent)
-        // - 720@30fps decoding support (6 instances concurrent)
+        // - 720@30fps encoding support (2 concurrent instances for MPC 10, 4 concurrent instances
+        // for MPC 20, or 6 concurrent instances for MPC 30 and above)
+        // - 720@30fps decoding support (2 concurrent instances for MPC 10, 4 concurrent instances
+        // for MPC 20, or 6 concurrent instances for MPC 30 and above)
         //
         // CDD - [5.1/H-1-6]
-        // - 720@30fps encoding/decoding support (6 instances concurrent, any combination)
+        // - 720@30fps encoding/decoding support (2 concurrent instances for MPC 10, 4 concurrent
+        // instances for MPC 20, or 6 concurrent instances for MPC 30 and above, any combination)
         //
         // CDD - [5.1/H-1-7]
         // Load:
@@ -254,8 +266,10 @@ public final class Utils {
         // - In terms of throughput, [5.1/H-1-2 or 4 or 6] covers [5.1/H-1-7] as well
         return meetsAvcCodecPreconditions(/* isEncoder */ true, 1920, 1080, 30, 2)
                 && meetsAvcCodecPreconditions(/* isEncoder */ false, 1920, 1080, 30, 2)
-                && meetsAvcCodecPreconditions(/* isEncoder */ true, 1280, 720, 30, 6)
-                && meetsAvcCodecPreconditions(/* isEncoder */ false, 1280, 720, 30, 6);
+                && meetsAvcCodecPreconditions(
+                        /* isEncoder */ true, 1280, 720, 30, required720pInstances)
+                && meetsAvcCodecPreconditions(
+                        /* isEncoder */ false, 1280, 720, 30, required720pInstances);
     }
 
     public static int getPerfClass() {
