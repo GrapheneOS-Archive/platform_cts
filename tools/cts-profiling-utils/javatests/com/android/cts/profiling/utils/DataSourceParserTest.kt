@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.graphics.gpuprofiling.cts
+package com.android.cts.profiling.utils
 
 import com.google.protobuf.TextFormat
 import java.io.InputStreamReader

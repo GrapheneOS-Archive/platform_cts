@@ -25,7 +25,14 @@
         <option name="jar" value="GpuProfilingUtilsTestCases.jar" />
         <!-- NOTE: ideally we should pass the whole package, but apparently
              that's not supported. -->
-        <option name="class" value="android.graphics.gpuprofiling.cts.ClockUtilsTest" />
-        <option name="class" value="android.graphics.gpuprofiling.cts.ProfilingDataUtilsTest" />
+        <option name="class" value="com.android.cts.profiling.utils.ClockUtilsTest" />
+        <option name="class" value="com.android.cts.profiling.utils.DataSourceParserTest" />
+        <option name="class" value="com.android.cts.profiling.utils.DataSourceValidatorTest" />
+        <option name="class" value="com.android.cts.profiling.utils.ProfilingDataUtilsTest" />
+        <option name="class" value="com.android.cts.profiling.utils.RenderStagesChecksTest" />
+        <option name="class" value="com.android.cts.profiling.utils.RenderStagesDataTest" />
+        <option name="class" value="com.android.cts.profiling.utils.SocFrequencyDataTest" />
+        <option name="class" value="com.android.cts.profiling.utils.TraceParserTest" />
+        <option name="class" value="com.android.cts.profiling.utils.TraceValidatorTest" />
     </test>
 </configuration>

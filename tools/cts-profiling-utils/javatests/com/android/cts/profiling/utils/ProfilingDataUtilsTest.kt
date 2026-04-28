@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.graphics.gpuprofiling.cts
+package com.android.cts.profiling.utils
 
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration

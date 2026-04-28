@@ -16,6 +16,11 @@
 
 package android.graphics.gpuprofiling.cts
 
+import com.android.cts.profiling.utils.DataSourceParser
+import com.android.cts.profiling.utils.DataSourceValidator
+import com.android.cts.profiling.utils.TraceParser
+import com.android.cts.profiling.utils.TraceValidator
+import com.android.cts.profiling.utils.buildConfig
 import com.android.tradefed.log.Log
 import com.android.tradefed.log.LogUtil.CLog
 import com.android.tradefed.result.FileInputStreamSource
