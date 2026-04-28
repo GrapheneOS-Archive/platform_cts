@@ -26,6 +26,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
@@ -79,6 +80,11 @@ class PeripheralCustomizationTest {
     }
 
     @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#isKeyAllowedForCustomization"
+        ]
+    )
     fun testIsKeyAllowedForCustomization_allowedKeys() {
         UinputKeyboard(
             instrumentation,
@@ -106,6 +112,11 @@ class PeripheralCustomizationTest {
     }
 
     @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#isKeyAllowedForCustomization"
+        ]
+    )
     fun testIsKeyAllowedForCustomization_disallowedAlphanumericKeys() {
         UinputKeyboard(
             instrumentation,
@@ -133,6 +144,11 @@ class PeripheralCustomizationTest {
     }
 
     @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#isKeyAllowedForCustomization"
+        ]
+    )
     fun testIsKeyAllowedForCustomization_disallowedSymbolKeys() {
         UinputKeyboard(
             instrumentation,
@@ -160,6 +176,11 @@ class PeripheralCustomizationTest {
     }
 
     @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#isKeyAllowedForCustomization"
+        ]
+    )
     fun testIsKeyAllowedForCustomization_disallowedUnknownKey() {
         UinputKeyboard(
             instrumentation,
@@ -180,6 +201,11 @@ class PeripheralCustomizationTest {
     }
 
     @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#isKeyAllowedForCustomization"
+        ]
+    )
     fun testIsKeyAllowedForCustomization_disallowedModifierKeys() {
         UinputKeyboard(
             instrumentation,
@@ -207,6 +233,11 @@ class PeripheralCustomizationTest {
     }
 
     @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#addPeripheralCustomization"
+        ]
+    )
     fun testAddPeripheralCustomization_keyToKey() {
         UinputKeyboard(
             instrumentation,
