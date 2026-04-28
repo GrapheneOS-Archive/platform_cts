@@ -32,7 +32,6 @@ import org.junit.runner.RunWith;
 public class EightBitDoM30BluetoothTest extends InputHidTestCase {
     public EightBitDoM30BluetoothTest() {
         super(R.raw.eightbitdo_m30_bluetooth_register);
-        addDelayAfterSetup();
     }
 
     @Test
