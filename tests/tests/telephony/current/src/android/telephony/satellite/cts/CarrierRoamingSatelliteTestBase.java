@@ -65,6 +65,7 @@ import androidx.annotation.RequiresPermission;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.telephony.satellite.DatagramController;
@@ -791,6 +792,20 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
 
         if (isActiveSubId(subId)) {
             overrideCarrierConfig(subId, null);
+            CarrierConfigManager configManager = getContext().getSystemService(CarrierConfigManager.class);
+            try {
+                PollingCheck.check(
+                        "CarrierConfig failed to clear in time",
+                        WAIT_UPDATE_TIMEOUT_MS,
+                        () -> {
+                            PersistableBundle config = configManager.getConfigForSubId(subId);
+                            return config == null ||
+                                   !config.containsKey(CarrierConfigManager.KEY_SATELLITE_CONFIGS_PER_PLMN_BUNDLE);
+                        });
+                logd(TAG, "cleanUpAndRemoveInsertedSim: CarrierConfig is cleared successfully.");
+            } catch (Throwable e) {
+                logd(TAG, "cleanUpAndRemoveInsertedSim: CarrierConfig failed to clear in time: " + e.getMessage());
+            }
         } else {
             logd(TAG, "cleanUpAndRemoveInsertedSim: subId:" + subId + " is not active.");
         }

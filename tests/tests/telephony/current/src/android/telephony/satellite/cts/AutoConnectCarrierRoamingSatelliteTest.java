@@ -137,8 +137,20 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void tearDown() throws Exception {
         logd(TAG, "tearDown()");
         if (!shouldTestSatelliteWithMockService()) return;
-        sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
+        resetSatelliteTechnology();
         cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
+    }
+
+    protected void resetSatelliteTechnology() throws Exception {
+        logd(TAG, "resetSatelliteTechnology()");
+        sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
+        NtnStateCallback ntnCallbackFalse = new NtnStateCallback(false, SatelliteManager.NT_RADIO_TECHNOLOGY_UNKNOWN);
+        sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), ntnCallbackFalse);
+        try {
+            ntnCallbackFalse.awaitStateChange(TIMEOUT);
+        } finally {
+            sTelephonyManager.unregisterTelephonyCallback(ntnCallbackFalse);
+        }
     }
 
     @Test
@@ -275,6 +287,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void testRequestEntitlementRefresh_Success_And_BypassThrottling() throws Exception {
         logd(TAG, "testRequestEntitlementRefresh_Success_And_BypassThrottling");
         if (!shouldTestSatelliteWithMockService()) return;
+        int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+        requestSatelliteEnabled(subId, true);
         testRequestEntitlementRefresh_Success_And_BypassThrottling(SLOT_ID_0);
     }
 
@@ -862,6 +876,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void testVoWiFiRoamingModeSettingUsingNonTerrestrialNetwork() throws Exception {
         logd(TAG, "testVoWiFiRoamingModeSettingUsingNonTerrestrialNetwork");
         if (!shouldTestSatelliteWithMockService()) return;
+        int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+        requestSatelliteEnabled(subId, true);
 
         CarrierRoamingNtnListenerTest listener = new CarrierRoamingNtnListenerTest();
         listener.clearModeChanges();
@@ -874,7 +890,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             assertTrue(listener.getNtnMode());
 
             ImsManager imsManager = getContext().getSystemService(ImsManager.class);
-            int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
             ImsMmTelManager imsMmTelManager = imsManager.getImsMmTelManager(subId);
 
             // getVoWiFiRoamingModeSetting() should return WIFI_PREFERRED
