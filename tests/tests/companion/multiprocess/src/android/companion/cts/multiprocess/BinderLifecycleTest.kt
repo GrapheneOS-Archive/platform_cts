@@ -17,6 +17,10 @@
 package android.companion.cts.multiprocess
 
 import android.Manifest.permission.REQUEST_COMPANION_SELF_MANAGED
+import android.Manifest.permission.USE_COMPANION_TRANSPORTS
+import android.companion.ActionRequest
+import android.companion.ActionResult
+import android.companion.DevicePresenceEvent
 import android.companion.cts.common.DEVICE_DISPLAY_NAME_A
 import android.companion.cts.common.PRIMARY_PROCESS_NAME
 import android.companion.cts.common.SECONDARY_PROCESS_NAME
@@ -28,6 +32,12 @@ import android.companion.cts.common.killProcess
 import android.os.SystemClock
 import android.platform.test.annotations.AppModeFull
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.function.BiConsumer
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -39,6 +49,8 @@ import org.junit.runner.RunWith
 @AppModeFull(reason = "CompanionDeviceManager APIs are not available to the instant apps.")
 @RunWith(AndroidJUnit4::class)
 class BinderLifecycleTest : TestBase() {
+    private val executor = Executors.newSingleThreadExecutor()
+
     @Test
     fun test_binderDied_primaryProcess() {
         // Create a self-managed association.
@@ -46,7 +58,13 @@ class BinderLifecycleTest : TestBase() {
 
         // Publish device's presence and wait for callback.
         withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
-            cdm.notifyDeviceAppeared(associationId)
+            cdm.notifyDevicePresence(
+                associationId,
+                DevicePresenceEvent.Builder()
+                    .setAssociationId(associationId)
+                    .setEvent(DevicePresenceEvent.EVENT_SELF_MANAGED_NEARBY)
+                    .build()
+            )
         }
         assertApplicationBinds(cdm)
         // Give 2 seconds to start the process
@@ -59,13 +77,148 @@ class BinderLifecycleTest : TestBase() {
     }
 
     @Test
+    fun test_binderDied_actionRequest_failedToActivate() {
+        val associationId = createSelfManagedAssociation(DEVICE_DISPLAY_NAME_A)
+        val associationIdArray = intArrayOf(associationId)
+
+        withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
+            cdm.notifyDevicePresence(
+                associationId,
+                DevicePresenceEvent.Builder()
+                    .setAssociationId(associationId)
+                    .setEvent(DevicePresenceEvent.EVENT_SELF_MANAGED_NEARBY)
+                    .build()
+            )
+        }
+        assertApplicationBinds(cdm)
+
+        SystemClock.sleep(2000)
+
+        var receivedResult: ActionResult? = null
+        val latch = CountDownLatch(1)
+
+        withShellPermissionIdentity(USE_COMPANION_TRANSPORTS) {
+            cdm.setRequestActionAllowList(listOf("TestService"))
+
+            cdm.setOnActionResultListener(
+                associationIdArray,
+                "TestService",
+                executor,
+                BiConsumer { id: Int, result: ActionResult ->
+                    if (id == associationId) {
+                        receivedResult = result
+                        latch.countDown()
+                    }
+                }
+            )
+
+            val request = ActionRequest.Builder(
+                ActionRequest.REQUEST_TRANSPORT,
+                ActionRequest.OP_ACTIVATE
+            ).build()
+            cdm.requestAction(request, "TestService", associationIdArray)
+        }
+
+        SystemClock.sleep(1000)
+
+        killProcess(PRIMARY_PROCESS_NAME)
+
+        assertTrue(latch.await(5, TimeUnit.SECONDS), "Did not receive ActionResult from CDM")
+        assertEquals(ActionResult.RESULT_FAILED_TO_ACTIVATE, receivedResult?.resultCode)
+
+        withShellPermissionIdentity(USE_COMPANION_TRANSPORTS) {
+            cdm.clearOnActionResultListener("TestService")
+            cdm.setRequestActionAllowList(null)
+        }
+        assertApplicationUnbinds(cdm)
+    }
+
+    @Test
+    fun test_binderDied_actionRequest_deactivated() {
+        val associationId = createSelfManagedAssociation(DEVICE_DISPLAY_NAME_A)
+        val associationIdArray = intArrayOf(associationId)
+
+        withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
+            cdm.notifyDevicePresence(
+                associationId,
+                DevicePresenceEvent.Builder()
+                    .setAssociationId(associationId)
+                    .setEvent(DevicePresenceEvent.EVENT_SELF_MANAGED_NEARBY)
+                    .build()
+            )
+        }
+        assertApplicationBinds(cdm)
+
+        SystemClock.sleep(2000)
+
+        var receivedResult: ActionResult? = null
+        val latch = CountDownLatch(1)
+
+        withShellPermissionIdentity(USE_COMPANION_TRANSPORTS) {
+            cdm.setRequestActionAllowList(listOf("TestService"))
+
+            cdm.setOnActionResultListener(
+                associationIdArray,
+                "TestService",
+                executor,
+                BiConsumer { id: Int, result: ActionResult ->
+                    if (id == associationId) {
+                        receivedResult = result
+                        if (result.resultCode == ActionResult.RESULT_DEACTIVATED) {
+                            latch.countDown()
+                        }
+                    }
+                }
+            )
+
+            val request = ActionRequest.Builder(
+                ActionRequest.REQUEST_TRANSPORT,
+                ActionRequest.OP_ACTIVATE
+            ).build()
+            cdm.requestAction(request, "TestService", associationIdArray)
+        }
+
+        // Wait a short time to ensure the request is dispatched by the system
+        SystemClock.sleep(1000)
+        val resultFromApp = ActionResult.Builder(
+            ActionRequest.REQUEST_TRANSPORT,
+            ActionResult.RESULT_ACTIVATED
+        ).build()
+        withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
+            cdm.notifyActionResult(associationId, resultFromApp)
+        }
+        // Wait for the system to process the activation result
+        SystemClock.sleep(1000)
+
+        killProcess(PRIMARY_PROCESS_NAME)
+
+        assertTrue(
+            latch.await(5, TimeUnit.SECONDS),
+            "Did not receive ActionResult from CDM"
+        )
+        assertEquals(ActionResult.RESULT_DEACTIVATED, receivedResult?.resultCode)
+
+        withShellPermissionIdentity(USE_COMPANION_TRANSPORTS) {
+            cdm.clearOnActionResultListener("TestService")
+            cdm.setRequestActionAllowList(null)
+        }
+        assertApplicationUnbinds(cdm)
+    }
+
+    @Test
     fun test_binderDied_secondaryProcess() {
         // Create a self-managed association.
         val associationId = createSelfManagedAssociation(DEVICE_DISPLAY_NAME_A)
 
         // Publish device's presence and wait for callback.
         withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
-            cdm.notifyDeviceAppeared(associationId)
+            cdm.notifyDevicePresence(
+                associationId,
+                DevicePresenceEvent.Builder()
+                    .setAssociationId(associationId)
+                    .setEvent(DevicePresenceEvent.EVENT_SELF_MANAGED_NEARBY)
+                    .build()
+            )
         }
         assertApplicationBinds(cdm)
 
