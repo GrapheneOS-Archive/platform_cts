@@ -17,7 +17,6 @@ java_test_host {
         ":TouchLatency",
     ],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     libs: [
