@@ -67,6 +67,15 @@ public class Checkers {
     }
 
     @Test
+    public void checkVibratorPredefinedEffectClickSupported() {
+        Vibrator v = InstrumentationRegistry.getContext().getSystemService(Vibrator.class);
+        assertThat(
+                v.areAllEffectsSupported(
+                        VibrationEffect.EFFECT_CLICK) == Vibrator.VIBRATION_EFFECT_SUPPORT_YES)
+                .isTrue();
+    }
+
+    @Test
     public void checkWifiEnhancedPowerReportingSupported() {
         WifiManager wm = InstrumentationRegistry.getContext().getSystemService(WifiManager.class);
         assertThat(wm.isEnhancedPowerReportingSupported()).isTrue();
