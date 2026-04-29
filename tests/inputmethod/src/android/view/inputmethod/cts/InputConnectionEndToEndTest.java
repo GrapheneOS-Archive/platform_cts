@@ -382,9 +382,7 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
      * Activity in a different process.
      */
     private void triggerUnbindInput() {
-        final boolean isInstant = InstrumentationRegistry.getInstrumentation().getTargetContext()
-                .getPackageManager().isInstantApp();
-        MockTestActivityUtil.launchSync(isInstant, DEFAULT_TIMEOUT.toMillis());
+        MockTestActivityUtil.launchSync(DEFAULT_TIMEOUT.toMillis());
     }
 
     /**

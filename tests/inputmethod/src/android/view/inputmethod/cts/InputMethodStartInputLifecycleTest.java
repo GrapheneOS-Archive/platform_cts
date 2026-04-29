@@ -266,8 +266,6 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
     @Test
     public void testShowingImeDuringSessionChange_doesntShowOnPreviousSession() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        final boolean instant =
-                instrumentation.getTargetContext().getPackageManager().isInstantApp();
         try (MockImeSession imeSession = MockImeSession.create(
                 instrumentation.getContext(),
                 instrumentation.getUiAutomation(),
@@ -283,7 +281,6 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
 
             final String markerShown = getTestMarker("shown");
             MockTestActivityUtil.launchSync(
-                    instant,
                     DEFAULT_TIMEOUT.toMillis(),
                     Map.of(
                             MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
@@ -365,12 +362,9 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
     @Test
     public void testInvalidateInputBeforeInputMethodSessionBecomesAvailable() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        final boolean instant =
-                instrumentation.getTargetContext().getPackageManager().isInstantApp();
         final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
         try (AutoCloseable closeable =
                 MockTestActivityUtil.launchSync(
-                        instant,
                         DEFAULT_TIMEOUT.toMillis(),
                         Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
 

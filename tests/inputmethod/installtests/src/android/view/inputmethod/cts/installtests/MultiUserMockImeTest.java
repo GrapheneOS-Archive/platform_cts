@@ -43,12 +43,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
-import android.Manifest;
 import android.app.ApplicationExitInfo;
 import android.app.UiAutomation;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.pm.InstantAppInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.os.SystemClock;
@@ -59,7 +57,6 @@ import android.server.wm.BuildUtils;
 import android.server.wm.Condition;
 import android.server.wm.LockScreenSession;
 import android.server.wm.WindowManagerStateHelper;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.WindowInsets;
 import android.view.inputmethod.Flags;
@@ -105,7 +102,6 @@ import org.junit.runner.RunWith;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 @LargeTest
@@ -191,18 +187,16 @@ public final class MultiUserMockImeTest {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getContext();
         final var uiAutomation = instrumentation.getUiAutomation();
-        final boolean isInstant = isInstantApp(context, uiAutomation);
 
         // Copy required packages from the current user to the profile user. Note that currently
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, workUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the work user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId, isInstant));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, workUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId));
 
         try (var session1 = MockImeSession.create(context, uiAutomation,
                 new ImeSettings.Builder());
@@ -213,9 +207,10 @@ public final class MultiUserMockImeTest {
 
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
 
-            try (var activity1 = MockTestActivityUtil.launchAsUser(
-                    currentUserId, isInstant,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
+            try (var activity1 =
+                    MockTestActivityUtil.launchAsUser(
+                            currentUserId,
+                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
                 expectEvent(stream1, eventMatcher("onCreate"), TIMEOUT);
                 expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
                 expectEvent(stream1, editorMatcher("onStartInput", marker1), TIMEOUT);
@@ -226,9 +221,12 @@ public final class MultiUserMockImeTest {
                 expectImeVisible(TIMEOUT);
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                try (var activity2 = MockTestActivityUtil.launchAsUser(
-                        workUserId, isInstant,
-                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2))) {
+                try (var activity2 =
+                        MockTestActivityUtil.launchAsUser(
+                                workUserId,
+                                Map.of(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        marker2))) {
                     expectEvent(stream2, eventMatcher("onCreate"), TIMEOUT);
                     expectEvent(stream2, eventMatcher("bindInput"), TIMEOUT);
                     expectEvent(stream2, editorMatcher("onStartInput", marker2), TIMEOUT);
@@ -270,19 +268,16 @@ public final class MultiUserMockImeTest {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getContext();
         final var uiAutomation = instrumentation.getUiAutomation();
-        final boolean isInstant = isInstantApp(context, uiAutomation);
 
         // Copy required packages from the current user to the additional user. Note that currently
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, additionalUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the additional
-        // user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), additionalUserId, isInstant));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, additionalUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), additionalUserId));
 
         try (var session1 = MockImeSession.create(context, uiAutomation,
                 new ImeSettings.Builder());
@@ -293,9 +288,10 @@ public final class MultiUserMockImeTest {
 
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
 
-            try (var activity1 = MockTestActivityUtil.launchAsUser(
-                    currentUserId, isInstant,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
+            try (var activity1 =
+                    MockTestActivityUtil.launchAsUser(
+                            currentUserId,
+                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
                 expectEvent(stream1, eventMatcher("onCreate"), TIMEOUT);
                 expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
                 expectEvent(stream1, editorMatcher("onStartInput", marker1), TIMEOUT);
@@ -312,9 +308,12 @@ public final class MultiUserMockImeTest {
                 mWmState.waitForHomeActivityVisible();
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                try (var activity2 = MockTestActivityUtil.launchAsUser(
-                        additionalUserId, isInstant,
-                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2))) {
+                try (var activity2 =
+                        MockTestActivityUtil.launchAsUser(
+                                additionalUserId,
+                                Map.of(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        marker2))) {
                     mWmState.waitAndAssertFocusedActivity(
                             "Test activity should be focused for new user",
                             MockTestActivityUtil.TEST_ACTIVITY);
@@ -370,22 +369,21 @@ public final class MultiUserMockImeTest {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getContext();
         final var uiAutomation = instrumentation.getUiAutomation();
-        final boolean isInstant = isInstantApp(context, uiAutomation);
 
         // Copy required packages from the current user to the profile user. Note that currently
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, workUserId, false /* instant */));
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, additionalUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the work user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId, isInstant));
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), additionalUserId, isInstant));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, workUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, additionalUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), additionalUserId));
 
         try (var session1 = MockImeSession.create(context, uiAutomation,
                 new ImeSettings.Builder());
@@ -399,9 +397,10 @@ public final class MultiUserMockImeTest {
 
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
 
-            try (var activity1 = MockTestActivityUtil.launchAsUser(
-                    currentUserId, isInstant,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
+            try (var activity1 =
+                    MockTestActivityUtil.launchAsUser(
+                            currentUserId,
+                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
                 expectEvent(stream1, eventMatcher("onCreate"), TIMEOUT);
                 expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
                 expectEvent(stream1, editorMatcher("onStartInput", marker1), TIMEOUT);
@@ -412,9 +411,12 @@ public final class MultiUserMockImeTest {
                 expectImeVisible(TIMEOUT);
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                try (var activity2 = MockTestActivityUtil.launchAsUser(
-                        workUserId, isInstant,
-                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2))) {
+                try (var activity2 =
+                        MockTestActivityUtil.launchAsUser(
+                                workUserId,
+                                Map.of(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        marker2))) {
                     expectEvent(stream2, eventMatcher("onCreate"), TIMEOUT);
                     expectEvent(stream2, eventMatcher("bindInput"), TIMEOUT);
                     expectEvent(stream2, editorMatcher("onStartInput", marker2), TIMEOUT);
@@ -439,9 +441,12 @@ public final class MultiUserMockImeTest {
                     mWmState.waitForHomeActivityVisible();
 
                     final String marker3 = getTestMarker("additionalUser-editText");
-                    try (var activity3 = MockTestActivityUtil.launchAsUser(
-                            additionalUserId, isInstant,
-                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker3))) {
+                    try (var activity3 =
+                            MockTestActivityUtil.launchAsUser(
+                                    additionalUserId,
+                                    Map.of(
+                                            MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                            marker3))) {
                         mWmState.waitAndAssertFocusedActivity(
                                 "Test activity should be focused for new user",
                                 MockTestActivityUtil.TEST_ACTIVITY);
@@ -492,18 +497,16 @@ public final class MultiUserMockImeTest {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getContext();
         final var uiAutomation = instrumentation.getUiAutomation();
-        final boolean isInstant = isInstantApp(context, uiAutomation);
 
         // Copy required packages from the current user to the profile user. Note that currently
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, workUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the work user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId, isInstant));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, workUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId));
 
         try (var session1 = MockImeSession.create(context, uiAutomation,
                 new ImeSettings.Builder());
@@ -514,11 +517,14 @@ public final class MultiUserMockImeTest {
             var stream2 = session2.openEventStream();
 
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
-            try (var activity1 = MockTestActivityUtil.launchAsUser(
-                    currentUserId, isInstant,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1,
-                            MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                            Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
+            try (var activity1 =
+                    MockTestActivityUtil.launchAsUser(
+                            currentUserId,
+                            Map.of(
+                                    MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                    marker1,
+                                    MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                    Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
                 expectEvent(stream1, eventMatcher("onCreate"), TIMEOUT);
                 expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
                 expectEvent(stream1, editorMatcher("onStartInput", marker1), TIMEOUT);
@@ -529,11 +535,14 @@ public final class MultiUserMockImeTest {
                 expectImeVisible(TIMEOUT);
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                try (var activity2 = MockTestActivityUtil.launchAsUser(
-                        workUserId, isInstant,
-                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2,
-                                MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                                Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
+                try (var activity2 =
+                        MockTestActivityUtil.launchAsUser(
+                                workUserId,
+                                Map.of(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        marker2,
+                                        MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                        Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
                     expectEvent(stream2, eventMatcher("onCreate"), TIMEOUT);
                     expectEvent(stream2, eventMatcher("bindInput"), TIMEOUT);
                     expectEvent(stream2, editorMatcher("onStartInput", marker2), TIMEOUT);
@@ -595,18 +604,16 @@ public final class MultiUserMockImeTest {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getContext();
         final var uiAutomation = instrumentation.getUiAutomation();
-        final boolean isInstant = isInstantApp(context, uiAutomation);
 
         // Copy required packages from the current user to the profile user. Note that currently
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, workUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the work user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId, isInstant));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, workUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId));
 
         try (var session1 = MockImeSession.create(context, uiAutomation,
                 new ImeSettings.Builder());
@@ -617,11 +624,14 @@ public final class MultiUserMockImeTest {
             var stream2 = session2.openEventStream();
 
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
-            try (var activity1 = MockTestActivityUtil.launchAsUser(
-                    currentUserId, isInstant,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1,
-                            MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                            Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
+            try (var activity1 =
+                    MockTestActivityUtil.launchAsUser(
+                            currentUserId,
+                            Map.of(
+                                    MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                    marker1,
+                                    MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                    Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
                 expectEvent(stream1, eventMatcher("onCreate"), TIMEOUT);
                 expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
                 expectEvent(stream1, editorMatcher("onStartInput", marker1), TIMEOUT);
@@ -637,11 +647,14 @@ public final class MultiUserMockImeTest {
                         .isNotEqualTo(-1);
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                try (var activity2 = MockTestActivityUtil.launchAsUser(
-                        workUserId, isInstant,
-                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2,
-                                MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                                Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
+                try (var activity2 =
+                        MockTestActivityUtil.launchAsUser(
+                                workUserId,
+                                Map.of(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        marker2,
+                                        MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                        Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
                     expectEvent(stream2, eventMatcher("onCreate"), TIMEOUT);
                     expectEvent(stream2, eventMatcher("bindInput"), TIMEOUT);
                     expectEvent(stream2, editorMatcher("onStartInput", marker2), TIMEOUT);
@@ -714,18 +727,16 @@ public final class MultiUserMockImeTest {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getContext();
         final var uiAutomation = instrumentation.getUiAutomation();
-        final boolean isInstant = isInstantApp(context, uiAutomation);
 
         // Copy required packages from the current user to the profile user. Note that currently
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, workUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the work user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId, isInstant));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, workUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId));
 
         try (var session1 = MockImeSession.create(context, uiAutomation,
                 new ImeSettings.Builder());
@@ -775,11 +786,17 @@ public final class MultiUserMockImeTest {
 
             final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
             try (var touch = new UinputTouchScreen(instrumentation, display);
-                    var activity2 = MockTestActivityUtil.launchSyncAsUser(activity1,
-                            workUserId, isInstant, true /* splitScreen */,
-                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2,
-                                MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                                Integer.toString(SOFT_INPUT_STATE_HIDDEN)), null)) {
+                    var activity2 =
+                            MockTestActivityUtil.launchSyncAsUser(
+                                    activity1,
+                                    workUserId,
+                                    true /* splitScreen */,
+                                    Map.of(
+                                            MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                            marker2,
+                                            MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                            Integer.toString(SOFT_INPUT_STATE_HIDDEN)),
+                                    null)) {
                 mWmState.waitForAppTransitionIdleOnDisplay(display.getDisplayId());
                 assertWithMessage("Second activity should be resumed after launch in split screen")
                         .that(
@@ -876,13 +893,11 @@ public final class MultiUserMockImeTest {
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, profileUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the work user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), profileUserId,
-                false /* instant */));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, profileUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), profileUserId));
 
         try (var lockScreenSession = new LockScreenSession(instrumentation, mWmState);
                 var session1 = MockImeSession.create(context, uiAutomation,
@@ -895,9 +910,10 @@ public final class MultiUserMockImeTest {
             var stream2 = session2.openEventStream();
 
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
-            try (var activity1 = MockTestActivityUtil.launchAsUser(
-                    currentUserId, false /* instant */,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
+            try (var activity1 =
+                    MockTestActivityUtil.launchAsUser(
+                            currentUserId,
+                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
                 expectEvent(stream1, eventMatcher("onCreate"), TIMEOUT);
                 expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
                 expectEvent(stream1, editorMatcher("onStartInput", marker1), TIMEOUT);
@@ -908,9 +924,12 @@ public final class MultiUserMockImeTest {
                 expectImeVisible(TIMEOUT);
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                try (var activity2 = MockTestActivityUtil.launchAsUser(
-                        profileUserId, false /* instant */,
-                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2))) {
+                try (var activity2 =
+                        MockTestActivityUtil.launchAsUser(
+                                profileUserId,
+                                Map.of(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        marker2))) {
                     expectEvent(stream2, eventMatcher("onCreate"), TIMEOUT);
                     expectEvent(stream2, eventMatcher("bindInput"), TIMEOUT);
                     expectEvent(stream2, editorMatcher("onStartInput", marker2), TIMEOUT);
@@ -979,18 +998,16 @@ public final class MultiUserMockImeTest {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getContext();
         final var uiAutomation = instrumentation.getUiAutomation();
-        final boolean isInstant = isInstantApp(context, uiAutomation);
 
         // Copy required packages from the current user to the profile user. Note that currently
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme1, workUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the work user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId, isInstant));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme1, workUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId));
 
         try (var session1 = MockImeSession.create(context, uiAutomation,
                 new ImeSettings.Builder()
@@ -1003,11 +1020,14 @@ public final class MultiUserMockImeTest {
             var stream2 = session2.openEventStream();
 
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
-            try (var activity1 = MockTestActivityUtil.launchAsUser(
-                    currentUserId, isInstant,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1,
-                            MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                            Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
+            try (var activity1 =
+                    MockTestActivityUtil.launchAsUser(
+                            currentUserId,
+                            Map.of(
+                                    MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                    marker1,
+                                    MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                    Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
                 expectEvent(stream1, eventMatcher("onCreate"), TIMEOUT);
                 expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
                 expectEvent(stream1, editorMatcher("onStartInput", marker1), TIMEOUT);
@@ -1018,11 +1038,14 @@ public final class MultiUserMockImeTest {
                 expectImeVisible(TIMEOUT);
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                try (var activity2 = MockTestActivityUtil.launchAsUser(
-                        workUserId, isInstant,
-                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2,
-                                MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                                Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
+                try (var activity2 =
+                        MockTestActivityUtil.launchAsUser(
+                                workUserId,
+                                Map.of(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        marker2,
+                                        MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                        Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
                     expectEvent(stream2, eventMatcher("onCreate"), TIMEOUT);
                     expectEvent(stream2, eventMatcher("bindInput"), TIMEOUT);
                     expectEvent(stream2, editorMatcher("onStartInput", marker2), TIMEOUT);
@@ -1071,18 +1094,16 @@ public final class MultiUserMockImeTest {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getContext();
         final var uiAutomation = instrumentation.getUiAutomation();
-        final boolean isInstant = isInstantApp(context, uiAutomation);
 
         // Copy required packages from the current user to the profile user. Note that currently
         // bedstead does not support install-existing with "--instant" option so here we directly
         // use shell commands.
 
-        // For MockIme, always install as full (non-instant) app.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockImePackageNames.MockIme2, workUserId, false /* instant */));
-        // For the test app, propagate isInstant option from the current user to the work user.
-        runShellCommandOrThrow(ShellCommandUtils.installExisting(
-                MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId, isInstant));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(MockImePackageNames.MockIme2, workUserId));
+        runShellCommandOrThrow(
+                ShellCommandUtils.installExisting(
+                        MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), workUserId));
 
         try (var session1 = MockImeSession.create(context, uiAutomation,
                 new ImeSettings.Builder());
@@ -1094,11 +1115,14 @@ public final class MultiUserMockImeTest {
             var stream2 = session2.openEventStream();
 
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
-            try (var activity1 = MockTestActivityUtil.launchAsUser(
-                    currentUserId, isInstant,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1,
-                            MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                            Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
+            try (var activity1 =
+                    MockTestActivityUtil.launchAsUser(
+                            currentUserId,
+                            Map.of(
+                                    MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                    marker1,
+                                    MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                    Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
                 expectEvent(stream1, eventMatcher("onCreate"), TIMEOUT);
                 expectEvent(stream1, eventMatcher("bindInput"), TIMEOUT);
                 expectEvent(stream1, editorMatcher("onStartInput", marker1), TIMEOUT);
@@ -1109,11 +1133,14 @@ public final class MultiUserMockImeTest {
                 expectImeVisible(TIMEOUT);
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                try (var activity2 = MockTestActivityUtil.launchAsUser(
-                        workUserId, isInstant,
-                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2,
-                                MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                                Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
+                try (var activity2 =
+                        MockTestActivityUtil.launchAsUser(
+                                workUserId,
+                                Map.of(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        marker2,
+                                        MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                                        Integer.toString(SOFT_INPUT_STATE_HIDDEN)))) {
                     expectEvent(stream2, eventMatcher("onCreate"), TIMEOUT);
                     expectEvent(stream2, eventMatcher("bindInput"), TIMEOUT);
                     expectEvent(stream2, editorMatcher("onStartInput", marker2), TIMEOUT);
@@ -1171,20 +1198,6 @@ public final class MultiUserMockImeTest {
         SystemUtil.runWithShellPermissionIdentity(uiAutomation, () ->
                 placeholder[0] = supplier.get(), permissions);
         return (T) placeholder[0];
-    }
-
-    private boolean isInstantApp(@NonNull Context context, @NonNull UiAutomation uiAutomation) {
-        return runWithShellPermissionIdentity(uiAutomation, () -> {
-            // as this test app itself is always running as a full app, we can check if the
-            // CtsInputMethodStandaloneTestApp was installed as an instant app
-            Optional<InstantAppInfo> instantAppInfo =
-                    context.getPackageManager().getInstantApps().stream()
-                            .filter(packageInfo -> TextUtils.equals(packageInfo.getPackageName(),
-                                    MockTestActivityUtil.TEST_ACTIVITY.getPackageName()))
-                            .findFirst();
-            return instantAppInfo.isPresent()
-                    && instantAppInfo.get().getApplicationInfo().isInstantApp();
-        }, Manifest.permission.ACCESS_INSTANT_APPS);
     }
 
     /**

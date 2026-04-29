@@ -327,9 +327,7 @@ public final class InputConnectionLifecycleTest extends EndToEndImeTestBase {
             assertEquals(1, latch.getCount());
 
             // Launch a new Activity in a different process.
-            final boolean instant =
-                    instrumentation.getTargetContext().getPackageManager().isInstantApp();
-            try (AutoCloseable unused = MockTestActivityUtil.launchSync(instant, TIMEOUT)) {
+            try (AutoCloseable unused = MockTestActivityUtil.launchSync(TIMEOUT)) {
                 assertTrue("closeConnection() must be called",
                         latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
                 assertEquals("closeConnection() must happen on the main thread",
