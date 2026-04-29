@@ -17,14 +17,15 @@
 id: "7.5/H-1-14"
 group: GROUP_CAMERA
 name: "Camera Stream Use Case"
+abbreviated_spec: "STREAM_USE_CASE support on primary cameras"
 description: "Stream use case for primary cameras"
+specification:
+  "MUST support `STREAM_USE_CASE` capability for both primary front and "
+  "primary back camera."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST support `STREAM_USE_CASE` capability for both primary front and "
-      "primary back camera."
     required_values {
       key: "front_camera_stream_usecase_supported"
       value {
@@ -43,9 +44,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST support `STREAM_USE_CASE` capability for both primary front and "
-      "primary back camera."
     required_values {
       key: "front_camera_stream_usecase_supported"
       value {
@@ -64,9 +62,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support `STREAM_USE_CASE` capability for both primary front and "
-      "primary back camera."
     required_values {
       key: "front_camera_stream_usecase_supported"
       value {
@@ -85,9 +80,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support `STREAM_USE_CASE` capability for both primary front and "
-      "primary back camera."
     required_values {
       key: "front_camera_stream_usecase_supported"
       value {
