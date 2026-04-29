@@ -509,9 +509,11 @@ public class SmsManagerTest {
                     "Message upgrade sent intent(s) did not fire.",
                     mSendReceiver.waitForCalls(numParts, TIME_OUT));
 
-            assertTrue(
-                    "Message upgrade delivery intent(s) did not fire.",
-                    mDeliveryReceiver.waitForCalls(numParts, TIME_OUT));
+            if (expectedUpgradeStatus != UPGRADE_STATUS_REJECTED || mDeliveryReportSupported) {
+                assertTrue(
+                        "Message upgrade delivery intent(s) did not fire.",
+                        mDeliveryReceiver.waitForCalls(numParts, TIME_OUT));
+            }
 
         } else {
             assertTrue(
