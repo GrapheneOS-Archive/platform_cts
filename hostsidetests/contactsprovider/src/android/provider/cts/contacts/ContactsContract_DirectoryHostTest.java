@@ -18,6 +18,10 @@ package android.provider.cts.contacts;
 
 import android.compat.cts.CompatChangeGatingTestCase;
 
+import com.android.tradefed.device.DeviceNotAvailableException;
+import com.android.tradefed.log.LogUtil;
+import com.android.tradefed.util.CommandResult;
+
 import com.google.common.collect.ImmutableSet;
 
 public class ContactsContract_DirectoryHostTest extends CompatChangeGatingTestCase {
@@ -37,6 +41,13 @@ public class ContactsContract_DirectoryHostTest extends CompatChangeGatingTestCa
     }
 
     public void testRequirePermissionsForDirectoryQueriesChangeEnabled() throws Exception {
+        if (!checkFlagIsEnabled()) {
+            LogUtil.CLog.i(
+                    "Skipping testRequirePermissionsForDirectoryQueriesChangeEnabled. "
+                            + " Required flag is not enabled.");
+            // pass since the test requires the flag to be enabled.
+            return;
+        }
         revokePermission(TEST_APP_PKG, "android.permission.WRITE_CONTACTS");
         revokePermission(TEST_APP_PKG, "android.permission.READ_CALL_LOG");
 
@@ -73,6 +84,13 @@ public class ContactsContract_DirectoryHostTest extends CompatChangeGatingTestCa
     }
 
     public void testRequirePermissionsForDirectoryQueriesChangeDisabled() throws Exception {
+        if (!checkFlagIsEnabled()) {
+            LogUtil.CLog.i(
+                    "Skipping testRequirePermissionsForDirectoryQueriesChangeDisabled. "
+                            + " Required flag is not enabled.");
+            // pass since the test requires the flag to be enabled.
+            return;
+        }
         revokePermission(TEST_APP_PKG, "android.permission.WRITE_CONTACTS");
         revokePermission(TEST_APP_PKG, "android.permission.READ_CALL_LOG");
 
@@ -91,5 +109,17 @@ public class ContactsContract_DirectoryHostTest extends CompatChangeGatingTestCa
 
     private void revokePermission(String pkg, String permission) throws Exception {
         getDevice().executeShellCommand("pm revoke " + pkg + " " + permission);
+    }
+
+    // Workaround copied from b/324474892#comment2. The RequiresFlagEnabled annotation needs
+    // CheckFlagRule but that doesn't work in a
+    // CompatChangeGatingTestCase because it is Junit3 and rules are a JUnit4 thing.
+    private boolean checkFlagIsEnabled() throws DeviceNotAvailableException {
+        CommandResult commandResult =
+                getDevice()
+                        .executeShellV2Command(
+                                "aflags list | grep com.android.providers.contacts.flags"
+                                        + ".directory_provider_query_permission_check");
+        return commandResult.getStdout().contains("enabled");
     }
 }
