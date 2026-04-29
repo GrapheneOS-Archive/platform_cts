@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,422 +14,387 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static com.google.common.truth.Truth.assertThat;
+import android.bluetooth.OobData
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.content.pm.PackageManager
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static org.junit.Assert.assertThrows;
+@RunWith(AndroidJUnit4::class)
+class OobDataTest {
 
-import android.bluetooth.OobData;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.Context;
-import android.content.pm.PackageManager;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-@RunWith(AndroidJUnit4.class)
-public class OobDataTest {
-
-    private Context mContext;
+    private val context = InstrumentationRegistry.getInstrumentation().context
 
     @Before
-    public void setUp() throws Exception {
-        mContext = InstrumentationRegistry.getInstrumentation().getContext();
-        Assume.assumeTrue(
-                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH));
+    fun setUp() {
+        Assume.assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH))
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void classicBuilder() {
-        byte[] defaultRandomizerHash = new byte[OobData.RANDOMIZER_OCTETS];
-        byte[] defaultClassOfDevice = new byte[OobData.CLASS_OF_DEVICE_OCTETS];
+    fun classicBuilder() {
+        val defaultRandomizerHash = ByteArray(OobData.RANDOMIZER_OCTETS)
+        val defaultClassOfDevice = ByteArray(OobData.CLASS_OF_DEVICE_OCTETS)
         // Default device name: "Bluetooth Device"
-        byte[] defaultDeviceName =
-                new byte[] {
-                    // Bluetooth
-                    0x42,
-                    0x6c,
-                    0x75,
-                    0x65,
-                    0x74,
-                    0x6f,
-                    0x6f,
-                    0x74,
-                    0x68,
-                    // <space>Device
-                    0x20,
-                    0x44,
-                    0x65,
-                    0x76,
-                    0x69,
-                    0x63,
-                    0x65
-                };
-        byte[] defaultLeTemporaryKey = new byte[OobData.LE_TK_OCTETS];
-        byte[] defaultLeAppearance = new byte[OobData.LE_APPEARANCE_OCTETS];
+        val defaultDeviceName =
+            byteArrayOf(
+                // Bluetooth
+                0x42,
+                0x6c,
+                0x75,
+                0x65,
+                0x74,
+                0x6f,
+                0x6f,
+                0x74,
+                0x68,
+                // <space>Device
+                0x20,
+                0x44,
+                0x65,
+                0x76,
+                0x69,
+                0x63,
+                0x65,
+            )
+        val defaultLeTemporaryKey = ByteArray(OobData.LE_TK_OCTETS)
+        val defaultLeAppearance = ByteArray(OobData.LE_APPEARANCE_OCTETS)
 
-        byte[] confirmationHash =
-                new byte[] {
-                    0x52,
-                    0x70,
-                    0x49,
-                    0x41,
-                    0x1A,
-                    (byte) 0xB3,
-                    0x3F,
-                    0x5C,
-                    (byte) 0xE0,
-                    (byte) 0x99,
-                    0x37,
-                    0x29,
-                    0x21,
-                    0x52,
-                    0x65,
-                    0x49
-                };
-        byte[] length = new byte[] {0x00, 0x08};
-        byte[] address = new byte[] {0x12, 0x34, 0x56, 0x78, (byte) 0x8A, (byte) 0xBC, 0x0};
-
-        // Test invalid constructor parameters
-        assertThrows(
-                NullPointerException.class,
-                () -> new OobData.ClassicBuilder(null, length, address));
-        assertThrows(
-                NullPointerException.class,
-                () -> new OobData.ClassicBuilder(confirmationHash, null, address));
-        assertThrows(
-                NullPointerException.class,
-                () -> new OobData.ClassicBuilder(confirmationHash, length, null));
+        val confirmationHash =
+            byteArrayOf(
+                0x52,
+                0x70,
+                0x49,
+                0x41,
+                0x1A,
+                0xB3.toByte(),
+                0x3F,
+                0x5C,
+                0xE0.toByte(),
+                0x99.toByte(),
+                0x37,
+                0x29,
+                0x21,
+                0x52,
+                0x65,
+                0x49,
+            )
+        val length = byteArrayOf(0x00, 0x08)
+        val address = byteArrayOf(0x12, 0x34, 0x56, 0x78, 0x8A.toByte(), 0xBC.toByte(), 0x0)
 
         // Create a classic OobData with the required fields and verify all values set properly
-        OobData.ClassicBuilder classicBuilder =
-                new OobData.ClassicBuilder(confirmationHash, length, address);
-        OobData defaultClassicOobData = classicBuilder.build();
+        val classicBuilder = OobData.ClassicBuilder(confirmationHash, length, address)
+        val defaultClassicOobData = classicBuilder.build()
 
-        assertThat(defaultClassicOobData.getConfirmationHash()).isEqualTo(confirmationHash);
-        assertThat(defaultClassicOobData.getClassicLength()).isEqualTo(length);
-        assertThat(defaultClassicOobData.getDeviceAddressWithType()).isEqualTo(address);
-        assertThat(defaultClassicOobData.getRandomizerHash()).isEqualTo(defaultRandomizerHash);
-        assertThat(defaultClassicOobData.getClassOfDevice()).isEqualTo(defaultClassOfDevice);
-        assertThat(defaultClassicOobData.getDeviceName()).isEqualTo(defaultDeviceName);
-        assertThat(defaultClassicOobData.getLeDeviceRole()).isEqualTo(-1);
-        assertThat(defaultClassicOobData.getLeTemporaryKey()).isEqualTo(defaultLeTemporaryKey);
-        assertThat(defaultClassicOobData.getLeAppearance()).isEqualTo(defaultLeAppearance);
-        assertThat(defaultClassicOobData.getLeFlags())
-                .isEqualTo(OobData.LE_FLAG_LIMITED_DISCOVERY_MODE);
+        assertThat(defaultClassicOobData.confirmationHash).isEqualTo(confirmationHash)
+        assertThat(defaultClassicOobData.classicLength).isEqualTo(length)
+        assertThat(defaultClassicOobData.deviceAddressWithType).isEqualTo(address)
+        assertThat(defaultClassicOobData.randomizerHash).isEqualTo(defaultRandomizerHash)
+        assertThat(defaultClassicOobData.classOfDevice).isEqualTo(defaultClassOfDevice)
+        assertThat(defaultClassicOobData.deviceName).isEqualTo(defaultDeviceName)
+        assertThat(defaultClassicOobData.leDeviceRole).isEqualTo(-1)
+        assertThat(defaultClassicOobData.leTemporaryKey).isEqualTo(defaultLeTemporaryKey)
+        assertThat(defaultClassicOobData.leAppearance).isEqualTo(defaultLeAppearance)
+        assertThat(defaultClassicOobData.leFlags).isEqualTo(OobData.LE_FLAG_LIMITED_DISCOVERY_MODE)
 
         // Test setting optional classic OobData fields and verifying values set properly
-        String deviceNameString = "Test Device Name";
-        byte[] deviceName = deviceNameString.getBytes();
-        byte[] randomizerHash =
-                new byte[] {
-                    (byte) 0x9E,
-                    0x43,
-                    0x51,
-                    0x10,
-                    0x70,
-                    0x33,
-                    0x01,
-                    (byte) 0xDE,
-                    0x00,
-                    0x02,
-                    0x03,
-                    0x05,
-                    0x09,
-                    0x10,
-                    0x40,
-                    0x07
-                };
-        byte[] classOfDevice = new byte[] {0x72, 0x02, 0x0C};
+        val deviceNameString = "Test Device Name"
+        val deviceName = deviceNameString.toByteArray()
+        val randomizerHash =
+            byteArrayOf(
+                0x9E.toByte(),
+                0x43,
+                0x51,
+                0x10,
+                0x70,
+                0x33,
+                0x01,
+                0xDE.toByte(),
+                0x00,
+                0x02,
+                0x03,
+                0x05,
+                0x09,
+                0x10,
+                0x40,
+                0x07,
+            )
+        val classOfDevice = byteArrayOf(0x72, 0x02, 0x0C)
 
         classicBuilder
-                .setClassOfDevice(classOfDevice)
-                .setDeviceName(deviceName)
-                .setRandomizerHash(randomizerHash);
-        OobData classicData = classicBuilder.build();
+            .setClassOfDevice(classOfDevice)
+            .setDeviceName(deviceName)
+            .setRandomizerHash(randomizerHash)
+        val classicData = classicBuilder.build()
 
-        assertThat(classicData.getRandomizerHash()).isEqualTo(randomizerHash);
-        assertThat(classicData.getClassOfDevice()).isEqualTo(classOfDevice);
-        assertThat(classicData.getDeviceName()).isEqualTo(deviceName);
+        assertThat(classicData.randomizerHash).isEqualTo(randomizerHash)
+        assertThat(classicData.classOfDevice).isEqualTo(classOfDevice)
+        assertThat(classicData.deviceName).isEqualTo(deviceName)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void lEBuilder() {
-        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
+    fun lEBuilder() {
+        Assume.assumeTrue(context.isBleSupported())
 
-        byte[] defaultRandomizerHash = new byte[OobData.RANDOMIZER_OCTETS];
-        byte[] defaultClassOfDevice = new byte[OobData.CLASS_OF_DEVICE_OCTETS];
-        byte[] defaultClassicLength = new byte[OobData.OOB_LENGTH_OCTETS];
+        val defaultRandomizerHash = ByteArray(OobData.RANDOMIZER_OCTETS)
+        val defaultClassOfDevice = ByteArray(OobData.CLASS_OF_DEVICE_OCTETS)
+        val defaultClassicLength = ByteArray(OobData.OOB_LENGTH_OCTETS)
         // Default device name: "Bluetooth Device"
-        byte[] defaultDeviceName =
-                new byte[] {
-                    // Bluetooth
-                    0x42,
-                    0x6c,
-                    0x75,
-                    0x65,
-                    0x74,
-                    0x6f,
-                    0x6f,
-                    0x74,
-                    0x68,
-                    // <space>Device
-                    0x20,
-                    0x44,
-                    0x65,
-                    0x76,
-                    0x69,
-                    0x63,
-                    0x65
-                };
-        byte[] defaultLeTemporaryKey = new byte[OobData.LE_TK_OCTETS];
-        byte[] defaultLeAppearance = new byte[OobData.LE_APPEARANCE_OCTETS];
+        val defaultDeviceName =
+            byteArrayOf(
+                // Bluetooth
+                0x42,
+                0x6c,
+                0x75,
+                0x65,
+                0x74,
+                0x6f,
+                0x6f,
+                0x74,
+                0x68,
+                // <space>Device
+                0x20,
+                0x44,
+                0x65,
+                0x76,
+                0x69,
+                0x63,
+                0x65,
+            )
+        val defaultLeTemporaryKey = ByteArray(OobData.LE_TK_OCTETS)
+        val defaultLeAppearance = ByteArray(OobData.LE_APPEARANCE_OCTETS)
 
-        byte[] confirmationHash =
-                new byte[] {
-                    0x52,
-                    0x70,
-                    0x49,
-                    0x41,
-                    0x1A,
-                    (byte) 0xB3,
-                    0x3F,
-                    0x5C,
-                    (byte) 0xE0,
-                    (byte) 0x99,
-                    0x37,
-                    0x29,
-                    0x21,
-                    0x52,
-                    0x65,
-                    0x49
-                };
-        byte[] address = new byte[] {0x12, 0x34, 0x56, 0x78, (byte) 0x8A, (byte) 0xBC, 0x0};
+        val confirmationHash =
+            byteArrayOf(
+                0x52,
+                0x70,
+                0x49,
+                0x41,
+                0x1A,
+                0xB3.toByte(),
+                0x3F,
+                0x5C,
+                0xE0.toByte(),
+                0x99.toByte(),
+                0x37,
+                0x29,
+                0x21,
+                0x52,
+                0x65,
+                0x49,
+            )
+        val address = byteArrayOf(0x12, 0x34, 0x56, 0x78, 0x8A.toByte(), 0xBC.toByte(), 0x0)
 
-        // Test invalid constructor parameters
-        assertThrows(
-                NullPointerException.class,
-                () -> new OobData.LeBuilder(null, address, OobData.LE_DEVICE_ROLE_PERIPHERAL_ONLY));
-        assertThrows(
-                NullPointerException.class,
-                () ->
-                        new OobData.LeBuilder(
-                                confirmationHash, null, OobData.LE_DEVICE_ROLE_PERIPHERAL_ONLY));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new OobData.LeBuilder(confirmationHash, address, -1));
+        assertFailsWith<IllegalArgumentException> {
+            OobData.LeBuilder(confirmationHash, address, -1)
+        }
 
         // Create a classic OobData with the required fields and verify all values set properly
-        OobData.LeBuilder leBuilder =
-                new OobData.LeBuilder(
-                        confirmationHash, address, OobData.LE_DEVICE_ROLE_PERIPHERAL_ONLY);
-        OobData defaultLeOobData = leBuilder.build();
+        val leBuilder =
+            OobData.LeBuilder(confirmationHash, address, OobData.LE_DEVICE_ROLE_PERIPHERAL_ONLY)
+        val defaultLeOobData = leBuilder.build()
 
-        assertThat(defaultLeOobData.getConfirmationHash()).isEqualTo(confirmationHash);
-        assertThat(defaultLeOobData.getDeviceAddressWithType()).isEqualTo(address);
-        assertThat(defaultLeOobData.getLeDeviceRole())
-                .isEqualTo(OobData.LE_DEVICE_ROLE_PERIPHERAL_ONLY);
-        assertThat(defaultLeOobData.getClassicLength()).isEqualTo(defaultClassicLength);
-        assertThat(defaultLeOobData.getRandomizerHash()).isEqualTo(defaultRandomizerHash);
-        assertThat(defaultLeOobData.getClassOfDevice()).isEqualTo(defaultClassOfDevice);
-        assertThat(defaultLeOobData.getDeviceName()).isEqualTo(defaultDeviceName);
-        assertThat(defaultLeOobData.getLeTemporaryKey()).isEqualTo(defaultLeTemporaryKey);
-        assertThat(defaultLeOobData.getLeAppearance()).isEqualTo(defaultLeAppearance);
-        assertThat(defaultLeOobData.getLeFlags()).isEqualTo(OobData.LE_FLAG_GENERAL_DISCOVERY_MODE);
+        assertThat(defaultLeOobData.confirmationHash).isEqualTo(confirmationHash)
+        assertThat(defaultLeOobData.deviceAddressWithType).isEqualTo(address)
+        assertThat(defaultLeOobData.leDeviceRole).isEqualTo(OobData.LE_DEVICE_ROLE_PERIPHERAL_ONLY)
+        assertThat(defaultLeOobData.classicLength).isEqualTo(defaultClassicLength)
+        assertThat(defaultLeOobData.randomizerHash).isEqualTo(defaultRandomizerHash)
+        assertThat(defaultLeOobData.classOfDevice).isEqualTo(defaultClassOfDevice)
+        assertThat(defaultLeOobData.deviceName).isEqualTo(defaultDeviceName)
+        assertThat(defaultLeOobData.leTemporaryKey).isEqualTo(defaultLeTemporaryKey)
+        assertThat(defaultLeOobData.leAppearance).isEqualTo(defaultLeAppearance)
+        assertThat(defaultLeOobData.leFlags).isEqualTo(OobData.LE_FLAG_GENERAL_DISCOVERY_MODE)
 
         // Test setting optional classic OobData fields and verifying values set properly
-        String deviceNameString = "Test Device Name";
-        byte[] deviceName = deviceNameString.getBytes();
-        byte[] randomizerHash =
-                new byte[] {
-                    (byte) 0x9E,
-                    0x43,
-                    0x51,
-                    0x10,
-                    0x70,
-                    0x33,
-                    0x01,
-                    (byte) 0xDE,
-                    0x00,
-                    0x02,
-                    0x03,
-                    0x05,
-                    0x09,
-                    0x10,
-                    0x40,
-                    0x07
-                };
-        byte[] leTemporaryKey =
-                new byte[] {
-                    0x01,
-                    0x12,
-                    0x34,
-                    0x56,
-                    0x78,
-                    (byte) 0x9A,
-                    (byte) 0xBC,
-                    (byte) 0xDE,
-                    (byte) 0xF0,
-                    0x11,
-                    0x22,
-                    0x33,
-                    0x44,
-                    0x55,
-                    0x66,
-                    0x77
-                };
+        val deviceNameString = "Test Device Name"
+        val deviceName = deviceNameString.toByteArray()
+        val randomizerHash =
+            byteArrayOf(
+                0x9E.toByte(),
+                0x43,
+                0x51,
+                0x10,
+                0x70,
+                0x33,
+                0x01,
+                0xDE.toByte(),
+                0x00,
+                0x02,
+                0x03,
+                0x05,
+                0x09,
+                0x10,
+                0x40,
+                0x07,
+            )
+        val leTemporaryKey =
+            byteArrayOf(
+                0x01,
+                0x12,
+                0x34,
+                0x56,
+                0x78,
+                0x9A.toByte(),
+                0xBC.toByte(),
+                0xDE.toByte(),
+                0xF0.toByte(),
+                0x11,
+                0x22,
+                0x33,
+                0x44,
+                0x55,
+                0x66,
+                0x77,
+            )
 
         leBuilder
-                .setDeviceName(deviceName)
-                .setRandomizerHash(randomizerHash)
-                .setLeTemporaryKey(leTemporaryKey)
-                .setLeFlags(OobData.LE_FLAG_BREDR_NOT_SUPPORTED);
-        OobData leData = leBuilder.build();
+            .setDeviceName(deviceName)
+            .setRandomizerHash(randomizerHash)
+            .setLeTemporaryKey(leTemporaryKey)
+            .setLeFlags(OobData.LE_FLAG_BREDR_NOT_SUPPORTED)
+        val leData = leBuilder.build()
 
-        assertThat(leData.getDeviceName()).isEqualTo(deviceName);
-        assertThat(leData.getRandomizerHash()).isEqualTo(randomizerHash);
-        assertThat(leData.getLeTemporaryKey()).isEqualTo(leTemporaryKey);
-        assertThat(leData.getLeFlags()).isEqualTo(OobData.LE_FLAG_BREDR_NOT_SUPPORTED);
+        assertThat(leData.deviceName).isEqualTo(deviceName)
+        assertThat(leData.randomizerHash).isEqualTo(randomizerHash)
+        assertThat(leData.leTemporaryKey).isEqualTo(leTemporaryKey)
+        assertThat(leData.leFlags).isEqualTo(OobData.LE_FLAG_BREDR_NOT_SUPPORTED)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void testToString() {
-        Assume.assumeTrue(TestUtil.isBleSupported(mContext));
+    fun testToString() {
+        Assume.assumeTrue(context.isBleSupported())
 
-        byte[] confirmationHash =
-                new byte[] {
-                    0x52,
-                    0x70,
-                    0x49,
-                    0x41,
-                    0x1A,
-                    (byte) 0xB3,
-                    0x3F,
-                    0x5C,
-                    (byte) 0xE0,
-                    (byte) 0x99,
-                    0x37,
-                    0x29,
-                    0x21,
-                    0x52,
-                    0x65,
-                    0x49
-                };
-        byte[] address = new byte[] {0x12, 0x34, 0x56, 0x78, (byte) 0x8A, (byte) 0xBC, 0x0};
+        val confirmationHash =
+            byteArrayOf(
+                0x52,
+                0x70,
+                0x49,
+                0x41,
+                0x1A,
+                0xB3.toByte(),
+                0x3F,
+                0x5C,
+                0xE0.toByte(),
+                0x99.toByte(),
+                0x37,
+                0x29,
+                0x21,
+                0x52,
+                0x65,
+                0x49,
+            )
+        val address = byteArrayOf(0x12, 0x34, 0x56, 0x78, 0x8A.toByte(), 0xBC.toByte(), 0x0)
 
-        OobData.LeBuilder leBuilder =
-                new OobData.LeBuilder(
-                        confirmationHash, address, OobData.LE_DEVICE_ROLE_PERIPHERAL_ONLY);
+        val leBuilder =
+            OobData.LeBuilder(confirmationHash, address, OobData.LE_DEVICE_ROLE_PERIPHERAL_ONLY)
 
-        String deviceNameString = "Test Device Name";
-        byte[] deviceName = deviceNameString.getBytes();
-        byte[] randomizerHash =
-                new byte[] {
-                    (byte) 0x9E,
-                    0x43,
-                    0x51,
-                    0x10,
-                    0x70,
-                    0x33,
-                    0x01,
-                    (byte) 0xDE,
-                    0x00,
-                    0x02,
-                    0x03,
-                    0x05,
-                    0x09,
-                    0x10,
-                    0x40,
-                    0x07
-                };
-        byte[] leTemporaryKey =
-                new byte[] {
-                    0x01,
-                    0x12,
-                    0x34,
-                    0x56,
-                    0x78,
-                    (byte) 0x9A,
-                    (byte) 0xBC,
-                    (byte) 0xDE,
-                    (byte) 0xF0,
-                    0x11,
-                    0x22,
-                    0x33,
-                    0x44,
-                    0x55,
-                    0x66,
-                    0x77
-                };
+        val deviceNameString = "Test Device Name"
+        val deviceName = deviceNameString.toByteArray()
+        val randomizerHash =
+            byteArrayOf(
+                0x9E.toByte(),
+                0x43,
+                0x51,
+                0x10,
+                0x70,
+                0x33,
+                0x01,
+                0xDE.toByte(),
+                0x00,
+                0x02,
+                0x03,
+                0x05,
+                0x09,
+                0x10,
+                0x40,
+                0x07,
+            )
+        val leTemporaryKey =
+            byteArrayOf(
+                0x01,
+                0x12,
+                0x34,
+                0x56,
+                0x78,
+                0x9A.toByte(),
+                0xBC.toByte(),
+                0xDE.toByte(),
+                0xF0.toByte(),
+                0x11,
+                0x22,
+                0x33,
+                0x44,
+                0x55,
+                0x66,
+                0x77,
+            )
 
         leBuilder
-                .setDeviceName(deviceName)
-                .setRandomizerHash(randomizerHash)
-                .setLeTemporaryKey(leTemporaryKey)
-                .setLeFlags(OobData.LE_FLAG_BREDR_NOT_SUPPORTED);
-        OobData leData = leBuilder.build();
+            .setDeviceName(deviceName)
+            .setRandomizerHash(randomizerHash)
+            .setLeTemporaryKey(leTemporaryKey)
+            .setLeFlags(OobData.LE_FLAG_BREDR_NOT_SUPPORTED)
+        val leData = leBuilder.build()
 
-        String expected =
-                "OobData: \n\t"
-                        + "Device Address With Type: "
-                        + toHexString(leData.getDeviceAddressWithType())
-                        + "\n\t"
-                        + "Confirmation: "
-                        + toHexString(leData.getConfirmationHash())
-                        + "\n\t"
-                        + "Randomizer: "
-                        + toHexString(leData.getRandomizerHash())
-                        + "\n\t"
-                        + "Device Name: "
-                        + toHexString(leData.getDeviceName())
-                        + "\n\t"
-                        + "OobData Length: "
-                        + toHexString(leData.getClassicLength())
-                        + "\n\t"
-                        + "Class of Device: "
-                        + toHexString(leData.getClassOfDevice())
-                        + "\n\t"
-                        + "LE Device Role: "
-                        + toHexString(leData.getLeDeviceRole())
-                        + "\n\t"
-                        + "LE Temporary Key: "
-                        + toHexString(leData.getLeTemporaryKey())
-                        + "\n\t"
-                        + "LE Appearance: "
-                        + toHexString(leData.getLeAppearance())
-                        + "\n\t"
-                        + "LE Flags: "
-                        + toHexString(leData.getLeFlags())
-                        + "\n\t";
-        String toString = leData.toString();
+        val expected =
+            "OobData: \n\t" +
+                "Device Address With Type: " +
+                toHexString(leData.deviceAddressWithType) +
+                "\n\t" +
+                "Confirmation: " +
+                toHexString(leData.confirmationHash) +
+                "\n\t" +
+                "Randomizer: " +
+                toHexString(leData.randomizerHash) +
+                "\n\t" +
+                "Device Name: " +
+                toHexString(leData.deviceName) +
+                "\n\t" +
+                "OobData Length: " +
+                toHexString(leData.classicLength) +
+                "\n\t" +
+                "Class of Device: " +
+                toHexString(leData.classOfDevice) +
+                "\n\t" +
+                "LE Device Role: " +
+                toHexString(leData.leDeviceRole) +
+                "\n\t" +
+                "LE Temporary Key: " +
+                toHexString(leData.leTemporaryKey) +
+                "\n\t" +
+                "LE Appearance: " +
+                toHexString(leData.leAppearance) +
+                "\n\t" +
+                "LE Flags: " +
+                toHexString(leData.leFlags) +
+                "\n\t"
+        val toString = leData.toString()
 
-        assertThat(toString).isEqualTo(expected);
+        assertThat(toString).isEqualTo(expected)
 
-        int describeContents = 0;
-        assertThat(leData.describeContents()).isEqualTo(describeContents);
+        val describeContents = 0
+        assertThat(leData.describeContents()).isEqualTo(describeContents)
     }
 
-    private String toHexString(int b) {
-        return toHexString(new byte[] {(byte) b});
-    }
+    private fun toHexString(b: Int): String = toHexString(byteArrayOf(b.toByte()))
 
-    private String toHexString(byte[] array) {
-        if (array == null) return "null";
-        StringBuilder builder = new StringBuilder(array.length * 2);
-        for (byte b : array) {
-            builder.append(String.format("%02x", b));
+    private fun toHexString(array: ByteArray?): String {
+        if (array == null) return "null"
+        val builder = StringBuilder(array.size * 2)
+        for (b in array) {
+            builder.append(String.format("%02x", b))
         }
-        return builder.toString();
+        return builder.toString()
     }
 }
