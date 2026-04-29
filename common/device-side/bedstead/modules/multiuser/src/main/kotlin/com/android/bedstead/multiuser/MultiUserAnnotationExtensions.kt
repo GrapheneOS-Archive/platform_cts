@@ -29,14 +29,14 @@ import com.android.bedstead.multiuser.annotations.RequireMaxRunningUsersAtLeast
 import com.android.bedstead.multiuser.annotations.RequireSwitchableUserSupport
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsersOnDefaultDisplay
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported
 import com.android.bedstead.multiuser.annotations.RequirePrivateSpaceSupported
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnSingleUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireUserSupported
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersOnDefaultDisplay
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported
 import com.android.bedstead.multiuser.annotations.meta.EnsureHasNoUserAnnotation
 import com.android.bedstead.nene.TestApis.resources
 import com.android.bedstead.nene.TestApis.users
@@ -106,7 +106,7 @@ fun RequireVisibleBackgroundUsersNotSupported.logic() {
     }
 }
 
-fun RequireVisibleBackgroundUsersOnDefaultDisplay.logic() {
+fun RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported.logic() {
     if (!users().isVisibleBackgroundUsersOnDefaultDisplaySupported()) {
         val message = "Device does not support visible background users on default display, " +
                 "but test requires it. Reason: $reason"
@@ -114,7 +114,7 @@ fun RequireVisibleBackgroundUsersOnDefaultDisplay.logic() {
     }
 }
 
-fun RequireNotVisibleBackgroundUsersOnDefaultDisplay.logic() {
+fun RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported.logic() {
     if (users().isVisibleBackgroundUsersOnDefaultDisplaySupported()) {
         val message = "Device supports visible background users on default display, " +
                 "but test requires that it doesn't. Reason: $reason"
