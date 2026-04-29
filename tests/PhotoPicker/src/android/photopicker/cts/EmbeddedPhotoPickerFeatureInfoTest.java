@@ -34,6 +34,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.MediaStore;
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo;
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams;
 import android.widget.photopicker.PhotoPickerSelectionParams;
 import android.widget.photopicker.PhotoPickerUiCustomizationParams;
 
@@ -643,6 +644,97 @@ public class EmbeddedPhotoPickerFeatureInfoTest {
         assertWithMessage("Expected scrolling in collapsed to be false")
                 .that(info.isCollapsedModeScrollingEnabled())
                 .isFalse();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public void testSetEmbeddedUiCustomizationParams_default_returnsNull() {
+        final EmbeddedPhotoPickerFeatureInfo info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder().build();
+
+        assertWithMessage("Expected default embedded ui customization params to be null")
+                .that(info.getEmbeddedUiCustomizationParams())
+                .isNull();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public void testSetEmbeddedUiCustomizationParams_withValidParams_returnsSetParams() {
+        EmbeddedPhotoPickerUiCustomizationParams params =
+                new EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                        .setAspectRatio(
+                                EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
+                        .setSelectionBarVisibleInExpandedMode(false)
+                        .build();
+        final EmbeddedPhotoPickerFeatureInfo info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder()
+                        .setEmbeddedUiCustomizationParams(params)
+                        .build();
+        Assert.assertNotNull(info.getEmbeddedUiCustomizationParams());
+
+        assertWithMessage("Expected embedded ui customization params to be set")
+                .that(info.getEmbeddedUiCustomizationParams())
+                .isEqualTo(params);
+        assertWithMessage("Expected aspect ratio to be preserved")
+                .that(info.getEmbeddedUiCustomizationParams().getAspectRatio())
+                .isEqualTo(EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16);
+        assertWithMessage("Expected selection bar visibility  to be false")
+                .that(info.getEmbeddedUiCustomizationParams().isSelectionBarVisibleInExpandedMode())
+                .isFalse();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public void testSetEmbeddedUiCustomizationParams_unsetWithNull_returnsNull() {
+        EmbeddedPhotoPickerUiCustomizationParams params =
+                new EmbeddedPhotoPickerUiCustomizationParams.Builder().build();
+        final EmbeddedPhotoPickerFeatureInfo info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder()
+                        .setEmbeddedUiCustomizationParams(params) // Set initially
+                        .setEmbeddedUiCustomizationParams(null) // Then clear
+                        .build();
+
+        assertWithMessage("Expected embedded ui customization params to be null after clearing")
+                .that(info.getEmbeddedUiCustomizationParams())
+                .isNull();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public void testFeatureInfoParceling_withEmbeddedUiCustomizationParams() {
+        EmbeddedPhotoPickerUiCustomizationParams params =
+                new EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                        .setAspectRatio(
+                                EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
+                        .build();
+        EmbeddedPhotoPickerFeatureInfo original =
+                new EmbeddedPhotoPickerFeatureInfo.Builder()
+                        .setEmbeddedUiCustomizationParams(params)
+                        .build();
+        Assert.assertNotNull(original.getEmbeddedUiCustomizationParams());
+
+        Parcel parcel = Parcel.obtain();
+        original.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        EmbeddedPhotoPickerFeatureInfo created =
+                EmbeddedPhotoPickerFeatureInfo.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+        Assert.assertNotNull(created.getEmbeddedUiCustomizationParams());
+
+        assertWithMessage(
+                        "Expected embedded ui customization params to be preserved after parceling")
+                .that(created.getEmbeddedUiCustomizationParams().getAspectRatio())
+                .isEqualTo(original.getEmbeddedUiCustomizationParams().getAspectRatio());
+        assertWithMessage(
+                        "Expected embedded ui customization selection bar visibility preserved"
+                                + " after parceling")
+                .that(
+                        created.getEmbeddedUiCustomizationParams()
+                                .isSelectionBarVisibleInExpandedMode())
+                .isEqualTo(
+                        original.getEmbeddedUiCustomizationParams()
+                                .isSelectionBarVisibleInExpandedMode());
     }
 
     private static <T extends Throwable> void assertThrows(
