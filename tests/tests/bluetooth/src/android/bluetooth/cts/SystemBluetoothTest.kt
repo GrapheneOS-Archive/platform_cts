@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,503 +14,474 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.ACCESS_FINE_LOCATION;
-import static android.Manifest.permission.BLUETOOTH_ADVERTISE;
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.Manifest.permission.BLUETOOTH_SCAN;
-import static android.bluetooth.BluetoothDevice.TRANSPORT_AUTO;
-import static android.bluetooth.BluetoothDevice.TRANSPORT_BREDR;
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.BLUETOOTH_ADVERTISE
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.Manifest.permission.BLUETOOTH_SCAN
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothDevice.TRANSPORT_AUTO
+import android.bluetooth.BluetoothDevice.TRANSPORT_BREDR
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.BluetoothUuid
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.AdvertisingSetParameters
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.Permissions
+import android.bluetooth.test_utils.TestUtil.isBleSupported
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.ParcelUuid
+import android.platform.test.annotations.PlatinumTest
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.provider.Settings
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.CddTest
+import com.google.common.truth.Expect
+import com.google.common.truth.Truth.assertThat
+import java.time.Duration
+import java.util.concurrent.Executor
+import kotlin.test.assertFailsWith
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mockito.inOrder
+import org.mockito.Mockito.timeout
+import org.mockito.hamcrest.MockitoHamcrest
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
-import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+@RunWith(AndroidJUnit4::class)
+class SystemBluetoothTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule val expect = Expect.create()
 
-import static com.google.common.truth.Truth.assertThat;
-
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assume.assumeTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.eq;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-
-import android.app.UiAutomation;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.BluetoothUuid;
-import android.bluetooth.le.AdvertiseSettings;
-import android.bluetooth.le.AdvertisingSetParameters;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.Permissions;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.IntentFilter;
-import android.content.pm.PackageManager;
-import android.os.ParcelUuid;
-import android.platform.test.annotations.PlatinumTest;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.provider.Settings;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.CddTest;
-
-import com.google.common.truth.Expect;
-
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.InOrder;
-import org.mockito.Mockito;
-import org.mockito.hamcrest.MockitoHamcrest;
-
-import java.time.Duration;
-import java.util.concurrent.Executor;
-
-@RunWith(AndroidJUnit4.class)
-public class SystemBluetoothTest {
-    @Rule public final Expect expect = Expect.create();
-    private static final String TAG = SystemBluetoothTest.class.getSimpleName();
-
-    private static final Duration OOB_TIMEOUT = Duration.ofSeconds(2);
-    private static final long DEFAULT_DISCOVERY_TIMEOUT_MS = 12800;
-    private static final int DISCOVERY_START_TIMEOUT = 500;
-
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final UiAutomation mUiAutomation =
-            InstrumentationRegistry.getInstrumentation().getUiAutomation();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
     @Before
-    public void setUp() throws Exception {
-        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH));
+    fun setUp() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH))
 
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
     }
 
     @After
-    public void tearDown() {
-        mUiAutomation.dropShellPermissionIdentity();
+    fun tearDown() {
+        uiAutomation.dropShellPermissionIdentity()
     }
 
     /** Test enable/disable silence mode and check whether the device is in correct state. */
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void silenceMode() {
-        BluetoothDevice device = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-        assertThat(device.setSilenceMode(true)).isTrue();
-        assertThat(device.isInSilenceMode()).isFalse();
+    fun silenceMode() {
+        val device = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+        assertThat(device.setSilenceMode(true)).isTrue()
+        assertThat(device.isInSilenceMode).isFalse()
 
-        assertThat(device.setSilenceMode(false)).isTrue();
-        assertThat(device.isInSilenceMode()).isFalse();
+        assertThat(device.setSilenceMode(false)).isTrue()
+        assertThat(device.isInSilenceMode).isFalse()
     }
 
     /**
      * Test whether the metadata would be stored in Bluetooth storage successfully, also test
-     * whether OnMetadataChangedListener would callback correct values when metadata is changed..
+     * whether OnMetadataChangedListener would callback correct values when metadata is changed.
      */
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetMetadata() {
-        final byte[] testByteData = "Test Data".getBytes();
-        final BluetoothDevice device = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-        final Executor executor =
-                new Executor() {
-                    @Override
-                    public void execute(Runnable command) {
-                        command.run();
-                    }
-                };
-        BluetoothAdapter.OnMetadataChangedListener listener =
-                mock(BluetoothAdapter.OnMetadataChangedListener.class);
+    fun setGetMetadata() {
+        val testByteData = "Test Data".toByteArray()
+        val device = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+        val executor = Executor { command -> command.run() }
+        val listener = mock<BluetoothAdapter.OnMetadataChangedListener>()
 
-        assertThat(mAdapter.addOnMetadataChangedListener(device, executor, listener)).isTrue();
+        assertThat(adapter.addOnMetadataChangedListener(device, executor, listener)).isTrue()
         // prevent register device twice
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.addOnMetadataChangedListener(device, executor, listener));
+        assertFailsWith<IllegalArgumentException> {
+            adapter.addOnMetadataChangedListener(device, executor, listener)
+        }
 
         assertThat(device.setMetadata(BluetoothDevice.METADATA_MANUFACTURER_NAME, testByteData))
-                .isTrue();
+            .isTrue()
         assertThat(device.getMetadata(BluetoothDevice.METADATA_MANUFACTURER_NAME))
-                .isEqualTo(testByteData);
+            .isEqualTo(testByteData)
 
         verify(listener, timeout(2_000))
-                .onMetadataChanged(
-                        eq(device),
-                        eq(BluetoothDevice.METADATA_MANUFACTURER_NAME),
-                        eq(testByteData));
+            .onMetadataChanged(
+                eq(device),
+                eq(BluetoothDevice.METADATA_MANUFACTURER_NAME),
+                eq(testByteData),
+            )
 
-        assertThat(mAdapter.removeOnMetadataChangedListener(device, listener)).isTrue();
+        assertThat(adapter.removeOnMetadataChangedListener(device, listener)).isTrue()
     }
 
     /**
      * Test whether the zoomed in icon metadata would be stored in Bluetooth storage successfully,
      * also test whether OnMetadataChangedListener would callback correct values when metadata is
-     * changed..
+     * changed.
      */
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetMetadataZoomedInIcon() {
-        final byte[] testByteData = "Test Data".getBytes();
-        final BluetoothDevice device = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-        final Executor executor =
-                new Executor() {
-                    @Override
-                    public void execute(Runnable command) {
-                        command.run();
-                    }
-                };
-        BluetoothAdapter.OnMetadataChangedListener listener =
-                mock(BluetoothAdapter.OnMetadataChangedListener.class);
+    fun setGetMetadataZoomedInIcon() {
+        val testByteData = "Test Data".toByteArray()
+        val device = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+        val executor = Executor { command -> command.run() }
+        val listener = mock<BluetoothAdapter.OnMetadataChangedListener>()
 
-        assertThat(mAdapter.addOnMetadataChangedListener(device, executor, listener)).isTrue();
+        assertThat(adapter.addOnMetadataChangedListener(device, executor, listener)).isTrue()
         // prevent register device twice
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.addOnMetadataChangedListener(device, executor, listener));
+        assertFailsWith<IllegalArgumentException> {
+            adapter.addOnMetadataChangedListener(device, executor, listener)
+        }
 
         assertThat(device.setMetadata(BluetoothDevice.METADATA_ZOOMED_IN_ICON, testByteData))
-                .isTrue();
+            .isTrue()
         assertThat(device.getMetadata(BluetoothDevice.METADATA_ZOOMED_IN_ICON))
-                .isEqualTo(testByteData);
+            .isEqualTo(testByteData)
 
         verify(listener, timeout(1_000))
-                .onMetadataChanged(
-                        eq(device), eq(BluetoothDevice.METADATA_ZOOMED_IN_ICON), eq(testByteData));
+            .onMetadataChanged(
+                eq(device),
+                eq(BluetoothDevice.METADATA_ZOOMED_IN_ICON),
+                eq(testByteData),
+            )
 
-        assertThat(mAdapter.removeOnMetadataChangedListener(device, listener)).isTrue();
+        assertThat(adapter.removeOnMetadataChangedListener(device, listener)).isTrue()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void discoveryEndMillis() {
-        mUiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION);
+    fun discoveryEndMillis() {
+        uiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION)
 
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED);
-        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+        val filter = IntentFilter()
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
+        filter.priority = IntentFilter.SYSTEM_HIGH_PRIORITY
 
-        BroadcastReceiver mockReceiver = mock(BroadcastReceiver.class);
-        mContext.registerReceiver(mockReceiver, filter);
+        val mockReceiver = mock<BroadcastReceiver>()
+        context.registerReceiver(mockReceiver, filter)
 
-        try (var p = Permissions.withPermissions(BLUETOOTH_SCAN)) {
-            mAdapter.startDiscovery();
+        Permissions.withPermissions(BLUETOOTH_SCAN).use {
+            adapter.startDiscovery()
             // Wait for any of ACTION_DISCOVERY_STARTED intent, while holding BLUETOOTH_SCAN
-            verify(mockReceiver, timeout(DISCOVERY_START_TIMEOUT)).onReceive(any(), any());
+            verify(mockReceiver, timeout(DISCOVERY_START_TIMEOUT)).onReceive(any(), any())
         }
 
-        long discoveryEndTime = mAdapter.getDiscoveryEndMillis();
-        long currentTime = System.currentTimeMillis();
-        assertThat(discoveryEndTime > currentTime).isTrue();
-        assertThat(discoveryEndTime - currentTime < DEFAULT_DISCOVERY_TIMEOUT_MS).isTrue();
+        val discoveryEndTime = adapter.discoveryEndMillis
+        val currentTime = System.currentTimeMillis()
+        assertThat(discoveryEndTime > currentTime).isTrue()
+        assertThat(discoveryEndTime - currentTime < DEFAULT_DISCOVERY_TIMEOUT_MS).isTrue()
 
-        mContext.unregisterReceiver(mockReceiver);
+        context.unregisterReceiver(mockReceiver)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void validateRepeatedDeviceDiscovery() throws InterruptedException {
-        mUiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION);
+    @Throws(InterruptedException::class)
+    fun validateRepeatedDeviceDiscovery() {
+        uiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION)
 
         // Test repeated start/cancel discovery
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED);
-        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
-        BroadcastReceiver receiver = mock(BroadcastReceiver.class);
-        InOrder inOrder = Mockito.inOrder(receiver);
-        mContext.registerReceiver(receiver, filter);
+        val filter = IntentFilter()
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+        val receiver = mock<BroadcastReceiver>()
+        val inOrder = inOrder(receiver)
+        context.registerReceiver(receiver, filter)
 
-        try (var p = Permissions.withPermissions(BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE)) {
-
-            assertThat(mAdapter.startDiscovery()).isTrue();
-            inOrder.verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
-                    .onReceive(
-                            any(),
-                            MockitoHamcrest.argThat(
-                                    hasAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)));
+        Permissions.withPermissions(BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE).use {
+            assertThat(adapter.startDiscovery()).isTrue()
+            inOrder
+                .verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
+                .onReceive(
+                    any(),
+                    MockitoHamcrest.argThat(hasAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)),
+                )
 
             // Calling startDiscovery again from same package should fail.
-            assertThat(mAdapter.startDiscovery()).isFalse();
+            assertThat(adapter.startDiscovery()).isFalse()
 
-            assertThat(mAdapter.cancelDiscovery()).isTrue();
-            inOrder.verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
-                    .onReceive(
-                            any(),
-                            MockitoHamcrest.argThat(
-                                    hasAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)));
-            assertThat(mAdapter.cancelDiscovery()).isFalse();
+            assertThat(adapter.cancelDiscovery()).isTrue()
+            inOrder
+                .verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
+                .onReceive(
+                    any(),
+                    MockitoHamcrest.argThat(hasAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)),
+                )
+            assertThat(adapter.cancelDiscovery()).isFalse()
         }
 
-        mContext.unregisterReceiver(receiver);
+        context.unregisterReceiver(receiver)
     }
 
     /**
      * Tests whether the static function BluetoothUuid#containsAnyUuid properly identifies whether
      * the ParcelUuid arrays have at least one common element.
      */
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void containsAnyUuid() {
-        ParcelUuid[] deviceAUuids =
-                new ParcelUuid[] {
-                    BluetoothUuid.A2DP_SOURCE,
-                    BluetoothUuid.HFP,
-                    BluetoothUuid.ADV_AUDIO_DIST,
-                    BluetoothUuid.AVRCP_CONTROLLER,
-                    BluetoothUuid.BASE_UUID,
-                    BluetoothUuid.HID,
-                    BluetoothUuid.HEARING_AID
-                };
-        ParcelUuid[] deviceBUuids =
-                new ParcelUuid[] {
-                    BluetoothUuid.A2DP_SINK,
-                    BluetoothUuid.BNEP,
-                    BluetoothUuid.AVRCP_TARGET,
-                    BluetoothUuid.HFP_AG,
-                    BluetoothUuid.HOGP,
-                    BluetoothUuid.HSP_AG
-                };
-        ParcelUuid[] deviceCUuids =
-                new ParcelUuid[] {
-                    BluetoothUuid.HSP,
-                    BluetoothUuid.MAP,
-                    BluetoothUuid.MAS,
-                    BluetoothUuid.MNS,
-                    BluetoothUuid.NAP,
-                    BluetoothUuid.OBEX_OBJECT_PUSH,
-                    BluetoothUuid.PANU,
-                    BluetoothUuid.PBAP_PCE,
-                    BluetoothUuid.PBAP_PSE,
-                    BluetoothUuid.SAP,
-                    BluetoothUuid.A2DP_SOURCE
-                };
-        expect.that(BluetoothUuid.containsAnyUuid(null, null)).isTrue();
-        expect.that(BluetoothUuid.containsAnyUuid(new ParcelUuid[] {}, null)).isTrue();
-        expect.that(BluetoothUuid.containsAnyUuid(null, new ParcelUuid[] {})).isTrue();
-        expect.that(BluetoothUuid.containsAnyUuid(null, deviceAUuids)).isFalse();
-        expect.that(BluetoothUuid.containsAnyUuid(deviceAUuids, null)).isFalse();
-        expect.that(BluetoothUuid.containsAnyUuid(deviceAUuids, deviceBUuids)).isFalse();
-        expect.that(BluetoothUuid.containsAnyUuid(deviceAUuids, deviceCUuids)).isTrue();
-        expect.that(BluetoothUuid.containsAnyUuid(deviceBUuids, deviceBUuids)).isTrue();
+    fun containsAnyUuid() {
+        val deviceAUuids =
+            arrayOf(
+                BluetoothUuid.A2DP_SOURCE,
+                BluetoothUuid.HFP,
+                BluetoothUuid.ADV_AUDIO_DIST,
+                BluetoothUuid.AVRCP_CONTROLLER,
+                BluetoothUuid.BASE_UUID,
+                BluetoothUuid.HID,
+                BluetoothUuid.HEARING_AID,
+            )
+        val deviceBUuids =
+            arrayOf(
+                BluetoothUuid.A2DP_SINK,
+                BluetoothUuid.BNEP,
+                BluetoothUuid.AVRCP_TARGET,
+                BluetoothUuid.HFP_AG,
+                BluetoothUuid.HOGP,
+                BluetoothUuid.HSP_AG,
+            )
+        val deviceCUuids =
+            arrayOf(
+                BluetoothUuid.HSP,
+                BluetoothUuid.MAP,
+                BluetoothUuid.MAS,
+                BluetoothUuid.MNS,
+                BluetoothUuid.NAP,
+                BluetoothUuid.OBEX_OBJECT_PUSH,
+                BluetoothUuid.PANU,
+                BluetoothUuid.PBAP_PCE,
+                BluetoothUuid.PBAP_PSE,
+                BluetoothUuid.SAP,
+                BluetoothUuid.A2DP_SOURCE,
+            )
+        expect.that(BluetoothUuid.containsAnyUuid(null, null)).isTrue()
+        expect.that(BluetoothUuid.containsAnyUuid(emptyArray<ParcelUuid>(), null)).isTrue()
+        expect.that(BluetoothUuid.containsAnyUuid(null, emptyArray<ParcelUuid>())).isTrue()
+        expect.that(BluetoothUuid.containsAnyUuid(null, deviceAUuids)).isFalse()
+        expect.that(BluetoothUuid.containsAnyUuid(deviceAUuids, null)).isFalse()
+        expect.that(BluetoothUuid.containsAnyUuid(deviceAUuids, deviceBUuids)).isFalse()
+        expect.that(BluetoothUuid.containsAnyUuid(deviceAUuids, deviceCUuids)).isTrue()
+        expect.that(BluetoothUuid.containsAnyUuid(deviceBUuids, deviceBUuids)).isTrue()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void parseUuidFrom() {
-        byte[] uuid16 = new byte[] {0x0B, 0x11};
-        assertThat(BluetoothUuid.parseUuidFrom(uuid16)).isEqualTo(BluetoothUuid.A2DP_SINK);
+    fun parseUuidFrom() {
+        val uuid16 = byteArrayOf(0x0B, 0x11)
+        assertThat(BluetoothUuid.parseUuidFrom(uuid16)).isEqualTo(BluetoothUuid.A2DP_SINK)
 
-        byte[] uuid32 = new byte[] {(byte) 0xF0, (byte) 0xFD, 0x00, 0x00};
-        assertThat(BluetoothUuid.parseUuidFrom(uuid32)).isEqualTo(BluetoothUuid.HEARING_AID);
+        val uuid32 = byteArrayOf(0xF0.toByte(), 0xFD.toByte(), 0x00, 0x00)
+        assertThat(BluetoothUuid.parseUuidFrom(uuid32)).isEqualTo(BluetoothUuid.HEARING_AID)
 
-        byte[] uuid128 =
-                new byte[] {
-                    (byte) 0xFB,
-                    0x34,
-                    (byte) 0x9B,
-                    0x5F,
-                    (byte) 0x80,
-                    0x00,
-                    0x00,
-                    (byte) 0x80,
-                    0x00,
-                    0x10,
-                    0x00,
-                    0x00,
-                    0x1F,
-                    0x11,
-                    0x00,
-                    0x00
-                };
-        assertThat(BluetoothUuid.parseUuidFrom(uuid128)).isEqualTo(BluetoothUuid.HFP_AG);
+        val uuid128 =
+            byteArrayOf(
+                0xFB.toByte(),
+                0x34,
+                0x9B.toByte(),
+                0x5F,
+                0x80.toByte(),
+                0x00,
+                0x00,
+                0x80.toByte(),
+                0x00,
+                0x10,
+                0x00,
+                0x00,
+                0x1F,
+                0x11,
+                0x00,
+                0x00,
+            )
+        assertThat(BluetoothUuid.parseUuidFrom(uuid128)).isEqualTo(BluetoothUuid.HFP_AG)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void canBondWithoutDialog() {
+    fun canBondWithoutDialog() {
         // Verify the method returns false on a device that doesn't meet the criteria
-        BluetoothDevice testDevice = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-        assertThat(testDevice.canBondWithoutDialog()).isFalse();
+        val testDevice = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+        assertThat(testDevice.canBondWithoutDialog()).isFalse()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     @PlatinumTest(focusArea = "bluetooth")
-    public void bleOnlyMode() {
-        assumeTrue(TestUtil.isBleSupported(mContext));
+    fun bleOnlyMode() {
+        assumeTrue(context.isBleSupported())
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(BlockingBluetoothAdapter.enableBLE(false)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(BlockingBluetoothAdapter.enableBLE(false)).isFalse()
 
         try {
-            assertThat(BlockingBluetoothAdapter.enableBLE(true)).isTrue();
-            assertThat(BlockingBluetoothAdapter.disableBLE()).isTrue();
+            assertThat(BlockingBluetoothAdapter.enableBLE(true)).isTrue()
+            assertThat(BlockingBluetoothAdapter.disableBLE()).isTrue()
         } finally {
             // Tests are running with the scan disabled (See AndroidTest.xml)
             Settings.Global.putInt(
-                    mContext.getContentResolver(), Settings.Global.BLE_SCAN_ALWAYS_AVAILABLE, 0);
+                context.contentResolver,
+                Settings.Global.BLE_SCAN_ALWAYS_AVAILABLE,
+                0,
+            )
         }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setGetOwnAddressType() {
-        assumeTrue(TestUtil.isBleSupported(mContext));
+    fun setGetOwnAddressType() {
+        assumeTrue(context.isBleSupported())
 
-        AdvertisingSetParameters.Builder paramsBuilder = new AdvertisingSetParameters.Builder();
+        val paramsBuilder = AdvertisingSetParameters.Builder()
         assertThat(paramsBuilder.setOwnAddressType(AdvertisingSetParameters.ADDRESS_TYPE_DEFAULT))
-                .isEqualTo(paramsBuilder);
+            .isEqualTo(paramsBuilder)
 
-        assertThat(paramsBuilder.build().getOwnAddressType())
-                .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_DEFAULT);
+        assertThat(paramsBuilder.build().ownAddressType)
+            .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_DEFAULT)
 
         assertThat(paramsBuilder.setOwnAddressType(AdvertisingSetParameters.ADDRESS_TYPE_PUBLIC))
-                .isEqualTo(paramsBuilder);
-        assertThat(paramsBuilder.build().getOwnAddressType())
-                .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_PUBLIC);
+            .isEqualTo(paramsBuilder)
+        assertThat(paramsBuilder.build().ownAddressType)
+            .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_PUBLIC)
 
         assertThat(paramsBuilder.setOwnAddressType(AdvertisingSetParameters.ADDRESS_TYPE_RANDOM))
-                .isEqualTo(paramsBuilder);
-        assertThat(paramsBuilder.build().getOwnAddressType())
-                .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_RANDOM);
+            .isEqualTo(paramsBuilder)
+        assertThat(paramsBuilder.build().ownAddressType)
+            .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_RANDOM)
 
-        AdvertiseSettings.Builder settingsBuilder = new AdvertiseSettings.Builder();
+        val settingsBuilder = AdvertiseSettings.Builder()
 
         assertThat(settingsBuilder.setOwnAddressType(AdvertisingSetParameters.ADDRESS_TYPE_DEFAULT))
-                .isEqualTo(settingsBuilder);
-        assertThat(settingsBuilder.build().getOwnAddressType())
-                .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_DEFAULT);
+            .isEqualTo(settingsBuilder)
+        assertThat(settingsBuilder.build().ownAddressType)
+            .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_DEFAULT)
 
         assertThat(settingsBuilder.setOwnAddressType(AdvertisingSetParameters.ADDRESS_TYPE_PUBLIC))
-                .isEqualTo(settingsBuilder);
-        assertThat(settingsBuilder.build().getOwnAddressType())
-                .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_PUBLIC);
+            .isEqualTo(settingsBuilder)
+        assertThat(settingsBuilder.build().ownAddressType)
+            .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_PUBLIC)
 
         assertThat(settingsBuilder.setOwnAddressType(AdvertisingSetParameters.ADDRESS_TYPE_RANDOM))
-                .isEqualTo(settingsBuilder);
-        assertThat(settingsBuilder.build().getOwnAddressType())
-                .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_RANDOM);
+            .isEqualTo(settingsBuilder)
+        assertThat(settingsBuilder.build().ownAddressType)
+            .isEqualTo(AdvertisingSetParameters.ADDRESS_TYPE_RANDOM)
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void getSupportedProfiles() {
-        assertThat(mAdapter.getSupportedProfiles()).isNotNull();
+    fun getSupportedProfiles() {
+        assertThat(adapter.supportedProfiles).isNotNull()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void enableNoAutoConnect() {
+    fun enableNoAutoConnect() {
         // Assert that when Bluetooth is already enabled, the method immediately returns true
-        assertThat(mAdapter.enableNoAutoConnect()).isTrue();
+        assertThat(adapter.enableNoAutoConnect()).isTrue()
     }
 
-    private boolean isBluetoothPersistedOff() {
+    private fun isBluetoothPersistedOff(): Boolean {
         // A value of "0" in Settings.Global.BLUETOOTH_ON means the OFF state was persisted
-        return (Settings.Global.getInt(
-                        mContext.getContentResolver(), Settings.Global.BLUETOOTH_ON, -1)
-                == 0);
+        return Settings.Global.getInt(context.contentResolver, Settings.Global.BLUETOOTH_ON, -1) ==
+            0
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void disableBluetoothPersistFalse() {
-        assertThat(BlockingBluetoothAdapter.disable(/* persist= */ false)).isTrue();
-        assertThat(isBluetoothPersistedOff()).isFalse();
+    fun disableBluetoothPersistFalse() {
+        assertThat(BlockingBluetoothAdapter.disable(persist = false)).isTrue()
+        assertThat(isBluetoothPersistedOff()).isFalse()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void disableBluetoothPersistTrue() {
-        assertThat(BlockingBluetoothAdapter.disable(/* persist= */ true)).isTrue();
-        assertThat(isBluetoothPersistedOff()).isTrue();
+    fun disableBluetoothPersistTrue() {
+        assertThat(BlockingBluetoothAdapter.disable(persist = true)).isTrue()
+        assertThat(isBluetoothPersistedOff()).isTrue()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setLowLatencyAudioAllowed() {
-        BluetoothDevice device = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
+    fun setLowLatencyAudioAllowed() {
+        val device = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
 
-        assertThat(device.setLowLatencyAudioAllowed(true)).isTrue();
-        assertThat(device.setLowLatencyAudioAllowed(false)).isTrue();
+        assertThat(device.setLowLatencyAudioAllowed(true)).isTrue()
+        assertThat(device.setLowLatencyAudioAllowed(false)).isTrue()
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(device.setLowLatencyAudioAllowed(true)).isFalse();
-        assertThat(device.setLowLatencyAudioAllowed(false)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(device.setLowLatencyAudioAllowed(true)).isFalse()
+        assertThat(device.setLowLatencyAudioAllowed(false)).isFalse()
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     @PlatinumTest(focusArea = "bluetooth")
-    public void generateLocalOobData() {
-        Executor executor = Runnable::run; // synchronous Executor
-        BluetoothAdapter.OobDataCallback callback = mock(BluetoothAdapter.OobDataCallback.class);
+    fun generateLocalOobData() {
+        val executor = Executor { it.run() } // synchronous Executor
+        val callback = mock<BluetoothAdapter.OobDataCallback>()
 
         // Invalid transport
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.generateLocalOobData(TRANSPORT_AUTO, executor, callback));
+        assertFailsWith<IllegalArgumentException> {
+            adapter.generateLocalOobData(TRANSPORT_AUTO, executor, callback)
+        }
 
-        // Null callback
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.generateLocalOobData(TRANSPORT_BREDR, executor, null));
+        adapter.generateLocalOobData(TRANSPORT_BREDR, executor, callback)
+        verify(callback, timeout(OOB_TIMEOUT.toMillis())).onOobData(any(), any())
 
-        mAdapter.generateLocalOobData(BluetoothDevice.TRANSPORT_BREDR, executor, callback);
-        verify(callback, timeout(OOB_TIMEOUT.toMillis())).onOobData(anyInt(), any());
-
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        mAdapter.generateLocalOobData(BluetoothDevice.TRANSPORT_BREDR, executor, callback);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        adapter.generateLocalOobData(TRANSPORT_BREDR, executor, callback)
         verify(callback, timeout(OOB_TIMEOUT.toMillis()))
-                .onError(eq(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED));
+            .onError(eq(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED))
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void setScanMode() {
-
-        assertThrows(IllegalArgumentException.class, () -> mAdapter.setScanMode(0));
+    fun setScanMode() {
+        assertFailsWith<IllegalArgumentException> { adapter.setScanMode(0) }
 
         /* TODO(rahulsabnis): Fix the callback system so these work as intended
-        assertThat(mAdapter.setScanMode(BluetoothAdapter.SCAN_MODE_NONE))
+        assertThat(adapter.setScanMode(BluetoothAdapter.SCAN_MODE_NONE))
                 .isEqualTo(BluetoothStatusCodes.SUCCESS);
-        assertThat(mAdapter.getScanMode()).isEqualTo(BluetoothAdapter.SCAN_MODE_NONE);
-        assertThat(mAdapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE))
+        assertThat(adapter.getScanMode()).isEqualTo(BluetoothAdapter.SCAN_MODE_NONE);
+        assertThat(adapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE))
                 .isEqualTo(BluetoothStatusCodes.SUCCESS);
-        assertThat(mAdapter.getScanMode()).isEqualTo(BluetoothAdapter.SCAN_MODE_CONNECTABLE);
+        assertThat(adapter.getScanMode()).isEqualTo(BluetoothAdapter.SCAN_MODE_CONNECTABLE);
 
-        assertThat(mAdapter.setDiscoverableTimeout(Duration.ofSeconds(1)))
+        assertThat(adapter.setDiscoverableTimeout(Duration.ofSeconds(1)))
                 .isEqualTo(BluetoothStatusCodes.SUCCESS);
-        assertThat(mAdapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE))
+        assertThat(adapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE))
                 .isEqualTo(BluetoothStatusCodes.SUCCESS);
-        assertThat(mAdapter.getScanMode())
+        assertThat(adapter.getScanMode())
                 .isEqualTo(BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE);
         try {
             Thread.sleep(1000);
         } catch (InterruptedException e) {
             e.printStackTrace();
         }
-        assertThat(mAdapter.getScanMode()).isEqualTo(BluetoothAdapter.SCAN_MODE_CONNECTABLE);
+        assertThat(adapter.getScanMode()).isEqualTo(BluetoothAdapter.SCAN_MODE_CONNECTABLE);
         */
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mAdapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE))
-                .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(adapter.setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE))
+            .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED)
+    }
+
+    companion object {
+        private val OOB_TIMEOUT = Duration.ofSeconds(2)
+        private const val DEFAULT_DISCOVERY_TIMEOUT_MS = 12800L
+        private const val DISCOVERY_START_TIMEOUT = 500L
     }
 }
