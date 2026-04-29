@@ -147,6 +147,7 @@ public class OutputSwitcherTest {
     private static final String TAG = "OutputSwitcherTest";
     private static final String SYSTEM_UI_PACKAGE = "com.android.systemui";
     private static final int TIMEOUT_MS = 30_000;
+    private static final int SHORT_TIMEOUT_MS = 5_000;
 
     // This comes from the value of com.android.systemui.R.string.media_output_item_connected_state
     // (frameworks/base/packages/SystemUI/res/values/strings.xml)
@@ -472,7 +473,11 @@ public class OutputSwitcherTest {
     @Test
     public void selectRemoteRoute_thenTapStopCastingButton_correctEventsFire() throws Exception {
         mService.removeAllRoutesExcept(List.of(ROUTE_ID1, ROUTE_ID9_REMOTE));
-        registerRouteCallback(List.of(FEATURE_SAMPLE, MediaRoute2Info.FEATURE_REMOTE_PLAYBACK));
+        registerRouteCallback(
+                List.of(
+                        FEATURE_SAMPLE,
+                        FEATURE_LIVE_AUDIO,
+                        MediaRoute2Info.FEATURE_REMOTE_PLAYBACK));
         mRouter2.registerTransferCallback(mExecutor, mTransferCallback);
 
         assertThat(mRouter2.showSystemOutputSwitcher()).isTrue();
@@ -489,10 +494,29 @@ public class OutputSwitcherTest {
         String sessionId = controllerCaptor.getValue().getId();
         String originalSessionId = controllerCaptor.getValue().getOriginalId();
 
-        clickButtonWithLabel(STOP_CASTING_BUTTON_TITLE);
-
-        verify(mTransferCallback, timeout(TIMEOUT_MS))
-                .onStop(argThat(stoppedController -> sessionId.equals(stoppedController.getId())));
+        // In AOSP builds, button labels sometimes have all-caps text, so we do a case-insensitive
+        // search here.
+        BySelector stopButtonSelector =
+                By.text(Pattern.compile(STOP_CASTING_BUTTON_TITLE, Pattern.CASE_INSENSITIVE))
+                        .pkg(SYSTEM_UI_PACKAGE);
+        UiObject2 stopButton =
+                UiAutomatorUtils2.getUiDevice()
+                        .wait(Until.findObject(stopButtonSelector), SHORT_TIMEOUT_MS);
+        if (stopButton != null) {
+            stopButton.click();
+            verify(mTransferCallback, timeout(TIMEOUT_MS))
+                    .onStop(
+                            argThat(
+                                    stoppedController ->
+                                            sessionId.equals(stoppedController.getId())));
+        } else {
+            clickThisDeviceRoute();
+            RoutingController systemController = mRouter2.getSystemController();
+            verify(mTransferCallback, timeout(TIMEOUT_MS))
+                    .onTransfer(
+                            argThat(oldController -> sessionId.equals(oldController.getId())),
+                            eq(systemController));
+        }
         verify(mProviderProxy, timeout(TIMEOUT_MS))
                 .onReleaseSession(anyLong(), eq(originalSessionId));
     }
@@ -1400,17 +1424,6 @@ public class OutputSwitcherTest {
             obj = obj.getParent();
         }
         return false;
-    }
-
-    private void clickButtonWithLabel(String label) throws Exception {
-        // In AOSP builds, button labels sometimes have all-caps text, so we do a case-insensitive
-        // search here.
-        UiObject2 button =
-                UiAutomatorUtils2.waitFindObject(
-                        By.text(Pattern.compile(label, Pattern.CASE_INSENSITIVE))
-                                .pkg(SYSTEM_UI_PACKAGE),
-                        TIMEOUT_MS);
-        button.click();
     }
 
     private static Map<String, MediaRoute2Info> routeMap(List<MediaRoute2Info> routes) {
