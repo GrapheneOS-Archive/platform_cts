@@ -569,7 +569,7 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
         }
 
         void uninstall() throws Exception {
-            getDevice().executeShellCommand("pm uninstall --user " + mUserId + " " + pkg);
+            getDevice().uninstallPackage(pkg);
         }
 
         int getPid() throws Exception {
