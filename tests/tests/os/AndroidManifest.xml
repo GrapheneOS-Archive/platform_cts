@@ -64,6 +64,7 @@
     <uses-permission android:name="android.os.cts.permission.TEST_GRANTED"/>
 
     <application android:usesCleartextTraffic="true"
+                 android:networkSecurityConfig="@xml/network_security_config"
                  android:requestLegacyExternalStorage="true"
                  android:manageSpaceActivity="android.os.cts.SimpleTestActivity">
         <activity android:name="android.os.cts.LaunchpadActivity"

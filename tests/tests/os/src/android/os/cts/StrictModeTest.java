@@ -43,6 +43,7 @@ import android.hardware.display.DisplayManager;
 import android.net.TrafficStats;
 import android.net.Uri;
 import android.os.Binder;
+import android.os.Build;
 import android.os.IBinder;
 import android.os.Process;
 import android.os.RemoteException;
@@ -77,6 +78,7 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.window.WindowProviderService;
 
+import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ServiceTestRule;
 import androidx.test.runner.AndroidJUnit4;
@@ -722,6 +724,13 @@ public class StrictModeTest extends StrictModeTestBase {
         assertTrue(v instanceof FileUriExposedViolation);
     }
 
+    // Suppressed for SDK > 23 (API 24+).
+    // Instant Apps behave differently based on how cleartext traffic is declared:
+    //   - Manifest (`android:usesCleartextTraffic="true"`): Cleartext is *denied*.
+    //   - Network Security Config (NSC): Cleartext rules apply to Instant Apps like other apps.
+    // Because the test app uses an NSC file, and NSC takes precedence over Manifest attributes
+    // starting at API 24, this test is no longer meaningful.
+    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.M)
     @AppModeInstant
     @Test
     public void testNoCleartextHttpTrafficAllowed() throws Exception {
