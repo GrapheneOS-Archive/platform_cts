@@ -152,7 +152,7 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
         final int[] preferredOpptSub = new int[] {INVALID_SUBSCRIPTION_ID};
         CarrierPrivilegeUtils.withCarrierPrivileges(
                 getContext(),
-                sOpptSubId,
+                List.of(sPrimarySubId, sOpptSubId),
                 () ->
                         preferredOpptSub[0] =
                                 sTelephonyManager.getPreferredOpportunisticDataSubscription());
@@ -204,6 +204,40 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
                     .getUiAutomation()
                     .dropShellPermissionIdentity();
         }
+    }
+
+    protected void setPreferredOpptDataSubWithCarrierPrivileges(
+            int subId, boolean needsValidation, int expectedResult) throws Throwable {
+        final int[] setOpptResult = new int[] {SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION};
+        CountDownLatch latch = new CountDownLatch(1);
+        CarrierPrivilegeUtils.withCarrierPrivileges(
+                getContext(),
+                List.of(sPrimarySubId, sOpptSubId),
+                () -> {
+                    sTelephonyManager.setPreferredOpportunisticDataSubscription(
+                            subId,
+                            needsValidation,
+                            mHandler::post,
+                            new Consumer<Integer>() {
+                                @Override
+                                public void accept(Integer result) {
+                                    Log.d(
+                                            TAG,
+                                            "setPreferredOpportunisticDataSubscription for sub "
+                                                    + subId
+                                                    + " and returns "
+                                                    + result);
+                                    setOpptResult[0] = result;
+                                    latch.countDown();
+                                }
+                            });
+                    assertThat(
+                                    latch.await(
+                                            TIMEOUT_SET_PREFERRED_OPPT_SUB_SECONDS,
+                                            TimeUnit.SECONDS))
+                            .isTrue();
+                    assertThat(setOpptResult[0]).isEqualTo(expectedResult);
+                });
     }
 
     private static boolean shouldTestOpportunisticSubscription() {

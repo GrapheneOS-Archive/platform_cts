@@ -36,6 +36,7 @@ import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import java.security.MessageDigest;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -302,21 +303,31 @@ public final class CarrierPrivilegeUtils {
     /** Runs the provided action with the calling package granted carrier privileges. */
     public static void withCarrierPrivileges(Context c, int subId, ThrowingRunnable action)
             throws Exception {
+        withCarrierPrivileges(c, List.of(subId), action);
+    }
+
+    /** Runs the provided action with the calling package granted carrier privileges. */
+    public static void withCarrierPrivileges(
+            Context c, List<Integer> subIds, ThrowingRunnable action) throws Exception {
         try (NestedCallChecker checker = new NestedCallChecker()) {
-            changeCarrierPrivileges(
-                    c,
-                    subId,
-                    true /* gainCarrierPrivileges */,
-                    false /* overrideCarrierServicePackage */,
-                    false /* isShell */);
+            for (int subId : subIds) {
+                changeCarrierPrivileges(
+                        c,
+                        subId,
+                        true /* gainCarrierPrivileges */,
+                        false /* overrideCarrierServicePackage */,
+                        false /* isShell */);
+            }
             action.run();
         } finally {
+            for (int subId : subIds) {
             changeCarrierPrivileges(
                     c,
                     subId,
                     false /* gainCarrierPrivileges */,
                     false /* overrideCarrierServicePackage */,
                     false /* isShell */);
+            }
         }
     }
 
@@ -349,21 +360,31 @@ public final class CarrierPrivilegeUtils {
     /** Runs the provided action with the calling package granted carrier privileges. */
     public static <R> R withCarrierPrivileges(Context c, int subId, ThrowingSupplier<R> action)
             throws Exception {
+        return withCarrierPrivileges(c, List.of(subId), action);
+    }
+
+    /** Runs the provided action with the calling package granted carrier privileges. */
+    public static <R> R withCarrierPrivileges(
+            Context c, List<Integer> subIds, ThrowingSupplier<R> action) throws Exception {
         try (NestedCallChecker checker = new NestedCallChecker()) {
+            for (int subId : subIds) {
             changeCarrierPrivileges(
                     c,
                     subId,
                     true /* gainCarrierPrivileges */,
                     false /* overrideCarrierServicePackage */,
                     false /* isShell */);
+            }
             return action.get();
         } finally {
+            for (int subId : subIds) {
             changeCarrierPrivileges(
                     c,
                     subId,
                     false /* gainCarrierPrivileges */,
                     false /* overrideCarrierServicePackage */,
                     false /* isShell */);
+            }
         }
     }
 
