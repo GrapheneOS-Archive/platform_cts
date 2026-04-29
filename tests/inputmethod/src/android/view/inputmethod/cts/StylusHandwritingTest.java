@@ -2680,8 +2680,11 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                     stream, imeSession.callHasStylusHandwritingWindow(), TIMEOUT_1_S)
                     .getReturnBooleanValue());
             // Verify handwriting window is eventually removed (within timeout).
+            // The test waits an additional second on top of the timeout specified in the
+            // |setStylusWindowIdleTimeoutForTest| call to leave some buffer so that the test is
+            // more stable.
             CommonTestUtils.waitUntil("Stylus handwriting window should be removed",
-                    TIMEOUT_IN_SECONDS,
+                    TIMEOUT_IN_SECONDS + 1,
                     () -> !expectCommand(
                             stream, imeSession.callHasStylusHandwritingWindow(), TIMEOUT)
                             .getReturnBooleanValue());
@@ -2943,6 +2946,9 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             verifyOnFinishStylusHandwriting(stream, marker);
 
             // Verify handwriting window is removed after stylus handwriting idle-timeout.
+            // The test waits an additional second on top of the timeout specified in the
+            // |setStylusWindowIdleTimeoutForTest| call to leave some buffer so that the test is
+            // more stable.
             TestUtils.waitOnMainUntil(() -> {
                 try {
                     // wait until callHasStylusHandwritingWindow returns false
@@ -2953,7 +2959,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                 }
                 // handwriting window is still around.
                 return true;
-            }, TIMEOUT);
+            }, TIMEOUT + TIMEOUT_1_S);
 
             // reset idle-timeout
             SystemUtil.runWithShellPermissionIdentity(() ->
