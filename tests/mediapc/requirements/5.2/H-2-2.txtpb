@@ -17,12 +17,13 @@
 id: "5.2/H-2-2"
 group: GROUP_MEDIA
 name: "MMAP Speaker Path"
+abbreviated_spec: "MMAP on speaker path"
 description: "Support MMAP on the speaker path."
+specification: "MUST support MMAP on the speaker path."
 specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification: "MUST support MMAP on the speaker path."
     required_values {
       key: "has_speaker"
       value {
