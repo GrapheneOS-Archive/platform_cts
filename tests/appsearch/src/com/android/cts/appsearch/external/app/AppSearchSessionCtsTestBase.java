@@ -96,10 +96,8 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
-public abstract class AppSearchSessionCtsTestBase {
+public abstract class AppSearchSessionCtsTestBase extends AppSearchSessionTestFixture {
     private static final String TAG = "AppSearchSessionCtsTest";
-    static final String DB_NAME_1 = "";
-    static final String DB_NAME_2 = "testDb2";
 
     // Since we cannot call non-public API in the cts test, make a copy of these 3 action types, so
     // we can create taken actions in GenericDocument form.
@@ -112,35 +110,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
     private final Context mContext = ApplicationProvider.getApplicationContext();
 
-    private AppSearchSessionShim mDb1;
-    private AppSearchSessionShim mDb2;
 
-    protected abstract ListenableFuture<AppSearchSessionShim> createSearchSessionAsync(
-            @NonNull String dbName) throws Exception;
 
-    protected abstract ListenableFuture<AppSearchSessionShim> createSearchSessionAsync(
-            @NonNull String dbName, @NonNull ExecutorService executor) throws Exception;
 
-    @Before
-    public void setUp() throws Exception {
-        mDb1 = createSearchSessionAsync(DB_NAME_1).get();
-        mDb2 = createSearchSessionAsync(DB_NAME_2).get();
-
-        // Cleanup whatever documents may still exist in these databases. This is needed in
-        // addition to tearDown in case a test exited without completing properly.
-        cleanup();
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        // Cleanup whatever documents may still exist in these databases.
-        cleanup();
-    }
-
-    private void cleanup() throws Exception {
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().setForceOverride(true).build()).get();
-        mDb2.setSchemaAsync(new SetSchemaRequest.Builder().setForceOverride(true).build()).get();
-    }
 
     @Test
     public void testSetSchema() throws Exception {
@@ -161,12 +133,12 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(emailSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(emailSchema).build()).get();
     }
 
     @Test
     public void testSetSchema_Failure() throws Exception {
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
         AppSearchSchema emailSchema1 =
@@ -177,7 +149,7 @@ public abstract class AppSearchSessionCtsTestBase {
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class,
-                        () -> mDb1.setSchemaAsync(setSchemaRequest1).get());
+                        () -> getDb1().setSchemaAsync(setSchemaRequest1).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException exception = (AppSearchException) executionException.getCause();
         assertThat(exception.getResultCode()).isEqualTo(RESULT_INVALID_SCHEMA);
@@ -188,7 +160,7 @@ public abstract class AppSearchSessionCtsTestBase {
         executionException =
                 assertThrows(
                         ExecutionException.class,
-                        () -> mDb1.setSchemaAsync(setSchemaRequest2).get());
+                        () -> getDb1().setSchemaAsync(setSchemaRequest2).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         exception = (AppSearchException) executionException.getCause();
         assertThat(exception.getResultCode()).isEqualTo(RESULT_INVALID_SCHEMA);
@@ -199,7 +171,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_DESCRIPTION) // setDescription
     public void testSetSchema_schemaDescription_notSupported() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SET_DESCRIPTION));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SET_DESCRIPTION));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Email1")
                         .setDescription("Unsupported description")
@@ -217,7 +189,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.setSchemaAsync(request).get());
+                        () -> getDb1().setSchemaAsync(request).get());
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -228,7 +200,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_DESCRIPTION) // setDescription
     public void testSetSchema_propertyDescription_notSupported() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SET_DESCRIPTION));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SET_DESCRIPTION));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Email1")
                         .addProperty(
@@ -246,7 +218,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.setSchemaAsync(request).get());
+                        () -> getDb1().setSchemaAsync(request).get());
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -257,7 +229,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_DESCRIPTION) // setDescription
     public void testSetSchema_updateSchemaDescription() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SET_DESCRIPTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SET_DESCRIPTION));
 
         AppSearchSchema schema1 =
                 new AppSearchSchema.Builder("Email")
@@ -280,9 +252,9 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema1).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema1).build()).get();
 
-        Set<AppSearchSchema> actualSchemaTypes = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actualSchemaTypes = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actualSchemaTypes).containsExactly(schema1);
 
         // Change the type description.
@@ -307,16 +279,16 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema2).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema2).build()).get();
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         assertThat(getSchemaResponse.getSchemas()).containsExactly(schema2);
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_DESCRIPTION) // setDescription
     public void testSetSchema_updatePropertyDescription() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SET_DESCRIPTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SET_DESCRIPTION));
 
         AppSearchSchema schema1 =
                 new AppSearchSchema.Builder("Email")
@@ -339,9 +311,9 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema1).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema1).build()).get();
 
-        Set<AppSearchSchema> actualSchemaTypes = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actualSchemaTypes = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actualSchemaTypes).containsExactly(schema1);
 
         // Change the type description.
@@ -366,9 +338,9 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema2).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema2).build()).get();
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         assertThat(getSchemaResponse.getSchemas()).containsExactly(schema2);
     }
 
@@ -392,17 +364,17 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).setVersion(1).build())
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).setVersion(1).build())
                 .get();
 
-        Set<AppSearchSchema> actualSchemaTypes = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actualSchemaTypes = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actualSchemaTypes).containsExactly(schema);
 
         // increase version number
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).setVersion(2).build())
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).setVersion(2).build())
                 .get();
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         assertThat(getSchemaResponse.getSchemas()).containsExactly(schema);
         assertThat(getSchemaResponse.getVersion()).isEqualTo(2);
     }
@@ -428,19 +400,19 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // set different version number to different database.
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(schema).setVersion(135).build())
                 .get();
-        mDb2.setSchemaAsync(
+        getDb2().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(schema).setVersion(246).build())
                 .get();
 
         // check the version has been set correctly.
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         assertThat(getSchemaResponse.getSchemas()).containsExactly(schema);
         assertThat(getSchemaResponse.getVersion()).isEqualTo(135);
 
-        getSchemaResponse = mDb2.getSchemaAsync().get();
+        getSchemaResponse = getDb2().getSchemaAsync().get();
         assertThat(getSchemaResponse.getSchemas()).containsExactly(schema);
         assertThat(getSchemaResponse.getVersion()).isEqualTo(246);
     }
@@ -476,7 +448,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, organizationSchema)
                                 .build())
@@ -495,7 +467,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> putResult =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(person)
                                         .build()));
@@ -504,13 +476,13 @@ public abstract class AppSearchSessionCtsTestBase {
 
         GetByDocumentIdRequest getByDocumentIdRequest =
                 new GetByDocumentIdRequest.Builder("namespace").addIds("person1").build();
-        List<GenericDocument> outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        List<GenericDocument> outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(1);
         assertThat(outDocuments).containsExactly(person);
 
         // Verify search using property filter
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "worksFor.name:Google",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -547,24 +519,24 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setShouldIndexNestedProperties(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(newPersonSchema, organizationSchema)
                                 .build())
                 .get();
-        Set<AppSearchSchema> outSchemaTypes = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> outSchemaTypes = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(outSchemaTypes).containsExactly(newPersonSchema, organizationSchema);
 
         getByDocumentIdRequest =
                 new GetByDocumentIdRequest.Builder("namespace").addIds("person1").build();
-        outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(1);
         assertThat(outDocuments).containsExactly(person);
 
         // Verify that index rebuild was triggered correctly. The same query "worksFor.name:Google"
         // should still match the same result.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "worksFor.name:Google",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -578,7 +550,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // correctly and Icing is still searching the old index, where 'worksFor.name' was
         // indexed at section id 1.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "name:Google",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -589,7 +561,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSetSchemaWithValidCycle_allowCircularReferences() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
 
         // Create schema with valid cycle: Person -> Organization -> Person...
         AppSearchSchema personSchema =
@@ -622,7 +594,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setShouldIndexNestedProperties(false)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, organizationSchema)
                                 .build())
@@ -648,7 +620,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> putResult =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(person, org, person2)
                                         .build()));
@@ -660,7 +632,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GetByDocumentIdRequest.Builder("namespace")
                         .addIds("person1", "person2", "org1")
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        List<GenericDocument> outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(3);
         assertThat(outDocuments).containsExactly(person, person2, org);
 
@@ -668,7 +640,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // For org1 this matches the 'name' property and for person2 this matches the
         // 'worksFor.name' property.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Org",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -680,7 +652,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSetSchemaWithInvalidCycle_circularReferencesSupported() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
 
         // Create schema with invalid cycle: Person -> Organization -> Person... where all
         // DocumentPropertyConfigs have setShouldIndexNestedProperties(true).
@@ -720,7 +692,7 @@ public abstract class AppSearchSessionCtsTestBase {
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class,
-                        () -> mDb1.setSchemaAsync(setSchemaRequest).get());
+                        () -> getDb1().setSchemaAsync(setSchemaRequest).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException exception = (AppSearchException) executionException.getCause();
         assertThat(exception.getResultCode()).isEqualTo(RESULT_INVALID_ARGUMENT);
@@ -729,7 +701,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSetSchemaWithValidCycle_circularReferencesNotSupported() {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
 
         // Create schema with valid cycle: Person -> Organization -> Person...
         AppSearchSchema personSchema =
@@ -768,7 +740,7 @@ public abstract class AppSearchSessionCtsTestBase {
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class,
-                        () -> mDb1.setSchemaAsync(setSchemaRequest).get());
+                        () -> getDb1().setSchemaAsync(setSchemaRequest).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException exception = (AppSearchException) executionException.getCause();
         assertThat(exception.getResultCode()).isEqualTo(RESULT_INVALID_ARGUMENT);
@@ -778,7 +750,7 @@ public abstract class AppSearchSessionCtsTestBase {
     /** Test indexing maximum properties into a schema. */
     @Test
     public void testSetSchema_maxProperties() throws Exception {
-        int maxProperties = mDb1.getFeatures().getMaxIndexedProperties();
+        int maxProperties = getDb1().getFeatures().getMaxIndexedProperties();
         AppSearchSchema.Builder schemaBuilder = new AppSearchSchema.Builder("testSchema");
         for (int i = 0; i < maxProperties; i++) {
             schemaBuilder.addProperty(
@@ -788,8 +760,8 @@ public abstract class AppSearchSessionCtsTestBase {
                             .build());
         }
         AppSearchSchema maxSchema = schemaBuilder.build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(maxSchema).build()).get();
-        Set<AppSearchSchema> actual1 = mDb1.getSchemaAsync().get().getSchemas();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(maxSchema).build()).get();
+        Set<AppSearchSchema> actual1 = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual1).containsExactly(maxSchema);
 
         schemaBuilder.addProperty(
@@ -801,7 +773,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         ExecutionException.class,
                         () ->
-                                mDb1.setSchemaAsync(
+                                getDb1().setSchemaAsync(
                                                 new SetSchemaRequest.Builder()
                                                         .addSchemas(schemaBuilder.build())
                                                         .setForceOverride(true)
@@ -819,9 +791,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSetSchema_maxProperties_nestedSchemas() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
 
-        int maxProperties = mDb1.getFeatures().getMaxIndexedProperties();
+        int maxProperties = getDb1().getFeatures().getMaxIndexedProperties();
         AppSearchSchema.Builder personSchemaBuilder = new AppSearchSchema.Builder("Person");
         for (int i = 0; i < maxProperties / 3 + 1; i++) {
             personSchemaBuilder.addProperty(
@@ -864,12 +836,12 @@ public abstract class AppSearchSessionCtsTestBase {
         AppSearchSchema personSchema = personSchemaBuilder.build();
         AppSearchSchema orgSchema = orgSchemaBuilder.build();
         AppSearchSchema addressSchema = addressSchemaBuilder.build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, orgSchema, addressSchema)
                                 .build())
                 .get();
-        Set<AppSearchSchema> schemas = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> schemas = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(schemas).containsExactly(personSchema, orgSchema, addressSchema);
 
         // Add one more property to bring the number of sections over the max limit
@@ -883,7 +855,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         ExecutionException.class,
                         () ->
-                                mDb1.setSchemaAsync(
+                                getDb1().setSchemaAsync(
                                                 new SetSchemaRequest.Builder()
                                                         .addSchemas(
                                                                 personSchemaBuilder.build(),
@@ -901,7 +873,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMAS_WIPEOUT_ACCOUNT_PROPERTY_PATHS)
     public void testSetSchema_setAccountPropertyPaths() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SET_SCHEMA_REQUEST_SET_WIPEOUT_ACCOUNT));
         AppSearchSchema accountSchema = new AppSearchSchema.Builder("builtin:Account").build();
         AppSearchSchema schema1 =
@@ -931,7 +903,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setShouldIndexNestedProperties(false)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(accountSchema, schema1, schema2)
                                 .setSchemaTypeWipeoutAccountPropertyPaths(
@@ -945,7 +917,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 .build())
                 .get();
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         assertThat(getSchemaResponse.getSchemasWipeoutAccountPropertyPaths())
                 .containsExactly(
                         "type1",
@@ -957,7 +929,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMAS_WIPEOUT_ACCOUNT_PROPERTY_PATHS)
     public void testSetSchema_setAccountPropertyPaths_notSupported() throws Exception {
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SET_SCHEMA_REQUEST_SET_WIPEOUT_ACCOUNT));
         AppSearchSchema accountSchema = new AppSearchSchema.Builder("builtin:Account").build();
         AppSearchSchema schema1 =
@@ -974,7 +946,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThrows(
                 UnsupportedOperationException.class,
                 () ->
-                        mDb1.setSchemaAsync(
+                        getDb1().setSchemaAsync(
                                         new SetSchemaRequest.Builder()
                                                 .addSchemas(accountSchema, schema1)
                                                 .setSchemaTypeWipeoutAccountPropertyPaths(
@@ -985,7 +957,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 .build())
                                 .get());
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         assertThat(getSchemaResponse.getSchemasWipeoutAccountPropertyPaths()).isEmpty();
     }
 
@@ -1025,12 +997,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Add it to AppSearch and then obtain it again
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(inSchema, AppSearchEmail.SCHEMA)
                                 .build())
                 .get();
-        GetSchemaResponse response = mDb1.getSchemaAsync().get();
+        GetSchemaResponse response = getDb1().getSchemaAsync().get();
         List<AppSearchSchema> schemas = new ArrayList<>(response.getSchemas());
         assertThat(schemas).containsExactly(inSchema, AppSearchEmail.SCHEMA);
         AppSearchSchema outSchema;
@@ -1087,7 +1059,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetSchema_visibilitySetting() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.ADD_PERMISSIONS_AND_GET_VISIBILITY));
+                getDb1().getFeatures().isFeatureSupported(Features.ADD_PERMISSIONS_AND_GET_VISIBILITY));
         AppSearchSchema emailSchema =
                 new AppSearchSchema.Builder("Email1")
                         .addProperty(
@@ -1129,9 +1101,9 @@ public abstract class AppSearchSessionCtsTestBase {
                                 ImmutableSet.of(SetSchemaRequest.READ_HOME_APP_SEARCH_DATA))
                         .build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         Set<AppSearchSchema> actual = getSchemaResponse.getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).isEqualTo(request.getSchemas());
@@ -1151,7 +1123,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetSchema_visibilitySetting_oneSharedSchema() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.ADD_PERMISSIONS_AND_GET_VISIBILITY));
+                getDb1().getFeatures().isFeatureSupported(Features.ADD_PERMISSIONS_AND_GET_VISIBILITY));
 
         AppSearchSchema noteSchema =
                 new AppSearchSchema.Builder("Note")
@@ -1168,16 +1140,16 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addRequiredPermissionsForSchemaTypeVisibility(
                                 noteSchema.getSchemaType(),
                                 Collections.singleton(SetSchemaRequest.READ_SMS));
-        if (mDb1.getFeatures()
+        if (getDb1().getFeatures()
                 .isFeatureSupported(Features.SET_SCHEMA_REQUEST_SET_PUBLICLY_VISIBLE)) {
             requestBuilder.setPubliclyVisibleSchema(
                     noteSchema.getSchemaType(),
                     new PackageIdentifier("com.some.package2", new byte[32]));
         }
         SetSchemaRequest request = requestBuilder.build();
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         Set<AppSearchSchema> actual = getSchemaResponse.getSchemas();
         assertThat(actual).hasSize(2);
         assertThat(actual).isEqualTo(request.getSchemas());
@@ -1194,7 +1166,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 .containsExactly(
                         noteSchema.getSchemaType(),
                         ImmutableSet.of(ImmutableSet.of(SetSchemaRequest.READ_SMS)));
-        if (mDb1.getFeatures()
+        if (getDb1().getFeatures()
                 .isFeatureSupported(Features.SET_SCHEMA_REQUEST_SET_PUBLICLY_VISIBLE)) {
             assertThat(getSchemaResponse.getPubliclyVisibleSchemas())
                     .containsExactly(
@@ -1206,7 +1178,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetSchema_visibilitySetting_notSupported() throws Exception {
         assumeFalse(
-                mDb1.getFeatures().isFeatureSupported(Features.ADD_PERMISSIONS_AND_GET_VISIBILITY));
+                getDb1().getFeatures().isFeatureSupported(Features.ADD_PERMISSIONS_AND_GET_VISIBILITY));
         AppSearchSchema emailSchema =
                 new AppSearchSchema.Builder("Email1")
                         .addProperty(
@@ -1241,9 +1213,9 @@ public abstract class AppSearchSessionCtsTestBase {
                                 "Email1", /* visible= */ true, packageIdentifier2)
                         .build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         Set<AppSearchSchema> actual = getSchemaResponse.getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).isEqualTo(request.getSchemas());
@@ -1261,7 +1233,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_visibilitySettingPermission_notSupported() {
         assumeFalse(
-                mDb1.getFeatures().isFeatureSupported(Features.ADD_PERMISSIONS_AND_GET_VISIBILITY));
+                getDb1().getFeatures().isFeatureSupported(Features.ADD_PERMISSIONS_AND_GET_VISIBILITY));
         AppSearchSchema emailSchema = new AppSearchSchema.Builder("Email1").build();
 
         SetSchemaRequest request =
@@ -1272,13 +1244,13 @@ public abstract class AppSearchSessionCtsTestBase {
                                 "Email1", ImmutableSet.of(SetSchemaRequest.READ_SMS))
                         .build();
 
-        assertThrows(UnsupportedOperationException.class, () -> mDb1.setSchemaAsync(request).get());
+        assertThrows(UnsupportedOperationException.class, () -> getDb1().setSchemaAsync(request).get());
     }
 
     @Test
     public void testSetSchema_publiclyVisible() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SET_SCHEMA_REQUEST_SET_PUBLICLY_VISIBLE));
 
         PackageIdentifier pkg = new PackageIdentifier(mContext.getPackageName(), new byte[32]);
@@ -1288,8 +1260,8 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPubliclyVisibleSchema("builtin:Email", pkg)
                         .build();
 
-        mDb1.setSchemaAsync(request).get();
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        getDb1().setSchemaAsync(request).get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
 
         assertThat(getSchemaResponse.getSchemas()).containsExactly(AppSearchEmail.SCHEMA);
         assertThat(getSchemaResponse.getPubliclyVisibleSchemas())
@@ -1300,11 +1272,11 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setSubject("testPut example")
                         .build();
 
-        // mDb1 and mDb2 are in the same package, so we can't REALLY test out public acl. But we
+        // getDb1() and getDb2() are in the same package, so we can't REALLY test out public acl. But we
         // can make sure they their own documents under the Public ACL.
         AppSearchBatchResult<String, Void> putResult =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(email)
                                         .build()));
@@ -1313,7 +1285,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         GetByDocumentIdRequest getByDocumentIdRequest =
                 new GetByDocumentIdRequest.Builder("namespace").addIds("id1").build();
-        List<GenericDocument> outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        List<GenericDocument> outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(1);
         assertThat(outDocuments).containsExactly(email);
     }
@@ -1321,7 +1293,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_publiclyVisible_unsupported() {
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SET_SCHEMA_REQUEST_SET_PUBLICLY_VISIBLE));
 
         SetSchemaRequest request =
@@ -1334,7 +1306,7 @@ public abstract class AppSearchSessionCtsTestBase {
         Exception e =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.setSchemaAsync(request).get());
+                        () -> getDb1().setSchemaAsync(request).get());
         assertThat(e)
                 .hasMessageThat()
                 .isEqualTo(
@@ -1345,7 +1317,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_visibleToConfig() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features.SET_SCHEMA_REQUEST_ADD_SCHEMA_TYPE_VISIBLE_TO_CONFIG));
         byte[] cert1 = new byte[32];
@@ -1370,9 +1342,9 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addSchemaTypeVisibleToConfig("builtin:Email", config1)
                         .addSchemaTypeVisibleToConfig("builtin:Email", config2)
                         .build();
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         assertThat(getSchemaResponse.getSchemas()).containsExactly(AppSearchEmail.SCHEMA);
         assertThat(getSchemaResponse.getSchemaTypesVisibleToConfigs())
                 .containsExactly("builtin:Email", ImmutableSet.of(config1, config2));
@@ -1381,7 +1353,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_visibleToConfig_unsupported() {
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features.SET_SCHEMA_REQUEST_ADD_SCHEMA_TYPE_VISIBLE_TO_CONFIG));
 
@@ -1397,7 +1369,7 @@ public abstract class AppSearchSessionCtsTestBase {
         Exception e =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.setSchemaAsync(request).get());
+                        () -> getDb1().setSchemaAsync(request).get());
         assertThat(e)
                 .hasMessageThat()
                 .isEqualTo(
@@ -1407,7 +1379,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testGetSchema_longPropertyIndexingType() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
         AppSearchSchema inSchema =
                 new AppSearchSchema.Builder("Test")
                         .addProperty(
@@ -1424,9 +1396,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).containsExactlyElementsIn(request.getSchemas());
     }
@@ -1444,16 +1416,16 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).containsExactlyElementsIn(request.getSchemas());
     }
 
     @Test
     public void testGetSchema_longPropertyIndexingTypeRange_notSupported() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
         AppSearchSchema inSchema =
                 new AppSearchSchema.Builder("Test")
                         .addProperty(
@@ -1468,7 +1440,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException e =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.setSchemaAsync(request).get());
+                        () -> getDb1().setSchemaAsync(request).get());
         assertThat(e)
                 .hasMessageThat()
                 .isEqualTo(
@@ -1478,7 +1450,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testGetSchema_joinableValueType() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         AppSearchSchema inSchema =
                 new AppSearchSchema.Builder("Test")
                         .addProperty(
@@ -1503,9 +1475,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).containsExactlyElementsIn(request.getSchemas());
     }
@@ -1536,16 +1508,16 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).containsExactlyElementsIn(request.getSchemas());
     }
 
     @Test
     public void testGetSchema_joinableValueTypeQualifiedId_notSupported() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         AppSearchSchema inSchema =
                 new AppSearchSchema.Builder("Test")
                         .addProperty(
@@ -1562,7 +1534,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException e =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.setSchemaAsync(request).get());
+                        () -> getDb1().setSchemaAsync(request).get());
         assertThat(e)
                 .hasMessageThat()
                 .isEqualTo(
@@ -1573,9 +1545,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_REPEATED_FIELD_JOINS)
     @Test
     public void testGetSchema_joinableValueTypeQualifiedIdRepeatedProperty() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_JOINABLE_REPEATED_PROPERTIES));
         AppSearchSchema inSchema =
                 new AppSearchSchema.Builder("Test")
@@ -1589,9 +1561,9 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).containsExactlyElementsIn(request.getSchemas());
     }
@@ -1599,9 +1571,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetSchema_joinableValueTypeQualifiedIdRepeatedProperty_notAllowed()
             throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_JOINABLE_REPEATED_PROPERTIES));
         AppSearchSchema inSchema =
                 new AppSearchSchema.Builder("Test")
@@ -1616,7 +1588,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
 
-        Exception e = assertThrows(Exception.class, () -> mDb1.setSchemaAsync(request).get());
+        Exception e = assertThrows(Exception.class, () -> getDb1().setSchemaAsync(request).get());
         if (e instanceof ExecutionException) {
             // Jetpack local storage or framework AppSearch.
             // - No joinable property cardinality check will be enforced in AppSearch.
@@ -1662,9 +1634,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
     public void testGetSchema_deletePropagationTypePropagateFrom() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features
                                         .SCHEMA_STRING_PROPERTY_CONFIG_DELETE_PROPAGATION_TYPE_PROPAGATE_FROM));
@@ -1689,9 +1661,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).containsExactlyElementsIn(request.getSchemas());
     }
@@ -1729,9 +1701,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).containsExactlyElementsIn(request.getSchemas());
     }
@@ -1739,7 +1711,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
     public void testGetSchema_deletePropagationTypeNoneWithJoinable_succeeds() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         AppSearchSchema inSchema =
                 new AppSearchSchema.Builder("Test")
@@ -1765,9 +1737,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest request = new SetSchemaRequest.Builder().addSchemas(inSchema).build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(1);
         assertThat(actual).containsExactlyElementsIn(request.getSchemas());
     }
@@ -1775,104 +1747,103 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetNamespaces() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
-        assertThat(mDb1.getNamespacesAsync().get()).isEmpty();
+        assertThat(getDb1().getNamespacesAsync().get()).isEmpty();
 
         // Index a document
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(
                                         new AppSearchEmail.Builder("namespace1", "id1").build())
                                 .build()));
-        assertThat(mDb1.getNamespacesAsync().get()).containsExactly("namespace1");
+        assertThat(getDb1().getNamespacesAsync().get()).containsExactly("namespace1");
 
         // Index additional data
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(
                                         new AppSearchEmail.Builder("namespace2", "id1").build(),
                                         new AppSearchEmail.Builder("namespace2", "id2").build(),
                                         new AppSearchEmail.Builder("namespace3", "id1").build())
                                 .build()));
-        assertThat(mDb1.getNamespacesAsync().get())
+        assertThat(getDb1().getNamespacesAsync().get())
                 .containsExactly("namespace1", "namespace2", "namespace3");
 
         // Remove namespace2/id2 -- namespace2 should still exist because of namespace2/id1
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace2").addIds("id2").build()));
-        assertThat(mDb1.getNamespacesAsync().get())
+        assertThat(getDb1().getNamespacesAsync().get())
                 .containsExactly("namespace1", "namespace2", "namespace3");
 
         // Remove namespace2/id1 -- namespace2 should now be gone
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace2").addIds("id1").build()));
-        assertThat(mDb1.getNamespacesAsync().get()).containsExactly("namespace1", "namespace3");
+        assertThat(getDb1().getNamespacesAsync().get()).containsExactly("namespace1", "namespace3");
 
         // Make sure the list of namespaces is preserved after restart
-        mDb1.close();
-        mDb1 = createSearchSessionAsync(DB_NAME_1).get();
-        assertThat(mDb1.getNamespacesAsync().get()).containsExactly("namespace1", "namespace3");
+        reopenDb1();
+        assertThat(getDb1().getNamespacesAsync().get())
+                .containsExactly("namespace1", "namespace3");
     }
 
     @Test
     public void testGetNamespaces_dbIsolation() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
-        mDb2.setSchemaAsync(
+        getDb2().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
-        assertThat(mDb1.getNamespacesAsync().get()).isEmpty();
-        assertThat(mDb2.getNamespacesAsync().get()).isEmpty();
+        assertThat(getDb1().getNamespacesAsync().get()).isEmpty();
+        assertThat(getDb2().getNamespacesAsync().get()).isEmpty();
 
         // Index documents
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(
                                         new AppSearchEmail.Builder("namespace1_db1", "id1").build())
                                 .build()));
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(
                                         new AppSearchEmail.Builder("namespace2_db1", "id1").build())
                                 .build()));
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(
                                         new AppSearchEmail.Builder("namespace_db2", "id1").build())
                                 .build()));
-        assertThat(mDb1.getNamespacesAsync().get())
+        assertThat(getDb1().getNamespacesAsync().get())
                 .containsExactly("namespace1_db1", "namespace2_db1");
-        assertThat(mDb2.getNamespacesAsync().get()).containsExactly("namespace_db2");
+        assertThat(getDb2().getNamespacesAsync().get()).containsExactly("namespace_db2");
 
         // Make sure the list of namespaces is preserved after restart
-        mDb1.close();
-        mDb1 = createSearchSessionAsync(DB_NAME_1).get();
-        assertThat(mDb1.getNamespacesAsync().get())
+        reopenDb1();
+        assertThat(getDb1().getNamespacesAsync().get())
                 .containsExactly("namespace1_db1", "namespace2_db1");
-        assertThat(mDb2.getNamespacesAsync().get()).containsExactly("namespace_db2");
+        assertThat(getDb2().getNamespacesAsync().get()).containsExactly("namespace_db2");
     }
 
     @Test
     public void testGetSchema_emptyDB() throws Exception {
-        GetSchemaResponse getSchemaResponse = mDb1.getSchemaAsync().get();
+        GetSchemaResponse getSchemaResponse = getDb1().getSchemaAsync().get();
         assertThat(getSchemaResponse.getVersion()).isEqualTo(0);
     }
 
     @Test
     public void testPutDocuments() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -1887,7 +1858,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> result =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(email)
                                         .build()));
@@ -1923,7 +1894,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setCardinality(PropertyConfig.CARDINALITY_REPEATED)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(schema, AppSearchEmail.SCHEMA)
                                 .build())
@@ -1940,7 +1911,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> result =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(document)
                                         .build()));
@@ -1949,7 +1920,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         GetByDocumentIdRequest request =
                 new GetByDocumentIdRequest.Builder("namespace").addIds("id1").build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
         assertThat(outDocuments).hasSize(1);
         GenericDocument outDocument = outDocuments.get(0);
         assertThat(outDocument.getPropertyBooleanArray("boolean")).isEmpty();
@@ -1971,7 +1942,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Creates a large batch of Documents, since we have max document size in Framework which is
         // 512KiB, we will create 1KiB * 4000 docs = 4MiB total size > 1MiB binder transaction limit
@@ -1992,7 +1963,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Index documents.
         AppSearchBatchResult<String, Void> result =
-                mDb1.putAsync(
+                getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(inDocuments)
                                         .build())
@@ -2002,7 +1973,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query those documents and verify they are same with the input. This also verify
         // AppSearchResult could handle large batch.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "end",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -2026,7 +1997,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Get by document ID and verify they are same with the input. This also verify
         // AppSearchBatchResult could handle large batch.
         AppSearchBatchResult<String, GenericDocument> batchResult =
-                mDb1.getByDocumentIdAsync(getByDocumentIdRequestBuilder.build()).get();
+                getDb1().getByDocumentIdAsync(getByDocumentIdRequestBuilder.build()).get();
         assertThat(batchResult.isSuccess()).isTrue();
         for (int i = 0; i < inDocuments.size(); i++) {
             GenericDocument inDocument = inDocuments.get(i);
@@ -2048,7 +2019,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Creates a batch of Documents with 100 small documents, one huge (128KiB) document and
         // many small documents.
@@ -2099,7 +2070,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Index documents.
         AppSearchBatchResult<String, Void> result =
-                mDb1.putAsync(
+                getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(inDocuments)
                                         .build())
@@ -2109,7 +2080,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query those documents and verify they are same with the input. This also verify
         // AppSearchResult could handle large batch.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "end",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -2133,7 +2104,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Get by document ID and verify they are same with the input. This also verify
         // AppSearchBatchResult could handle a batch with a large document.
         AppSearchBatchResult<String, GenericDocument> batchResult =
-                mDb1.getByDocumentIdAsync(getByDocumentIdRequestBuilder.build()).get();
+                getDb1().getByDocumentIdAsync(getByDocumentIdRequestBuilder.build()).get();
         assertThat(batchResult.isSuccess()).isTrue();
         for (int i = 0; i < inDocuments.size(); i++) {
             GenericDocument inDoc = inDocuments.get(i);
@@ -2154,7 +2125,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         for (int batchSize = 100; batchSize < 1000000; batchSize *= 10) {
             for (int docSize = 100; batchSize / docSize >= 1; docSize *= 10) {
@@ -2177,7 +2148,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
                 // Index documents.
                 AppSearchBatchResult<String, Void> result =
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                         new PutDocumentsRequest.Builder()
                                                 .addGenericDocuments(inDocuments)
                                                 .build())
@@ -2187,7 +2158,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 // Query those documents and verify they are same with the input. This also verify
                 // AppSearchResult could handle large batch.
                 SearchResultsShim searchResults =
-                        mDb1.search(
+                        getDb1().search(
                                 "end",
                                 new SearchSpec.Builder()
                                         .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -2211,7 +2182,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 // Get by document ID and verify they are same with the input. This also verify
                 // AppSearchBatchResult could handle large batch.
                 AppSearchBatchResult<String, GenericDocument> batchResult =
-                        mDb1.getByDocumentIdAsync(getByDocumentIdRequestBuilder.build()).get();
+                        getDb1().getByDocumentIdAsync(getByDocumentIdRequestBuilder.build()).get();
                 assertThat(batchResult.isSuccess()).isTrue();
                 for (int i = 0; i < inDocuments.size(); i++) {
                     GenericDocument inDocument = inDocuments.get(i);
@@ -2220,7 +2191,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 }
 
                 // Delete all of the documents that we just added.
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                                 "end",
                                 new SearchSpec.Builder()
                                         .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -2229,7 +2200,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
                 // Verify that they can't be retrieved in a search or get
                 searchResults =
-                        mDb1.search(
+                        getDb1().search(
                                 "end",
                                 new SearchSpec.Builder()
                                         .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -2239,7 +2210,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThat(outDocuments).isEmpty();
 
                 batchResult =
-                        mDb1.getByDocumentIdAsync(getByDocumentIdRequestBuilder.build()).get();
+                        getDb1().getByDocumentIdAsync(getByDocumentIdRequestBuilder.build()).get();
                 assertThat(batchResult.getSuccesses()).isEmpty();
                 assertThat(batchResult.getFailures()).hasSize(inDocuments.size());
             }
@@ -2248,7 +2219,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testPutDocuments_takenActionGenericDocuments() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         // Schema registration
         AppSearchSchema searchActionSchema =
@@ -2329,7 +2300,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(
                                         searchActionSchema,
@@ -2370,7 +2341,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> result =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addTakenActionGenericDocuments(
                                                 searchAction,
@@ -2422,7 +2393,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(oldEmailSchema).build())
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(oldEmailSchema).build())
                 .get();
 
         // Try to index a gift. This should fail as it's not in the schema.
@@ -2431,14 +2402,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyLong("price", 5)
                         .build();
         AppSearchBatchResult<String, Void> result =
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(gift).build())
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(gift).build())
                         .get();
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getFailures().get("gift1").getResultCode())
                 .isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
 
         // Update the schema to include the gift and update email with a new field
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(newEmailSchema, giftSchema)
                                 .build())
@@ -2446,7 +2417,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Try to index the document again, which should now work
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(gift).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(gift).build()));
 
         // Indexing an email with a body should also work
         AppSearchEmail email =
@@ -2455,7 +2426,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email).build()));
     }
 
@@ -2472,7 +2443,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(emailSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(emailSchema).build()).get();
 
         // Index an email and check it present.
         AppSearchEmail email =
@@ -2480,9 +2451,9 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setSubject("testPut example")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email).build()));
-        List<GenericDocument> outDocuments = doGet(mDb1, "namespace", "email1");
+        List<GenericDocument> outDocuments = doGet(getDb1(), "namespace", "email1");
         assertThat(outDocuments).hasSize(1);
         AppSearchEmail outEmail = new AppSearchEmail(outDocuments.get(0));
         assertThat(outEmail).isEqualTo(email);
@@ -2492,7 +2463,7 @@ public abstract class AppSearchSessionCtsTestBase {
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class,
-                        () -> mDb1.setSchemaAsync(setSchemaRequest).get());
+                        () -> getDb1().setSchemaAsync(setSchemaRequest).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException failResult1 = (AppSearchException) executionException.getCause();
         assertThat(failResult1).hasMessageThat().contains("Schema is incompatible");
@@ -2500,11 +2471,11 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Try to remove the email schema again, which should now work as we set forceOverride to
         // be true.
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().setForceOverride(true).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().setForceOverride(true).build()).get();
 
         // Make sure the indexed email is gone.
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("email1")
                                         .build())
@@ -2519,7 +2490,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setSubject("testPut example")
                         .build();
         AppSearchBatchResult<String, Void> failResult2 =
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email2).build())
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email2).build())
                         .get();
         assertThat(failResult2.isSuccess()).isFalse();
         assertThat(failResult2.getFailures().get("email2").getErrorMessage())
@@ -2533,7 +2504,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testRemoveSchema_twoDatabases() throws Exception {
-        // Schema registration in mDb1 and mDb2
+        // Schema registration in getDb1() and getDb2()
         AppSearchSchema emailSchema =
                 new AppSearchSchema.Builder(AppSearchEmail.SCHEMA_TYPE)
                         .addProperty(
@@ -2544,8 +2515,8 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(emailSchema).build()).get();
-        mDb2.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(emailSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(emailSchema).build()).get();
+        getDb2().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(emailSchema).build()).get();
 
         // Index an email and check it present in database1.
         AppSearchEmail email1 =
@@ -2553,9 +2524,9 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setSubject("testPut example")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email1).build()));
-        List<GenericDocument> outDocuments = doGet(mDb1, "namespace", "email1");
+        List<GenericDocument> outDocuments = doGet(getDb1(), "namespace", "email1");
         assertThat(outDocuments).hasSize(1);
         AppSearchEmail outEmail = new AppSearchEmail(outDocuments.get(0));
         assertThat(outEmail).isEqualTo(email1);
@@ -2566,9 +2537,9 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setSubject("testPut example")
                         .build();
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email2).build()));
-        outDocuments = doGet(mDb2, "namespace", "email2");
+        outDocuments = doGet(getDb2(), "namespace", "email2");
         assertThat(outDocuments).hasSize(1);
         outEmail = new AppSearchEmail(outDocuments.get(0));
         assertThat(outEmail).isEqualTo(email2);
@@ -2579,7 +2550,7 @@ public abstract class AppSearchSessionCtsTestBase {
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class,
-                        () -> mDb1.setSchemaAsync(setSchemaRequest).get());
+                        () -> getDb1().setSchemaAsync(setSchemaRequest).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException failResult1 = (AppSearchException) executionException.getCause();
         assertThat(failResult1).hasMessageThat().contains("Schema is incompatible");
@@ -2587,11 +2558,11 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Try to remove the email schema again, which should now work as we set forceOverride to
         // be true.
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().setForceOverride(true).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().setForceOverride(true).build()).get();
 
         // Make sure the indexed email is gone in database 1.
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("email1")
                                         .build())
@@ -2606,7 +2577,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setSubject("testPut example")
                         .build();
         AppSearchBatchResult<String, Void> failResult2 =
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email3).build())
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email3).build())
                         .get();
         assertThat(failResult2.isSuccess()).isFalse();
         assertThat(failResult2.getFailures().get("email3").getErrorMessage())
@@ -2618,21 +2589,21 @@ public abstract class AppSearchSessionCtsTestBase {
                                 + "/builtin:Email' not found");
 
         // Make sure email in database 2 still present.
-        outDocuments = doGet(mDb2, "namespace", "email2");
+        outDocuments = doGet(getDb2(), "namespace", "email2");
         assertThat(outDocuments).hasSize(1);
         outEmail = new AppSearchEmail(outDocuments.get(0));
         assertThat(outEmail).isEqualTo(email2);
 
         // Make sure email could still be indexed in database 2.
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email2).build()));
     }
 
     @Test
     public void testGetDocuments() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -2645,18 +2616,18 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Get the document
-        List<GenericDocument> outDocuments = doGet(mDb1, "namespace", "id1");
+        List<GenericDocument> outDocuments = doGet(getDb1(), "namespace", "id1");
         assertThat(outDocuments).hasSize(1);
         AppSearchEmail outEmail = new AppSearchEmail(outDocuments.get(0));
         assertThat(outEmail).isEqualTo(inEmail);
 
         // Can't get the document in the other instance.
         AppSearchBatchResult<String, GenericDocument> failResult =
-                mDb2.getByDocumentIdAsync(
+                getDb2().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
@@ -2669,7 +2640,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetDocuments_projection() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -2691,7 +2662,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
@@ -2703,7 +2674,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addProjection(
                                 AppSearchEmail.SCHEMA_TYPE, ImmutableList.of("subject", "to"))
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
 
         // The two email documents should have been returned with only the "subject" and "to"
         // properties.
@@ -2725,7 +2696,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetDocuments_projectionEmpty() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -2747,7 +2718,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
@@ -2758,7 +2729,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addIds("id1", "id2")
                         .addProjection(AppSearchEmail.SCHEMA_TYPE, Collections.emptyList())
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
 
         // The two email documents should have been returned without any properties.
         AppSearchEmail expected1 =
@@ -2775,7 +2746,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetDocuments_projectionNonExistentType() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -2797,7 +2768,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
@@ -2810,7 +2781,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addProjection(
                                 AppSearchEmail.SCHEMA_TYPE, ImmutableList.of("subject", "to"))
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
 
         // The two email documents should have been returned with only the "subject" and "to"
         // properties.
@@ -2832,7 +2803,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetDocuments_wildcardProjection() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -2854,7 +2825,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
@@ -2867,7 +2838,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 GetByDocumentIdRequest.PROJECTION_SCHEMA_TYPE_WILDCARD,
                                 ImmutableList.of("subject", "to"))
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
 
         // The two email documents should have been returned with only the "subject" and "to"
         // properties.
@@ -2889,7 +2860,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetDocuments_wildcardProjectionEmpty() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -2911,7 +2882,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
@@ -2924,7 +2895,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 GetByDocumentIdRequest.PROJECTION_SCHEMA_TYPE_WILDCARD,
                                 Collections.emptyList())
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
 
         // The two email documents should have been returned without any properties.
         AppSearchEmail expected1 =
@@ -2941,7 +2912,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetDocuments_wildcardProjectionNonExistentType() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -2963,7 +2934,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
@@ -2977,7 +2948,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 GetByDocumentIdRequest.PROJECTION_SCHEMA_TYPE_WILDCARD,
                                 ImmutableList.of("subject", "to"))
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
 
         // The two email documents should have been returned with only the "subject" and "to"
         // properties.
@@ -2999,7 +2970,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -3012,12 +2983,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -3028,7 +2999,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Multi-term query
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body email",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -3041,7 +3012,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_getNextPage() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
         Set<AppSearchEmail> emailSet = new HashSet<>();
@@ -3058,11 +3029,11 @@ public abstract class AppSearchSessionCtsTestBase {
             emailSet.add(inEmail);
             putDocumentsRequestBuilder.addGenericDocuments(inEmail);
         }
-        checkIsBatchResultSuccess(mDb1.putAsync(putDocumentsRequestBuilder.build()));
+        checkIsBatchResultSuccess(getDb1().putAsync(putDocumentsRequestBuilder.build()));
 
         // Set number of results per page is 7.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -3090,11 +3061,11 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_searchSourceLogTag() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_SET_SEARCH_SOURCE_LOG_TAG));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -3107,13 +3078,13 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document with log tag set. This should not cause any issues because the
         // feature must be available.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -3126,7 +3097,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQueryIndexableLongProperty_numericSearchEnabledSucceeds() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
 
         // Schema registration
         AppSearchSchema transactionSchema =
@@ -3142,7 +3113,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setIndexingType(LongPropertyConfig.INDEXING_TYPE_RANGE)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(transactionSchema).build())
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(transactionSchema).build())
                 .get();
 
         // Index some documents
@@ -3162,14 +3133,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setCreationTimestampMillis(1000)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3)
                                 .build()));
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "price < 20",
                         new SearchSpec.Builder().setNumericSearchEnabled(true).build());
         List<GenericDocument> documents = convertSearchResultsToDocuments(searchResults);
@@ -3177,7 +3148,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(documents.get(0)).isEqualTo(doc1);
 
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "price == 25",
                         new SearchSpec.Builder().setNumericSearchEnabled(true).build());
         documents = convertSearchResultsToDocuments(searchResults);
@@ -3185,13 +3156,13 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(documents.get(0)).isEqualTo(doc2);
 
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "cost > 2", new SearchSpec.Builder().setNumericSearchEnabled(true).build());
         documents = convertSearchResultsToDocuments(searchResults);
         assertThat(documents).isEmpty();
 
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "cost >= 2",
                         new SearchSpec.Builder().setNumericSearchEnabled(true).build());
         documents = convertSearchResultsToDocuments(searchResults);
@@ -3199,7 +3170,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(documents.get(0)).isEqualTo(doc3);
 
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "price <= 25",
                         new SearchSpec.Builder().setNumericSearchEnabled(true).build());
         documents = convertSearchResultsToDocuments(searchResults);
@@ -3210,7 +3181,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQueryIndexableLongProperty_numericSearchNotEnabled() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
 
         // Schema registration
         AppSearchSchema transactionSchema =
@@ -3221,7 +3192,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setIndexingType(LongPropertyConfig.INDEXING_TYPE_RANGE)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(transactionSchema).build())
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(transactionSchema).build())
                 .get();
 
         // Index some documents
@@ -3231,12 +3202,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setCreationTimestampMillis(1000)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
 
         // Query for the document
         // Use advanced query but disable NUMERIC_SEARCH in the SearchSpec.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "price < 20",
                         new SearchSpec.Builder().setNumericSearchEnabled(false).build());
 
@@ -3253,7 +3224,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_relevanceScoring() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -3275,14 +3246,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("short and stout. Here is my handle, here is my spout.")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Query for "little". It should match both emails.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "little",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -3301,7 +3272,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for "little OR stout". It should match both emails.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "little OR stout",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -3322,11 +3293,11 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_advancedRanking() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -3340,12 +3311,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setScore(3)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document, and set an advanced ranking expression that evaluates to 6.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -3362,12 +3333,12 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_advancedRankingWithPropertyWeights() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -3380,12 +3351,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("test body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document, and set an advanced ranking expression that evaluates to 0.7.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "test",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -3415,9 +3386,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_advancedRankingWithJoin() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         // A full example of how join might be used
         AppSearchSchema actionSchema =
@@ -3442,7 +3413,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA, actionSchema)
                                 .build())
@@ -3474,7 +3445,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("note", "Viewed email on Tuesday")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(inEmail, viewAction1, viewAction2)
                                 .build()));
@@ -3489,7 +3460,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new JoinSpec.Builder("entityId").setNestedSearch("", nestedSearchSpec).build();
 
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body email",
                         new SearchSpec.Builder()
                                 // this.childrenRankingSignals() evaluates to the list {1 * 2, 2 *
@@ -3512,7 +3483,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQueryRankByClickActions_useTakenActionGenericDocument() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         AppSearchSchema searchActionSchema =
                 new AppSearchSchema.Builder("builtin:SearchAction")
@@ -3593,7 +3564,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(
                                         AppSearchEmail.SCHEMA,
@@ -3671,7 +3642,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(inEmail1, inEmail2)
                                 .addTakenActionGenericDocuments(
@@ -3702,7 +3673,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Search "body" for AppSearchEmail documents, ranking by ClickAction signals with
         // query = "body".
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setRankingStrategy(
@@ -3724,7 +3695,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQueryRankByImpressionActions_useTakenActionGenericDocument() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         AppSearchSchema searchActionSchema =
                 new AppSearchSchema.Builder("builtin:SearchAction")
@@ -3805,7 +3776,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(
                                         AppSearchEmail.SCHEMA,
@@ -3883,7 +3854,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(inEmail1, inEmail2)
                                 .addTakenActionGenericDocuments(
@@ -3914,7 +3885,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Search "body" for AppSearchEmail documents, ranking by ImpressionAction signals with
         // query = "body".
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setRankingStrategy(
@@ -3936,9 +3907,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQueryRankByDismissActions_useTakenActionGenericDocument() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
 
         AppSearchSchema searchActionSchema =
@@ -4020,7 +3991,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(
                                         AppSearchEmail.SCHEMA,
@@ -4112,7 +4083,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(inEmail1, inEmail2)
                                 .addTakenActionGenericDocuments(
@@ -4144,7 +4115,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Search "body" for AppSearchEmail documents, ranking by DismissAction signals with
         // query = "body" via advanced scoring language syntax to assign negative weights.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setRankingStrategy("-len(this.childrenRankingSignals())")
@@ -4166,11 +4137,11 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_invalidAdvancedRanking() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -4183,12 +4154,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document, but set an invalid advanced ranking expression.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4208,12 +4179,12 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_invalidAdvancedRankingWithChildrenRankingSignals() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -4226,11 +4197,11 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4253,11 +4224,11 @@ public abstract class AppSearchSessionCtsTestBase {
     public void testQuery_unsupportedAdvancedRanking() throws Exception {
         // Assume that advanced ranking has not been supported.
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -4270,7 +4241,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document, and set a valid advanced ranking expression.
@@ -4281,7 +4252,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
         UnsupportedOperationException e =
                 assertThrows(
-                        UnsupportedOperationException.class, () -> mDb1.search("body", searchSpec));
+                        UnsupportedOperationException.class, () -> getDb1().search("body", searchSpec));
         assertThat(e)
                 .hasMessageThat()
                 .contains(
@@ -4303,7 +4274,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(genericSchema)
@@ -4323,14 +4294,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("foo", "body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(inEmail, inDoc)
                                 .build()));
 
         // Query for the documents
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4341,7 +4312,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query only for Document
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterSchemas(
@@ -4355,7 +4326,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query only for non-existent type
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("nonExistType")
@@ -4368,7 +4339,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_packageFilter() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -4381,12 +4352,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email).build()));
 
         // Query for the document within our package
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4399,7 +4370,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for the document in some other package, which won't exist
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4412,7 +4383,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_namespaceFilter() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -4432,14 +4403,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(expectedEmail, unexpectedEmail)
                                 .build()));
 
         // Query for all namespaces
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4450,7 +4421,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query only for expectedNamespace
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterNamespaces("expectedNamespace")
@@ -4462,7 +4433,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query only for non-existent namespace
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterNamespaces("nonExistNamespace")
@@ -4475,7 +4446,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_getPackageName() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -4488,12 +4459,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4517,7 +4488,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_getDatabaseName() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -4530,12 +4501,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4555,17 +4526,17 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(documents).hasSize(1);
 
         // Schema registration for another database
-        mDb2.setSchemaAsync(
+        getDb2().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document
         searchResults =
-                mDb2.search(
+                getDb2().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4587,7 +4558,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_projection() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -4636,14 +4607,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"Email", ["body", "to"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4672,7 +4643,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_projectionEmpty() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -4721,14 +4692,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"Email", []}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4754,7 +4725,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_projectionNonExistentType() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -4803,14 +4774,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"NonExistentType", []}, {"Email", ["body", "to"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4840,7 +4811,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_wildcardProjection() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -4889,14 +4860,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"*", ["body", "to"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -4925,7 +4896,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_wildcardProjectionEmpty() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -4974,14 +4945,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"*", []}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5005,7 +4976,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_wildcardProjectionNonExistentType() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -5054,14 +5025,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"NonExistentType", []}, {"*", ["body", "to"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5091,7 +5062,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_wildcardProjectionWithExistentType() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -5113,7 +5084,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
@@ -5128,7 +5099,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 ImmutableList.of("subject", "to"))
                         .addProjection(AppSearchEmail.SCHEMA_TYPE, ImmutableList.of("from"))
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
 
         // The two email documents should have been returned with "from" properties.
         AppSearchEmail expected1 =
@@ -5147,7 +5118,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_projectionWithMultiplePages() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
         PutDocumentsRequest.Builder putDocumentsRequestBuilder = new PutDocumentsRequest.Builder();
@@ -5163,12 +5134,12 @@ public abstract class AppSearchSessionCtsTestBase {
                             .build();
             putDocumentsRequestBuilder.addGenericDocuments(email);
         }
-        checkIsBatchResultSuccess(mDb1.putAsync(putDocumentsRequestBuilder.build()));
+        checkIsBatchResultSuccess(getDb1().putAsync(putDocumentsRequestBuilder.build()));
 
         // Query with type property paths {"Email", ["body", "to"]}
         // Set number of results per page to 4.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5209,7 +5180,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_projectionWithNestedDocumentsAndMultiplePages() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -5245,12 +5216,12 @@ public abstract class AppSearchSessionCtsTestBase {
 
             putDocumentsRequestBuilder.addGenericDocuments(nestedDocument);
         }
-        checkIsBatchResultSuccess(mDb1.putAsync(putDocumentsRequestBuilder.build()));
+        checkIsBatchResultSuccess(getDb1().putAsync(putDocumentsRequestBuilder.build()));
 
         // Query with projection on nested properties "prop.subject" and "prop.body".
         // Set number of results per page to 5.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5291,7 +5262,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_projectionWithMultipleNestedDocumentsAndMultiplePages() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -5343,13 +5314,13 @@ public abstract class AppSearchSessionCtsTestBase {
 
             putDocumentsRequestBuilder.addGenericDocuments(outerNestedDocument);
         }
-        checkIsBatchResultSuccess(mDb1.putAsync(putDocumentsRequestBuilder.build()));
+        checkIsBatchResultSuccess(getDb1().putAsync(putDocumentsRequestBuilder.build()));
 
         // Query with projection on nested properties
         // "innerNestedProp.outerNestedProp.subject" and "innerNestedProp.outerNestedProp.body".
         // Set number of results per page to 7.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5404,7 +5375,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
 
         // Index a document
         GenericDocument document =
@@ -5415,12 +5386,12 @@ public abstract class AppSearchSessionCtsTestBase {
                                         + "Another nonsense word that’s used a lot is bar")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(document).build()));
 
         // Query with type property paths {"Generic", ["subject"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "fo",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Generic")
@@ -5451,7 +5422,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(matchInfo.getSnippet().toString()).isEqualTo("is foo.");
         assertThat(matchInfo.getPropertyPath()).isEqualTo("subject");
 
-        if (!mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_MATCH_INFO_SUBMATCH)) {
+        if (!getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_MATCH_INFO_SUBMATCH)) {
             assertThrows(UnsupportedOperationException.class, matchInfo::getSubmatchRange);
             assertThrows(UnsupportedOperationException.class, matchInfo::getSubmatch);
         } else {
@@ -5474,7 +5445,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
 
         // Index a document
         GenericDocument document =
@@ -5485,12 +5456,12 @@ public abstract class AppSearchSessionCtsTestBase {
                                         + "Another nonsense word that’s used a lot is bar")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(document).build()));
 
         // Query with type property paths {"Generic", []}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "fo",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Generic")
@@ -5511,11 +5482,11 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_SPEC_FILTER_DOCUMENT_IDS)
     public void testQuery_documentIdFilter() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_DOCUMENT_IDS));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -5542,14 +5513,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2, email3)
                                 .build()));
 
         // Query for all ids by an empty document id filter.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5560,7 +5531,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for all ids by explicitly specifying them.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5572,7 +5543,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query only for id1
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterDocumentIds(ImmutableSet.of("id1"))
@@ -5584,7 +5555,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query only for id1 and id3
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterDocumentIds(ImmutableSet.of("id1"))
@@ -5600,11 +5571,11 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_SPEC_FILTER_DOCUMENT_IDS)
     public void testQuery_documentIdFilter_withNamespaceFilter() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_DOCUMENT_IDS));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -5631,14 +5602,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2, email3)
                                 .build()));
 
         // Query for id1
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterDocumentIds(ImmutableSet.of("id1"))
@@ -5650,7 +5621,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query only for id1 in namespace1
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterDocumentIds(ImmutableSet.of("id1"))
@@ -5666,11 +5637,11 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_SPEC_FILTER_DOCUMENT_IDS)
     public void testQuery_documentIdFilter_nonExistentId() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_DOCUMENT_IDS));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -5697,14 +5668,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2, email3)
                                 .build()));
 
         // Query for a non-existent id, which should return nothing.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .addFilterDocumentIds(ImmutableSet.of("nonExistId"))
@@ -5718,14 +5689,14 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_SPEC_FILTER_DOCUMENT_IDS)
     public void testQuery_documentIdFilter_notSupported() throws Exception {
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_DOCUMENT_IDS));
 
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
                         () ->
-                                mDb1.search(
+                                getDb1().search(
                                         "body",
                                         new SearchSpec.Builder()
                                                 .addFilterDocumentIds(ImmutableSet.of("id1"))
@@ -5741,7 +5712,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSearchSpec_setSourceTag_notSupported() {
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_SET_SEARCH_SOURCE_LOG_TAG));
         // UnsupportedOperationException will be thrown with these queries so no need to
         // define a schema and index document.
@@ -5751,7 +5722,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("\"Hello, world!\"", searchSpec));
+                        () -> getDb1().search("\"Hello, world!\"", searchSpec));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -5762,10 +5733,10 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_twoInstances() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
-        mDb2.setSchemaAsync(
+        getDb2().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -5778,7 +5749,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail1).build()));
 
         // Index a document to instance 2.
@@ -5790,12 +5761,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail2).build()));
 
         // Query for instance 1.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5806,7 +5777,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for instance 2.
         searchResults =
-                mDb2.search(
+                getDb2().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5819,9 +5790,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_typePropertyFilters() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -5843,14 +5814,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Query with type property filters {"Email", ["subject", "to"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5867,9 +5838,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_typePropertyFiltersWithDifferentSchemaTypes() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -5918,7 +5889,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
@@ -5926,7 +5897,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with type property paths {"Email": ["subject", "to"], "Note": ["body"]}. Note
         // schema has body in its property filter but Email schema doesn't.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -5944,9 +5915,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_typePropertyFiltersWithWildcard() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -5995,14 +5966,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"*": ["subject", "title"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -6021,9 +5992,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_typePropertyFiltersWithWildcardAndExplicitSchema() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -6072,14 +6043,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"*": ["subject", "title"], "Note": ["body"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -6099,9 +6070,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_typePropertyFiltersNonExistentType() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -6150,14 +6121,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"NonExistentType": ["to", "title"]}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -6173,9 +6144,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_typePropertyFiltersEmpty() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -6224,14 +6195,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "Note body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, note)
                                 .build()));
 
         // Query with type property paths {"email": []}
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -6257,7 +6228,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
 
         // Index a document
         GenericDocument document =
@@ -6268,12 +6239,12 @@ public abstract class AppSearchSessionCtsTestBase {
                                         + "Another nonsense word that’s used a lot is bar")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(document).build()));
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "fo",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Generic")
@@ -6300,7 +6271,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 .isEqualTo(new SearchResult.MatchRange(/* start= */ 26, /* end= */ 33));
         assertThat(matchInfo.getSnippet().toString()).isEqualTo("is foo.");
 
-        if (!mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_MATCH_INFO_SUBMATCH)) {
+        if (!getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_MATCH_INFO_SUBMATCH)) {
             assertThrows(UnsupportedOperationException.class, matchInfo::getSubmatchRange);
             assertThrows(UnsupportedOperationException.class, matchInfo::getSubmatch);
         } else {
@@ -6324,7 +6295,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
 
         // Index a document
         GenericDocument document =
@@ -6335,12 +6306,12 @@ public abstract class AppSearchSessionCtsTestBase {
                                         + "Another nonsense word that’s used a lot is bar")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(document).build()));
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "fo",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Generic")
@@ -6385,11 +6356,11 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
 
         // Index documents
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(
                                         new GenericDocument.Builder<>("namespace", "id1", "Generic")
@@ -6423,7 +6394,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "like",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Generic")
@@ -6465,9 +6436,9 @@ public abstract class AppSearchSessionCtsTestBase {
         Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG
     })
     public void testEmbeddingSnippet() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_EMBEDDING_MATCH_INFO));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_EMBEDDING_MATCH_INFO));
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Email")
@@ -6493,7 +6464,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         EmbeddingVector embedding1Vector =
@@ -6515,7 +6486,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 embedding2Vector2)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc0).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc0).build()));
 
         // Add an embedding search with dot product semantic scores:
         // - document 0: -0.5 (embedding1), 0.3 (embedding2[1]), 0.1 (embedding2[2])
@@ -6544,7 +6515,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Verify SearchResultsShim
         SearchResultsShim searchResults =
-                mDb1.search("semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
+                getDb1().search("semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc0);
@@ -6600,9 +6571,9 @@ public abstract class AppSearchSessionCtsTestBase {
         Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG
     })
     public void testHybridSnippet() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_EMBEDDING_MATCH_INFO));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_EMBEDDING_MATCH_INFO));
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Email")
@@ -6628,7 +6599,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         EmbeddingVector embedding1Vector =
@@ -6654,7 +6625,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 embedding2Vector2)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc0).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc0).build()));
 
         // Add an embedding search with dot product semantic scores:
         // - document 0: -0.5 (embedding1), 0.3 (embedding2[1]), 0.1 (embedding2[2])
@@ -6684,7 +6655,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Verify SearchResultsShim
         SearchResultsShim searchResults =
-                mDb1.search("fo OR semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
+                getDb1().search("fo OR semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc0);
@@ -6759,9 +6730,9 @@ public abstract class AppSearchSessionCtsTestBase {
         Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG
     })
     public void testEmbeddingSnippet_withSnippetCountPerPropertyLimit() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_EMBEDDING_MATCH_INFO));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_EMBEDDING_MATCH_INFO));
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Email")
@@ -6787,7 +6758,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         EmbeddingVector embedding1Vector =
                 new EmbeddingVector(new float[] {0.1f, 0.2f, 0.3f, 0.4f, 0.5f}, "my_model_v1");
@@ -6810,7 +6781,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 embedding2Vector2)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc0).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc0).build()));
 
         // Add an embedding search with dot product semantic scores:
         // - document 0: -0.5 (embedding1), 0.3 (embedding2[1]), 0.1(embedding2[2])
@@ -6842,7 +6813,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Verify SearchResultsShim
         SearchResultsShim searchResults =
-                mDb1.search("semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
+                getDb1().search("semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc0);
@@ -6893,7 +6864,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(genericSchema).build()).get();
 
         String japanese =
                 "差し出されたのが今日ランドセルでした普通の子であれば満面の笑みで俺を言うでしょうしかし私は赤いランド"
@@ -6906,12 +6877,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("subject", japanese)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(document).build()));
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "は",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Generic")
@@ -6931,7 +6902,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 .isEqualTo(new SearchResult.MatchRange(/* start= */ 44, /* end= */ 45));
         assertThat(matchInfo.getExactMatch().toString()).isEqualTo("は");
 
-        if (!mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_MATCH_INFO_SUBMATCH)) {
+        if (!getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_MATCH_INFO_SUBMATCH)) {
             assertThrows(UnsupportedOperationException.class, matchInfo::getSubmatchRange);
             assertThrows(UnsupportedOperationException.class, matchInfo::getSubmatch);
         } else {
@@ -6944,7 +6915,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemove() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -6964,23 +6935,23 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id2")).hasSize(1);
 
         // Delete the document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace").addIds("id1").build()));
 
         // Make sure it's really gone
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1", "id2")
                                         .build())
@@ -6992,7 +6963,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Test if we delete a nonexistent id.
         AppSearchBatchResult<String, Void> deleteResult =
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                                 new RemoveByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
@@ -7005,7 +6976,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemove_multipleIds() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -7025,25 +6996,25 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id2")).hasSize(1);
 
         // Delete the document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace")
                                 .addIds("id1", "id2")
                                 .build()));
 
         // Make sure it's really gone
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1", "id2")
                                         .build())
@@ -7058,9 +7029,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
     public void testRemove_withDeletePropagationFromParentToChildren() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features
                                         .SCHEMA_STRING_PROPERTY_CONFIG_DELETE_PROPAGATION_TYPE_PROPAGATE_FROM));
@@ -7107,7 +7078,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, emailSchema)
                                 .build())
@@ -7132,19 +7103,19 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("receiver", personQualifiedId)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(person, email1, email2)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "person")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "email1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "email2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "person")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "email1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "email2")).hasSize(1);
 
         // Delete the person (parent) document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace")
                                 .addIds("person")
                                 .build()));
@@ -7154,7 +7125,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // - Email1 document is also deleted due to the delete propagation via "sender".
         // - Email2 document is still present since "receiver" does not have delete propagation.
         AppSearchBatchResult<String, GenericDocument> getResult1 =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("person", "email1")
                                         .build())
@@ -7167,7 +7138,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 .isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
 
         AppSearchBatchResult<String, GenericDocument> getResult2 =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("email2")
                                         .build())
@@ -7180,9 +7151,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
     public void testRemove_withDeletePropagationFromParentToGrandchildren() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features
                                         .SCHEMA_STRING_PROPERTY_CONFIG_DELETE_PROPAGATION_TYPE_PROPAGATE_FROM));
@@ -7259,7 +7230,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, emailSchema, labelSchema)
                                 .build())
@@ -7327,24 +7298,24 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(
                                         person, email1, email2, label1, label2, label3, label4)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "person")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "email1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "email2")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "label1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "label2")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "label3")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "label4")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "person")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "email1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "email2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "label1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "label2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "label3")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "label4")).hasSize(1);
 
         // Delete the person (parent) document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace")
                                 .addIds("person")
                                 .build()));
@@ -7358,7 +7329,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // - Label3 document is still present since Email2 is not deleted.
         // - Label4 document is still present since Email2 is not deleted.
         AppSearchBatchResult<String, GenericDocument> getResult1 =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("person", "email1", "label1")
                                         .build())
@@ -7373,7 +7344,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 .isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
 
         AppSearchBatchResult<String, GenericDocument> getResult2 =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("email2", "label2", "label3", "label4")
                                         .build())
@@ -7390,9 +7361,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
     public void testRemove_withDeletePropagationFromParentToChildren_fromMultipleProperties()
             throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features
                                         .SCHEMA_STRING_PROPERTY_CONFIG_DELETE_PROPAGATION_TYPE_PROPAGATE_FROM));
@@ -7439,7 +7410,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, emailSchema)
                                 .build())
@@ -7461,18 +7432,18 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("receiver", personQualifiedId)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(person, email)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "person")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "email")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "person")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "email")).hasSize(1);
 
         // Delete the person (parent) document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace")
                                 .addIds("person")
                                 .build()));
@@ -7482,7 +7453,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // - Email document is also deleted since there is at least one property ("sender") with
         //   DELETE_PROPAGATION_TYPE_PROPAGATE_FROM.
         AppSearchBatchResult<String, GenericDocument> getResult1 =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("person", "email")
                                         .build())
@@ -7498,7 +7469,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemove_emptyIds_hasNoEffect() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -7518,28 +7489,28 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id2")).hasSize(1);
 
         // Delete the document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(new RemoveByDocumentIdRequest.Builder("namespace").build()));
+                getDb1().removeAsync(new RemoveByDocumentIdRequest.Builder("namespace").build()));
 
         // Nothing should be deleted.
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id2")).hasSize(1);
     }
 
     @Test
     public void testRemoveByQuery() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -7559,22 +7530,22 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id2")).hasSize(1);
 
         // Delete the email 1 by query "foo"
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "foo",
                         new SearchSpec.Builder().setTermMatch(SearchSpec.TERM_MATCH_PREFIX).build())
                 .get();
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1", "id2")
                                         .build())
@@ -7585,12 +7556,12 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(getResult.getSuccesses().get("id2")).isEqualTo(email2);
 
         // Delete the email 2 by query "bar"
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "bar",
                         new SearchSpec.Builder().setTermMatch(SearchSpec.TERM_MATCH_PREFIX).build())
                 .get();
         getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id2")
                                         .build())
@@ -7603,7 +7574,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemoveByQuery_nonExistNamespace() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -7623,17 +7594,17 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace1", "id1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace2", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace1", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace2", "id2")).hasSize(1);
 
         // Delete the email by nonExist namespace.
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -7641,14 +7612,14 @@ public abstract class AppSearchSessionCtsTestBase {
                                 .build())
                 .get();
         // None of these emails will be deleted.
-        assertThat(doGet(mDb1, "namespace1", "id1")).hasSize(1);
-        assertThat(doGet(mDb1, "namespace2", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace1", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace2", "id2")).hasSize(1);
     }
 
     @Test
     public void testRemoveByQuery_packageFilter() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -7661,25 +7632,25 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email).build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
 
         // Try to delete email with query "foo", but restricted to a different package name.
         // Won't work and email will still exist.
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
                                 .addFilterPackageNames("some.other.package")
                                 .build())
                 .get();
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
 
         // Delete the email by query "foo", restricted to the correct package this time.
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -7689,7 +7660,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 .build())
                 .get();
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1", "id2")
                                         .build())
@@ -7702,7 +7673,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemove_twoInstances() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -7715,31 +7686,31 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email1).build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
 
         // Can't delete in the other instance.
         AppSearchBatchResult<String, Void> deleteResult =
-                mDb2.removeAsync(
+                getDb2().removeAsync(
                                 new RemoveByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
                         .get();
         assertThat(deleteResult.getFailures().get("id1").getResultCode())
                 .isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
 
         // Delete the document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace").addIds("id1").build()));
 
         // Make sure it's really gone
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
@@ -7750,7 +7721,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Test if we delete a nonexistent id.
         deleteResult =
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                                 new RemoveByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
@@ -7763,7 +7734,7 @@ public abstract class AppSearchSessionCtsTestBase {
     public void testRemoveByTypes() throws Exception {
         // Schema registration
         AppSearchSchema genericSchema = new AppSearchSchema.Builder("Generic").build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(genericSchema)
@@ -7788,16 +7759,16 @@ public abstract class AppSearchSessionCtsTestBase {
         GenericDocument document1 =
                 new GenericDocument.Builder<>("namespace", "id3", "Generic").build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2, document1)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1", "id2", "id3")).hasSize(3);
+        assertThat(doGet(getDb1(), "namespace", "id1", "id2", "id3")).hasSize(3);
 
         // Delete the email type
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -7807,7 +7778,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Make sure it's really gone
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1", "id2", "id3")
                                         .build())
@@ -7823,10 +7794,10 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemoveByTypes_twoInstances() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
-        mDb2.setSchemaAsync(
+        getDb2().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -7846,18 +7817,18 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email1).build()));
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email2).build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
-        assertThat(doGet(mDb2, "namespace", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb2(), "namespace", "id2")).hasSize(1);
 
         // Delete the email type in instance 1
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -7867,7 +7838,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Make sure it's really gone in instance 1
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
@@ -7878,7 +7849,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Make sure it's still in instance 2.
         getResult =
-                mDb2.getByDocumentIdAsync(
+                getDb2().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id2")
                                         .build())
@@ -7900,7 +7871,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(genericSchema)
@@ -7927,17 +7898,17 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("foo", "bar")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2, document1)
                                 .build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, /* namespace= */ "email", "id1", "id2")).hasSize(2);
-        assertThat(doGet(mDb1, /* namespace= */ "document", "id3")).hasSize(1);
+        assertThat(doGet(getDb1(), /* namespace= */ "email", "id1", "id2")).hasSize(2);
+        assertThat(doGet(getDb1(), /* namespace= */ "document", "id3")).hasSize(1);
 
         // Delete the email namespace
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -7947,7 +7918,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Make sure it's really gone
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("email")
                                         .addIds("id1", "id2")
                                         .build())
@@ -7958,7 +7929,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(getResult.getFailures().get("id2").getResultCode())
                 .isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
         getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("document")
                                         .addIds("id3")
                                         .build())
@@ -7970,10 +7941,10 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemoveByNamespaces_twoInstances() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
-        mDb2.setSchemaAsync(
+        getDb2().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -7993,18 +7964,18 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email1).build()));
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email2).build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, /* namespace= */ "email", "id1")).hasSize(1);
-        assertThat(doGet(mDb2, /* namespace= */ "email", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), /* namespace= */ "email", "id1")).hasSize(1);
+        assertThat(doGet(getDb2(), /* namespace= */ "email", "id2")).hasSize(1);
 
         // Delete the email namespace in instance 1
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -8014,7 +7985,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Make sure it's really gone in instance 1
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("email").addIds("id1").build())
                         .get();
         assertThat(getResult.isSuccess()).isFalse();
@@ -8023,7 +7994,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Make sure it's still in instance 2.
         getResult =
-                mDb2.getByDocumentIdAsync(
+                getDb2().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("email").addIds("id2").build())
                         .get();
         assertThat(getResult.isSuccess()).isTrue();
@@ -8033,10 +8004,10 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemoveAll_twoInstances() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
-        mDb2.setSchemaAsync(
+        getDb2().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -8056,25 +8027,25 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email1).build()));
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email2).build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
-        assertThat(doGet(mDb2, "namespace", "id2")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb2(), "namespace", "id2")).hasSize(1);
 
         // Delete the all document in instance 1
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "",
                         new SearchSpec.Builder().setTermMatch(SearchSpec.TERM_MATCH_PREFIX).build())
                 .get();
 
         // Make sure it's really gone in instance 1
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
@@ -8085,7 +8056,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Make sure it's still in instance 2.
         getResult =
-                mDb2.getByDocumentIdAsync(
+                getDb2().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id2")
                                         .build())
@@ -8097,10 +8068,10 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemoveAll_termMatchType() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
-        mDb2.setSchemaAsync(
+        getDb2().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -8134,19 +8105,19 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut second email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
         checkIsBatchResultSuccess(
-                mDb2.putAsync(
+                getDb2().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email3, email4)
                                 .build()));
 
         // Check the presence of the documents
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8154,7 +8125,7 @@ public abstract class AppSearchSessionCtsTestBase {
         List<GenericDocument> documents = convertSearchResultsToDocuments(searchResults);
         assertThat(documents).hasSize(2);
         searchResults =
-                mDb2.search(
+                getDb2().search(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8163,12 +8134,12 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(documents).hasSize(2);
 
         // Delete the all document in instance 1 with TERM_MATCH_PREFIX
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "",
                         new SearchSpec.Builder().setTermMatch(SearchSpec.TERM_MATCH_PREFIX).build())
                 .get();
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8177,14 +8148,14 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(documents).isEmpty();
 
         // Delete the all document in instance 2 with TERM_MATCH_EXACT_ONLY
-        mDb2.removeAsync(
+        getDb2().removeAsync(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
                                 .build())
                 .get();
         searchResults =
-                mDb2.search(
+                getDb2().search(
                         "",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8196,7 +8167,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRemoveAllAfterEmpty() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -8209,20 +8180,20 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email1).build()));
 
         // Check the presence of the documents
-        assertThat(doGet(mDb1, "namespace", "id1")).hasSize(1);
+        assertThat(doGet(getDb1(), "namespace", "id1")).hasSize(1);
 
         // Remove the document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace").addIds("id1").build()));
 
         // Make sure it's really gone
         AppSearchBatchResult<String, GenericDocument> getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
@@ -8232,14 +8203,14 @@ public abstract class AppSearchSessionCtsTestBase {
                 .isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
 
         // Delete the all documents
-        mDb1.removeAsync(
+        getDb1().removeAsync(
                         "",
                         new SearchSpec.Builder().setTermMatch(SearchSpec.TERM_MATCH_PREFIX).build())
                 .get();
 
         // Make sure it's still gone
         getResult =
-                mDb1.getByDocumentIdAsync(
+                getDb1().getByDocumentIdAsync(
                                 new GetByDocumentIdRequest.Builder("namespace")
                                         .addIds("id1")
                                         .build())
@@ -8251,13 +8222,13 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testRemoveQueryWithJoinSpecThrowsException() {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         IllegalArgumentException e =
                 assertThrows(
                         IllegalArgumentException.class,
                         () ->
-                                mDb2.removeAsync(
+                                getDb2().removeAsync(
                                         "",
                                         new SearchSpec.Builder()
                                                 .setJoinSpec(
@@ -8272,7 +8243,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testCloseAndReopen() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -8285,16 +8256,15 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // close and re-open the appSearchSession
-        mDb1.close();
-        mDb1 = createSearchSessionAsync(DB_NAME_1).get();
+        reopenDb1();
 
         // Query for the document
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8350,7 +8320,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testReportUsage() throws Exception {
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -8358,33 +8328,33 @@ public abstract class AppSearchSessionCtsTestBase {
         AppSearchEmail email1 = new AppSearchEmail.Builder("namespace", "id1").build();
         AppSearchEmail email2 = new AppSearchEmail.Builder("namespace", "id2").build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Email 1 has more usages, but email 2 has more recent usages.
-        mDb1.reportUsageAsync(
+        getDb1().reportUsageAsync(
                         new ReportUsageRequest.Builder("namespace", "id1")
                                 .setUsageTimestampMillis(1000)
                                 .build())
                 .get();
-        mDb1.reportUsageAsync(
+        getDb1().reportUsageAsync(
                         new ReportUsageRequest.Builder("namespace", "id1")
                                 .setUsageTimestampMillis(2000)
                                 .build())
                 .get();
-        mDb1.reportUsageAsync(
+        getDb1().reportUsageAsync(
                         new ReportUsageRequest.Builder("namespace", "id1")
                                 .setUsageTimestampMillis(3000)
                                 .build())
                 .get();
-        mDb1.reportUsageAsync(
+        getDb1().reportUsageAsync(
                         new ReportUsageRequest.Builder("namespace", "id2")
                                 .setUsageTimestampMillis(10000)
                                 .build())
                 .get();
-        mDb1.reportUsageAsync(
+        getDb1().reportUsageAsync(
                         new ReportUsageRequest.Builder("namespace", "id2")
                                 .setUsageTimestampMillis(20000)
                                 .build())
@@ -8393,7 +8363,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query by number of usages
         List<SearchResult> results =
                 retrieveAllSearchResults(
-                        mDb1.search(
+                        getDb1().search(
                                 "",
                                 new SearchSpec.Builder()
                                         .setRankingStrategy(SearchSpec.RANKING_STRATEGY_USAGE_COUNT)
@@ -8409,7 +8379,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query by most recent usage.
         results =
                 retrieveAllSearchResults(
-                        mDb1.search(
+                        getDb1().search(
                                 "",
                                 new SearchSpec.Builder()
                                         .setRankingStrategy(
@@ -8426,16 +8396,16 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testReportUsage_invalidNamespace() throws Exception {
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
         AppSearchEmail email1 = new AppSearchEmail.Builder("namespace", "id1").build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email1).build()));
 
         // Use the correct namespace; it works
-        mDb1.reportUsageAsync(new ReportUsageRequest.Builder("namespace", "id1").build()).get();
+        getDb1().reportUsageAsync(new ReportUsageRequest.Builder("namespace", "id1").build()).get();
 
         // Use an incorrect namespace; it fails
         ReportUsageRequest reportUsageRequest =
@@ -8443,7 +8413,7 @@ public abstract class AppSearchSessionCtsTestBase {
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class,
-                        () -> mDb1.reportUsageAsync(reportUsageRequest).get());
+                        () -> getDb1().reportUsageAsync(reportUsageRequest).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException cause = (AppSearchException) executionException.getCause();
         assertThat(cause.getResultCode()).isEqualTo(RESULT_NOT_FOUND);
@@ -8451,15 +8421,15 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testGetStorageInfo() throws Exception {
-        StorageInfo storageInfo = mDb1.getStorageInfoAsync().get();
+        StorageInfo storageInfo = getDb1().getStorageInfoAsync().get();
         assertThat(storageInfo.getSizeBytes()).isEqualTo(0);
 
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
         // Still no storage space attributed with just a schema
-        storageInfo = mDb1.getStorageInfoAsync().get();
+        storageInfo = getDb1().getStorageInfoAsync().get();
         assertThat(storageInfo.getSizeBytes()).isEqualTo(0);
 
         // Index two documents.
@@ -8467,13 +8437,13 @@ public abstract class AppSearchSessionCtsTestBase {
         AppSearchEmail email2 = new AppSearchEmail.Builder("namespace1", "id2").build();
         AppSearchEmail email3 = new AppSearchEmail.Builder("namespace2", "id1").build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2, email3)
                                 .build()));
 
         // Non-zero size now
-        storageInfo = mDb1.getStorageInfoAsync().get();
+        storageInfo = getDb1().getStorageInfoAsync().get();
         assertThat(storageInfo.getSizeBytes()).isGreaterThan(0);
         assertThat(storageInfo.getAliveDocumentsCount()).isEqualTo(3);
         assertThat(storageInfo.getAliveNamespacesCount()).isEqualTo(2);
@@ -8482,7 +8452,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testFlush() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -8497,7 +8467,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> result =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(email)
                                         .build()));
@@ -8505,13 +8475,13 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(result.getFailures()).isEmpty();
 
         // The future returned from requestFlush will be set as a void or an Exception on error.
-        mDb1.requestFlushAsync().get();
+        getDb1().requestFlushAsync().get();
     }
 
     @Test
     public void testQuery_ResultGroupingLimits() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -8524,7 +8494,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail1).build()));
         AppSearchEmail inEmail2 =
                 new AppSearchEmail.Builder("namespace1", "id2")
@@ -8534,7 +8504,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail2).build()));
         AppSearchEmail inEmail3 =
                 new AppSearchEmail.Builder("namespace2", "id3")
@@ -8544,7 +8514,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail3).build()));
         AppSearchEmail inEmail4 =
                 new AppSearchEmail.Builder("namespace2", "id4")
@@ -8554,13 +8524,13 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail4).build()));
 
         // Query with per package result grouping. Only the last document 'email4' should be
         // returned.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8573,7 +8543,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per namespace result grouping. Only the last document in each namespace should
         // be returned ('email4' and 'email2').
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8586,7 +8556,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per package and per namespace result grouping. Only the last document in each
         // namespace should be returned ('email4' and 'email2').
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8602,7 +8572,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_ResultGroupingLimits_SchemaGroupingSupported() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_GROUPING_TYPE_PER_SCHEMA));
         // Schema registration
         AppSearchSchema genericSchema =
@@ -8615,7 +8585,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(genericSchema)
@@ -8631,7 +8601,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail1).build()));
         AppSearchEmail inEmail2 =
                 new AppSearchEmail.Builder("namespace1", "id2")
@@ -8641,7 +8611,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail2).build()));
         AppSearchEmail inEmail3 =
                 new AppSearchEmail.Builder("namespace2", "id3")
@@ -8651,7 +8621,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail3).build()));
         AppSearchEmail inEmail4 =
                 new AppSearchEmail.Builder("namespace2", "id4")
@@ -8661,7 +8631,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail4).build()));
         AppSearchEmail inEmail5 =
                 new AppSearchEmail.Builder("namespace2", "id5")
@@ -8671,34 +8641,34 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail5).build()));
         GenericDocument inDoc1 =
                 new GenericDocument.Builder<>("namespace3", "id6", "Generic")
                         .setPropertyString("foo", "body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inDoc1).build()));
         GenericDocument inDoc2 =
                 new GenericDocument.Builder<>("namespace3", "id7", "Generic")
                         .setPropertyString("foo", "body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inDoc2).build()));
         GenericDocument inDoc3 =
                 new GenericDocument.Builder<>("namespace4", "id8", "Generic")
                         .setPropertyString("foo", "body")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inDoc3).build()));
 
         // Query with per package result grouping. Only the last document 'doc3' should be
         // returned.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8711,7 +8681,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per namespace result grouping. Only the last document in each namespace should
         // be returned ('doc3', 'doc2', 'email5' and 'email2').
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8724,7 +8694,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per namespace result grouping. Two of the last documents in each namespace
         // should be returned ('doc3', 'doc2', 'doc1', 'email5', 'email4', 'email2', 'email1')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8738,7 +8708,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per schema result grouping. Only the last document of each schema type should
         // be returned ('doc3', 'email5')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8751,7 +8721,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per schema result grouping. Only the last two documents of each schema type
         // should be returned ('doc3', 'doc2', 'email5', 'email4')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8764,7 +8734,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per package and per namespace result grouping. Only the last document in each
         // namespace should be returned ('doc3', 'doc2', 'email5' and 'email2').
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8780,7 +8750,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // in each namespace should be returned ('doc3', 'doc2', 'doc1', 'email5', 'email4',
         // 'email2', 'email1')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8796,7 +8766,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per package and per schema type result grouping. Only the last document in
         // each schema type should be returned. ('doc3', 'email5')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8811,7 +8781,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per package and per schema type result grouping. Only the last two document in
         // each schema type should be returned. ('doc3', 'doc2', 'email5', 'email4')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8826,7 +8796,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per namespace and per schema type result grouping. Only the last document in
         // each namespace should be returned. ('doc3', 'doc2', 'email5' and 'email2').
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8842,7 +8812,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // in each namespace should be returned. ('doc3', 'doc2', 'doc1', 'email5', 'email4',
         // 'email2', 'email1')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8858,7 +8828,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query with per namespace, per package and per schema type result grouping. Only the last
         // document in each namespace should be returned. ('doc3', 'doc2', 'email5' and 'email2')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8875,7 +8845,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // two documents in each namespace should be returned.('doc3', 'doc2', 'doc1', 'email5',
         // 'email4', 'email2', 'email1')
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -8893,10 +8863,10 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_ResultGroupingLimits_SchemaGroupingNotSupported() throws Exception {
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_GROUPING_TYPE_PER_SCHEMA));
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -8909,7 +8879,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail1).build()));
         AppSearchEmail inEmail2 =
                 new AppSearchEmail.Builder("namespace1", "id2")
@@ -8919,7 +8889,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail2).build()));
         AppSearchEmail inEmail3 =
                 new AppSearchEmail.Builder("namespace2", "id3")
@@ -8929,7 +8899,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail3).build()));
         AppSearchEmail inEmail4 =
                 new AppSearchEmail.Builder("namespace2", "id4")
@@ -8939,7 +8909,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail4).build()));
 
         // SEARCH_SPEC_GROUPING_TYPE_PER_SCHEMA is not supported.
@@ -8952,7 +8922,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("body", searchSpec1));
+                        () -> getDb1().search("body", searchSpec1));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -8973,7 +8943,7 @@ public abstract class AppSearchSessionCtsTestBase {
         exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("body", searchSpec2));
+                        () -> getDb1().search("body", searchSpec2));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -8994,7 +8964,7 @@ public abstract class AppSearchSessionCtsTestBase {
         exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("body", searchSpec3));
+                        () -> getDb1().search("body", searchSpec3));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -9016,7 +8986,7 @@ public abstract class AppSearchSessionCtsTestBase {
         exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("body", searchSpec4));
+                        () -> getDb1().search("body", searchSpec4));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -9028,7 +8998,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testIndexNestedDocuments() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA)
                                 .addSchemas(
@@ -9068,14 +9038,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyDocument("prop", email)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(yesNestedIndex, noNestedIndex)
                                 .build()));
 
         // Query.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -9097,7 +9067,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testCJKTQuery() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -9105,12 +9075,12 @@ public abstract class AppSearchSessionCtsTestBase {
         AppSearchEmail inEmail1 =
                 new AppSearchEmail.Builder("namespace", "uri1").setBody("他是個男孩 is a boy").build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail1).build()));
 
         // Query for "他" (He)
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "他",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -9120,7 +9090,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for "男孩" (boy)
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "男孩",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -9130,7 +9100,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for "boy"
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "boy",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -9151,7 +9121,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
         SetSchemaRequest originalRequest =
                 new SetSchemaRequest.Builder().addSchemas(originalNestedSchema).build();
-        mDb1.setSchemaAsync(originalRequest).get();
+        getDb1().setSchemaAsync(originalRequest).get();
 
         // 2. Set a new schema with a new type that refers to "TypeA" and an incompatible change to
         // "TypeA". This should fail.
@@ -9171,7 +9141,7 @@ public abstract class AppSearchSessionCtsTestBase {
         final SetSchemaRequest newRequest =
                 new SetSchemaRequest.Builder().addSchemas(newNestedSchema, newSchema).build();
         ExecutionException executionException =
-                assertThrows(ExecutionException.class, () -> mDb1.setSchemaAsync(newRequest).get());
+                assertThrows(ExecutionException.class, () -> getDb1().setSchemaAsync(newRequest).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException exception = (AppSearchException) executionException.getCause();
         assertThat(exception.getResultCode()).isEqualTo(RESULT_INVALID_SCHEMA);
@@ -9184,13 +9154,13 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addSchemas(newNestedSchema, newSchema)
                         .setForceOverride(true)
                         .build();
-        mDb1.setSchemaAsync(newRequestForced).get();
+        getDb1().setSchemaAsync(newRequestForced).get();
     }
 
     @Test
     public void testEmojiSnippet() throws Exception {
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -9205,7 +9175,7 @@ public abstract class AppSearchSessionCtsTestBase {
         AppSearchEmail inEmail1 =
                 new AppSearchEmail.Builder("namespace", "uri1").setBody(sicilianMessage).build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail1).build()));
 
         AppSearchEmail inEmail2 =
@@ -9213,12 +9183,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("Some other content.")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail2).build()));
 
         // Query for "🐟"
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "🐟",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
@@ -9233,14 +9203,14 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(matches.get(0).getPropertyPath()).isEqualTo("body");
         assertThat(matches.get(0).getFullText()).isEqualTo(sicilianMessage);
         assertThat(matches.get(0).getExactMatch().toString()).isEqualTo("🐟");
-        if (mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_MATCH_INFO_SUBMATCH)) {
+        if (getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_MATCH_INFO_SUBMATCH)) {
             assertThat(matches.get(0).getSubmatch().toString()).isEqualTo("🐟");
         }
     }
 
     @Test
     public void testRfc822() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.TOKENIZER_TYPE_RFC822));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.TOKENIZER_TYPE_RFC822));
         AppSearchSchema emailSchema =
                 new AppSearchSchema.Builder("Email")
                         .addProperty(
@@ -9252,7 +9222,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.TOKENIZER_TYPE_RFC822)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(emailSchema)
@@ -9263,9 +9233,9 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("NS", "alex1", "Email")
                         .setPropertyString("address", "Alex Saveliev <alex.sav@google.com>")
                         .build();
-        mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
+        getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
 
-        SearchResultsShim sr = mDb1.search("com", new SearchSpec.Builder().build());
+        SearchResultsShim sr = getDb1().search("com", new SearchSpec.Builder().build());
         List<SearchResult> page = sr.getNextPageAsync().get();
 
         // RFC tokenization will produce the following tokens for
@@ -9289,10 +9259,10 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Flipping the tokenizer type is a backwards compatible change. The index will be
         // rebuilt with the email doc being tokenized in the new way.
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(plainEmailSchema).build())
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(plainEmailSchema).build())
                 .get();
 
-        sr = mDb1.search("com", new SearchSpec.Builder().build());
+        sr = getDb1().search("com", new SearchSpec.Builder().build());
 
         // Plain tokenization will produce the following tokens for
         // "Alex Saveliev <alex.sav@google.com>" : ["Alex", "Saveliev", "<", "alex.sav",
@@ -9302,7 +9272,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testRfc822_unsupportedFeature_throwsException() {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.TOKENIZER_TYPE_RFC822));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.TOKENIZER_TYPE_RFC822));
 
         AppSearchSchema emailSchema =
                 new AppSearchSchema.Builder("Email")
@@ -9320,7 +9290,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         IllegalArgumentException.class,
                         () ->
-                                mDb1.setSchemaAsync(
+                                getDb1().setSchemaAsync(
                                                 new SetSchemaRequest.Builder()
                                                         .setForceOverride(true)
                                                         .addSchemas(emailSchema)
@@ -9331,7 +9301,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_verbatimSearch() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.VERBATIM_SEARCH));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.VERBATIM_SEARCH));
         AppSearchSchema verbatimSchema =
                 new AppSearchSchema.Builder("VerbatimSchema")
                         .addProperty(
@@ -9343,7 +9313,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.TOKENIZER_TYPE_VERBATIM)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(verbatimSchema)
@@ -9354,10 +9324,10 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace1", "id1", "VerbatimSchema")
                         .setPropertyString("verbatimProp", "Hello, world!")
                         .build();
-        mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
+        getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
 
         SearchResultsShim sr =
-                mDb1.search(
+                getDb1().search(
                         "\"Hello, world!\"",
                         new SearchSpec.Builder().setVerbatimSearchEnabled(true).build());
         List<SearchResult> page = sr.getNextPageAsync().get();
@@ -9369,7 +9339,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_verbatimSearchWithoutEnablingFeatureFails() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.VERBATIM_SEARCH));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.VERBATIM_SEARCH));
         AppSearchSchema verbatimSchema =
                 new AppSearchSchema.Builder("VerbatimSchema")
                         .addProperty(
@@ -9381,7 +9351,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.TOKENIZER_TYPE_VERBATIM)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(verbatimSchema)
@@ -9392,11 +9362,11 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace1", "id1", "VerbatimSchema")
                         .setPropertyString("verbatimProp", "Hello, world!")
                         .build();
-        mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
+        getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
 
         // Disable VERBATIM_SEARCH in the SearchSpec.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "\"Hello, world!\"",
                         new SearchSpec.Builder().setVerbatimSearchEnabled(false).build());
         ExecutionException executionException =
@@ -9411,7 +9381,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_listFilterQueryWithEnablingFeatureSucceeds() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Schema")
                         .addProperty(
@@ -9422,7 +9392,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(schema)
@@ -9433,7 +9403,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace1", "id1", "Schema")
                         .setPropertyString("prop", "Hello, world!")
                         .build();
-        mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
+        getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
 
         SearchSpec searchSpec =
                 new SearchSpec.Builder()
@@ -9442,20 +9412,20 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
         // Support for function calls `search`, `createList` was added in list filters
         SearchResultsShim searchResults =
-                mDb1.search("search(\"hello\", createList(\"prop\"))", searchSpec);
+                getDb1().search("search(\"hello\", createList(\"prop\"))", searchSpec);
         List<SearchResult> page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(1);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id1");
 
         // Support for prefix operator * was added in list filters.
-        searchResults = mDb1.search("wor*", searchSpec);
+        searchResults = getDb1().search("wor*", searchSpec);
         page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(1);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id1");
 
         // Combining negations with compound statements and property restricts was added in list
         // filters.
-        searchResults = mDb1.search("NOT (foo OR otherProp:hello)", searchSpec);
+        searchResults = getDb1().search("NOT (foo OR otherProp:hello)", searchSpec);
         page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(1);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id1");
@@ -9463,7 +9433,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_PropertyDefinedWithEnablingFeatureSucceeds() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         AppSearchSchema schema1 =
                 new AppSearchSchema.Builder("Schema1")
                         .addProperty(
@@ -9484,7 +9454,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(schema1, schema2)
@@ -9499,7 +9469,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace1", "id2", "Schema2")
                         .setPropertyString("prop2", "Hello, world!")
                         .build();
-        mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc1, doc2).build())
+        getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc1, doc2).build())
                 .get();
 
         SearchSpec searchSpec =
@@ -9508,20 +9478,20 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
                         .build();
         // Support for function calls `search`, `createList` was added in list filters
-        SearchResultsShim searchResults = mDb1.search("propertyDefined(\"prop1\")", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("propertyDefined(\"prop1\")", searchSpec);
         List<SearchResult> page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(1);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id1");
 
         // Support for prefix operator * was added in list filters.
-        searchResults = mDb1.search("propertyDefined(\"prop2\")", searchSpec);
+        searchResults = getDb1().search("propertyDefined(\"prop2\")", searchSpec);
         page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(1);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id2");
 
         // Combining negations with compound statements and property restricts was added in list
         // filters.
-        searchResults = mDb1.search("NOT propertyDefined(\"prop1\")", searchSpec);
+        searchResults = getDb1().search("NOT propertyDefined(\"prop1\")", searchSpec);
         page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(1);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id2");
@@ -9529,7 +9499,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_listFilterQueryWithoutEnablingFeatureFails() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Schema")
                         .addProperty(
@@ -9540,7 +9510,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(schema)
@@ -9551,13 +9521,13 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace1", "id1", "Schema")
                         .setPropertyString("prop", "Hello, world!")
                         .build();
-        mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
+        getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(email).build()).get();
 
         // Disable LIST_FILTER_QUERY_LANGUAGE in the SearchSpec.
         SearchSpec searchSpec =
                 new SearchSpec.Builder().setListFilterQueryLanguageEnabled(false).build();
         SearchResultsShim searchResults =
-                mDb1.search("search(\"hello\", createList(\"prop\"))", searchSpec);
+                getDb1().search("search(\"hello\", createList(\"prop\"))", searchSpec);
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class, () -> searchResults.getNextPageAsync().get());
@@ -9567,7 +9537,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(exception).hasMessageThat().contains("Attempted use of unenabled feature");
         assertThat(exception).hasMessageThat().contains(Features.LIST_FILTER_QUERY_LANGUAGE);
 
-        SearchResultsShim searchResults2 = mDb1.search("wor*", searchSpec);
+        SearchResultsShim searchResults2 = getDb1().search("wor*", searchSpec);
         executionException =
                 assertThrows(
                         ExecutionException.class, () -> searchResults2.getNextPageAsync().get());
@@ -9577,7 +9547,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(exception).hasMessageThat().contains("Attempted use of unenabled feature");
         assertThat(exception).hasMessageThat().contains(Features.LIST_FILTER_QUERY_LANGUAGE);
 
-        SearchResultsShim searchResults3 = mDb1.search("NOT (foo OR otherProp:hello)", searchSpec);
+        SearchResultsShim searchResults3 = getDb1().search("NOT (foo OR otherProp:hello)", searchSpec);
         executionException =
                 assertThrows(
                         ExecutionException.class, () -> searchResults3.getNextPageAsync().get());
@@ -9587,7 +9557,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(exception).hasMessageThat().contains("Attempted use of unenabled feature");
         assertThat(exception).hasMessageThat().contains(Features.LIST_FILTER_QUERY_LANGUAGE);
 
-        SearchResultsShim searchResults4 = mDb1.search("propertyDefined(\"prop\")", searchSpec);
+        SearchResultsShim searchResults4 = getDb1().search("propertyDefined(\"prop\")", searchSpec);
         executionException =
                 assertThrows(
                         ExecutionException.class, () -> searchResults4.getNextPageAsync().get());
@@ -9600,9 +9570,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_listFilterQueryFeatures_notSupported() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.VERBATIM_SEARCH));
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.NUMERIC_SEARCH));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.VERBATIM_SEARCH));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
 
         // UnsupportedOperationException will be thrown with these queries so no need to
         // define a schema and index document.
@@ -9613,19 +9583,19 @@ public abstract class AppSearchSessionCtsTestBase {
 
         assertThrows(
                 UnsupportedOperationException.class,
-                () -> mDb1.search("\"Hello, world!\"", searchSpec1));
+                () -> getDb1().search("\"Hello, world!\"", searchSpec1));
         assertThrows(
                 UnsupportedOperationException.class,
-                () -> mDb1.search("\"Hello, world!\"", searchSpec2));
+                () -> getDb1().search("\"Hello, world!\"", searchSpec2));
         assertThrows(
                 UnsupportedOperationException.class,
-                () -> mDb1.search("\"Hello, world!\"", searchSpec3));
+                () -> getDb1().search("\"Hello, world!\"", searchSpec3));
     }
 
     @Test
     public void testQuery_listFilterQueryHasPropertyFunction_notSupported() throws Exception {
         assumeFalse(
-                mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_HAS_PROPERTY_FUNCTION));
+                getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_HAS_PROPERTY_FUNCTION));
 
         // UnsupportedOperationException will be thrown with these queries so no need to
         // define a schema and index document.
@@ -9635,7 +9605,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("\"Hello, world!\"", searchSpec));
+                        () -> getDb1().search("\"Hello, world!\"", searchSpec));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -9645,9 +9615,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_hasPropertyFunction() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_HAS_PROPERTY_FUNCTION));
+                getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_HAS_PROPERTY_FUNCTION));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Schema")
                         .addProperty(
@@ -9665,7 +9635,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(schema)
@@ -9685,7 +9655,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("prop1", "Hello, world!")
                         .setPropertyString("prop2", "Hello, world!")
                         .build();
-        mDb1.putAsync(
+        getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3)
                                 .build())
@@ -9697,20 +9667,20 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterHasPropertyFunctionEnabled(true)
                         .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
                         .build();
-        SearchResultsShim searchResults = mDb1.search("hasProperty(\"prop1\")", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("hasProperty(\"prop1\")", searchSpec);
         List<SearchResult> page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(2);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id3");
         assertThat(page.get(1).getGenericDocument().getId()).isEqualTo("id1");
 
-        searchResults = mDb1.search("hasProperty(\"prop2\")", searchSpec);
+        searchResults = getDb1().search("hasProperty(\"prop2\")", searchSpec);
         page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(2);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id3");
         assertThat(page.get(1).getGenericDocument().getId()).isEqualTo("id2");
 
         searchResults =
-                mDb1.search("hasProperty(\"prop1\") AND hasProperty(\"prop2\")", searchSpec);
+                getDb1().search("hasProperty(\"prop1\") AND hasProperty(\"prop2\")", searchSpec);
         page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(1);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id3");
@@ -9718,9 +9688,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_hasPropertyFunctionWithoutEnablingFeatureFails() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_HAS_PROPERTY_FUNCTION));
+                getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_HAS_PROPERTY_FUNCTION));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Schema")
                         .addProperty(
@@ -9731,7 +9701,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(schema)
@@ -9742,7 +9712,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace1", "id1", "Schema")
                         .setPropertyString("prop", "Hello, world!")
                         .build();
-        mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()).get();
+        getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()).get();
 
         // Enable LIST_FILTER_HAS_PROPERTY_FUNCTION but disable LIST_FILTER_QUERY_LANGUAGE in the
         // SearchSpec.
@@ -9751,7 +9721,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(false)
                         .setListFilterHasPropertyFunctionEnabled(true)
                         .build();
-        SearchResultsShim searchResults = mDb1.search("hasProperty(\"prop\")", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("hasProperty(\"prop\")", searchSpec);
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class, () -> searchResults.getNextPageAsync().get());
@@ -9767,7 +9737,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .setListFilterHasPropertyFunctionEnabled(false)
                         .build();
-        SearchResultsShim searchResults2 = mDb1.search("hasProperty(\"prop\")", searchSpec);
+        SearchResultsShim searchResults2 = getDb1().search("hasProperty(\"prop\")", searchSpec);
         executionException =
                 assertThrows(
                         ExecutionException.class, () -> searchResults2.getNextPageAsync().get());
@@ -9781,9 +9751,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION)
     public void testQuery_matchScoreExpression() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Schema")
@@ -9795,7 +9765,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(schema)
@@ -9818,7 +9788,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("prop", "Hello, world!")
                         .setScore(5)
                         .build();
-        mDb1.putAsync(
+        getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3)
                                 .build())
@@ -9832,7 +9802,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search("matchScoreExpression(\"this.documentScore()\", 3, 4)", searchSpec);
+                getDb1().search("matchScoreExpression(\"this.documentScore()\", 3, 4)", searchSpec);
         List<SearchResult> page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(2);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id2");
@@ -9840,7 +9810,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Get documents of scores in [3, 5], which should return all documents.
         searchResults =
-                mDb1.search("matchScoreExpression(\"this.documentScore()\", 3, 5)", searchSpec);
+                getDb1().search("matchScoreExpression(\"this.documentScore()\", 3, 5)", searchSpec);
         page = searchResults.getNextPageAsync().get();
         assertThat(page).hasSize(3);
         assertThat(page.get(0).getGenericDocument().getId()).isEqualTo("id3");
@@ -9853,7 +9823,7 @@ public abstract class AppSearchSessionCtsTestBase {
     public void testQuery_listFilterQueryMatchScoreExpressionFunction_notSupported()
             throws Exception {
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION));
 
         // UnsupportedOperationException will be thrown with these queries so no need to
@@ -9865,7 +9835,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("\"Hello, world!\"", searchSpec));
+                        () -> getDb1().search("\"Hello, world!\"", searchSpec));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -9877,9 +9847,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION)
     public void testQuery_matchScoreExpressionFunctionWithoutEnablingFeatureFails()
             throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Schema")
@@ -9891,7 +9861,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .setForceOverride(true)
                                 .addSchemas(schema)
@@ -9902,7 +9872,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace", "id", "Schema")
                         .setPropertyString("prop", "Hello, world!")
                         .build();
-        mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()).get();
+        getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()).get();
 
         // Enable LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION but disable
         // LIST_FILTER_QUERY_LANGUAGE in the SearchSpec.
@@ -9912,7 +9882,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterMatchScoreExpressionFunctionEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search("matchScoreExpression(\"this.documentScore()\", 3, 4)", searchSpec);
+                getDb1().search("matchScoreExpression(\"this.documentScore()\", 3, 4)", searchSpec);
         ExecutionException executionException =
                 assertThrows(
                         ExecutionException.class, () -> searchResults.getNextPageAsync().get());
@@ -9929,7 +9899,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterMatchScoreExpressionFunctionEnabled(false)
                         .build();
         SearchResultsShim searchResults2 =
-                mDb1.search("matchScoreExpression(\"this.documentScore()\", 3, 4)", searchSpec);
+                getDb1().search("matchScoreExpression(\"this.documentScore()\", 3, 4)", searchSpec);
         executionException =
                 assertThrows(
                         ExecutionException.class, () -> searchResults2.getNextPageAsync().get());
@@ -9942,10 +9912,10 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_propertyWeightsNotSupported() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -9961,7 +9931,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("foo")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
@@ -9978,16 +9948,16 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("Hello", searchSpec));
+                        () -> getDb1().search("Hello", searchSpec));
         assertThat(exception).hasMessageThat().contains("Property weights are not supported");
     }
 
     @Test
     public void testQuery_propertyWeights() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -10003,14 +9973,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("foo")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Query for "foo". It should match both emails.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -10039,7 +10009,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setOrder(SearchSpec.ORDER_DESCENDING)
                         .build();
         SearchResultsShim searchResultsWithoutWeights =
-                mDb1.search("foo", searchSpecWithoutWeights);
+                getDb1().search("foo", searchSpecWithoutWeights);
         List<SearchResult> resultsWithoutWeights =
                 retrieveAllSearchResults(searchResultsWithoutWeights);
 
@@ -10053,7 +10023,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_propertyWeightsNestedProperties() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
 
         // Register a schema with a nested type
         AppSearchSchema schema =
@@ -10064,7 +10034,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setShouldIndexNestedProperties(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA, schema)
                                 .build())
@@ -10090,12 +10060,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyDocument("nestedEmail", nestedEmail2)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc1, doc2).build()));
 
         // Query for "foo". It should match both emails.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -10128,7 +10098,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setOrder(SearchSpec.ORDER_DESCENDING)
                         .build();
         SearchResultsShim searchResultsWithoutWeights =
-                mDb1.search("foo", searchSpecWithoutWeights);
+                getDb1().search("foo", searchSpecWithoutWeights);
         List<SearchResult> resultsWithoutWeights =
                 retrieveAllSearchResults(searchResultsWithoutWeights);
 
@@ -10142,10 +10112,10 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_propertyWeightsDefaults() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -10161,14 +10131,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("foo bar")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email1, email2)
                                 .build()));
 
         // Query for "foo" without assigning property weights for any path.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -10180,7 +10150,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for "foo" with assigning default property weights.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -10210,10 +10180,10 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testQuery_propertyWeightsIgnoresInvalidPropertyPaths() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_PROPERTY_WEIGHTS));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -10224,12 +10194,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setSubject("baz")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email1).build()));
 
         // Query for "baz" with property weight for "subject", a valid property in the schema type.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "baz",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -10243,7 +10213,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query for "baz" with property weights, one for valid property "subject" and one for a
         // non-existing property "invalid".
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "baz",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -10271,8 +10241,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQueryWithJoin_typePropertyFiltersOnNestedSpec() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         // A full example of how join might be used with property filters in join spec
         AppSearchSchema actionSchema =
@@ -10304,7 +10274,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA, actionSchema)
                                 .build())
@@ -10353,7 +10323,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("viewType", "Viewed")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(inEmail, inEmail2, viewAction1, viewAction2)
                                 .build()));
@@ -10375,7 +10345,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body email",
                         new SearchSpec.Builder()
                                 .setRankingStrategy(
@@ -10409,8 +10379,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQueryWithJoin_typePropertyFiltersOnOuterSpec() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         // A full example of how join might be used with property filters in join spec
         AppSearchSchema actionSchema =
@@ -10442,7 +10412,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA, actionSchema)
                                 .build())
@@ -10491,7 +10461,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("viewType", "Viewed")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(inEmail, inEmail2, viewAction1, viewAction2)
                                 .build()));
@@ -10508,7 +10478,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Outer search spec adds property filters for both Email and ViewAction schema
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body email",
                         new SearchSpec.Builder()
                                 .setRankingStrategy(
@@ -10546,9 +10516,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testQuery_typePropertyFiltersNotSupported() throws Exception {
         assumeFalse(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -10562,7 +10532,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
         UnsupportedOperationException exception =
                 assertThrows(
-                        UnsupportedOperationException.class, () -> mDb1.search("body", searchSpec));
+                        UnsupportedOperationException.class, () -> getDb1().search("body", searchSpec));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -10573,8 +10543,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_RESULT_PARENT_TYPES)
     public void testQuery_searchResultWrapsParentTypeMapForPolymorphism() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
 
         // Schema registration
         AppSearchSchema personSchema =
@@ -10632,7 +10602,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setShouldIndexNestedProperties(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema)
                                 .addSchemas(artistSchema)
@@ -10674,7 +10644,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         "Musician", ImmutableList.of("Artist", "Person"));
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(personDoc, artistDoc, musicianDoc, messageDoc)
                                 .build()));
@@ -10682,7 +10652,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Query to get all the documents
         List<SearchResult> searchResults =
                 retrieveAllSearchResults(
-                        mDb1.search(
+                        getDb1().search(
                                 "",
                                 new SearchSpec.Builder()
                                         .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -10704,7 +10674,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSimpleJoin() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         // A full example of how join might be used
         AppSearchSchema actionSchema =
@@ -10729,7 +10699,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(AppSearchEmail.SCHEMA, actionSchema)
                                 .build())
@@ -10773,7 +10743,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("note", "Viewed email on Tuesday")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(inEmail, inEmail2, viewAction1, viewAction2)
                                 .build()));
@@ -10792,7 +10762,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "body email",
                         new SearchSpec.Builder()
                                 .setRankingStrategy(
@@ -10821,7 +10791,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testJoin_unsupportedFeature_throwsException() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         SearchSpec nestedSearchSpec = new SearchSpec.Builder().build();
         JoinSpec js =
@@ -10830,7 +10800,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         UnsupportedOperationException.class,
                         () ->
-                                mDb1.search(
+                                getDb1().search(
                                         /*queryExpression */ "",
                                         new SearchSpec.Builder()
                                                 .setJoinSpec(js)
@@ -10843,12 +10813,12 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_notSupported() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
 
         assertThrows(
                 UnsupportedOperationException.class,
                 () ->
-                        mDb1.searchSuggestionAsync(
+                        getDb1().searchSuggestionAsync(
                                         /* suggestionQueryExpression= */ "t",
                                         new SearchSuggestionSpec.Builder(
                                                         /* maximumResultCount= */ 2)
@@ -10858,7 +10828,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -10870,7 +10840,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc1 =
@@ -10891,7 +10861,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3, doc4)
                                 .build()));
@@ -10906,7 +10876,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new SearchSuggestionResult.Builder().setSuggestedResult("termfour").build();
 
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -10917,7 +10887,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query first 2 suggestions, and they will be ranked.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 2)
                                         .build())
@@ -10927,7 +10897,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_namespaceFilter() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -10939,7 +10909,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc1 =
@@ -10956,7 +10926,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3)
                                 .build()));
@@ -10970,7 +10940,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // namespace1 has 2 results.
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterNamespaces("namespace1")
@@ -10980,7 +10950,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // namespace2 has 1 result.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterNamespaces("namespace2")
@@ -10990,7 +10960,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // namespace2 and 3 has 2 results.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterNamespaces("namespace2", "namespace3")
@@ -11000,7 +10970,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // non exist namespace has empty result
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterNamespaces("nonExistNamespace")
@@ -11011,7 +10981,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_documentIdFilter() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -11023,7 +10993,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc1 =
@@ -11044,7 +11014,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3, doc4)
                                 .build()));
@@ -11060,7 +11030,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for namespace1/doc1
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterNamespaces("namespace1")
@@ -11071,7 +11041,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for namespace1/doc1 and namespace1/doc2
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterNamespaces("namespace1")
@@ -11083,7 +11053,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for namespace1/doc1 and namespace2/doc3
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterNamespaces("namespace1", "namespace2")
@@ -11095,7 +11065,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for namespace1/doc1 and everything in namespace2
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterDocumentIds("namespace1", "id1")
@@ -11106,7 +11076,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_schemaFilter() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schemaType1 =
                 new AppSearchSchema.Builder("Type1")
@@ -11138,7 +11108,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(schemaType1, schemaType2, schemaType3)
                                 .build())
@@ -11159,7 +11129,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3)
                                 .build()));
@@ -11173,7 +11143,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Type1 has 2 results.
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterSchemas("Type1")
@@ -11183,7 +11153,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Type2 has 1 result.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterSchemas("Type2")
@@ -11193,7 +11163,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Type2 and 3 has 2 results.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterSchemas("Type2", "Type3")
@@ -11203,7 +11173,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // non exist type has empty result.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterSchemas("nonExistType")
@@ -11214,7 +11184,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_differentPrefix() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -11226,7 +11196,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc1 =
@@ -11247,7 +11217,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3, doc4)
                                 .build()));
@@ -11263,7 +11233,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // prefix f has 2 results.
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11272,7 +11242,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // prefix b has 2 results.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "b",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11282,7 +11252,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_differentRankingStrategy() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -11294,7 +11264,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         // term1 appears 3 times in all 3 docs.
@@ -11314,7 +11284,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3)
                                 .build()));
@@ -11328,7 +11298,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // rank by NONE, the order should be arbitrary but all terms appear.
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .setRankingStrategy(
@@ -11340,7 +11310,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // rank by document count, the order should be term1:3 > term2:2 > term3:1
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .setRankingStrategy(
@@ -11352,7 +11322,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // rank by term frequency, the order should be term3:5 > term2:4 > term1:3
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .setRankingStrategy(
@@ -11365,7 +11335,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_removeDocument() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -11377,7 +11347,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument docTwo =
@@ -11394,7 +11364,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(docTwo, docThree, docTart)
                                 .build()));
@@ -11408,7 +11378,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // prefix t has 3 results.
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11417,14 +11387,14 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Delete the document
         checkIsBatchResultSuccess(
-                mDb1.removeAsync(
+                getDb1().removeAsync(
                         new RemoveByDocumentIdRequest.Builder("namespace")
                                 .addIds("idTwo")
                                 .build()));
 
         // now prefix t has 2 results.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11434,7 +11404,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_replacementDocument() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -11446,7 +11416,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc =
@@ -11455,7 +11425,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
 
         SearchSuggestionResult resultTwo =
                 new SearchSuggestionResult.Builder().setSuggestedResult("two").build();
@@ -11468,7 +11438,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // prefix t has 3 results.
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11481,12 +11451,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "twist three")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(replaceDoc).build()));
 
         // prefix t has 2 results for now.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11496,7 +11466,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_twoInstances() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -11508,8 +11478,8 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
-        mDb2.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb2().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents to database 1.
         GenericDocument doc1 =
@@ -11521,7 +11491,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "termOne")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc1, doc2).build()));
 
         SearchSuggestionResult resultOne =
@@ -11531,7 +11501,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // database 1 could get suggestion results
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11540,7 +11510,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // database 2 couldn't get suggestion results
         suggestions =
-                mDb2.searchSuggestionAsync(
+                getDb2().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11550,7 +11520,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_multipleTerms() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -11562,7 +11532,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc1 =
@@ -11578,14 +11548,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "fool")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3)
                                 .build()));
 
         // Search "bar AND f" only document 1 should match the search.
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "bar f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11597,7 +11567,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Search for "(bar OR cat) AND f" both document1 "bar fo" and document2 "cat foo" could
         // match.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "bar OR cat f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11610,7 +11580,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Search for "(bar AND cat) OR f", all documents could match.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "(bar cat) OR f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11627,7 +11597,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Search for "-bar f", document2 "cat foo" could and document3 "fool" could match.
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "-bar f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11642,7 +11612,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSearchSuggestion_propertyFilter() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
         // Schema registration
         AppSearchSchema schemaType1 =
                 new AppSearchSchema.Builder("Type1")
@@ -11678,7 +11648,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(schemaType1, schemaType2).build())
                 .get();
 
@@ -11695,7 +11665,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc1, doc2).build()));
 
         SearchSuggestionResult resultOne =
@@ -11709,7 +11679,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for type1/propertyone
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterSchemas("Type1")
@@ -11721,7 +11691,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for type1/propertyone and type1/propertytwo
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterSchemas("Type1")
@@ -11734,7 +11704,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for type1/propertyone and type2/propertythree
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterSchemas("Type1", "Type2")
@@ -11748,7 +11718,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for type1/propertyone and type2/propertyfour, in addFilterPropertyPaths
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterSchemas("Type1", "Type2")
@@ -11763,7 +11733,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Only search for type1/propertyone and everything in type2
         suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "t",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .addFilterProperties(
@@ -11775,9 +11745,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_propertyFilter_notSupported() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         assumeFalse(
-                mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
+                getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SPEC_ADD_FILTER_PROPERTIES));
 
         SearchSuggestionSpec searchSuggestionSpec =
                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
@@ -11791,7 +11761,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         UnsupportedOperationException.class,
                         () ->
-                                mDb1.searchSuggestionAsync(
+                                getDb1().searchSuggestionAsync(
                                                 /* suggestionQueryExpression= */ "t",
                                                 searchSuggestionSpec)
                                         .get());
@@ -11804,7 +11774,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSearchSuggestion_PropertyRestriction() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         // Schema registration
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Type")
@@ -11823,7 +11793,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc1 =
@@ -11842,14 +11812,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("body", "fool")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc1, doc2, doc3)
                                 .build()));
 
         // Search for "bar AND subject:f"
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync(
+                getDb1().searchSuggestionAsync(
                                 /* suggestionQueryExpression= */ "bar subject:f",
                                 new SearchSuggestionSpec.Builder(/* maximumResultCount= */ 10)
                                         .build())
@@ -11863,7 +11833,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testGetSchema_parentTypes() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
         AppSearchSchema emailSchema = new AppSearchSchema.Builder("Email").build();
         AppSearchSchema messageSchema = new AppSearchSchema.Builder("Message").build();
         AppSearchSchema emailMessageSchema =
@@ -11891,9 +11861,9 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addSchemas(messageSchema)
                         .build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(3);
         assertThat(actual).isEqualTo(request.getSchemas());
 
@@ -11907,7 +11877,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testGetSchema_parentTypes_notSupported() throws Exception {
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
         AppSearchSchema emailSchema = new AppSearchSchema.Builder("Email").build();
         AppSearchSchema messageSchema = new AppSearchSchema.Builder("Message").build();
         AppSearchSchema emailMessageSchema =
@@ -11926,7 +11896,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException e =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.setSchemaAsync(request).get());
+                        () -> getDb1().setSchemaAsync(request).get());
         assertThat(e)
                 .hasMessageThat()
                 .contains(
@@ -11939,10 +11909,10 @@ public abstract class AppSearchSessionCtsTestBase {
         // Unique case for T ext >=10 and <13 where we can set indexable nested properties, query
         // over them, but getSchema will not get them.
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_ADD_INDEXABLE_NESTED_PROPERTIES));
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_GET_INDEXABLE_NESTED_PROPERTIES));
 
         AppSearchSchema personSchema =
@@ -11981,7 +11951,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Set schema with indexable nested properties
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, organizationSchema)
                                 .build())
@@ -12005,7 +11975,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(2);
         assertThat(actual)
                 .containsExactly(personSchemaWithoutIndexableNestedProperties, organizationSchema);
@@ -12037,7 +12007,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> putResult =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(person1, org1)
                                         .build()));
@@ -12046,7 +12016,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         GetByDocumentIdRequest getByDocumentIdRequest =
                 new GetByDocumentIdRequest.Builder("namespace").addIds("person1", "org1").build();
-        List<GenericDocument> outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        List<GenericDocument> outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(2);
         assertThat(outDocuments).containsExactly(person1, org1);
 
@@ -12054,7 +12024,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // For org1 this matches the 'name' property and for person1 this matches the
         // 'worksFor.name' property.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Org1",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12066,7 +12036,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Only org1 should be returned for query "notes", since 'worksFor.notes' is not indexed
         // for the Person-type.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "notes",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12079,7 +12049,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testGetSchema_indexableNestedPropsList() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_GET_INDEXABLE_NESTED_PROPERTIES));
 
         AppSearchSchema personSchema =
@@ -12119,9 +12089,9 @@ public abstract class AppSearchSessionCtsTestBase {
 
         SetSchemaRequest setSchemaRequest =
                 new SetSchemaRequest.Builder().addSchemas(personSchema, organizationSchema).build();
-        mDb1.setSchemaAsync(setSchemaRequest).get();
+        getDb1().setSchemaAsync(setSchemaRequest).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(2);
         assertThat(actual).isEqualTo(setSchemaRequest.getSchemas());
 
@@ -12141,7 +12111,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSetSchema_dataTypeIncompatibleWithParentTypes() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
         AppSearchSchema messageSchema =
                 new AppSearchSchema.Builder("Message")
                         .addProperty(
@@ -12165,7 +12135,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         ExecutionException executionException =
-                assertThrows(ExecutionException.class, () -> mDb1.setSchemaAsync(request).get());
+                assertThrows(ExecutionException.class, () -> getDb1().setSchemaAsync(request).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException exception = (AppSearchException) executionException.getCause();
         assertThat(exception.getResultCode()).isEqualTo(RESULT_INVALID_ARGUMENT);
@@ -12178,7 +12148,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSetSchema_documentTypeIncompatibleWithParentTypes() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
         AppSearchSchema personSchema = new AppSearchSchema.Builder("Person").build();
         AppSearchSchema artistSchema =
                 new AppSearchSchema.Builder("Artist").addParentType("Person").build();
@@ -12212,7 +12182,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         ExecutionException executionException =
-                assertThrows(ExecutionException.class, () -> mDb1.setSchemaAsync(request).get());
+                assertThrows(ExecutionException.class, () -> getDb1().setSchemaAsync(request).get());
         assertThat(executionException).hasCauseThat().isInstanceOf(AppSearchException.class);
         AppSearchException exception = (AppSearchException) executionException.getCause();
         assertThat(exception.getResultCode()).isEqualTo(RESULT_INVALID_ARGUMENT);
@@ -12225,7 +12195,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
     @Test
     public void testSetSchema_compatibleWithParentTypes() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
         AppSearchSchema personSchema = new AppSearchSchema.Builder("Person").build();
         AppSearchSchema artistSchema =
                 new AppSearchSchema.Builder("Artist").addParentType("Person").build();
@@ -12272,9 +12242,9 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addSchemas(emailSchema)
                         .build();
 
-        mDb1.setSchemaAsync(request).get();
+        getDb1().setSchemaAsync(request).get();
 
-        Set<AppSearchSchema> actual = mDb1.getSchemaAsync().get().getSchemas();
+        Set<AppSearchSchema> actual = getDb1().getSchemaAsync().get().getSchemas();
         assertThat(actual).hasSize(4);
         assertThat(actual).isEqualTo(request.getSchemas());
     }
@@ -12282,7 +12252,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_indexableNestedPropsList() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_ADD_INDEXABLE_NESTED_PROPERTIES));
 
         AppSearchSchema personSchema =
@@ -12320,7 +12290,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, organizationSchema)
                                 .build())
@@ -12341,7 +12311,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> putResult =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(person1, org1)
                                         .build()));
@@ -12350,7 +12320,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         GetByDocumentIdRequest getByDocumentIdRequest =
                 new GetByDocumentIdRequest.Builder("namespace").addIds("person1", "org1").build();
-        List<GenericDocument> outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        List<GenericDocument> outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(2);
         assertThat(outDocuments).containsExactly(person1, org1);
 
@@ -12358,7 +12328,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // For org1 this matches the 'name' property and for person1 this matches the
         // 'worksFor.name' property.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Org1",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12370,7 +12340,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Only org1 should be returned for query "notes", since 'worksFor.notes' is not indexed
         // for the Person-type.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "notes",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12383,7 +12353,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_indexableNestedPropsList_notSupported() throws Exception {
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_ADD_INDEXABLE_NESTED_PROPERTIES));
 
         AppSearchSchema personSchema =
@@ -12426,7 +12396,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException e =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.setSchemaAsync(setSchemaRequest).get());
+                        () -> getDb1().setSchemaAsync(setSchemaRequest).get());
         assertThat(e)
                 .hasMessageThat()
                 .contains(
@@ -12437,7 +12407,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_indexableNestedPropsList_nonIndexableProp() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_ADD_INDEXABLE_NESTED_PROPERTIES));
 
         AppSearchSchema personSchema =
@@ -12474,7 +12444,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, organizationSchema)
                                 .build())
@@ -12494,7 +12464,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> putResult =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(person1, org1)
                                         .build()));
@@ -12503,7 +12473,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         GetByDocumentIdRequest getByDocumentIdRequest =
                 new GetByDocumentIdRequest.Builder("namespace").addIds("person1", "org1").build();
-        List<GenericDocument> outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        List<GenericDocument> outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(2);
         assertThat(outDocuments).containsExactly(person1, org1);
 
@@ -12511,7 +12481,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // For org1 this matches the 'name' property and for person1 this matches the
         // 'worksFor.name' property.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Org1",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12523,7 +12493,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // No documents should match for "notes", since both 'Organization:notes'
         // and 'Person:worksFor.notes' are non-indexable.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "notes",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12535,7 +12505,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_indexableNestedPropsList_multipleNestedLevels() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_ADD_INDEXABLE_NESTED_PROPERTIES));
 
         AppSearchSchema emailSchema =
@@ -12612,7 +12582,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .build())
                         .build();
 
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(emailSchema, personSchema, organizationSchema)
                                 .build())
@@ -12645,7 +12615,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
         AppSearchBatchResult<String, Void> putResult =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(person1, org1, person2, email1)
                                         .build()));
@@ -12657,7 +12627,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GetByDocumentIdRequest.Builder("namespace")
                         .addIds("person1", "org1", "person2", "email1")
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        List<GenericDocument> outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(4);
         assertThat(outDocuments).containsExactly(person1, org1, person2, email1);
 
@@ -12673,7 +12643,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // All documents should be returned for query 'Org1' because all schemaTypes index the
         // 'Organization:name' property.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Org1",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12684,7 +12654,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // org1 and email1 should be returned for query 'notes'
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "notes",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12695,7 +12665,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // all docs should be returned for query "1234"
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "1234",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12709,7 +12679,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // For query "30", person2 should also be returned
         // For query "20, person1 should be returned.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "30",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12719,7 +12689,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(outDocuments).containsExactly(person2, email1);
 
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "20",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12732,9 +12702,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_indexableNestedPropsList_circularRefs() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_ADD_INDEXABLE_NESTED_PROPERTIES));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SET_SCHEMA_CIRCULAR_REFERENCES));
 
         // Create schema with valid cycle: Person -> Organization -> Person...
         AppSearchSchema personSchema =
@@ -12791,7 +12761,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         "worksFor.funder.worksFor.notes"))
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, organizationSchema)
                                 .build())
@@ -12825,7 +12795,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> putResult =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(person1, org1, person2, org2)
                                         .build()));
@@ -12837,7 +12807,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GetByDocumentIdRequest.Builder("namespace")
                         .addIds("person1", "person2", "org1", "org2")
                         .build();
-        List<GenericDocument> outDocuments = doGet(mDb1, getByDocumentIdRequest);
+        List<GenericDocument> outDocuments = doGet(getDb1(), getByDocumentIdRequest);
         assertThat(outDocuments).hasSize(4);
         assertThat(outDocuments).containsExactly(person1, person2, org1, org2);
 
@@ -12849,7 +12819,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // "Person1" should match person1 (name), org1 (funder.name) and person2
         // (worksFor.funder.name)
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Person1",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12860,7 +12830,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // "someAddress" should match person1 (address) and org2 (funder.worksFor.funder.address)
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "someAddress",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12871,7 +12841,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // "Org1" should match org1 (name), person2 (worksFor.name) and org2 (funder.worksFor.name)
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Org1",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12882,7 +12852,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // "someNote" should match org1 (notes) and person2 (worksFor.notes)
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "someNote",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12893,7 +12863,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // "Person2" should match person2 (name), org2 (funder.name)
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Person2",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12904,7 +12874,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // "anotherAddress" should match only person2 (address)
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "anotherAddress",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12915,7 +12885,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // "Org2" and "anotherNote" should both match only org2 (name, notes)
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Org2",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12925,7 +12895,7 @@ public abstract class AppSearchSessionCtsTestBase {
         assertThat(outDocuments).containsExactly(org2);
 
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "anotherNote",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -12938,7 +12908,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testSetSchema_toString_containsIndexableNestedPropsList() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SCHEMA_ADD_INDEXABLE_NESTED_PROPERTIES));
 
         AppSearchSchema emailSchema =
@@ -12976,7 +12946,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingSearch_simple() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
 
         // Schema registration
         AppSearchSchema schema =
@@ -13003,7 +12973,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc0 =
@@ -13035,7 +13005,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 new EmbeddingVector(new float[] {0.6f, 0.7f, -0.8f}, "my_model_v2"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc0, doc1).build()));
 
         // Add an embedding search with dot product semantic scores:
@@ -13063,7 +13033,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search("semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
+                getDb1().search("semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc0);
@@ -13076,7 +13046,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingSearch_propertyRestriction() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
 
         // Schema registration
         AppSearchSchema schema =
@@ -13103,7 +13073,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc0 =
@@ -13135,7 +13105,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 new EmbeddingVector(new float[] {0.6f, 0.7f, -0.8f}, "my_model_v2"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc0, doc1).build()));
 
         // Add an embedding search with dot product semantic scores:
@@ -13163,7 +13133,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "embedding1:semanticSearch(getEmbeddingParameter(0), -1, 1)", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
@@ -13177,7 +13147,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingSearch_multipleSearchEmbeddings() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
 
         // Schema registration
         AppSearchSchema schema =
@@ -13204,7 +13174,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc0 =
@@ -13236,7 +13206,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 new EmbeddingVector(new float[] {0.6f, 0.7f, -0.8f}, "my_model_v2"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc0, doc1).build()));
 
         // Add an embedding search with dot product semantic scores:
@@ -13269,7 +13239,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "semanticSearch(getEmbeddingParameter(0)) OR "
                                 + "semanticSearch(getEmbeddingParameter(1))",
                         searchSpec);
@@ -13285,7 +13255,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingSearch_hybrid() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
 
         // Schema registration
         AppSearchSchema schema =
@@ -13312,7 +13282,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc0 =
@@ -13344,7 +13314,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 new EmbeddingVector(new float[] {0.6f, 0.7f, -0.8f}, "my_model_v2"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc0, doc1).build()));
 
         // Add an embedding search with dot product semantic scores:
@@ -13371,7 +13341,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search("foo OR semanticSearch(getEmbeddingParameter(0), -10, -1)", searchSpec);
+                getDb1().search("foo OR semanticSearch(getEmbeddingParameter(0), -10, -1)", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc0);
@@ -13383,9 +13353,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingSearch_notSupported() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         assumeFalse(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
 
         EmbeddingVector searchEmbedding =
                 new EmbeddingVector(new float[] {-1, -1, 1}, "my_model_v2");
@@ -13398,7 +13368,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         UnsupportedOperationException.class,
                         () ->
-                                mDb1.search(
+                                getDb1().search(
                                                 "semanticSearch(getEmbeddingParameter(0), -1, 1)",
                                                 searchSpec)
                                         .getNextPageAsync()
@@ -13413,9 +13383,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_SPEC_SEARCH_STRING_PARAMETERS)
     public void testSearchSpecStrings_simple() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_SEARCH_STRING_PARAMETERS));
 
         // Schema registration
@@ -13429,7 +13399,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc0 =
@@ -13448,7 +13418,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setCreationTimestampMillis(1000)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(doc0, doc1, doc2)
                                 .build()));
@@ -13459,7 +13429,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .addSearchStringParameters("foo.")
                         .build();
-        SearchResultsShim searchResults = mDb1.search("getSearchStringParameter(0)", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("getSearchStringParameter(0)", searchSpec);
         List<GenericDocument> results = convertSearchResultsToDocuments(searchResults);
         assertThat(results).containsExactly(doc2, doc0);
 
@@ -13469,7 +13439,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .addSearchStringParameters("bar, foo")
                         .build();
-        searchResults = mDb1.search("getSearchStringParameter(0)", searchSpec);
+        searchResults = getDb1().search("getSearchStringParameter(0)", searchSpec);
         results = convertSearchResultsToDocuments(searchResults);
         assertThat(results).containsExactly(doc0);
 
@@ -13479,7 +13449,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .addSearchStringParameters("\\\"bar, \\\"foo\\\"")
                         .build();
-        searchResults = mDb1.search("getSearchStringParameter(0)", searchSpec);
+        searchResults = getDb1().search("getSearchStringParameter(0)", searchSpec);
         results = convertSearchResultsToDocuments(searchResults);
         assertThat(results).containsExactly(doc0);
 
@@ -13489,7 +13459,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .addSearchStringParameters("bar ) foo")
                         .build();
-        searchResults = mDb1.search("getSearchStringParameter(0)", searchSpec);
+        searchResults = getDb1().search("getSearchStringParameter(0)", searchSpec);
         results = convertSearchResultsToDocuments(searchResults);
         assertThat(results).containsExactly(doc0);
 
@@ -13499,7 +13469,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .addSearchStringParameters("bar foo(")
                         .build();
-        searchResults = mDb1.search("getSearchStringParameter(0)", searchSpec);
+        searchResults = getDb1().search("getSearchStringParameter(0)", searchSpec);
         results = convertSearchResultsToDocuments(searchResults);
         assertThat(results).containsExactly(doc0);
     }
@@ -13507,9 +13477,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_SPEC_SEARCH_STRING_PARAMETERS)
     public void testSearchSpecString_notSupported() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_SEARCH_STRING_PARAMETERS));
 
         SearchSpec searchSpec =
@@ -13520,7 +13490,7 @@ public abstract class AppSearchSessionCtsTestBase {
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
-                        () -> mDb1.search("getSearchStringParameter(0)", searchSpec));
+                        () -> getDb1().search("getSearchStringParameter(0)", searchSpec));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -13531,10 +13501,10 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_SPEC_SEARCH_STRING_PARAMETERS)
     public void testSuggestionSearchSpecStringParameters_simple() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_SEARCH_STRING_PARAMETERS));
 
         // Schema registration
@@ -13548,7 +13518,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc0 =
@@ -13557,7 +13527,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setCreationTimestampMillis(1000)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc0).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc0).build()));
 
         // Get a suggestion for 'foo b'. This should be expanded to 'foo bar'. Using search string
         // parameters to replace a token other than the last one, should work exactly the same as if
@@ -13567,7 +13537,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addSearchStringParameters("foo")
                         .build();
         List<SearchSuggestionResult> suggestions =
-                mDb1.searchSuggestionAsync("getSearchStringParameter(0) b", spec).get();
+                getDb1().searchSuggestionAsync("getSearchStringParameter(0) b", spec).get();
         assertThat(suggestions).hasSize(1);
         assertThat(suggestions.get(0).getSuggestedResult())
                 .isEqualTo("getSearchStringParameter(0) bar");
@@ -13576,9 +13546,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_SPEC_SEARCH_STRING_PARAMETERS)
     public void testSearchSuggestionSpecStringParameters_notSupported() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_SUGGESTION));
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_SEARCH_STRING_PARAMETERS));
 
         SearchSuggestionSpec spec =
@@ -13589,7 +13559,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         UnsupportedOperationException.class,
                         () ->
-                                mDb1.searchSuggestionAsync("getSearchStringParameter(0) b", spec)
+                                getDb1().searchSuggestionAsync("getSearchStringParameter(0) b", spec)
                                         .get());
         assertThat(exception)
                 .hasMessageThat()
@@ -13602,13 +13572,13 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INFORMATIONAL_RANKING_EXPRESSIONS)
     public void testInformationalRankingExpressions() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features.SEARCH_SPEC_ADD_INFORMATIONAL_RANKING_EXPRESSIONS));
 
         // Schema registration
         AppSearchSchema schema = new AppSearchSchema.Builder("Email").build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         final int doc0DocScore = 2;
@@ -13624,7 +13594,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setCreationTimestampMillis(1001)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc0, doc1).build()));
 
         // Make an embedding query that matches all documents.
@@ -13634,7 +13604,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .addInformationalRankingExpressions("this.documentScore()")
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
 
@@ -13660,9 +13630,9 @@ public abstract class AppSearchSessionCtsTestBase {
     })
     public void testInformationalRankingExpressions_embeddingExpression() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features.SEARCH_SPEC_ADD_INFORMATIONAL_RANKING_EXPRESSIONS));
 
@@ -13677,7 +13647,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         final int doc0DocScore = 2;
@@ -13705,7 +13675,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         "my_model"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc0, doc1).build()));
 
         // Add an embedding search with dot product semantic scores:
@@ -13728,7 +13698,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search("semanticSearch(getEmbeddingParameter(0))", searchSpec);
+                getDb1().search("semanticSearch(getEmbeddingParameter(0))", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
         // doc0:
@@ -13752,10 +13722,10 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INFORMATIONAL_RANKING_EXPRESSIONS)
     public void testInformationalRankingExpressions_notSupported() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features.SEARCH_SPEC_ADD_INFORMATIONAL_RANKING_EXPRESSIONS));
 
@@ -13766,7 +13736,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
         UnsupportedOperationException exception =
                 assertThrows(
-                        UnsupportedOperationException.class, () -> mDb1.search("foo", searchSpec));
+                        UnsupportedOperationException.class, () -> getDb1().search("foo", searchSpec));
         assertThat(exception)
                 .hasMessageThat()
                 .contains(
@@ -13792,7 +13762,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setShouldIndexNestedProperties(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(schema, AppSearchEmail.SCHEMA)
                                 .build())
@@ -13807,7 +13777,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         AppSearchBatchResult<String, Void> result =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(document)
                                         .build()));
@@ -13816,7 +13786,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         GetByDocumentIdRequest request =
                 new GetByDocumentIdRequest.Builder("namespace").addIds("id1").build();
-        List<GenericDocument> outDocuments = doGet(mDb1, request);
+        List<GenericDocument> outDocuments = doGet(getDb1(), request);
         assertThat(outDocuments).hasSize(1);
         GenericDocument outDocument = outDocuments.get(0);
         assertThat(outDocument.getPropertyBytesArray("bytes")).isEmpty();
@@ -13830,8 +13800,8 @@ public abstract class AppSearchSessionCtsTestBase {
     })
     public void testEmbeddingQuantization() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_QUANTIZATION));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_QUANTIZATION));
 
         // Schema registration
         AppSearchSchema schema =
@@ -13847,7 +13817,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .QUANTIZATION_TYPE_8_BIT)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index a document
         GenericDocument doc =
@@ -13860,7 +13830,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 new EmbeddingVector(new float[] {0, 1.45f, 255}, "my_model"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
 
         // Verify the embedding will be quantized, so that the embedding score would be
         // 0 + 1 + 255 = 256, instead of 0 + 1.45 + 255 = 256.45.
@@ -13875,7 +13845,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search("semanticSearch(getEmbeddingParameter(0), -1000, 1000)", searchSpec);
+                getDb1().search("semanticSearch(getEmbeddingParameter(0), -1000, 1000)", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc);
@@ -13889,8 +13859,8 @@ public abstract class AppSearchSessionCtsTestBase {
     })
     public void testEmbeddingQuantization_changeSchema() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_QUANTIZATION));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_QUANTIZATION));
 
         // Set Schema with an embedding property for QUANTIZATION_TYPE_NONE
         AppSearchSchema schema =
@@ -13906,7 +13876,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .QUANTIZATION_TYPE_NONE)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index a document
         GenericDocument doc =
@@ -13919,7 +13889,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 new EmbeddingVector(new float[] {0, 1.45f, 255}, "my_model"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
 
         // Update the embedding property to QUANTIZATION_TYPE_8_BIT
         schema =
@@ -13935,7 +13905,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .QUANTIZATION_TYPE_8_BIT)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Verify the embedding will be quantized, so that the embedding score would be
         // 0 + 1 + 255 = 256, instead of 0 + 1.45 + 255 = 256.45.
@@ -13950,7 +13920,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search("semanticSearch(getEmbeddingParameter(0), -1000, 1000)", searchSpec);
+                getDb1().search("semanticSearch(getEmbeddingParameter(0), -1000, 1000)", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc);
@@ -13970,12 +13940,12 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .QUANTIZATION_TYPE_NONE)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Verify the embedding will not be quantized, so that the embedding score would be
         // 0 + 1.45 + 255 = 256.45.
         searchResults =
-                mDb1.search("semanticSearch(getEmbeddingParameter(0), -1000, 1000)", searchSpec);
+                getDb1().search("semanticSearch(getEmbeddingParameter(0), -1000, 1000)", searchSpec);
         results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc);
@@ -13988,10 +13958,10 @@ public abstract class AppSearchSessionCtsTestBase {
         Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_QUANTIZATION
     })
     public void testEmbeddingQuantization_notSupported() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.LIST_FILTER_QUERY_LANGUAGE));
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
-        assumeFalse(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_QUANTIZATION));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+        assumeFalse(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_QUANTIZATION));
 
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Email")
@@ -14011,7 +13981,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         UnsupportedOperationException.class,
                         () ->
-                                mDb1.setSchemaAsync(
+                                getDb1().setSchemaAsync(
                                                 new SetSchemaRequest.Builder()
                                                         .addSchemas(schema)
                                                         .build())
@@ -14027,9 +13997,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testRankingFunction_maxMinOrDefault() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features.SEARCH_SPEC_RANKING_FUNCTION_MAX_MIN_OR_DEFAULT));
 
@@ -14051,7 +14021,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc0 =
@@ -14072,7 +14042,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 new EmbeddingVector(new float[] {0.2f, 0.1f, -1.2f}, "my_model"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc0, doc1).build()));
 
         // Add an embedding search with dot product semantic scores:
@@ -14097,7 +14067,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "foo OR semanticSearch(getEmbeddingParameter(0), -10, -1)", searchSpec1);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
@@ -14122,7 +14092,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "foo OR semanticSearch(getEmbeddingParameter(0), -10, -1)", searchSpec2);
         results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
@@ -14135,15 +14105,15 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRankingFunction_maxMinOrDefault_notSupported() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(
                                 Features.SEARCH_SPEC_RANKING_FUNCTION_MAX_MIN_OR_DEFAULT));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -14156,12 +14126,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document with the unsupported ranking function maxOrDefault.
         SearchResultsShim searchResults1 =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder().setRankingStrategy("maxOrDefault()").build());
         ExecutionException executionException =
@@ -14174,7 +14144,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query for the document with the unsupported ranking function minOrDefault.
         SearchResultsShim searchResults2 =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder().setRankingStrategy("minOrDefault()").build());
         executionException =
@@ -14190,9 +14160,9 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testRankingFunction_filterByRange() throws Exception {
         assumeTrue(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_RANKING_FUNCTION_FILTER_BY_RANGE));
 
         // Schema registration
@@ -14213,7 +14183,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                         .INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Index documents
         GenericDocument doc =
@@ -14227,7 +14197,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                 new EmbeddingVector(new float[] {0.f, 0.f, 0.1f}, "my_model"))
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
 
         // Add an embedding search with dot product semantic scores: -2.1, -1.5, 0.1
         EmbeddingVector searchEmbedding = new EmbeddingVector(new float[] {-1, -1, 1}, "my_model");
@@ -14245,7 +14215,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setListFilterQueryLanguageEnabled(true)
                         .build();
         SearchResultsShim searchResults =
-                mDb1.search("semanticSearch(getEmbeddingParameter(0))", searchSpec);
+                getDb1().search("semanticSearch(getEmbeddingParameter(0))", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc);
@@ -14255,14 +14225,14 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     public void testRankingFunction_filterByRange_notSupported() throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
         assumeFalse(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_RANKING_FUNCTION_FILTER_BY_RANGE));
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder().addSchemas(AppSearchEmail.SCHEMA).build())
                 .get();
 
@@ -14275,12 +14245,12 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("This is the body of the testPut email")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(inEmail).build()));
 
         // Query for the document with the unsupported ranking function filterByRange.
         SearchResultsShim searchResults1 =
-                mDb1.search(
+                getDb1().search(
                         "foo",
                         new SearchSpec.Builder().setRankingStrategy("filterByRange()").build());
         ExecutionException executionException =
@@ -14297,16 +14267,16 @@ public abstract class AppSearchSessionCtsTestBase {
     public void testRankWithScorableProperty_getScorablePropertyFunction_notSupported()
             throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
         assumeFalse(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
 
         UnsupportedOperationException exception =
                 assertThrows(
                         UnsupportedOperationException.class,
                         () ->
-                                mDb1.search(
+                                getDb1().search(
                                         "body",
                                         new SearchSpec.Builder()
                                                 .setScorablePropertyRankingEnabled(true)
@@ -14326,10 +14296,10 @@ public abstract class AppSearchSessionCtsTestBase {
     public void testRankWithScorableProperty_setScoringEnabledInSchema_notSupported()
             throws Exception {
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
         assumeFalse(
-                mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+                getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Gmail")
                         .addProperty(
@@ -14342,7 +14312,7 @@ public abstract class AppSearchSessionCtsTestBase {
                 assertThrows(
                         UnsupportedOperationException.class,
                         () ->
-                                mDb1.setSchemaAsync(
+                                getDb1().setSchemaAsync(
                                                 new SetSchemaRequest.Builder()
                                                         .addSchemas(schema)
                                                         .build())
@@ -14357,7 +14327,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_simple() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Gmail")
                         .addProperty(
@@ -14373,7 +14343,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         GenericDocument doc1 =
                 new GenericDocument.Builder<>("namespace", "id1", "Gmail")
@@ -14390,7 +14360,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
         int rankingScoreOfDoc2 = 3;
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(doc1, doc2).build()));
 
         SearchSpec searchSpec =
@@ -14401,7 +14371,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                     + " \"important\"))")
                         .build();
 
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc2);
@@ -14413,7 +14383,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_withNestedSchema() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
         AppSearchSchema personSchema =
                 new AppSearchSchema.Builder("Person")
                         .addProperty(
@@ -14448,7 +14418,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, emailSchema)
                                 .build())
@@ -14483,7 +14453,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Put the email document to AppSearch and verify its success.
         AppSearchBatchResult<String, Void> result =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(email)
                                         .build()));
@@ -14507,7 +14477,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         /* age= */ 50
                         + 100 * /* isStarred= */ 1
                         + 5 * (1000 + 2000 + 5000 + 3000);
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(email);
@@ -14517,7 +14487,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_updateSchemaByAddScorableProperty() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
 
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Gmail")
@@ -14533,12 +14503,12 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace", "id", "Gmail")
                         .setPropertyString("subject", "foo")
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Put the email document to AppSearch and verify its success.
         AppSearchBatchResult<String, Void> result =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(gmailDoc)
                                         .build()));
@@ -14561,7 +14531,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(schema).build()).get();
 
         // Search and rank over the existing doc.
         // The existing document's scorable property has been populated with the default values.
@@ -14570,7 +14540,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setScorablePropertyRankingEnabled(true)
                         .setRankingStrategy("sum(getScorableProperty(\"Gmail\", \"important\"))")
                         .build();
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getRankingSignal()).isWithin(0.00001).of(0);
@@ -14579,7 +14549,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_updateScorableTypeInNestedSchema() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
 
         AppSearchSchema personSchema =
                 new AppSearchSchema.Builder("Person")
@@ -14600,7 +14570,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setCardinality(PropertyConfig.CARDINALITY_REPEATED)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, emailSchema)
                                 .build())
@@ -14620,7 +14590,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyDocument("recipient", recipient)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(email).build()));
 
         // Update the 'Person' schema by setting Person.income as scorable.
@@ -14634,7 +14604,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, emailSchema)
                                 .build())
@@ -14650,7 +14620,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setRankingStrategy(rankingStrategy)
                         .build();
         double expectedScore = 1000 + 5000;
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(email);
@@ -14660,7 +14630,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_updateSchemaByFlippingScorableType() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
 
         AppSearchSchema schemaWithPropertyScorable =
                 new AppSearchSchema.Builder("Gmail")
@@ -14674,20 +14644,20 @@ public abstract class AppSearchSessionCtsTestBase {
                 new GenericDocument.Builder<>("namespace", "id", "Gmail")
                         .setPropertyBoolean("important", true)
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(schemaWithPropertyScorable)
                                 .build())
                 .get();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
+                getDb1().putAsync(new PutDocumentsRequest.Builder().addGenericDocuments(doc).build()));
         SearchSpec searchSpec =
                 new SearchSpec.Builder()
                         .setScorablePropertyRankingEnabled(true)
                         .setRankingStrategy("sum(getScorableProperty(\"Gmail\", \"important\"))")
                         .build();
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc);
@@ -14702,20 +14672,20 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(false)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(schemaWithPropertyNotScorable)
                                 .build())
                 .get();
 
         // Update the schema by updating the property to scorable again.
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(schemaWithPropertyScorable)
                                 .build())
                 .get();
         // Verify that the property can be used for scoring.
-        searchResults = mDb1.search("", searchSpec);
+        searchResults = getDb1().search("", searchSpec);
         results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(doc);
@@ -14725,7 +14695,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_reorderSchemaProperties() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
 
         AppSearchSchema personSchema =
                 new AppSearchSchema.Builder("Person")
@@ -14745,9 +14715,9 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyDouble("income", 1000, 2000)
                         .setPropertyLong("age", 30)
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(personSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(personSchema).build()).get();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder().addGenericDocuments(person).build()));
         String rankingStrategy =
                 "sum(getScorableProperty(\"Person\", \"income\")) + "
@@ -14759,7 +14729,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
         double expectedRankingScore = 3030;
 
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results.get(0).getRankingSignal()).isWithin(0.00001).of(expectedRankingScore);
 
@@ -14777,10 +14747,10 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(personSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(personSchema).build()).get();
 
         // Verify that the ranking is still working as expected.
-        searchResults = mDb1.search("", searchSpec);
+        searchResults = getDb1().search("", searchSpec);
         results = retrieveAllSearchResults(searchResults);
         assertThat(results.get(0).getRankingSignal()).isWithin(0.00001).of(expectedRankingScore);
     }
@@ -14789,7 +14759,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_matchedDocumentHasDifferentSchemaType()
             throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
         AppSearchSchema gmailSchema =
                 new AppSearchSchema.Builder("Gmail")
                         .addProperty(
@@ -14806,7 +14776,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(gmailSchema, personSchema)
                                 .build())
@@ -14823,7 +14793,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setScore(1)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(gmailDoc, personDoc)
                                 .build()));
@@ -14838,7 +14808,7 @@ public abstract class AppSearchSessionCtsTestBase {
         double expectedGmailDocScore = 2;
         double expectedPersonDocScore = 1;
 
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(gmailDoc);
@@ -14851,7 +14821,7 @@ public abstract class AppSearchSessionCtsTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_matchedDocumentHasNoDataUnderTheRankingProperty()
             throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
         AppSearchSchema gmailSchema =
                 new AppSearchSchema.Builder("Gmail")
                         .addProperty(
@@ -14860,7 +14830,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(gmailSchema).build()).get();
+        getDb1().setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(gmailSchema).build()).get();
 
         GenericDocument gmailDoc1 =
                 new GenericDocument.Builder<>("namespace", "id1", "Gmail")
@@ -14870,7 +14840,7 @@ public abstract class AppSearchSessionCtsTestBase {
         GenericDocument gmailDoc2 =
                 new GenericDocument.Builder<>("namespace", "id2", "Gmail").setScore(1).build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(gmailDoc1, gmailDoc2)
                                 .build()));
@@ -14885,7 +14855,7 @@ public abstract class AppSearchSessionCtsTestBase {
         double expectedGmailDoc1Score = 101;
         double expectedGmailDoc2Score = 1;
 
-        SearchResultsShim searchResults = mDb1.search("", searchSpec);
+        SearchResultsShim searchResults = getDb1().search("", searchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(2);
         assertThat(results.get(0).getGenericDocument()).isEqualTo(gmailDoc1);
@@ -14897,11 +14867,11 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
     public void testRankWithScorableProperty_joinWithChildQuery() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_SCORABLE_PROPERTY_CONFIG));
         assumeTrue(
-                mDb1.getFeatures()
+                getDb1().getFeatures()
                         .isFeatureSupported(Features.SEARCH_SPEC_ADVANCED_RANKING_EXPRESSION));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.JOIN_SPEC_AND_QUALIFIED_ID));
 
         AppSearchSchema personSchema =
                 new AppSearchSchema.Builder("Person")
@@ -14953,7 +14923,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setScoringEnabled(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema, callLogSchema, smsLogSchema)
                                 .build())
@@ -15042,7 +15012,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Put all documents to AppSearch and verify its success.
         AppSearchBatchResult<String, Void> result =
                 checkIsBatchResultSuccess(
-                        mDb1.putAsync(
+                        getDb1().putAsync(
                                 new PutDocumentsRequest.Builder()
                                         .addGenericDocuments(
                                                 personTim,
@@ -15089,7 +15059,7 @@ public abstract class AppSearchSessionCtsTestBase {
         double kevinExpectScore = /* income= */ 40 + 20 * /* isStarred= */ 0 + kevinChildDocScore;
         double timExpectScore = /* income= */ 60 + 20 * /* isStarred= */ 1 + timChildDocScore;
 
-        SearchResultsShim searchResults = mDb1.search("", parentSearchSpec);
+        SearchResultsShim searchResults = getDb1().search("", parentSearchSpec);
         List<SearchResult> results = retrieveAllSearchResults(searchResults);
         assertThat(results).hasSize(3);
         assertThat(results.get(0).getRankingSignal()).isWithin(0.00001).of(kevinExpectScore);
@@ -15100,8 +15070,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_RESULT_PARENT_TYPES)
     public void testQuery_typeFilterWithPolymorphism() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
 
         // Schema registration
         AppSearchSchema personSchema =
@@ -15125,7 +15095,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema)
                                 .addSchemas(artistSchema)
@@ -15150,14 +15120,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setBody("Foo")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(personDoc, artistDoc, emailDoc)
                                 .build()));
 
         // Query for the documents
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -15168,7 +15138,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query with a filter for the "Person" type should also include the "Artist" type.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Foo",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Person")
@@ -15180,7 +15150,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // Query with a filters for the "Artist" type should not include the "Person" type.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Foo",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Artist")
@@ -15194,8 +15164,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_RESULT_PARENT_TYPES)
     public void testQuery_projectionWithPolymorphism() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
 
         // Schema registration
         AppSearchSchema personSchema =
@@ -15240,7 +15210,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema)
                                 .addSchemas(artistSchema)
@@ -15262,7 +15232,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("company", "Company")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(personDoc, artistDoc)
                                 .build()));
@@ -15271,7 +15241,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // This will be expanded to paths {"Person", ["name"]}, {"Artist", ["name", "emailAddress"]}
         // via polymorphism.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -15299,8 +15269,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_RESULT_PARENT_TYPES)
     public void testQuery_projectionWithPolymorphismAndSchemaFilter() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
 
         // Schema registration
         AppSearchSchema personSchema =
@@ -15345,7 +15315,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema)
                                 .addSchemas(artistSchema)
@@ -15367,7 +15337,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("company", "Company")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(personDoc, artistDoc)
                                 .build()));
@@ -15378,7 +15348,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // {"Artist", ["name", "emailAddress"]}, and filters for both "Person" and "Artist" via
         // polymorphism.
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -15407,8 +15377,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_RESULT_PARENT_TYPES)
     public void testQuery_indexBasedOnParentTypePolymorphism() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
 
         // Schema registration
         AppSearchSchema personSchema =
@@ -15448,7 +15418,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                         .setShouldIndexNestedProperties(true)
                                         .build())
                         .build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(personSchema)
                                 .addSchemas(artistSchema)
@@ -15472,14 +15442,14 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyDocument("sender", artistDoc)
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(artistDoc, messageDoc)
                                 .build()));
 
         // Query for the documents
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Foo",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -15490,7 +15460,7 @@ public abstract class AppSearchSessionCtsTestBase {
 
         // The "company" property in artistDoc cannot be used to search messageDoc.
         searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Bar",
                         new SearchSpec.Builder()
                                 .setTermMatch(SearchSpec.TERM_MATCH_EXACT_ONLY)
@@ -15503,8 +15473,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_RESULT_PARENT_TYPES)
     public void testQuery_parentTypeListIsTopologicalOrder() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
         // Create the following subtype relation graph, where
         // 1. A's direct parents are B and C.
         // 2. B's direct parent is D.
@@ -15518,7 +15488,7 @@ public abstract class AppSearchSessionCtsTestBase {
         AppSearchSchema schemaC =
                 new AppSearchSchema.Builder("C").addParentType("B").addParentType("D").build();
         AppSearchSchema schemaD = new AppSearchSchema.Builder("D").build();
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(schemaA)
                                 .addSchemas(schemaB)
@@ -15533,7 +15503,7 @@ public abstract class AppSearchSessionCtsTestBase {
         GenericDocument docC = new GenericDocument.Builder<>("namespace", "id3", "C").build();
         GenericDocument docD = new GenericDocument.Builder<>("namespace", "id4", "D").build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(docA, docB, docC, docD)
                                 .build()));
@@ -15547,7 +15517,7 @@ public abstract class AppSearchSessionCtsTestBase {
         Map<String, List<String>> expectedDocDParentTypeMap = Collections.emptyMap();
         // Query for the documents
         List<SearchResult> searchResults =
-                retrieveAllSearchResults(mDb1.search("", new SearchSpec.Builder().build()));
+                retrieveAllSearchResults(getDb1().search("", new SearchSpec.Builder().build()));
         assertThat(searchResults).hasSize(4);
         assertThat(searchResults.get(0).getGenericDocument()).isEqualTo(docD);
         assertThat(searchResults.get(0).getParentTypeMap()).isEqualTo(expectedDocDParentTypeMap);
@@ -15565,8 +15535,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_RESULT_PARENT_TYPES)
     public void testQuery_wildcardProjection_polymorphism() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
 
         AppSearchSchema messageSchema =
                 new AppSearchSchema.Builder("Message")
@@ -15623,7 +15593,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(messageSchema, textSchema, emailSchema)
                                 .build())
@@ -15643,13 +15613,13 @@ public abstract class AppSearchSessionCtsTestBase {
                         .setPropertyString("content", "Some note")
                         .build();
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, text)
                                 .build()));
 
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Some",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Message")
@@ -15681,8 +15651,8 @@ public abstract class AppSearchSessionCtsTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SEARCH_RESULT_PARENT_TYPES)
     public void testQuery_wildcardFilterSchema_polymorphism() throws Exception {
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
-        assumeTrue(mDb1.getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SCHEMA_ADD_PARENT_TYPE));
+        assumeTrue(getDb1().getFeatures().isFeatureSupported(Features.SEARCH_RESULT_PARENT_TYPES));
 
         AppSearchSchema messageSchema =
                 new AppSearchSchema.Builder("Message")
@@ -15732,7 +15702,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         // Schema registration
-        mDb1.setSchemaAsync(
+        getDb1().setSchemaAsync(
                         new SetSchemaRequest.Builder()
                                 .addSchemas(messageSchema, textSchema, emailSchema)
                                 .build())
@@ -15753,7 +15723,7 @@ public abstract class AppSearchSessionCtsTestBase {
                         .build();
 
         checkIsBatchResultSuccess(
-                mDb1.putAsync(
+                getDb1().putAsync(
                         new PutDocumentsRequest.Builder()
                                 .addGenericDocuments(email, text)
                                 .build()));
@@ -15761,7 +15731,7 @@ public abstract class AppSearchSessionCtsTestBase {
         // Both email and text would match for "Network", but only text should match as it is in the
         // right property
         SearchResultsShim searchResults =
-                mDb1.search(
+                getDb1().search(
                         "Network",
                         new SearchSpec.Builder()
                                 .addFilterSchemas("Message")
