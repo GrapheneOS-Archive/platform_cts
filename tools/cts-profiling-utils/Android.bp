@@ -1,0 +1,94 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_android_gpu",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+java_library_host {
+    name: "GpuProfilingDataUtils",
+    defaults: ["cts_defaults"],
+
+    libs: [
+        "tradefed",
+    ],
+
+    static_libs: [
+        "hamcrest-library",
+        "perfetto_config-full",
+        "perfetto_trace-full",
+    ],
+
+    srcs: [
+        "src/com/android/cts/profiling/utils/ClockUtils.kt",
+        "src/com/android/cts/profiling/utils/DataSourceParser.kt",
+        "src/com/android/cts/profiling/utils/DataSourceValidator.kt",
+        "src/com/android/cts/profiling/utils/ProfilingDataUtils.kt",
+        "src/com/android/cts/profiling/utils/RenderStagesChecks.kt",
+        "src/com/android/cts/profiling/utils/RenderStagesData.kt",
+        "src/com/android/cts/profiling/utils/SocFrequencyData.kt",
+        "src/com/android/cts/profiling/utils/TraceParser.kt",
+        "src/com/android/cts/profiling/utils/TraceValidator.kt",
+    ],
+}
+
+java_library_host {
+    name: "GpuProfilingDataTestingUtils",
+    defaults: ["cts_defaults"],
+
+    libs: [
+        "tradefed",
+    ],
+
+    static_libs: [
+        "hamcrest-library",
+    ],
+
+    srcs: [
+        "src/com/android/cts/profiling/utils/FakeErrorCollector.kt",
+    ],
+}
+
+java_test_host {
+    name: "GpuProfilingUtilsTestCases",
+    srcs: [
+        "javatests/com/android/cts/profiling/utils/ClockUtilsTest.kt",
+        "javatests/com/android/cts/profiling/utils/DataSourceParserTest.kt",
+        "javatests/com/android/cts/profiling/utils/DataSourceValidatorTest.kt",
+        "javatests/com/android/cts/profiling/utils/ProfilingDataUtilsTest.kt",
+        "javatests/com/android/cts/profiling/utils/RenderStagesChecksTest.kt",
+        "javatests/com/android/cts/profiling/utils/RenderStagesDataTest.kt",
+        "javatests/com/android/cts/profiling/utils/SocFrequencyDataTest.kt",
+        "javatests/com/android/cts/profiling/utils/TraceParserTest.kt",
+        "javatests/com/android/cts/profiling/utils/TraceValidatorTest.kt",
+    ],
+    java_resources: [
+        "test_res/data_source/*.textproto",
+        "test_res/traces/*.textproto",
+    ],
+    static_libs: [
+        "GpuProfilingDataTestingUtils",
+        "GpuProfilingDataUtils",
+        "host-libprotobuf-java-full",
+        "mockito-hostside-prebuilt",
+        "perfetto_config-full",
+        "perfetto_trace-full",
+        "tradefed",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    test_config: "GpuProfilingUtilsTestCases.xml",
+}

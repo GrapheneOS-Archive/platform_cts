@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.graphics.gpuprofiling.cts
+package com.android.cts.profiling.utils
 
 import java.time.Duration
 import org.hamcrest.Matchers.both

@@ -17,33 +17,6 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-java_library_host {
-    name: "GpuProfilingDataUtils",
-    defaults: ["cts_defaults"],
-
-    libs: [
-        "tradefed",
-    ],
-
-    static_libs: [
-        "hamcrest-library",
-        "perfetto_config-full",
-        "perfetto_trace-full",
-    ],
-
-    srcs: [
-        "src/**/DataSourceParser.kt",
-        "src/**/DataSourceValidator.kt",
-        "src/**/RenderStagesChecks.kt",
-        "src/**/ClockUtils.kt",
-        "src/**/ProfilingDataUtils.kt",
-        "src/**/RenderStagesData.kt",
-        "src/**/SocFrequencyData.kt",
-        "src/**/TraceParser.kt",
-        "src/**/TraceValidator.kt",
-    ],
-}
-
 java_test_host {
     name: "CtsGpuProfilingDataTestCases",
     srcs: [
@@ -73,54 +46,4 @@ java_test_host {
     ],
     per_testcase_directory: true,
     test_config: "CtsGpuProfilingDataTestCases.xml",
-}
-
-java_library_host {
-    name: "GpuProfilingDataTestingUtils",
-    defaults: ["cts_defaults"],
-
-    libs: [
-        "tradefed",
-    ],
-
-    static_libs: [
-        "hamcrest-library",
-    ],
-
-    srcs: [
-        "src/**/FakeErrorCollector.kt",
-    ],
-}
-
-// Unit tests for utilities used by the CTS tests - not CTS itself
-java_test_host {
-    name: "GpuProfilingUtilsTestCases",
-    srcs: [
-        "src/**/ClockUtilsTest.kt",
-        "src/**/DataSourceParserTest.kt",
-        "src/**/DataSourceValidatorTest.kt",
-        "src/**/ProfilingDataUtilsTest.kt",
-        "src/**/RenderStagesChecksTest.kt",
-        "src/**/RenderStagesDataTest.kt",
-        "src/**/SocFrequencyDataTest.kt",
-        "src/**/TraceParserTest.kt",
-        "src/**/TraceValidatorTest.kt",
-    ],
-    java_resources: [
-        "test_res/data_source/*.textproto",
-        "test_res/traces/*.textproto",
-    ],
-    static_libs: [
-        "GpuProfilingDataTestingUtils",
-        "GpuProfilingDataUtils",
-        "host-libprotobuf-java-full",
-        "mockito-hostside-prebuilt",
-        "perfetto_config-full",
-        "perfetto_trace-full",
-        "tradefed",
-    ],
-    test_suites: [
-        "general-tests",
-    ],
-    test_config: "GpuProfilingUtilsTestCases.xml",
 }
