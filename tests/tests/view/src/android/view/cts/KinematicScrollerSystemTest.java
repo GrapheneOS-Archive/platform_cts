@@ -150,6 +150,33 @@ public class KinematicScrollerSystemTest {
     }
 
     @Test
+    public void estimateStablePosition_whileAccumulating_isAdvancedPosition() {
+        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
+        float stablePositionFromDeceleration = mUnderTest.estimateStablePosition();
+
+        mUnderTest.addVelocity(500f);
+        float stablePositionWithAccumulation = mUnderTest.estimateStablePosition();
+
+        assertTrue(
+                "The stable position must be larger than the position without accumulation",
+                Math.abs(stablePositionWithAccumulation)
+                        > Math.abs(stablePositionFromDeceleration));
+    }
+
+    @Test
+    public void estimateStableTimeMillis_whileAccumulating_isAdvancedTime() {
+        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
+        long stableTimeFromDeceleration = mUnderTest.estimateStableTimeMillis();
+
+        mUnderTest.addVelocity(500f);
+        long stableTimeWithAccumulation = mUnderTest.estimateStableTimeMillis();
+
+        assertTrue(
+                "The stable time must be larger than the time without accumulation",
+                stableTimeWithAccumulation > stableTimeFromDeceleration);
+    }
+
+    @Test
     public void reset_doesNotCrash() {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
         mUnderTest.reset();
