@@ -1158,15 +1158,15 @@ public class MediaQualityTest {
         }
 
         try {
-            // Create a valid band using the first supported frequency
-            int validFreq = caps.getSupportedFrequenciesHz().getFirst();
+            // Create valid bands for ALL supported frequencies
+            List<EqualizerBand> bandsToAdd = new ArrayList<>();
             int validGain = caps.getMinLevelDb();
-            EqualizerBand band = new EqualizerBand(validFreq, validGain, 1.0f);
+            for (int freq : caps.getSupportedFrequenciesHz()) {
+                bandsToAdd.add(new EqualizerBand(freq, validGain, 1.0f));
+            }
 
             // Test Builder, addBands, and build()
             EqualizerSettings.Builder builder = new EqualizerSettings.Builder();
-            List<EqualizerBand> bandsToAdd = new ArrayList<>();
-            bandsToAdd.add(band);
 
             // COVERAGE: Explicitly calling addBands
             builder.addBands(bandsToAdd);
@@ -1179,7 +1179,7 @@ public class MediaQualityTest {
             Assert.assertFalse("Bands should not be empty", newSettings.getBands().isEmpty());
             Assert.assertEquals(
                     "Frequency mismatch in built object",
-                    validFreq,
+                    caps.getSupportedFrequenciesHz().getFirst().intValue(),
                     newSettings.getBands().getFirst().getFrequencyHz());
 
             mManager.setEqualizerSettings(newSettings);
@@ -1190,7 +1190,7 @@ public class MediaQualityTest {
             // Find the band we modified (device might have multiple bands)
             boolean bandFound = false;
             for (EqualizerBand b : retrievedSettings.getBands()) {
-                if (b.getFrequencyHz() == validFreq) {
+                if (b.getFrequencyHz() == caps.getSupportedFrequenciesHz().getFirst().intValue()) {
                     Assert.assertEquals(
                             "Gain was not updated in service", validGain, b.getGainDb());
                     bandFound = true;
