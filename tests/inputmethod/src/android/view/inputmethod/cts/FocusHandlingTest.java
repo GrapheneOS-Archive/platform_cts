@@ -70,7 +70,6 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.SystemProperties;
-import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -892,7 +891,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         }
     }
 
-    @AppModeFull(reason = "Instant apps cannot hold android.permission.SYSTEM_ALERT_WINDOW")
     @Test
     public void testMultiWindowFocusHandleOnDifferentUiThread() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -1015,7 +1013,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         }
     }
 
-    @AppModeFull(reason = "Instant apps cannot hold android.permission.SYSTEM_ALERT_WINDOW")
     @Test
     public void testOnCheckIsTextEditorRunOnUIThread() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -1349,7 +1346,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         assertTrue(getOnMainSync(() -> imm.get().hasActiveInputConnection(secondEditorRef.get())));
     }
 
-    @AppModeFull(reason = "Instant apps cannot start TranslucentActivity from existing activity.")
     @Test
     public void testClearCurRootViewWhenDifferentProcessBecomesActive() throws Exception {
         final var editorRef = new AtomicReference<EditText>();

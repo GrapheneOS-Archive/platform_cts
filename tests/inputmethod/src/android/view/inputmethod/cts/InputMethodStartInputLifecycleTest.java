@@ -48,7 +48,6 @@ import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
 import android.os.IBinder;
 import android.os.Process;
-import android.platform.test.annotations.AppModeFull;
 import android.server.wm.LockScreenSession;
 import android.server.wm.WindowManagerStateHelper;
 import android.text.Editable;
@@ -114,7 +113,6 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @Test
     public void testInputConnectionStateWhenScreenStateChanges() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -266,7 +264,6 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
     }
 
     @Test
-    @AppModeFull(reason = "forceStop interferes with instant app")
     public void testShowingImeDuringSessionChange_doesntShowOnPreviousSession() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         final boolean instant =

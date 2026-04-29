@@ -28,7 +28,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.UserHandle;
-import android.platform.test.annotations.AppModeFull;
 import android.util.Log;
 import android.view.inputmethod.InputMethod;
 import android.view.inputmethod.InputMethodInfo;
@@ -49,7 +48,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-@AppModeFull(reason = "Instant apps cannot query the installed IMEs")
 public final class InputMethodRegistrationTest {
 
     private static final String LARGE_RESOURCE_IME_APK_PATH =
