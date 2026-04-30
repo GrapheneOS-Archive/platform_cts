@@ -32,6 +32,7 @@ java_library_host {
     ],
 
     srcs: [
+        "src/com/android/cts/profiling/utils/BaseHostPerfettoJUnit4Test.kt",
         "src/com/android/cts/profiling/utils/ClockUtils.kt",
         "src/com/android/cts/profiling/utils/DataSourceParser.kt",
         "src/com/android/cts/profiling/utils/DataSourceValidator.kt",
