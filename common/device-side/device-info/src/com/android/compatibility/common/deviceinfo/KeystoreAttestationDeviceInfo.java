@@ -24,6 +24,7 @@ import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_I
 import static com.google.android.attestation.ParsedAttestationRecord.createParsedAttestationRecord;
 
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.util.Log;
 
@@ -59,14 +60,15 @@ public final class KeystoreAttestationDeviceInfo extends DeviceInfo {
         collectAttestation(
                 store, "keymint_key_attestation", TEST_ALIAS_TEE,
                 /* strongBoxBacked= */ false);
-        if (getContext()
-                .getPackageManager()
-                .hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                && getContext()
+                        .getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
             collectAttestation(
                     store, "strong_box_key_attestation",
                     TEST_ALIAS_STRONGBOX, /* strongBoxBacked= */ true);
         } else {
-            Log.i(TAG, "StrongBox-backed Keystore not supported");
+            Log.i(TAG, "StrongBox-backed Keystore not supported or SDK version too low");
         }
     }
 
@@ -84,17 +86,23 @@ public final class KeystoreAttestationDeviceInfo extends DeviceInfo {
         // the same alias.
         keyStore.deleteEntry(keyAlias);
 
-        KeyGenParameterSpec spec =
+        KeyGenParameterSpec.Builder specBuilder =
                 new KeyGenParameterSpec.Builder(keyAlias, PURPOSE_SIGN)
                         .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
                         .setDigests(DIGEST_SHA256)
-                        .setDevicePropertiesAttestationIncluded(
-                                getContext()
-                                        .getPackageManager()
-                                        .hasSystemFeature(FEATURE_DEVICE_ID_ATTESTATION))
-                        .setAttestationChallenge(TEST_CHALLENGE)
-                        .setIsStrongBoxBacked(strongBoxBacked)
-                        .build();
+                        .setAttestationChallenge(TEST_CHALLENGE);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            specBuilder.setIsStrongBoxBacked(strongBoxBacked);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            specBuilder.setDevicePropertiesAttestationIncluded(
+                    getContext()
+                            .getPackageManager()
+                            .hasSystemFeature(FEATURE_DEVICE_ID_ATTESTATION));
+        }
+
+        KeyGenParameterSpec spec = specBuilder.build();
 
         KeyPairGenerator keyPairGenerator =
                 KeyPairGenerator.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore");
