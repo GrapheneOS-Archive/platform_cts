@@ -81,7 +81,19 @@ public class MediaStoreTestUtils {
     static final String MEDIASTORE_MARK_FILE_AS_RESTORED_DIR_PATH =
             "tests.mediaprovider.modern.file.restored.dir.path";
 
+    public static final String MEDIASTORE_QUERY_DELETED_FILES_CALL =
+            "tests.mediaprovider.modern.query.deleted.files.call";
+    public static final String MEDIASTORE_QUERY_DELETED_FILES_VALUE =
+            "tests.mediaprovider.modern.query.deleted.files.value";
+
     private static final long POLLING_TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(20);
+
+    /** Queries for deleted files using the given {@code testApp}. */
+    public static long[] queryDeletedFiles(TestApp testApp) throws Exception {
+        final Intent intent = new Intent(Intent.ACTION_MAIN);
+        Bundle bundle = launchTestApp(testApp, MEDIASTORE_QUERY_DELETED_FILES_CALL, intent);
+        return bundle.getLongArray(MEDIASTORE_QUERY_DELETED_FILES_VALUE);
+    }
 
     /**
      * Makes the given {@code testApp} call {@link MediaStore#markAsFavorite API}.

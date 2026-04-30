@@ -33,6 +33,8 @@ import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTO
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_MARK_FILE_AS_TRASHED_EXCEPTION;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_MARK_FILE_AS_TRASHED_VALUE;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_MARK_MEDIA_AS_FAV_API_CALL;
+import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_QUERY_DELETED_FILES_CALL;
+import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_QUERY_DELETED_FILES_VALUE;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIA_PROVIDER_INTENT_EXCEPTION;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.QUERY_TYPE;
 
@@ -72,6 +74,10 @@ public class ModernMediaProviderTestHelper extends Activity {
                     returnIntent = restoreFileFromTrash(queryType);
                     break;
                 }
+                case MEDIASTORE_QUERY_DELETED_FILES_CALL: {
+                    returnIntent = callQueryDeletedFiles(queryType);
+                    break;
+                }
                 case "null":
                 default:
                     throw new IllegalStateException(
@@ -82,6 +88,31 @@ public class ModernMediaProviderTestHelper extends Activity {
             returnIntent.putExtra(MEDIA_PROVIDER_INTENT_EXCEPTION, ex);
         }
         sendBroadcast(returnIntent);
+    }
+
+    private Intent callQueryDeletedFiles(String queryType) {
+        final Intent intent = new Intent(queryType);
+        try (Cursor c =
+                MediaStore.queryDeletedFiles(
+                        getContentResolver(), /* queryArgs= */ null, /* signal= */ null)) {
+            if (c != null) {
+                long[] ids = new long[c.getCount()];
+                int i = 0;
+                int idColumnIndex =
+                        c.getColumnIndexOrThrow(MediaStore.DeletedFiles.DeletedFilesColumns._ID);
+                while (c.moveToNext()) {
+                    ids[i++] = c.getLong(idColumnIndex);
+                }
+                intent.putExtra(MEDIASTORE_QUERY_DELETED_FILES_VALUE, ids);
+                intent.putExtra(IS_CALL_SUCCESSFUL, true);
+            } else {
+                intent.putExtra(IS_CALL_SUCCESSFUL, false);
+            }
+        } catch (Exception ex) {
+            intent.putExtra(IS_CALL_SUCCESSFUL, false);
+            intent.putExtra(MEDIA_PROVIDER_INTENT_EXCEPTION, ex);
+        }
+        return intent;
     }
 
     private Intent callMarkAsFavFromMediaStore(String queryType) {
