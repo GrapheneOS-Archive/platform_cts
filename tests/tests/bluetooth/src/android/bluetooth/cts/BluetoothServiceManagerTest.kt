@@ -26,7 +26,7 @@ import libcore.util.SneakyThrow
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mockito.mock
+import org.mockito.kotlin.mock
 
 @SmallTest
 @RunWith(AndroidJUnit4::class)
@@ -38,7 +38,7 @@ class BluetoothServiceManagerTest {
     fun fakeCoverage() {
         assumeTrue(context.hasBluetooth())
 
-        val serviceManager = mock(BluetoothServiceManager::class.java)
+        val serviceManager = mock<BluetoothServiceManager>()
         serviceManager.bluetoothManagerServiceRegisterer
     }
 

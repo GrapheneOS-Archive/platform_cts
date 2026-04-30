@@ -38,12 +38,10 @@ import com.android.modules.utils.build.SdkLevel
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.function.ThrowingRunnable
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -58,7 +56,15 @@ class ChannelSoundingParamsTest {
         Assume.assumeTrue(SdkLevel.isAtLeastV())
         Assume.assumeTrue(context.isBleSupported())
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
-        enforceConnectAndPrivileged { adapter.isDistanceMeasurementSupported }
+
+        // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
+        assertFailsWith<SecurityException> { adapter.isDistanceMeasurementSupported }
+
+        // Verify throws SecurityException without permission.BLUETOOTH_CONNECT
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED)
+        assertFailsWith<SecurityException> { adapter.isDistanceMeasurementSupported }
+
         TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
         Assume.assumeTrue(adapter.isDistanceMeasurementSupported == FEATURE_SUPPORTED)
     }
@@ -131,15 +137,5 @@ class ChannelSoundingParamsTest {
         assertThat(p.sightType).isEqualTo(other.sightType)
         assertThat(p.locationType).isEqualTo(other.locationType)
         assertThat(p.csSecurityLevel).isEqualTo(other.csSecurityLevel)
-    }
-
-    private fun enforceConnectAndPrivileged(runnable: ThrowingRunnable) {
-        // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT)
-        assertThrows(SecurityException::class.java, runnable)
-
-        // Verify throws SecurityException without permission.BLUETOOTH_CONNECT
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED)
-        assertThrows(SecurityException::class.java, runnable)
     }
 }

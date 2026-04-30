@@ -45,7 +45,6 @@ import java.util.Arrays
 import java.util.UUID
 import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -204,10 +203,9 @@ class BasicBluetoothGattTest {
         assertThat(source.packageName).isEqualTo("android.bluetooth.cts")
 
         Permissions.withPermissions(BLUETOOTH_PRIVILEGED).use {
-            assertThrows(
+            assertFailsWith<SecurityException>(
                 "BluetoothGatt.requestSubrateMode without a CDM association or" +
-                    " BLUETOOTH_PRIVILEGED permission",
-                SecurityException::class.java,
+                    " BLUETOOTH_PRIVILEGED permission"
             ) {
                 bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED)
             }
@@ -249,10 +247,9 @@ class BasicBluetoothGattTest {
         assertThat(source.packageName).isEqualTo("android.bluetooth.cts")
 
         Permissions.withPermissions(BLUETOOTH_PRIVILEGED).use {
-            assertThrows(
+            assertFailsWith<SecurityException>(
                 "BluetoothGatt.requestSubrateMode without a CDM association or" +
-                    " BLUETOOTH_PRIVILEGED permission",
-                SecurityException::class.java,
+                    " BLUETOOTH_PRIVILEGED permission"
             ) {
                 bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED)
             }
@@ -285,12 +282,10 @@ class BasicBluetoothGattTest {
         // Remove Associated
         removeAssociation(cmdOptions)
 
-        // This should throw a SecurityException because there is no CDM association
         Permissions.withPermissions(BLUETOOTH_PRIVILEGED).use {
-            assertThrows(
+            assertFailsWith<SecurityException>(
                 "BluetoothGatt.requestSubrateMode without" +
-                    " a CDM association or BLUETOOTH_PRIVILEGED permission",
-                SecurityException::class.java,
+                    " a CDM association or BLUETOOTH_PRIVILEGED permission"
             ) {
                 bluetoothGatt?.requestSubrateMode(BluetoothGatt.SUBRATE_MODE_BALANCED)
             }

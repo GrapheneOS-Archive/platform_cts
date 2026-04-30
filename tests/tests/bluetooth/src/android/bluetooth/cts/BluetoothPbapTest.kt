@@ -39,11 +39,11 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.Mock
 import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 
@@ -70,10 +70,10 @@ class BluetoothPbapTest {
 
         assertThat(adapter.getProfileProxy(context, listener, BluetoothProfile.PBAP)).isTrue()
 
-        val captor = ArgumentCaptor.forClass(BluetoothProfile::class.java)
+        val captor = argumentCaptor<BluetoothProfile>()
         verify(listener, timeout(PROXY_CONNECTION_TIMEOUT.inWholeMilliseconds))
             .onServiceConnected(eq(BluetoothProfile.PBAP), captor.capture())
-        service = captor.value as BluetoothPbap
+        service = captor.firstValue as BluetoothPbap
         if (::service.isInitialized) {
             assertThat(service).isNotNull()
         }

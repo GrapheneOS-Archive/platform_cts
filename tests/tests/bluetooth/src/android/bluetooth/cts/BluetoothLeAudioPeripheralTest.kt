@@ -38,12 +38,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.Mock
 import org.mockito.Mockito.eq
 import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 
 @RunWith(AndroidJUnit4::class)
@@ -73,10 +73,10 @@ class BluetoothLeAudioPeripheralTest {
 
         assertThat(adapter.getProfileProxy(context, listener, BluetoothProfile.LE_AUDIO_PERIPHERAL))
             .isTrue()
-        val captor = ArgumentCaptor.forClass(BluetoothProfile::class.java)
+        val captor = argumentCaptor<BluetoothProfile>()
         verify(listener, timeout(PROXY_CONNECTION_TIMEOUT.toMillis()))
             .onServiceConnected(eq(BluetoothProfile.LE_AUDIO_PERIPHERAL), captor.capture())
-        service = captor.value as BluetoothLeAudioPeripheral
+        service = captor.firstValue as BluetoothLeAudioPeripheral
         assertThat(service).isNotNull()
     }
 
