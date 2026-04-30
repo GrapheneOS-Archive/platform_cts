@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,795 +14,723 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static com.google.common.truth.Truth.assertThat;
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothQualityReport
+import android.bluetooth.BluetoothQualityReport.BqrCommon
+import android.bluetooth.BluetoothQualityReport.BqrConnectFail
+import android.bluetooth.BluetoothQualityReport.BqrEnergyMonitor
+import android.bluetooth.BluetoothQualityReport.BqrRfStats
+import android.bluetooth.BluetoothQualityReport.BqrVsA2dpChoppy
+import android.bluetooth.BluetoothQualityReport.BqrVsLsto
+import android.bluetooth.BluetoothQualityReport.BqrVsScoChoppy
+import android.os.Parcel
+import android.platform.test.annotations.RequiresFlagsDisabled
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.bluetooth.flags.Flags
+import com.google.common.truth.Expect
+import com.google.common.truth.Truth.assertThat
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.test.assertFailsWith
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
-import static org.junit.Assert.assertThrows;
+@RunWith(AndroidJUnit4::class)
+class BluetoothQualityReportTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule val expect = Expect.create()
 
-import android.bluetooth.BluetoothClass;
-import android.bluetooth.BluetoothQualityReport;
-import android.bluetooth.BluetoothQualityReport.BqrCommon;
-import android.bluetooth.BluetoothQualityReport.BqrConnectFail;
-import android.bluetooth.BluetoothQualityReport.BqrEnergyMonitor;
-import android.bluetooth.BluetoothQualityReport.BqrRfStats;
-import android.bluetooth.BluetoothQualityReport.BqrVsA2dpChoppy;
-import android.bluetooth.BluetoothQualityReport.BqrVsLsto;
-import android.bluetooth.BluetoothQualityReport.BqrVsScoChoppy;
-import android.os.Parcel;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.util.Log;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
-import com.android.bluetooth.flags.Flags;
-
-import com.google.common.truth.Expect;
-
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-
-@RunWith(AndroidJUnit4.class)
-public final class BluetoothQualityReportTest {
-    private static final String TAG = BluetoothQualityReportTest.class.getSimpleName();
-
-    @Rule public final Expect expect = Expect.create();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    private static String mRemoteAddress = "01:02:03:04:05:06";
-    private static String mDefaultAddress = "00:00:00:00:00:00";
-    private static String mRemoteName = "DeviceName";
-    private static String mDefaultName = "";
-    private static int mLmpVer = 0;
-    private static int mLmpSubVer = 1;
-    private static int mManufacturerId = 3;
-    private static int mRemoteCoD = 4;
-
-    private void assertBqrCommon(BQRParameters bqrp, BluetoothQualityReport bqr) {
+    private fun assertBqrCommon(bqrp: BqrParameters, bqr: BluetoothQualityReport) {
         // BQR Common
-        BqrCommon bqrCommon = bqr.getBqrCommon();
-        assertThat(bqrCommon).isNotNull();
-        assertThat(bqr.getQualityReportId()).isEqualTo(bqrp.getQualityReportId());
-        if ((bqr.getQualityReportId() == BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR)
-                || (bqr.getQualityReportId()
-                        == BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS)) {
-            return;
+        val bqrCommon = bqr.bqrCommon
+        assertThat(bqrCommon).isNotNull()
+        assertThat(bqr.qualityReportId).isEqualTo(bqrp.qualityReportId)
+        if (
+            (bqr.qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR) ||
+                (bqr.qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS)
+        ) {
+            return
         }
-        assertThat(bqrCommon.getPacketType()).isEqualTo(bqrp.mPacketType);
-        assertThat(BqrCommon.packetTypeToString(bqrCommon.getPacketType())).isEqualTo("TYPE_NULL");
-        assertThat(bqrCommon.getConnectionHandle()).isEqualTo(bqrp.mConnectionHandle);
-        assertThat(BqrCommon.connectionRoleToString(bqrCommon.getConnectionRole()))
-                .isEqualTo(bqrp.mConnectionRoleCentral);
-        assertThat(bqrCommon.getConnectionRole()).isEqualTo(bqrp.mConnectionRole);
-        assertThat(bqrCommon.getTxPowerLevel()).isEqualTo(bqrp.mTxPowerLevel);
-        assertThat(bqrCommon.getRssi()).isEqualTo(bqrp.mRssi);
-        assertThat(bqrCommon.getSnr()).isEqualTo(bqrp.mSnr);
-        assertThat(bqrCommon.getUnusedAfhChannelCount()).isEqualTo(bqrp.mUnusedAfhChannelCount);
-        assertThat(bqrCommon.getAfhSelectUnidealChannelCount())
-                .isEqualTo(bqrp.mAfhSelectUnidealChannelCount);
-        assertThat(bqrCommon.getLsto()).isEqualTo(bqrp.mLsto);
-        assertThat(bqrCommon.getPiconetClock()).isEqualTo(bqrp.mPiconetClock);
-        assertThat(bqrCommon.getRetransmissionCount()).isEqualTo(bqrp.mRetransmissionCount);
-        assertThat(bqrCommon.getNoRxCount()).isEqualTo(bqrp.mNoRxCount);
-        assertThat(bqrCommon.getNakCount()).isEqualTo(bqrp.mNakCount);
-        assertThat(bqrCommon.getLastTxAckTimestamp()).isEqualTo(bqrp.mLastTxAckTimestamp);
-        assertThat(bqrCommon.getFlowOffCount()).isEqualTo(bqrp.mFlowOffCount);
-        assertThat(bqrCommon.getLastFlowOnTimestamp()).isEqualTo(bqrp.mLastFlowOnTimestamp);
-        assertThat(bqrCommon.getOverflowCount()).isEqualTo(bqrp.mOverflowCount);
-        assertThat(bqrCommon.getUnderflowCount()).isEqualTo(bqrp.mUnderflowCount);
-        assertThat(bqrCommon.getCalFailedItemCount()).isEqualTo(bqrp.mCalFailedItemCount);
+        assertThat(bqrCommon!!.packetType).isEqualTo(bqrp.packetType)
+        assertThat(BqrCommon.packetTypeToString(bqrCommon.packetType)).isEqualTo("TYPE_NULL")
+        assertThat(bqrCommon.connectionHandle).isEqualTo(bqrp.connectionHandle)
+        assertThat(BqrCommon.connectionRoleToString(bqrCommon.connectionRole))
+            .isEqualTo(bqrp.connectionRoleCentral)
+        assertThat(bqrCommon.connectionRole).isEqualTo(bqrp.connectionRole)
+        assertThat(bqrCommon.txPowerLevel).isEqualTo(bqrp.txPowerLevel)
+        assertThat(bqrCommon.rssi).isEqualTo(bqrp.rssi)
+        assertThat(bqrCommon.snr).isEqualTo(bqrp.snr)
+        assertThat(bqrCommon.unusedAfhChannelCount).isEqualTo(bqrp.unusedAfhChannelCount)
+        assertThat(bqrCommon.afhSelectUnidealChannelCount)
+            .isEqualTo(bqrp.afhSelectUnidealChannelCount)
+        assertThat(bqrCommon.lsto).isEqualTo(bqrp.lsto)
+        assertThat(bqrCommon.piconetClock).isEqualTo(bqrp.piconetClock)
+        assertThat(bqrCommon.retransmissionCount).isEqualTo(bqrp.retransmissionCount)
+        assertThat(bqrCommon.noRxCount).isEqualTo(bqrp.noRxCount)
+        assertThat(bqrCommon.nakCount).isEqualTo(bqrp.nakCount)
+        assertThat(bqrCommon.lastTxAckTimestamp).isEqualTo(bqrp.lastTxAckTimestamp)
+        assertThat(bqrCommon.flowOffCount).isEqualTo(bqrp.flowOffCount)
+        assertThat(bqrCommon.lastFlowOnTimestamp).isEqualTo(bqrp.lastFlowOnTimestamp)
+        assertThat(bqrCommon.overflowCount).isEqualTo(bqrp.overflowCount)
+        assertThat(bqrCommon.underflowCount).isEqualTo(bqrp.underflowCount)
+        assertThat(bqrCommon.calFailedItemCount).isEqualTo(bqrp.calFailedItemCount)
     }
 
-    private void assertBqrV6Common(BQRParameters bqrp, BluetoothQualityReport bqr) {
+    private fun assertBqrV6Common(bqrp: BqrParameters, bqr: BluetoothQualityReport) {
         // BQR Common
-        BqrCommon bqrCommon = bqr.getBqrCommon();
-        expect.that(bqrCommon).isNotNull();
-        expect.that(bqr.getQualityReportId()).isEqualTo(bqrp.getQualityReportId());
-        if ((bqr.getQualityReportId() == BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR)
-                || (bqr.getQualityReportId()
-                        == BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS)) {
-            return;
+        val bqrCommon = bqr.bqrCommon
+        expect.that(bqrCommon).isNotNull()
+        expect.that(bqr.qualityReportId).isEqualTo(bqrp.qualityReportId)
+        if (
+            (bqr.qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR) ||
+                (bqr.qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS)
+        ) {
+            return
         }
-        expect.that(bqrCommon.getPacketType()).isEqualTo(bqrp.mPacketType);
-        expect.that(BqrCommon.packetTypeToString(bqrCommon.getPacketType())).isEqualTo("TYPE_NULL");
-        expect.that(bqrCommon.getConnectionHandle()).isEqualTo(bqrp.mConnectionHandle);
-        expect.that(BqrCommon.connectionRoleToString(bqrCommon.getConnectionRole()))
-                .isEqualTo(bqrp.mConnectionRoleCentral);
-        expect.that(bqrCommon.getConnectionRole()).isEqualTo(bqrp.mConnectionRole);
-        expect.that(bqrCommon.getTxPowerLevel()).isEqualTo(bqrp.mTxPowerLevel);
-        expect.that(bqrCommon.getRssi()).isEqualTo(bqrp.mRssi);
-        expect.that(bqrCommon.getSnr()).isEqualTo(bqrp.mSnr);
-        expect.that(bqrCommon.getUnusedAfhChannelCount()).isEqualTo(bqrp.mUnusedAfhChannelCount);
-        expect.that(bqrCommon.getAfhSelectUnidealChannelCount())
-                .isEqualTo(bqrp.mAfhSelectUnidealChannelCount);
-        expect.that(bqrCommon.getLsto()).isEqualTo(bqrp.mLsto);
-        expect.that(bqrCommon.getPiconetClock()).isEqualTo(bqrp.mPiconetClock);
-        expect.that(bqrCommon.getRetransmissionCount()).isEqualTo(bqrp.mRetransmissionCount);
-        expect.that(bqrCommon.getNoRxCount()).isEqualTo(bqrp.mNoRxCount);
-        expect.that(bqrCommon.getNakCount()).isEqualTo(bqrp.mNakCount);
-        expect.that(bqrCommon.getLastTxAckTimestamp()).isEqualTo(bqrp.mLastTxAckTimestamp);
-        expect.that(bqrCommon.getFlowOffCount()).isEqualTo(bqrp.mFlowOffCount);
-        expect.that(bqrCommon.getLastFlowOnTimestamp()).isEqualTo(bqrp.mLastFlowOnTimestamp);
-        expect.that(bqrCommon.getOverflowCount()).isEqualTo(bqrp.mOverflowCount);
-        expect.that(bqrCommon.getUnderflowCount()).isEqualTo(bqrp.mUnderflowCount);
-        expect.that(bqrCommon.getCalFailedItemCount()).isEqualTo(bqrp.mCalFailedItemCount);
+        expect.that(bqrCommon!!.packetType).isEqualTo(bqrp.packetType)
+        expect.that(BqrCommon.packetTypeToString(bqrCommon.packetType)).isEqualTo("TYPE_NULL")
+        expect.that(bqrCommon.connectionHandle).isEqualTo(bqrp.connectionHandle)
+        expect
+            .that(BqrCommon.connectionRoleToString(bqrCommon.connectionRole))
+            .isEqualTo(bqrp.connectionRoleCentral)
+        expect.that(bqrCommon.connectionRole).isEqualTo(bqrp.connectionRole)
+        expect.that(bqrCommon.txPowerLevel).isEqualTo(bqrp.txPowerLevel)
+        expect.that(bqrCommon.rssi).isEqualTo(bqrp.rssi)
+        expect.that(bqrCommon.snr).isEqualTo(bqrp.snr)
+        expect.that(bqrCommon.unusedAfhChannelCount).isEqualTo(bqrp.unusedAfhChannelCount)
+        expect
+            .that(bqrCommon.afhSelectUnidealChannelCount)
+            .isEqualTo(bqrp.afhSelectUnidealChannelCount)
+        expect.that(bqrCommon.lsto).isEqualTo(bqrp.lsto)
+        expect.that(bqrCommon.piconetClock).isEqualTo(bqrp.piconetClock)
+        expect.that(bqrCommon.retransmissionCount).isEqualTo(bqrp.retransmissionCount)
+        expect.that(bqrCommon.noRxCount).isEqualTo(bqrp.noRxCount)
+        expect.that(bqrCommon.nakCount).isEqualTo(bqrp.nakCount)
+        expect.that(bqrCommon.lastTxAckTimestamp).isEqualTo(bqrp.lastTxAckTimestamp)
+        expect.that(bqrCommon.flowOffCount).isEqualTo(bqrp.flowOffCount)
+        expect.that(bqrCommon.lastFlowOnTimestamp).isEqualTo(bqrp.lastFlowOnTimestamp)
+        expect.that(bqrCommon.overflowCount).isEqualTo(bqrp.overflowCount)
+        expect.that(bqrCommon.underflowCount).isEqualTo(bqrp.underflowCount)
+        expect.that(bqrCommon.calFailedItemCount).isEqualTo(bqrp.calFailedItemCount)
 
-        expect.that(bqrCommon.getTxTotalPackets()).isEqualTo(bqrp.mTxTotalPackets);
-        expect.that(bqrCommon.getTxUnackPackets()).isEqualTo(bqrp.mTxUnackPackets);
-        expect.that(bqrCommon.getTxFlushPackets()).isEqualTo(bqrp.mTxFlushPackets);
-        expect.that(bqrCommon.getTxLastSubeventPackets()).isEqualTo(bqrp.mTxLastSubeventPackets);
-        expect.that(bqrCommon.getCrcErrorPackets()).isEqualTo(bqrp.mCrcErrorPackets);
-        expect.that(bqrCommon.getRxDupPackets()).isEqualTo(bqrp.mRxDupPackets);
-        expect.that(bqrCommon.getRxUnRecvPackets()).isEqualTo(bqrp.mRxUnRecvPackets);
-        expect.that(bqrCommon.getCoexInfoMask()).isEqualTo(bqrp.mCoexInfoMask);
-        expect.that(bqrCommon.getCoexInfoMask()).isEqualTo(bqrp.mCoexInfoMask);
+        expect.that(bqrCommon.txTotalPackets).isEqualTo(bqrp.txTotalPackets)
+        expect.that(bqrCommon.txUnackPackets).isEqualTo(bqrp.txUnackPackets)
+        expect.that(bqrCommon.txFlushPackets).isEqualTo(bqrp.txFlushPackets)
+        expect.that(bqrCommon.txLastSubeventPackets).isEqualTo(bqrp.txLastSubeventPackets)
+        expect.that(bqrCommon.crcErrorPackets).isEqualTo(bqrp.crcErrorPackets)
+        expect.that(bqrCommon.rxDupPackets).isEqualTo(bqrp.rxDupPackets)
+        expect.that(bqrCommon.rxUnRecvPackets).isEqualTo(bqrp.rxUnRecvPackets)
+        expect.that(bqrCommon.coexInfoMask).isEqualTo(bqrp.coexInfoMask)
     }
 
-    private void assertBqrApproachLsto(BQRParameters bqrp, BluetoothQualityReport bqr) {
+    private fun assertBqrApproachLsto(bqrp: BqrParameters, bqr: BluetoothQualityReport) {
         // BQR VS LSTO
-        BqrVsLsto bqrVsLsto = (BqrVsLsto) bqr.getBqrEvent();
-        assertThat(bqrVsLsto).isNotNull();
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("Approaching LSTO");
-        assertThat(bqrVsLsto.getConnState()).isEqualTo(bqrp.mConnState & 0xFF);
-        assertThat(BqrVsLsto.connStateToString(bqrVsLsto.getConnState()))
-                .isEqualTo("CONN_UNPARK_ACTIVE");
-        assertThat(bqrVsLsto.getBasebandStats()).isEqualTo(bqrp.mBasebandStats);
-        assertThat(bqrVsLsto.getSlotsUsed()).isEqualTo(bqrp.mSlotsUsed);
-        assertThat(bqrVsLsto.getCxmDenials()).isEqualTo(bqrp.mCxmDenials);
-        assertThat(bqrVsLsto.getTxSkipped()).isEqualTo(bqrp.mTxSkipped);
-        assertThat(bqrVsLsto.getRfLoss()).isEqualTo(bqrp.mRfLoss);
-        assertThat(bqrVsLsto.getNativeClock()).isEqualTo(bqrp.mNativeClock);
-        assertThat(bqrVsLsto.getLastTxAckTimestamp()).isEqualTo(bqrp.mLastTxAckTimestampLsto);
-        assertThat(bqrVsLsto.describeContents()).isEqualTo(0);
+        val bqrVsLsto = bqr.bqrEvent as BqrVsLsto
+        assertThat(bqrVsLsto).isNotNull()
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("Approaching LSTO")
+        assertThat(bqrVsLsto.connState).isEqualTo(bqrp.connState.toInt() and 0xFF)
+        assertThat(BqrVsLsto.connStateToString(bqrVsLsto.connState)).isEqualTo("CONN_UNPARK_ACTIVE")
+        assertThat(bqrVsLsto.basebandStats).isEqualTo(bqrp.basebandStats)
+        assertThat(bqrVsLsto.slotsUsed).isEqualTo(bqrp.slotsUsed)
+        assertThat(bqrVsLsto.cxmDenials).isEqualTo(bqrp.cxmDenials)
+        assertThat(bqrVsLsto.txSkipped).isEqualTo(bqrp.txSkipped)
+        assertThat(bqrVsLsto.rfLoss).isEqualTo(bqrp.rfLoss)
+        assertThat(bqrVsLsto.nativeClock).isEqualTo(bqrp.nativeClock)
+        assertThat(bqrVsLsto.lastTxAckTimestamp).isEqualTo(bqrp.lastTxAckTimestampLsto)
+        assertThat(bqrVsLsto.describeContents()).isEqualTo(0)
     }
 
-    private void assertBqrA2dpChoppy(BQRParameters bqrp, BluetoothQualityReport bqr) {
+    private fun assertBqrA2dpChoppy(bqrp: BqrParameters, bqr: BluetoothQualityReport) {
         // BQR VS A2DP Choppy
-        BqrVsA2dpChoppy bqrVsA2dpChoppy = (BqrVsA2dpChoppy) bqr.getBqrEvent();
-        assertThat(bqrVsA2dpChoppy).isNotNull();
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("A2DP choppy");
-        assertThat(bqrVsA2dpChoppy.getArrivalTime()).isEqualTo(bqrp.mArrivalTime);
-        assertThat(bqrVsA2dpChoppy.getScheduleTime()).isEqualTo(bqrp.mScheduleTime);
-        assertThat(bqrVsA2dpChoppy.getGlitchCount()).isEqualTo(bqrp.mGlitchCountA2dp);
-        assertThat(bqrVsA2dpChoppy.getTxCxmDenials()).isEqualTo(bqrp.mTxCxmDenialsA2dp);
-        assertThat(bqrVsA2dpChoppy.getRxCxmDenials()).isEqualTo(bqrp.mRxCxmDenialsA2dp);
-        assertThat(bqrVsA2dpChoppy.getAclTxQueueLength()).isEqualTo(bqrp.mAclTxQueueLength);
-        assertThat(bqrVsA2dpChoppy.getLinkQuality()).isEqualTo(bqrp.mLinkQuality);
-        assertThat(BqrVsA2dpChoppy.linkQualityToString(bqrVsA2dpChoppy.getLinkQuality()))
-                .isEqualTo("MEDIUM");
-        assertThat(bqrVsA2dpChoppy.describeContents()).isEqualTo(0);
+        val bqrVsA2dpChoppy = bqr.bqrEvent as BqrVsA2dpChoppy
+        assertThat(bqrVsA2dpChoppy).isNotNull()
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("A2DP choppy")
+        assertThat(bqrVsA2dpChoppy.arrivalTime).isEqualTo(bqrp.arrivalTime)
+        assertThat(bqrVsA2dpChoppy.scheduleTime).isEqualTo(bqrp.scheduleTime)
+        assertThat(bqrVsA2dpChoppy.glitchCount).isEqualTo(bqrp.glitchCountA2dp)
+        assertThat(bqrVsA2dpChoppy.txCxmDenials).isEqualTo(bqrp.txCxmDenialsA2dp)
+        assertThat(bqrVsA2dpChoppy.rxCxmDenials).isEqualTo(bqrp.rxCxmDenialsA2dp)
+        assertThat(bqrVsA2dpChoppy.aclTxQueueLength).isEqualTo(bqrp.aclTxQueueLength)
+        assertThat(bqrVsA2dpChoppy.linkQuality).isEqualTo(bqrp.linkQuality)
+        assertThat(BqrVsA2dpChoppy.linkQualityToString(bqrVsA2dpChoppy.linkQuality))
+            .isEqualTo("MEDIUM")
+        assertThat(bqrVsA2dpChoppy.describeContents()).isEqualTo(0)
     }
 
-    private void assertBqrScoChoppy(BQRParameters bqrp, BluetoothQualityReport bqr) {
+    private fun assertBqrScoChoppy(bqrp: BqrParameters, bqr: BluetoothQualityReport) {
         // BQR VS SCO Choppy
-        BqrVsScoChoppy bqrVsScoChoppy = (BqrVsScoChoppy) bqr.getBqrEvent();
-        assertThat(bqrVsScoChoppy).isNotNull();
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("SCO choppy");
-        assertThat(bqrVsScoChoppy.getGlitchCount()).isEqualTo(bqrp.mGlitchCountSco);
-        assertThat(bqrVsScoChoppy.getIntervalEsco()).isEqualTo(bqrp.mIntervalEsco);
-        assertThat(bqrVsScoChoppy.getWindowEsco()).isEqualTo(bqrp.mWindowEsco);
-        assertThat(bqrVsScoChoppy.getAirFormat()).isEqualTo(bqrp.mAirFormat);
-        assertThat(BqrVsScoChoppy.airFormatToString(bqrVsScoChoppy.getAirFormat()))
-                .isEqualTo("CVSD");
-        assertThat(bqrVsScoChoppy.getInstanceCount()).isEqualTo(bqrp.mInstanceCount);
-        assertThat(bqrVsScoChoppy.getTxCxmDenials()).isEqualTo(bqrp.mTxCxmDenialsSco);
-        assertThat(bqrVsScoChoppy.getRxCxmDenials()).isEqualTo(bqrp.mRxCxmDenialsSco);
-        assertThat(bqrVsScoChoppy.getTxAbortCount()).isEqualTo(bqrp.mTxAbortCount);
-        assertThat(bqrVsScoChoppy.getLateDispatch()).isEqualTo(bqrp.mLateDispatch);
-        assertThat(bqrVsScoChoppy.getMicIntrMiss()).isEqualTo(bqrp.mMicIntrMiss);
-        assertThat(bqrVsScoChoppy.getLpaIntrMiss()).isEqualTo(bqrp.mLpaIntrMiss);
-        assertThat(bqrVsScoChoppy.getSprIntrMiss()).isEqualTo(bqrp.mSprIntrMiss);
-        assertThat(bqrVsScoChoppy.getPlcFillCount()).isEqualTo(bqrp.mPlcFillCount);
-        assertThat(bqrVsScoChoppy.getPlcDiscardCount()).isEqualTo(bqrp.mPlcDiscardCount);
-        assertThat(bqrVsScoChoppy.getMissedInstanceCount()).isEqualTo(bqrp.mMissedInstanceCount);
-        assertThat(bqrVsScoChoppy.getTxRetransmitSlotCount())
-                .isEqualTo(bqrp.mTxRetransmitSlotCount);
-        assertThat(bqrVsScoChoppy.getRxRetransmitSlotCount())
-                .isEqualTo(bqrp.mRxRetransmitSlotCount);
-        assertThat(bqrVsScoChoppy.getGoodRxFrameCount()).isEqualTo(bqrp.mGoodRxFrameCount);
-        assertThat(bqrVsScoChoppy.describeContents()).isEqualTo(0);
+        val bqrVsScoChoppy = bqr.bqrEvent as BqrVsScoChoppy
+        assertThat(bqrVsScoChoppy).isNotNull()
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("SCO choppy")
+        assertThat(bqrVsScoChoppy.glitchCount).isEqualTo(bqrp.glitchCountSco)
+        assertThat(bqrVsScoChoppy.intervalEsco).isEqualTo(bqrp.intervalEsco)
+        assertThat(bqrVsScoChoppy.windowEsco).isEqualTo(bqrp.windowEsco)
+        assertThat(bqrVsScoChoppy.airFormat).isEqualTo(bqrp.airFormat)
+        assertThat(BqrVsScoChoppy.airFormatToString(bqrVsScoChoppy.airFormat)).isEqualTo("CVSD")
+        assertThat(bqrVsScoChoppy.instanceCount).isEqualTo(bqrp.instanceCount)
+        assertThat(bqrVsScoChoppy.txCxmDenials).isEqualTo(bqrp.txCxmDenialsSco)
+        assertThat(bqrVsScoChoppy.rxCxmDenials).isEqualTo(bqrp.rxCxmDenialsSco)
+        assertThat(bqrVsScoChoppy.txAbortCount).isEqualTo(bqrp.txAbortCount)
+        assertThat(bqrVsScoChoppy.lateDispatch).isEqualTo(bqrp.lateDispatch)
+        assertThat(bqrVsScoChoppy.micIntrMiss).isEqualTo(bqrp.micIntrMiss)
+        assertThat(bqrVsScoChoppy.lpaIntrMiss).isEqualTo(bqrp.lpaIntrMiss)
+        assertThat(bqrVsScoChoppy.sprIntrMiss).isEqualTo(bqrp.sprIntrMiss)
+        assertThat(bqrVsScoChoppy.plcFillCount).isEqualTo(bqrp.plcFillCount)
+        assertThat(bqrVsScoChoppy.plcDiscardCount).isEqualTo(bqrp.plcDiscardCount)
+        assertThat(bqrVsScoChoppy.missedInstanceCount).isEqualTo(bqrp.missedInstanceCount)
+        assertThat(bqrVsScoChoppy.txRetransmitSlotCount).isEqualTo(bqrp.txRetransmitSlotCount)
+        assertThat(bqrVsScoChoppy.rxRetransmitSlotCount).isEqualTo(bqrp.rxRetransmitSlotCount)
+        assertThat(bqrVsScoChoppy.goodRxFrameCount).isEqualTo(bqrp.goodRxFrameCount)
+        assertThat(bqrVsScoChoppy.describeContents()).isEqualTo(0)
     }
 
-    private void assertBqrEnergyMonitor(BQRParameters bqrp, BluetoothQualityReport bqr) {
-        BqrEnergyMonitor bqrEnergyMonitor = (BqrEnergyMonitor) bqr.getBqrEvent();
-        expect.that(bqrEnergyMonitor).isNotNull();
-        expect.that(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("Energy Monitor");
-        expect.that(bqrp.mAvgCurrentConsume)
-                .isEqualTo(bqrEnergyMonitor.getAverageCurrentConsumptionMicroamps());
-        expect.that(bqrp.mIdleTotalTime).isEqualTo(bqrEnergyMonitor.getIdleStateTotalTimeMillis());
-        expect.that(bqrp.mIdleStateEnterCount).isEqualTo(bqrEnergyMonitor.getIdleStateEnterCount());
-        expect.that(bqrp.mActiveTotalTime)
-                .isEqualTo(bqrEnergyMonitor.getActiveStateTotalTimeMillis());
-        expect.that(bqrp.mActiveStateEnterCount)
-                .isEqualTo(bqrEnergyMonitor.getActiveStateEnterCount());
-        expect.that(bqrp.mBredrTxTotalTime).isEqualTo(bqrEnergyMonitor.getBredrTxTotalTimeMillis());
-        expect.that(bqrp.mBredrTxStateEnterCount)
-                .isEqualTo(bqrEnergyMonitor.getBredrTxStateEnterCount());
-        expect.that(bqrp.mBredrTxAvgPowerLevel)
-                .isEqualTo(bqrEnergyMonitor.getBredrAverageTxPowerLeveldBm());
-        expect.that(bqrp.mBredrRxTotalTime).isEqualTo(bqrEnergyMonitor.getBredrRxTotalTimeMillis());
-        expect.that(bqrp.mBredrRxStateEnterCount)
-                .isEqualTo(bqrEnergyMonitor.getBredrRxStateEnterCount());
-        expect.that(bqrp.mLeTxTotalTime).isEqualTo(bqrEnergyMonitor.getLeTsTotalTimeMillis());
-        expect.that(bqrp.mLeTxStateEnterCount).isEqualTo(bqrEnergyMonitor.getLeTxStateEnterCount());
-        expect.that(bqrp.mLeTxAvgPowerLevel)
-                .isEqualTo(bqrEnergyMonitor.getLeAverageTxPowerLeveldBm());
-        expect.that(bqrp.mLeRxTotalTime).isEqualTo(bqrEnergyMonitor.getLeRxTotalTimeMillis());
-        expect.that(bqrp.mLeRxStateEnterCount).isEqualTo(bqrEnergyMonitor.getLeRxStateEnterCount());
-        expect.that(bqrp.mReportTotalTime)
-                .isEqualTo(bqrEnergyMonitor.getPowerDataTotalTimeMillis());
-        expect.that(bqrp.mRxActiveOneChainTime)
-                .isEqualTo(bqrEnergyMonitor.getRxSingleChainActiveDurationMillis());
-        expect.that(bqrp.mRxActiveTwoChainTime)
-                .isEqualTo(bqrEnergyMonitor.getRxDualChainActiveDurationMillis());
-        expect.that(bqrp.mTxiPaActiveOneChainTime)
-                .isEqualTo(bqrEnergyMonitor.getTxInternalPaSingleChainActiveDurationMillis());
-        expect.that(bqrp.mTxiPaActiveTwoChainTime)
-                .isEqualTo(bqrEnergyMonitor.getTxInternalPaDualChainActiveDurationMillis());
-        expect.that(bqrp.mTxePaActiveOneChainTime)
-                .isEqualTo(bqrEnergyMonitor.getTxExternalPaSingleChainActiveDurationMillis());
-        expect.that(bqrp.mTxePaActiveTwoChainTime)
-                .isEqualTo(bqrEnergyMonitor.getTxExternalPaDualChainActiveDurationMillis());
-        expect.that(bqrEnergyMonitor.describeContents()).isEqualTo(0);
+    private fun assertBqrEnergyMonitor(bqrp: BqrParameters, bqr: BluetoothQualityReport) {
+        val bqrEnergyMonitor = bqr.bqrEvent as BqrEnergyMonitor
+        expect.that(bqrEnergyMonitor).isNotNull()
+        expect
+            .that(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("Energy Monitor")
+        expect
+            .that(bqrp.avgCurrentConsume)
+            .isEqualTo(bqrEnergyMonitor.averageCurrentConsumptionMicroamps)
+        expect.that(bqrp.idleTotalTime).isEqualTo(bqrEnergyMonitor.idleStateTotalTimeMillis)
+        expect.that(bqrp.idleStateEnterCount).isEqualTo(bqrEnergyMonitor.idleStateEnterCount)
+        expect.that(bqrp.activeTotalTime).isEqualTo(bqrEnergyMonitor.activeStateTotalTimeMillis)
+        expect.that(bqrp.activeStateEnterCount).isEqualTo(bqrEnergyMonitor.activeStateEnterCount)
+        expect.that(bqrp.bredrTxTotalTime).isEqualTo(bqrEnergyMonitor.bredrTxTotalTimeMillis)
+        expect.that(bqrp.bredrTxStateEnterCount).isEqualTo(bqrEnergyMonitor.bredrTxStateEnterCount)
+        expect
+            .that(bqrp.bredrTxAvgPowerLevel)
+            .isEqualTo(bqrEnergyMonitor.bredrAverageTxPowerLeveldBm)
+        expect.that(bqrp.bredrRxTotalTime).isEqualTo(bqrEnergyMonitor.bredrRxTotalTimeMillis)
+        expect.that(bqrp.bredrRxStateEnterCount).isEqualTo(bqrEnergyMonitor.bredrRxStateEnterCount)
+        expect.that(bqrp.leTxTotalTime).isEqualTo(bqrEnergyMonitor.leTsTotalTimeMillis)
+        expect.that(bqrp.leTxStateEnterCount).isEqualTo(bqrEnergyMonitor.leTxStateEnterCount)
+        expect.that(bqrp.leTxAvgPowerLevel).isEqualTo(bqrEnergyMonitor.leAverageTxPowerLeveldBm)
+        expect.that(bqrp.leRxTotalTime).isEqualTo(bqrEnergyMonitor.leRxTotalTimeMillis)
+        expect.that(bqrp.leRxStateEnterCount).isEqualTo(bqrEnergyMonitor.leRxStateEnterCount)
+        expect.that(bqrp.reportTotalTime).isEqualTo(bqrEnergyMonitor.powerDataTotalTimeMillis)
+        expect
+            .that(bqrp.rxActiveOneChainTime)
+            .isEqualTo(bqrEnergyMonitor.rxSingleChainActiveDurationMillis)
+        expect
+            .that(bqrp.rxActiveTwoChainTime)
+            .isEqualTo(bqrEnergyMonitor.rxDualChainActiveDurationMillis)
+        expect
+            .that(bqrp.txiPaActiveOneChainTime)
+            .isEqualTo(bqrEnergyMonitor.txInternalPaSingleChainActiveDurationMillis)
+        expect
+            .that(bqrp.txiPaActiveTwoChainTime)
+            .isEqualTo(bqrEnergyMonitor.txInternalPaDualChainActiveDurationMillis)
+        expect
+            .that(bqrp.txePaActiveOneChainTime)
+            .isEqualTo(bqrEnergyMonitor.txExternalPaSingleChainActiveDurationMillis)
+        expect
+            .that(bqrp.txePaActiveTwoChainTime)
+            .isEqualTo(bqrEnergyMonitor.txExternalPaDualChainActiveDurationMillis)
+        expect.that(bqrEnergyMonitor.describeContents()).isEqualTo(0)
     }
 
-    private void assertBqrConnectFail(BQRParameters bqrp, BluetoothQualityReport bqr) {
+    private fun assertBqrConnectFail(bqrp: BqrParameters, bqr: BluetoothQualityReport) {
         // BQR VS Connect Fail
-        BqrConnectFail bqrConnectFail = (BqrConnectFail) bqr.getBqrEvent();
-        assertThat(bqrConnectFail).isNotNull();
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("Connect fail");
-        assertThat(bqrConnectFail.getFailReason()).isEqualTo(bqrp.mFailReason);
-        assertThat(bqrConnectFail.describeContents()).isEqualTo(0);
+        val bqrConnectFail = bqr.bqrEvent as BqrConnectFail
+        assertThat(bqrConnectFail).isNotNull()
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("Connect fail")
+        assertThat(bqrConnectFail.failReason).isEqualTo(bqrp.failReason)
+        assertThat(bqrConnectFail.describeContents()).isEqualTo(0)
     }
 
-    private void assertBqrRfStats(BQRParameters bqrp, BluetoothQualityReport bqr) {
-        BqrRfStats bqrRfStats = (BqrRfStats) bqr.getBqrEvent();
-        expect.that(bqrRfStats).isNotNull();
-        expect.that(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("RF Stats");
-        expect.that(bqrp.mExtensionInfo).isEqualTo(bqrRfStats.getExtensionInfo());
-        expect.that(bqrp.mReportTimePeriod).isEqualTo(bqrRfStats.getPerformanceDurationMillis());
-        expect.that(bqrp.mTxPoweriPaBf)
-                .isEqualTo(bqrRfStats.getTxPowerInternalPaBeamformingCount());
-        expect.that(bqrp.mTxPowerePaBf)
-                .isEqualTo(bqrRfStats.getTxPowerExternalPaBeamformingCount());
-        expect.that(bqrp.mTxPoweriPaDiv).isEqualTo(bqrRfStats.getTxPowerInternalPaDiversityCount());
-        expect.that(bqrp.mTxPowerePaDiv).isEqualTo(bqrRfStats.getTxPowerExternalPaDiversityCount());
-        expect.that(bqrp.mRssiChainOver50)
-                .isEqualTo(bqrRfStats.getPacketsWithRssiAboveMinus50dBm());
-        expect.that(bqrp.mRssiChain50To55).isEqualTo(bqrRfStats.getPacketsWithRssi50To55dBm());
-        expect.that(bqrp.mRssiChain55To60).isEqualTo(bqrRfStats.getPacketsWithRssi55To60dBm());
-        expect.that(bqrp.mRssiChain60To65).isEqualTo(bqrRfStats.getPacketsWithRssi60To65dBm());
-        expect.that(bqrp.mRssiChain65To70).isEqualTo(bqrRfStats.getPacketsWithRssi65To70dBm());
-        expect.that(bqrp.mRssiChain70To75).isEqualTo(bqrRfStats.getPacketsWithRssi70To75dBm());
-        expect.that(bqrp.mRssiChain75To80).isEqualTo(bqrRfStats.getPacketsWithRssi75To80dBm());
-        expect.that(bqrp.mRssiChain80To85).isEqualTo(bqrRfStats.getPacketsWithRssi80To85dBm());
-        expect.that(bqrp.mRssiChain85To90).isEqualTo(bqrRfStats.getPacketsWithRssi85To90dBm());
-        expect.that(bqrp.mRssiChainUnder90)
-                .isEqualTo(bqrRfStats.getPacketsWithRssiBelowMinus90dBm());
-        expect.that(bqrp.mRssiDeltaUnder2).isEqualTo(bqrRfStats.getPacketsWithRssiDeltaBelow2dBm());
-        expect.that(bqrp.mRssiDelta2To5).isEqualTo(bqrRfStats.getPacketsWithRssiDelta2To5dBm());
-        expect.that(bqrp.mRssiDelta5To8).isEqualTo(bqrRfStats.getPacketsWithRssiDelta5To8dBm());
-        expect.that(bqrp.mRssiDelta8To11).isEqualTo(bqrRfStats.getPacketsWithRssiDelta8To11dBm());
-        expect.that(bqrp.mRssiDeltaOver11)
-                .isEqualTo(bqrRfStats.getPacketsWithRssiDeltaAbove11dBm());
-        expect.that(bqrRfStats.describeContents()).isEqualTo(0);
+    private fun assertBqrRfStats(bqrp: BqrParameters, bqr: BluetoothQualityReport) {
+        val bqrRfStats = bqr.bqrEvent as BqrRfStats
+        expect.that(bqrRfStats).isNotNull()
+        expect
+            .that(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("RF Stats")
+        expect.that(bqrp.extensionInfo).isEqualTo(bqrRfStats.extensionInfo)
+        expect.that(bqrp.reportTimePeriod).isEqualTo(bqrRfStats.performanceDurationMillis)
+        expect.that(bqrp.txPoweriPaBf).isEqualTo(bqrRfStats.txPowerInternalPaBeamformingCount)
+        expect.that(bqrp.txPowerePaBf).isEqualTo(bqrRfStats.txPowerExternalPaBeamformingCount)
+        expect.that(bqrp.txPoweriPaDiv).isEqualTo(bqrRfStats.txPowerInternalPaDiversityCount)
+        expect.that(bqrp.txPowerePaDiv).isEqualTo(bqrRfStats.txPowerExternalPaDiversityCount)
+        expect.that(bqrp.rssiChainOver50).isEqualTo(bqrRfStats.packetsWithRssiAboveMinus50dBm)
+        expect.that(bqrp.rssiChain50To55).isEqualTo(bqrRfStats.packetsWithRssi50To55dBm)
+        expect.that(bqrp.rssiChain55To60).isEqualTo(bqrRfStats.packetsWithRssi55To60dBm)
+        expect.that(bqrp.rssiChain60To65).isEqualTo(bqrRfStats.packetsWithRssi60To65dBm)
+        expect.that(bqrp.rssiChain65To70).isEqualTo(bqrRfStats.packetsWithRssi65To70dBm)
+        expect.that(bqrp.rssiChain70To75).isEqualTo(bqrRfStats.packetsWithRssi70To75dBm)
+        expect.that(bqrp.rssiChain75To80).isEqualTo(bqrRfStats.packetsWithRssi75To80dBm)
+        expect.that(bqrp.rssiChain80To85).isEqualTo(bqrRfStats.packetsWithRssi80To85dBm)
+        expect.that(bqrp.rssiChain85To90).isEqualTo(bqrRfStats.packetsWithRssi85To90dBm)
+        expect.that(bqrp.rssiChainUnder90).isEqualTo(bqrRfStats.packetsWithRssiBelowMinus90dBm)
+        expect.that(bqrp.rssiDeltaUnder2).isEqualTo(bqrRfStats.packetsWithRssiDeltaBelow2dBm)
+        expect.that(bqrp.rssiDelta2To5).isEqualTo(bqrRfStats.packetsWithRssiDelta2To5dBm)
+        expect.that(bqrp.rssiDelta5To8).isEqualTo(bqrRfStats.packetsWithRssiDelta5To8dBm)
+        expect.that(bqrp.rssiDelta8To11).isEqualTo(bqrRfStats.packetsWithRssiDelta8To11dBm)
+        expect.that(bqrp.rssiDeltaOver11).isEqualTo(bqrRfStats.packetsWithRssiDeltaAbove11dBm)
+        expect.that(bqrRfStats.describeContents()).isEqualTo(0)
     }
 
-    private static BluetoothClass getBluetoothClassHelper(int remoteCoD) {
-        Parcel p = Parcel.obtain();
-        p.writeInt(remoteCoD);
-        p.setDataPosition(0);
-        BluetoothClass bluetoothClass = BluetoothClass.CREATOR.createFromParcel(p);
-        p.recycle();
-        return bluetoothClass;
-    }
+    private fun initBqrCommon(
+        bqrp: BqrParameters,
+        remoteAddr: String,
+        lmpVer: Int,
+        lmpSubVer: Int,
+        manufacturerId: Int,
+        remoteName: String,
+        remoteCoD: Int,
+    ): BluetoothQualityReport {
+        val bluetoothClass = getBluetoothClassHelper(remoteCoD)
 
-    private BluetoothQualityReport initBqrCommon(
-            BQRParameters bqrp,
-            String remoteAddr,
-            int lmpVer,
-            int lmpSubVer,
-            int manufacturerId,
-            String remoteName,
-            int remoteCoD) {
+        val bqr =
+            BluetoothQualityReport.Builder(bqrp.getByteArray())
+                .setRemoteAddress(remoteAddr)
+                .setLmpVersion(lmpVer)
+                .setLmpSubVersion(lmpSubVer)
+                .setManufacturerId(manufacturerId)
+                .setRemoteName(remoteName)
+                .setBluetoothClass(bluetoothClass)
+                .build()
 
-        BluetoothClass bluetoothClass = getBluetoothClassHelper(remoteCoD);
+        Log.i(TAG, bqr.toString())
 
-        BluetoothQualityReport bqr =
-                new BluetoothQualityReport.Builder(bqrp.getByteArray())
-                        .setRemoteAddress(remoteAddr)
-                        .setLmpVersion(lmpVer)
-                        .setLmpSubVersion(lmpSubVer)
-                        .setManufacturerId(manufacturerId)
-                        .setRemoteName(remoteName)
-                        .setBluetoothClass(bluetoothClass)
-                        .build();
+        assertThat(bqr.remoteAddress).isEqualTo(remoteAddr)
+        assertThat(bqr.lmpVersion).isEqualTo(lmpVer)
+        assertThat(bqr.lmpSubVersion).isEqualTo(lmpSubVer)
+        assertThat(bqr.manufacturerId).isEqualTo(manufacturerId)
+        assertThat(bqr.remoteName).isEqualTo(remoteName)
+        assertThat(bqr.bluetoothClass).isEqualTo(bluetoothClass)
 
-        Log.i(TAG, bqr.toString());
+        assertBqrCommon(bqrp, bqr)
 
-        assertThat(remoteAddr).isEqualTo(bqr.getRemoteAddress());
-        assertThat(bqr.getLmpVersion()).isEqualTo(lmpVer);
-        assertThat(bqr.getLmpSubVersion()).isEqualTo(lmpSubVer);
-        assertThat(bqr.getManufacturerId()).isEqualTo(manufacturerId);
-        assertThat(remoteName).isEqualTo(bqr.getRemoteName());
-        assertThat(bqr.getBluetoothClass()).isEqualTo(bluetoothClass);
-
-        assertBqrCommon(bqrp, bqr);
-
-        return bqr;
+        return bqr
     }
 
     @Test
-    public void bqrMonitor() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun bqrMonitor() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        initBqrCommon(bqrp, remoteAddress, lmpVer, lmpSubVer, manufacturerId, remoteName, remoteCoD)
     }
 
     @Test
-    public void bqrApproachLsto() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun bqrApproachLsto() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertBqrApproachLsto(bqrp, bqr);
+        assertBqrApproachLsto(bqrp, bqr)
     }
 
     @Test
-    public void bqrA2dpChoppy() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun bqrA2dpChoppy() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertBqrA2dpChoppy(bqrp, bqr);
+        assertBqrA2dpChoppy(bqrp, bqr)
     }
 
     @Test
-    public void bqrScoChoppy() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun bqrScoChoppy() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertBqrScoChoppy(bqrp, bqr);
+        assertBqrScoChoppy(bqrp, bqr)
     }
 
     @Test
-    public void bqrEnergyMonitor() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun bqrEnergyMonitor() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertBqrEnergyMonitor(bqrp, bqr);
+        assertBqrEnergyMonitor(bqrp, bqr)
     }
 
     @Test
-    public void bqrConnectFail() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun bqrConnectFail() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertBqrConnectFail(bqrp, bqr);
+        assertBqrConnectFail(bqrp, bqr)
 
-        BqrConnectFail bqrConnectFail = (BqrConnectFail) bqr.getBqrEvent();
-        assertThat(bqrConnectFail).isNotNull();
+        val bqrConnectFail = bqr.bqrEvent as BqrConnectFail
+        assertThat(bqrConnectFail).isNotNull()
 
         assertThat(BqrConnectFail.connectFailIdToString(BqrConnectFail.CONNECT_FAIL_ID_NO_ERROR))
-                .isEqualTo("No error");
+            .isEqualTo("No error")
         assertThat(
-                        BqrConnectFail.connectFailIdToString(
-                                BqrConnectFail.CONNECT_FAIL_ID_PAGE_TIMEOUT))
-                .isEqualTo("Page Timeout");
+                BqrConnectFail.connectFailIdToString(BqrConnectFail.CONNECT_FAIL_ID_PAGE_TIMEOUT)
+            )
+            .isEqualTo("Page Timeout")
         assertThat(
-                        BqrConnectFail.connectFailIdToString(
-                                BqrConnectFail.CONNECT_FAIL_ID_CONNECTION_TIMEOUT))
-                .isEqualTo("Connection Timeout");
+                BqrConnectFail.connectFailIdToString(
+                    BqrConnectFail.CONNECT_FAIL_ID_CONNECTION_TIMEOUT
+                )
+            )
+            .isEqualTo("Connection Timeout")
         assertThat(
-                        BqrConnectFail.connectFailIdToString(
-                                BqrConnectFail.CONNECT_FAIL_ID_ACL_ALREADY_EXIST))
-                .isEqualTo("ACL already exists");
+                BqrConnectFail.connectFailIdToString(
+                    BqrConnectFail.CONNECT_FAIL_ID_ACL_ALREADY_EXIST
+                )
+            )
+            .isEqualTo("ACL already exists")
         assertThat(
-                        BqrConnectFail.connectFailIdToString(
-                                BqrConnectFail.CONNECT_FAIL_ID_CONTROLLER_BUSY))
-                .isEqualTo("Controller busy");
-        assertThat(BqrConnectFail.connectFailIdToString(0xFF)).isEqualTo("INVALID");
+                BqrConnectFail.connectFailIdToString(BqrConnectFail.CONNECT_FAIL_ID_CONTROLLER_BUSY)
+            )
+            .isEqualTo("Controller busy")
+        assertThat(BqrConnectFail.connectFailIdToString(0xFF)).isEqualTo("INVALID")
     }
 
     @Test
-    public void bqrRfStats() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun bqrRfStats() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS)
 
-        BluetoothQualityReport bqr =
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
+
+        assertBqrRfStats(bqrp, bqr)
+    }
+
+    @Test
+    fun defaultNameAddress() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
+
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR)
+
+        val bluetoothClass = getBluetoothClassHelper(remoteCoD)
+
+        val bqr =
+            BluetoothQualityReport.Builder(bqrp.getByteArray())
+                .setRemoteAddress("123456123456")
+                .setLmpVersion(lmpVer)
+                .setLmpSubVersion(lmpSubVer)
+                .setManufacturerId(manufacturerId)
+                .setBluetoothClass(bluetoothClass)
+                .build()
+
+        assertThat(bqr.remoteAddress).isEqualTo(defaultAddress)
+        assertThat(bqr.remoteName).isEqualTo(defaultName)
+    }
+
+    @Test
+    fun invalidQualityReportId() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
+
+        bqrp.qualityReportId = 123.toByte()
+        assertThat(bqrp.qualityReportId.toInt()).isEqualTo(123)
+
+        assertFailsWith<IllegalArgumentException> {
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
+        }
+    }
+
+    @Test
+    fun invalidRawData() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
+
+        val bluetoothClass = getBluetoothClassHelper(remoteCoD)
+
+        for (id in BqrParameters.qualityReportIdArray) {
+            bqrp.qualityReportId = id.toByte()
+            assertThat(bqrp.qualityReportId.toInt()).isEqualTo(id)
+
+            var rawData = byteArrayOf(0)
+
+            when (id) {
+                BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR ->
+                    rawData = ByteBuffer.allocate(BqrParameters.bqrCommonSize - 1).array()
+                BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO ->
+                    rawData =
+                        ByteBuffer.allocate(
+                                BqrParameters.bqrCommonSize + BqrParameters.bqrVsLstoSize - 1
+                            )
+                            .array()
+                BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY ->
+                    rawData =
+                        ByteBuffer.allocate(
+                                BqrParameters.bqrCommonSize + BqrParameters.bqrVsA2dpChoppySize - 1
+                            )
+                            .array()
+                BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY ->
+                    rawData =
+                        ByteBuffer.allocate(
+                                BqrParameters.bqrCommonSize + BqrParameters.bqrVsScoChoppySize - 1
+                            )
+                            .array()
+                BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL ->
+                    rawData =
+                        ByteBuffer.allocate(
+                                BqrParameters.bqrCommonSize + BqrParameters.bqrVsScoChoppySize - 1
+                            )
+                            .array()
+            }
+
+            val data = rawData
+
+            assertFailsWith<IllegalArgumentException> {
+                BluetoothQualityReport.Builder(data)
+                    .setRemoteAddress(remoteAddress)
+                    .setLmpVersion(lmpVer)
+                    .setLmpSubVersion(lmpSubVer)
+                    .setManufacturerId(manufacturerId)
+                    .setRemoteName(remoteName)
+                    .setBluetoothClass(bluetoothClass)
+                    .build()
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsDisabled(Flags.FLAG_BLUETOOTH_QUALITY_REPORT_V8)
+    fun readWriteBqrParcel() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
+
+        for (id in BqrParameters.qualityReportIdArray) {
+            if (
+                (id == BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR) ||
+                    (id == BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS)
+            ) {
+                continue
+            }
+            bqrp.qualityReportId = id.toByte()
+            assertThat(bqrp.qualityReportId.toInt()).isEqualTo(id)
+
+            val bqr =
                 initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+                    bqrp,
+                    remoteAddress,
+                    lmpVer,
+                    lmpSubVer,
+                    manufacturerId,
+                    remoteName,
+                    remoteCoD,
+                )
 
-        assertBqrRfStats(bqrp, bqr);
-    }
+            val parcel = Parcel.obtain()
+            bqr.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
 
-    @Test
-    public void defaultNameAddress() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+            val bqrFromParcel = BluetoothQualityReport.CREATOR.createFromParcel(parcel)
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR);
+            assertBqrCommon(bqrp, bqrFromParcel)
 
-        BluetoothClass bluetoothClass = getBluetoothClassHelper(mRemoteCoD);
-
-        BluetoothQualityReport bqr =
-                new BluetoothQualityReport.Builder(bqrp.getByteArray())
-                        .setRemoteAddress("123456123456")
-                        .setLmpVersion(mLmpVer)
-                        .setLmpSubVersion(mLmpSubVer)
-                        .setManufacturerId(mManufacturerId)
-                        .setBluetoothClass(bluetoothClass)
-                        .build();
-
-        assertThat(bqr.getRemoteAddress()).isEqualTo(mDefaultAddress);
-        assertThat(bqr.getRemoteName()).isEqualTo(mDefaultName);
-    }
-
-    @Test
-    public void invalidQualityReportId() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
-
-        bqrp.setQualityReportId((byte) 123);
-        assertThat(bqrp.getQualityReportId()).isEqualTo(123);
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        initBqrCommon(
-                                bqrp,
-                                mRemoteAddress,
-                                mLmpVer,
-                                mLmpSubVer,
-                                mManufacturerId,
-                                mRemoteName,
-                                mRemoteCoD));
-    }
-
-    @Test
-    public void rawDataNull() {
-        BluetoothClass bluetoothClass = getBluetoothClassHelper(mRemoteCoD);
-
-        assertThrows(
-                NullPointerException.class,
-                () ->
-                        new BluetoothQualityReport.Builder(null)
-                                .setRemoteAddress(mRemoteAddress)
-                                .setLmpVersion(mLmpVer)
-                                .setLmpSubVersion(mLmpSubVer)
-                                .setManufacturerId(mManufacturerId)
-                                .setRemoteName(mRemoteName)
-                                .setBluetoothClass(bluetoothClass)
-                                .build());
-    }
-
-    @Test
-    public void invalidRawData() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
-
-        BluetoothClass bluetoothClass = getBluetoothClassHelper(mRemoteCoD);
-
-        for (int id : BQRParameters.QualityReportId) {
-            bqrp.setQualityReportId((byte) id);
-            assertThat(bqrp.getQualityReportId()).isEqualTo(id);
-
-            byte[] rawData = {0};
-
-            switch (id) {
-                case BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR:
-                    rawData = ByteBuffer.allocate(BQRParameters.mBqrCommonSize - 1).array();
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO:
-                    rawData =
-                            ByteBuffer.allocate(
-                                            BQRParameters.mBqrCommonSize
-                                                    + BQRParameters.mBqrVsLstoSize
-                                                    - 1)
-                                    .array();
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY:
-                    rawData =
-                            ByteBuffer.allocate(
-                                            BQRParameters.mBqrCommonSize
-                                                    + BQRParameters.mBqrVsA2dpChoppySize
-                                                    - 1)
-                                    .array();
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY:
-                    rawData =
-                            ByteBuffer.allocate(
-                                            BQRParameters.mBqrCommonSize
-                                                    + BQRParameters.mBqrVsScoChoppySize
-                                                    - 1)
-                                    .array();
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL:
-                    rawData =
-                            ByteBuffer.allocate(
-                                            BQRParameters.mBqrCommonSize
-                                                    + BQRParameters.mBqrVsScoChoppySize
-                                                    - 1)
-                                    .array();
-                    break;
-            }
-
-            final byte[] data = rawData;
-
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () ->
-                            new BluetoothQualityReport.Builder(data)
-                                    .setRemoteAddress(mRemoteAddress)
-                                    .setLmpVersion(mLmpVer)
-                                    .setLmpSubVersion(mLmpSubVer)
-                                    .setManufacturerId(mManufacturerId)
-                                    .setRemoteName(mRemoteName)
-                                    .setBluetoothClass(bluetoothClass)
-                                    .build());
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_BLUETOOTH_QUALITY_REPORT_V8)
-    public void readWriteBqrParcel() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
-
-        for (int id : BQRParameters.QualityReportId) {
-            if ((id == BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR)
-                    || (id == BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS)) {
-                continue;
-            }
-            bqrp.setQualityReportId((byte) id);
-            assertThat(bqrp.getQualityReportId()).isEqualTo(id);
-
-            BluetoothQualityReport bqr =
-                    initBqrCommon(
-                            bqrp,
-                            mRemoteAddress,
-                            mLmpVer,
-                            mLmpSubVer,
-                            mManufacturerId,
-                            mRemoteName,
-                            mRemoteCoD);
-
-            Parcel parcel = Parcel.obtain();
-            bqr.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
-
-            BluetoothQualityReport bqrFromParcel =
-                    BluetoothQualityReport.CREATOR.createFromParcel(parcel);
-
-            assertBqrCommon(bqrp, bqrFromParcel);
-
-            switch (id) {
-                case BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR:
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO:
-                    assertBqrApproachLsto(bqrp, bqr);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY:
-                    assertBqrA2dpChoppy(bqrp, bqr);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY:
-                    assertBqrScoChoppy(bqrp, bqr);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL:
-                    assertBqrConnectFail(bqrp, bqr);
-                    break;
+            when (id) {
+                BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR -> {}
+                BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO ->
+                    assertBqrApproachLsto(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY ->
+                    assertBqrA2dpChoppy(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY -> assertBqrScoChoppy(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL ->
+                    assertBqrConnectFail(bqrp, bqr)
             }
         }
     }
 
     @Test
     @RequiresFlagsDisabled(Flags.FLAG_BLUETOOTH_QUALITY_REPORT_V8)
-    public void readWriteBqrParcelV6Flag() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun readWriteBqrParcelV6Flag() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        for (int id : BQRParameters.QualityReportId) {
-            bqrp.setQualityReportId((byte) id);
-            assertThat(bqrp.getQualityReportId()).isEqualTo(id);
+        for (id in BqrParameters.qualityReportIdArray) {
+            bqrp.qualityReportId = id.toByte()
+            assertThat(bqrp.qualityReportId.toInt()).isEqualTo(id)
 
-            BluetoothQualityReport bqr =
-                    initBqrCommon(
-                            bqrp,
-                            mRemoteAddress,
-                            mLmpVer,
-                            mLmpSubVer,
-                            mManufacturerId,
-                            mRemoteName,
-                            mRemoteCoD);
+            val bqr =
+                initBqrCommon(
+                    bqrp,
+                    remoteAddress,
+                    lmpVer,
+                    lmpSubVer,
+                    manufacturerId,
+                    remoteName,
+                    remoteCoD,
+                )
 
-            Parcel parcel = Parcel.obtain();
-            bqr.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
+            val parcel = Parcel.obtain()
+            bqr.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
 
-            BluetoothQualityReport bqrFromParcel =
-                    BluetoothQualityReport.CREATOR.createFromParcel(parcel);
+            val bqrFromParcel = BluetoothQualityReport.CREATOR.createFromParcel(parcel)
 
-            assertBqrV6Common(bqrp, bqrFromParcel);
+            assertBqrV6Common(bqrp, bqrFromParcel)
 
-            switch (id) {
-                case BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR:
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO:
-                    assertBqrApproachLsto(bqrp, bqr);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY:
-                    assertBqrA2dpChoppy(bqrp, bqr);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY:
-                    assertBqrScoChoppy(bqrp, bqr);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL:
-                    assertBqrConnectFail(bqrp, bqr);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR:
-                    assertBqrEnergyMonitor(bqrp, bqr);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS:
-                    assertBqrRfStats(bqrp, bqr);
-                    break;
+            when (id) {
+                BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR -> {}
+                BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO ->
+                    assertBqrApproachLsto(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY ->
+                    assertBqrA2dpChoppy(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY -> assertBqrScoChoppy(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL ->
+                    assertBqrConnectFail(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR ->
+                    assertBqrEnergyMonitor(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS -> assertBqrRfStats(bqrp, bqr)
             }
         }
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_BLUETOOTH_QUALITY_REPORT_V8)
-    public void readWriteBqrParcelV8Flag() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun readWriteBqrParcelV8Flag() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        for (int id : BQRParameters.QualityReportId) {
-            bqrp.setQualityReportId((byte) id);
-            assertThat(bqrp.getQualityReportId()).isEqualTo(id);
+        for (id in BqrParameters.qualityReportIdArray) {
+            bqrp.qualityReportId = id.toByte()
+            assertThat(bqrp.qualityReportId.toInt()).isEqualTo(id)
 
-            BluetoothQualityReport bqr =
-                    initBqrCommon(
-                            bqrp,
-                            mRemoteAddress,
-                            mLmpVer,
-                            mLmpSubVer,
-                            mManufacturerId,
-                            mRemoteName,
-                            mRemoteCoD);
+            val bqr =
+                initBqrCommon(
+                    bqrp,
+                    remoteAddress,
+                    lmpVer,
+                    lmpSubVer,
+                    manufacturerId,
+                    remoteName,
+                    remoteCoD,
+                )
 
-            Parcel parcel = Parcel.obtain();
-            bqr.writeToParcel(parcel, 0);
-            parcel.setDataPosition(0);
+            val parcel = Parcel.obtain()
+            bqr.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
 
-            BluetoothQualityReport bqrFromParcel =
-                    BluetoothQualityReport.CREATOR.createFromParcel(parcel);
+            val bqrFromParcel = BluetoothQualityReport.CREATOR.createFromParcel(parcel)
 
-            assertBqrV6Common(bqrp, bqrFromParcel);
+            assertBqrV6Common(bqrp, bqrFromParcel)
 
-            switch (id) {
-                case BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR -> {
+            when (id) {
+                BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR -> {
                     /* no-op */
                 }
-                case BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO ->
-                        assertBqrApproachLsto(bqrp, bqr);
-                case BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY ->
-                        assertBqrA2dpChoppy(bqrp, bqr);
-                case BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY ->
-                        assertBqrScoChoppy(bqrp, bqr);
-                case BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL ->
-                        assertBqrConnectFail(bqrp, bqr);
-                case BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR ->
-                        assertBqrEnergyMonitor(bqrp, bqr);
-                case BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS ->
-                        assertBqrRfStats(bqrp, bqr);
-                case BluetoothQualityReport.QUALITY_REPORT_ID_LEA_CHOPPY -> {
+                BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO ->
+                    assertBqrApproachLsto(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY ->
+                    assertBqrA2dpChoppy(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY -> assertBqrScoChoppy(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL ->
+                    assertBqrConnectFail(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR ->
+                    assertBqrEnergyMonitor(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS -> assertBqrRfStats(bqrp, bqr)
+                BluetoothQualityReport.QUALITY_REPORT_ID_LEA_CHOPPY -> {
                     /* no-op */
                 }
             }
@@ -810,629 +738,638 @@ public final class BluetoothQualityReportTest {
     }
 
     @Test
-    public void readWriteBqrCommonParcel() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun readWriteBqrCommonParcel() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("Quality monitor");
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("Quality monitor")
 
-        Parcel parcel = Parcel.obtain();
-        bqr.getBqrCommon().writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
+        val parcel = Parcel.obtain()
+        bqr.bqrCommon!!.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
 
-        BqrCommon bqrCommonFromParcel = BqrCommon.CREATOR.createFromParcel(parcel);
+        val bqrCommonFromParcel = BqrCommon.CREATOR.createFromParcel(parcel)
 
         // BQR Common
-        assertThat(bqrCommonFromParcel).isNotNull();
-        assertThat(bqrCommonFromParcel.getPacketType()).isEqualTo(bqrp.mPacketType);
-        assertThat(BqrCommon.packetTypeToString(bqrCommonFromParcel.getPacketType()))
-                .isEqualTo("TYPE_NULL");
-        assertThat(bqrCommonFromParcel.getConnectionHandle()).isEqualTo(bqrp.mConnectionHandle);
-        assertThat(BqrCommon.connectionRoleToString(bqrCommonFromParcel.getConnectionRole()))
-                .isEqualTo(bqrp.mConnectionRoleCentral);
-        assertThat(bqrCommonFromParcel.getTxPowerLevel()).isEqualTo(bqrp.mTxPowerLevel);
-        assertThat(bqrCommonFromParcel.getRssi()).isEqualTo(bqrp.mRssi);
-        assertThat(bqrCommonFromParcel.getSnr()).isEqualTo(bqrp.mSnr);
-        assertThat(bqrCommonFromParcel.getUnusedAfhChannelCount())
-                .isEqualTo(bqrp.mUnusedAfhChannelCount);
-        assertThat(bqrCommonFromParcel.getAfhSelectUnidealChannelCount())
-                .isEqualTo(bqrp.mAfhSelectUnidealChannelCount);
-        assertThat(bqrCommonFromParcel.getLsto()).isEqualTo(bqrp.mLsto);
-        assertThat(bqrCommonFromParcel.getPiconetClock()).isEqualTo(bqrp.mPiconetClock);
-        assertThat(bqrCommonFromParcel.getRetransmissionCount())
-                .isEqualTo(bqrp.mRetransmissionCount);
-        assertThat(bqrCommonFromParcel.getNoRxCount()).isEqualTo(bqrp.mNoRxCount);
-        assertThat(bqrCommonFromParcel.getNakCount()).isEqualTo(bqrp.mNakCount);
-        assertThat(bqrCommonFromParcel.getLastTxAckTimestamp()).isEqualTo(bqrp.mLastTxAckTimestamp);
-        assertThat(bqrCommonFromParcel.getFlowOffCount()).isEqualTo(bqrp.mFlowOffCount);
-        assertThat(bqrCommonFromParcel.getLastFlowOnTimestamp())
-                .isEqualTo(bqrp.mLastFlowOnTimestamp);
-        assertThat(bqrCommonFromParcel.getOverflowCount()).isEqualTo(bqrp.mOverflowCount);
-        assertThat(bqrCommonFromParcel.getUnderflowCount()).isEqualTo(bqrp.mUnderflowCount);
+        assertThat(bqrCommonFromParcel).isNotNull()
+        assertThat(bqrCommonFromParcel.packetType).isEqualTo(bqrp.packetType)
+        assertThat(BqrCommon.packetTypeToString(bqrCommonFromParcel.packetType))
+            .isEqualTo("TYPE_NULL")
+        assertThat(bqrCommonFromParcel.connectionHandle).isEqualTo(bqrp.connectionHandle)
+        assertThat(BqrCommon.connectionRoleToString(bqrCommonFromParcel.connectionRole))
+            .isEqualTo(bqrp.connectionRoleCentral)
+        assertThat(bqrCommonFromParcel.txPowerLevel).isEqualTo(bqrp.txPowerLevel)
+        assertThat(bqrCommonFromParcel.rssi).isEqualTo(bqrp.rssi)
+        assertThat(bqrCommonFromParcel.snr).isEqualTo(bqrp.snr)
+        assertThat(bqrCommonFromParcel.unusedAfhChannelCount).isEqualTo(bqrp.unusedAfhChannelCount)
+        assertThat(bqrCommonFromParcel.afhSelectUnidealChannelCount)
+            .isEqualTo(bqrp.afhSelectUnidealChannelCount)
+        assertThat(bqrCommonFromParcel.lsto).isEqualTo(bqrp.lsto)
+        assertThat(bqrCommonFromParcel.piconetClock).isEqualTo(bqrp.piconetClock)
+        assertThat(bqrCommonFromParcel.retransmissionCount).isEqualTo(bqrp.retransmissionCount)
+        assertThat(bqrCommonFromParcel.noRxCount).isEqualTo(bqrp.noRxCount)
+        assertThat(bqrCommonFromParcel.nakCount).isEqualTo(bqrp.nakCount)
+        assertThat(bqrCommonFromParcel.lastTxAckTimestamp).isEqualTo(bqrp.lastTxAckTimestamp)
+        assertThat(bqrCommonFromParcel.flowOffCount).isEqualTo(bqrp.flowOffCount)
+        assertThat(bqrCommonFromParcel.lastFlowOnTimestamp).isEqualTo(bqrp.lastFlowOnTimestamp)
+        assertThat(bqrCommonFromParcel.overflowCount).isEqualTo(bqrp.overflowCount)
+        assertThat(bqrCommonFromParcel.underflowCount).isEqualTo(bqrp.underflowCount)
     }
 
     @Test
-    public void readWriteBqrVsApproachLstoParcel() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun readWriteBqrVsApproachLstoParcel() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("Approaching LSTO");
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("Approaching LSTO")
 
-        BqrVsLsto bqrVsLsto = (BqrVsLsto) bqr.getBqrEvent();
-        assertThat(bqrVsLsto).isNotNull();
-        Parcel parcel = Parcel.obtain();
-        bqrVsLsto.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
+        val bqrVsLsto = bqr.bqrEvent as BqrVsLsto
+        assertThat(bqrVsLsto).isNotNull()
+        val parcel = Parcel.obtain()
+        bqrVsLsto.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
 
-        BqrVsLsto bqrVsLstoFromParcel = BqrVsLsto.CREATOR.createFromParcel(parcel);
+        val bqrVsLstoFromParcel = BqrVsLsto.CREATOR.createFromParcel(parcel)
 
         // BQR VS LSTO
-        assertThat(bqrVsLstoFromParcel).isNotNull();
-        assertThat(bqrVsLstoFromParcel.getConnState()).isEqualTo(bqrp.mConnState & 0xFF);
-        assertThat(BqrVsLsto.connStateToString(bqrVsLstoFromParcel.getConnState()))
-                .isEqualTo("CONN_UNPARK_ACTIVE");
-        assertThat(bqrVsLstoFromParcel.getBasebandStats()).isEqualTo(bqrp.mBasebandStats);
-        assertThat(bqrVsLstoFromParcel.getSlotsUsed()).isEqualTo(bqrp.mSlotsUsed);
-        assertThat(bqrVsLstoFromParcel.getCxmDenials()).isEqualTo(bqrp.mCxmDenials);
-        assertThat(bqrVsLstoFromParcel.getTxSkipped()).isEqualTo(bqrp.mTxSkipped);
-        assertThat(bqrVsLstoFromParcel.getRfLoss()).isEqualTo(bqrp.mRfLoss);
-        assertThat(bqrVsLstoFromParcel.getNativeClock()).isEqualTo(bqrp.mNativeClock);
-        assertThat(bqrVsLstoFromParcel.getLastTxAckTimestamp())
-                .isEqualTo(bqrp.mLastTxAckTimestampLsto);
-        assertThat(bqrVsLstoFromParcel.describeContents()).isEqualTo(0);
+        assertThat(bqrVsLstoFromParcel).isNotNull()
+        assertThat(bqrVsLstoFromParcel.connState).isEqualTo(bqrp.connState.toInt() and 0xFF)
+        assertThat(BqrVsLsto.connStateToString(bqrVsLstoFromParcel.connState))
+            .isEqualTo("CONN_UNPARK_ACTIVE")
+        assertThat(bqrVsLstoFromParcel.basebandStats).isEqualTo(bqrp.basebandStats)
+        assertThat(bqrVsLstoFromParcel.slotsUsed).isEqualTo(bqrp.slotsUsed)
+        assertThat(bqrVsLstoFromParcel.cxmDenials).isEqualTo(bqrp.cxmDenials)
+        assertThat(bqrVsLstoFromParcel.txSkipped).isEqualTo(bqrp.txSkipped)
+        assertThat(bqrVsLstoFromParcel.rfLoss).isEqualTo(bqrp.rfLoss)
+        assertThat(bqrVsLstoFromParcel.nativeClock).isEqualTo(bqrp.nativeClock)
+        assertThat(bqrVsLstoFromParcel.lastTxAckTimestamp).isEqualTo(bqrp.lastTxAckTimestampLsto)
+        assertThat(bqrVsLstoFromParcel.describeContents()).isEqualTo(0)
     }
 
     @Test
-    public void readWriteBqrVsA2dpChoppyParcel() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun readWriteBqrVsA2dpChoppyParcel() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("A2DP choppy");
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("A2DP choppy")
 
-        BqrVsA2dpChoppy bqrVsA2dpChoppy = (BqrVsA2dpChoppy) bqr.getBqrEvent();
-        assertThat(bqrVsA2dpChoppy).isNotNull();
-        Parcel parcel = Parcel.obtain();
-        bqrVsA2dpChoppy.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
+        val bqrVsA2dpChoppy = bqr.bqrEvent as BqrVsA2dpChoppy
+        assertThat(bqrVsA2dpChoppy).isNotNull()
+        val parcel = Parcel.obtain()
+        bqrVsA2dpChoppy.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
 
-        BqrVsA2dpChoppy bqrVsA2dpChoppyFromParcel =
-                BqrVsA2dpChoppy.CREATOR.createFromParcel(parcel);
+        val bqrVsA2dpChoppyFromParcel = BqrVsA2dpChoppy.CREATOR.createFromParcel(parcel)
 
         // BQR VS A2DP Choppy
-        assertThat(bqrVsA2dpChoppyFromParcel).isNotNull();
-        assertThat(bqrVsA2dpChoppyFromParcel.getArrivalTime()).isEqualTo(bqrp.mArrivalTime);
-        assertThat(bqrVsA2dpChoppyFromParcel.getScheduleTime()).isEqualTo(bqrp.mScheduleTime);
-        assertThat(bqrVsA2dpChoppyFromParcel.getGlitchCount()).isEqualTo(bqrp.mGlitchCountA2dp);
-        assertThat(bqrVsA2dpChoppyFromParcel.getTxCxmDenials()).isEqualTo(bqrp.mTxCxmDenialsA2dp);
-        assertThat(bqrVsA2dpChoppyFromParcel.getRxCxmDenials()).isEqualTo(bqrp.mRxCxmDenialsA2dp);
-        assertThat(bqrVsA2dpChoppyFromParcel.getAclTxQueueLength())
-                .isEqualTo(bqrp.mAclTxQueueLength);
-        assertThat(bqrVsA2dpChoppyFromParcel.getLinkQuality()).isEqualTo(bqrp.mLinkQuality);
-        assertThat(BqrVsA2dpChoppy.linkQualityToString(bqrVsA2dpChoppyFromParcel.getLinkQuality()))
-                .isEqualTo("MEDIUM");
-        assertThat(bqrVsA2dpChoppyFromParcel.describeContents()).isEqualTo(0);
+        assertThat(bqrVsA2dpChoppyFromParcel).isNotNull()
+        assertThat(bqrVsA2dpChoppyFromParcel.arrivalTime).isEqualTo(bqrp.arrivalTime)
+        assertThat(bqrVsA2dpChoppyFromParcel.scheduleTime).isEqualTo(bqrp.scheduleTime)
+        assertThat(bqrVsA2dpChoppyFromParcel.glitchCount).isEqualTo(bqrp.glitchCountA2dp)
+        assertThat(bqrVsA2dpChoppyFromParcel.txCxmDenials).isEqualTo(bqrp.txCxmDenialsA2dp)
+        assertThat(bqrVsA2dpChoppyFromParcel.rxCxmDenials).isEqualTo(bqrp.rxCxmDenialsA2dp)
+        assertThat(bqrVsA2dpChoppyFromParcel.aclTxQueueLength).isEqualTo(bqrp.aclTxQueueLength)
+        assertThat(bqrVsA2dpChoppyFromParcel.linkQuality).isEqualTo(bqrp.linkQuality)
+        assertThat(BqrVsA2dpChoppy.linkQualityToString(bqrVsA2dpChoppyFromParcel.linkQuality))
+            .isEqualTo("MEDIUM")
+        assertThat(bqrVsA2dpChoppyFromParcel.describeContents()).isEqualTo(0)
     }
 
     @Test
-    public void readWriteBqrVsScoChoppyParcel() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun readWriteBqrVsScoChoppyParcel() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY.toByte()
         assertThat(BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY)
-                .isEqualTo(bqrp.getQualityReportId());
+            .isEqualTo(bqrp.qualityReportId.toInt())
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("SCO choppy");
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("SCO choppy")
 
-        BqrVsScoChoppy bqrVsScoChoppy = (BqrVsScoChoppy) bqr.getBqrEvent();
-        assertThat(bqrVsScoChoppy).isNotNull();
-        Parcel parcel = Parcel.obtain();
-        bqrVsScoChoppy.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
+        val bqrVsScoChoppy = bqr.bqrEvent as BqrVsScoChoppy
+        assertThat(bqrVsScoChoppy).isNotNull()
+        val parcel = Parcel.obtain()
+        bqrVsScoChoppy.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
 
-        BqrVsScoChoppy bqrVsScoChoppyFromParcel = BqrVsScoChoppy.CREATOR.createFromParcel(parcel);
+        val bqrVsScoChoppyFromParcel = BqrVsScoChoppy.CREATOR.createFromParcel(parcel)
 
         // BQR VS SCO Choppy
-        assertThat(bqrVsScoChoppyFromParcel).isNotNull();
-        assertThat(bqrVsScoChoppyFromParcel.getGlitchCount()).isEqualTo(bqrp.mGlitchCountSco);
-        assertThat(bqrVsScoChoppyFromParcel.getIntervalEsco()).isEqualTo(bqrp.mIntervalEsco);
-        assertThat(bqrVsScoChoppyFromParcel.getWindowEsco()).isEqualTo(bqrp.mWindowEsco);
-        assertThat(bqrVsScoChoppyFromParcel.getAirFormat()).isEqualTo(bqrp.mAirFormat);
-        assertThat(BqrVsScoChoppy.airFormatToString(bqrVsScoChoppyFromParcel.getAirFormat()))
-                .isEqualTo("CVSD");
-        assertThat(bqrVsScoChoppyFromParcel.getInstanceCount()).isEqualTo(bqrp.mInstanceCount);
-        assertThat(bqrVsScoChoppyFromParcel.getTxCxmDenials()).isEqualTo(bqrp.mTxCxmDenialsSco);
-        assertThat(bqrVsScoChoppyFromParcel.getRxCxmDenials()).isEqualTo(bqrp.mRxCxmDenialsSco);
-        assertThat(bqrVsScoChoppyFromParcel.getTxAbortCount()).isEqualTo(bqrp.mTxAbortCount);
-        assertThat(bqrVsScoChoppyFromParcel.getLateDispatch()).isEqualTo(bqrp.mLateDispatch);
-        assertThat(bqrVsScoChoppyFromParcel.getMicIntrMiss()).isEqualTo(bqrp.mMicIntrMiss);
-        assertThat(bqrVsScoChoppyFromParcel.getLpaIntrMiss()).isEqualTo(bqrp.mLpaIntrMiss);
-        assertThat(bqrVsScoChoppyFromParcel.getSprIntrMiss()).isEqualTo(bqrp.mSprIntrMiss);
-        assertThat(bqrVsScoChoppyFromParcel.getPlcFillCount()).isEqualTo(bqrp.mPlcFillCount);
-        assertThat(bqrVsScoChoppyFromParcel.getPlcDiscardCount()).isEqualTo(bqrp.mPlcDiscardCount);
+        assertThat(bqrVsScoChoppyFromParcel).isNotNull()
+        assertThat(bqrVsScoChoppyFromParcel.glitchCount).isEqualTo(bqrp.glitchCountSco)
+        assertThat(bqrVsScoChoppyFromParcel.intervalEsco).isEqualTo(bqrp.intervalEsco)
+        assertThat(bqrVsScoChoppyFromParcel.windowEsco).isEqualTo(bqrp.windowEsco)
+        assertThat(bqrVsScoChoppyFromParcel.airFormat).isEqualTo(bqrp.airFormat)
+        assertThat(BqrVsScoChoppy.airFormatToString(bqrVsScoChoppyFromParcel.airFormat))
+            .isEqualTo("CVSD")
+        assertThat(bqrVsScoChoppyFromParcel.instanceCount).isEqualTo(bqrp.instanceCount)
+        assertThat(bqrVsScoChoppyFromParcel.txCxmDenials).isEqualTo(bqrp.txCxmDenialsSco)
+        assertThat(bqrVsScoChoppyFromParcel.rxCxmDenials).isEqualTo(bqrp.rxCxmDenialsSco)
+        assertThat(bqrVsScoChoppyFromParcel.txAbortCount).isEqualTo(bqrp.txAbortCount)
+        assertThat(bqrVsScoChoppyFromParcel.lateDispatch).isEqualTo(bqrp.lateDispatch)
+        assertThat(bqrVsScoChoppyFromParcel.micIntrMiss).isEqualTo(bqrp.micIntrMiss)
+        assertThat(bqrVsScoChoppyFromParcel.lpaIntrMiss).isEqualTo(bqrp.lpaIntrMiss)
+        assertThat(bqrVsScoChoppyFromParcel.sprIntrMiss).isEqualTo(bqrp.sprIntrMiss)
+        assertThat(bqrVsScoChoppyFromParcel.plcFillCount).isEqualTo(bqrp.plcFillCount)
+        assertThat(bqrVsScoChoppyFromParcel.plcDiscardCount).isEqualTo(bqrp.plcDiscardCount)
 
-        assertThat(bqrVsScoChoppyFromParcel.getMissedInstanceCount())
-                .isEqualTo(bqrp.mMissedInstanceCount);
-        assertThat(bqrVsScoChoppyFromParcel.getTxRetransmitSlotCount())
-                .isEqualTo(bqrp.mTxRetransmitSlotCount);
-        assertThat(bqrVsScoChoppyFromParcel.getRxRetransmitSlotCount())
-                .isEqualTo(bqrp.mRxRetransmitSlotCount);
-        assertThat(bqrVsScoChoppyFromParcel.getGoodRxFrameCount())
-                .isEqualTo(bqrp.mGoodRxFrameCount);
-        assertThat(bqrVsScoChoppyFromParcel.describeContents()).isEqualTo(0);
+        assertThat(bqrVsScoChoppyFromParcel.missedInstanceCount).isEqualTo(bqrp.missedInstanceCount)
+        assertThat(bqrVsScoChoppyFromParcel.txRetransmitSlotCount)
+            .isEqualTo(bqrp.txRetransmitSlotCount)
+        assertThat(bqrVsScoChoppyFromParcel.rxRetransmitSlotCount)
+            .isEqualTo(bqrp.rxRetransmitSlotCount)
+        assertThat(bqrVsScoChoppyFromParcel.goodRxFrameCount).isEqualTo(bqrp.goodRxFrameCount)
+        assertThat(bqrVsScoChoppyFromParcel.describeContents()).isEqualTo(0)
     }
 
     @Test
-    public void readWriteBqrConnectFailParcel() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun readWriteBqrConnectFailParcel() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL.toByte()
         assertThat(BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL)
-                .isEqualTo(bqrp.getQualityReportId());
+            .isEqualTo(bqrp.qualityReportId.toInt())
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("Connect fail");
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("Connect fail")
 
-        BqrConnectFail bqrConnectFail = (BqrConnectFail) bqr.getBqrEvent();
-        assertThat(bqrConnectFail).isNotNull();
-        Parcel parcel = Parcel.obtain();
-        bqrConnectFail.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
+        val bqrConnectFail = bqr.bqrEvent as BqrConnectFail
+        assertThat(bqrConnectFail).isNotNull()
+        val parcel = Parcel.obtain()
+        bqrConnectFail.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
 
-        BqrConnectFail bqrConnFailFromParcel = BqrConnectFail.CREATOR.createFromParcel(parcel);
+        val bqrConnFailFromParcel = BqrConnectFail.CREATOR.createFromParcel(parcel)
 
         // BQR VS Connect Fail
-        assertThat(bqrConnFailFromParcel).isNotNull();
-        assertThat(bqrConnFailFromParcel.getFailReason()).isEqualTo(bqrp.mFailReason);
-        assertThat(bqrConnFailFromParcel.describeContents()).isEqualTo(0);
+        assertThat(bqrConnFailFromParcel).isNotNull()
+        assertThat(bqrConnFailFromParcel.failReason).isEqualTo(bqrp.failReason)
+        assertThat(bqrConnFailFromParcel.describeContents()).isEqualTo(0)
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_BLUETOOTH_QUALITY_REPORT_V8)
-    public void bqrLeaChoppy() {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    fun bqrLeaChoppy() {
+        val bqrp = BqrParameters.getInstance()
+        assertThat(bqrp).isNotNull()
 
-        bqrp.setQualityReportId((byte) BluetoothQualityReport.QUALITY_REPORT_ID_LEA_CHOPPY);
-        assertThat(bqrp.getQualityReportId())
-                .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_LEA_CHOPPY);
+        bqrp.qualityReportId = BluetoothQualityReport.QUALITY_REPORT_ID_LEA_CHOPPY.toByte()
+        assertThat(bqrp.qualityReportId.toInt())
+            .isEqualTo(BluetoothQualityReport.QUALITY_REPORT_ID_LEA_CHOPPY)
 
-        BluetoothQualityReport bqr =
-                initBqrCommon(
-                        bqrp,
-                        mRemoteAddress,
-                        mLmpVer,
-                        mLmpSubVer,
-                        mManufacturerId,
-                        mRemoteName,
-                        mRemoteCoD);
+        val bqr =
+            initBqrCommon(
+                bqrp,
+                remoteAddress,
+                lmpVer,
+                lmpSubVer,
+                manufacturerId,
+                remoteName,
+                remoteCoD,
+            )
 
-        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.getQualityReportId()))
-                .isEqualTo("LEA choppy");
+        assertThat(BluetoothQualityReport.qualityReportIdToString(bqr.qualityReportId))
+            .isEqualTo("LEA choppy")
     }
 
-    /**
-     * Get the test object of BluetoothQualityReport based on given Quality Report Id.
-     *
-     * @param qualityReportId Quality Report Id
-     * @return Bluetooth Quality Report object
-     */
-    public static BluetoothQualityReport getBqr(int qualityReportId) {
-        BQRParameters bqrp = BQRParameters.getInstance();
-        assertThat(bqrp).isNotNull();
+    companion object {
+        private val TAG = BluetoothQualityReportTest::class.java.simpleName
 
-        bqrp.setQualityReportId((byte) qualityReportId);
-        assertThat(bqrp.getQualityReportId()).isEqualTo(qualityReportId);
-        BluetoothClass bluetoothClass = getBluetoothClassHelper(mRemoteCoD);
+        private const val remoteAddress = "01:02:03:04:05:06"
+        private const val defaultAddress = "00:00:00:00:00:00"
+        private const val remoteName = "DeviceName"
+        private const val defaultName = ""
+        private const val lmpVer = 0
+        private const val lmpSubVer = 1
+        private const val manufacturerId = 3
+        private const val remoteCoD = 4
 
-        BluetoothQualityReport bqr =
-                new BluetoothQualityReport.Builder(bqrp.getByteArray())
-                        .setRemoteAddress(mRemoteAddress)
-                        .setLmpVersion(mLmpVer)
-                        .setLmpSubVersion(mLmpSubVer)
-                        .setManufacturerId(mManufacturerId)
-                        .setRemoteName(mRemoteName)
-                        .setBluetoothClass(bluetoothClass)
-                        .build();
-        return bqr;
+        /**
+         * Get the test object of BluetoothQualityReport based on given Quality Report Id.
+         *
+         * @param qualityReportId Quality Report Id
+         * @return Bluetooth Quality Report object
+         */
+        @JvmStatic
+        fun getBqr(qualityReportId: Int): BluetoothQualityReport {
+            val bqrp = BqrParameters.getInstance()
+            assertThat(bqrp).isNotNull()
+
+            bqrp.qualityReportId = qualityReportId.toByte()
+            assertThat(bqrp.qualityReportId.toInt()).isEqualTo(qualityReportId)
+            val bluetoothClass = getBluetoothClassHelper(remoteCoD)
+
+            return BluetoothQualityReport.Builder(bqrp.getByteArray())
+                .setRemoteAddress(remoteAddress)
+                .setLmpVersion(lmpVer)
+                .setLmpSubVersion(lmpSubVer)
+                .setManufacturerId(manufacturerId)
+                .setRemoteName(remoteName)
+                .setBluetoothClass(bluetoothClass)
+                .build()
+        }
+
+        private fun getBluetoothClassHelper(remoteCoD: Int): BluetoothClass {
+            val p = Parcel.obtain()
+            p.writeInt(remoteCoD)
+            p.setDataPosition(0)
+            val bluetoothClass = BluetoothClass.CREATOR.createFromParcel(p)
+            p.recycle()
+            return bluetoothClass
+        }
     }
 
-    private static final class BQRParameters {
-        private static BQRParameters INSTANCE;
-        private static String TAG = "BQRParameters";
-
-        public static int mBqrCommonSize = 85;
-        public static int mBqrVsLstoSize = 23;
-        public static int mBqrVsA2dpChoppySize = 16;
-        public static int mBqrVsScoChoppySize = 33;
-        public static int mBqrConnectFailSize = 1;
-        public static int mBqrEnergyMonitorSize = 81;
-        public static int mBqrRfStatsSize = 82;
-
+    private class BqrParameters private constructor() {
         // BQR Common
-        public byte mQualityReportId = 1;
-        public byte mPacketType = 2;
-        public short mConnectionHandle = 3;
-        public byte mConnectionRole = 0; // Central
-        public String mConnectionRoleCentral = "Central";
-        public byte mTxPowerLevel = 5;
-        public byte mRssi = 6;
-        public byte mSnr = 7;
-        public byte mUnusedAfhChannelCount = 8;
-        public byte mAfhSelectUnidealChannelCount = 9;
-        public short mLsto = 10;
-        public int mPiconetClock = 11;
-        public int mRetransmissionCount = 12;
-        public int mNoRxCount = 13;
-        public int mNakCount = 14;
-        public int mLastTxAckTimestamp = 15;
-        public int mFlowOffCount = 16;
-        public int mLastFlowOnTimestamp = 17;
-        public int mOverflowCount = 18;
-        public int mUnderflowCount = 19;
-        public String mAddressStr = "01:02:03:04:05:06";
-        public byte[] mAddress = {6, 5, 4, 3, 2, 1};
-        public byte mCalFailedItemCount = 50;
+        var qualityReportId: Byte = 1
+        var packetType: Byte = 2
+        var connectionHandle: Short = 3
+        var connectionRole: Byte = 0 // Central
+        val connectionRoleCentral = "Central"
+        var txPowerLevel: Byte = 5
+        var rssi: Byte = 6
+        var snr: Byte = 7
+        var unusedAfhChannelCount: Byte = 8
+        var afhSelectUnidealChannelCount: Byte = 9
+        var lsto: Short = 10
+        var piconetClock: Int = 11
+        var retransmissionCount: Int = 12
+        var noRxCount: Int = 13
+        var nakCount: Int = 14
+        var lastTxAckTimestamp: Int = 15
+        var flowOffCount: Int = 16
+        var lastFlowOnTimestamp: Int = 17
+        var overflowCount: Int = 18
+        var underflowCount: Int = 19
+        val addressStr = "01:02:03:04:05:06"
+        val address = byteArrayOf(6, 5, 4, 3, 2, 1)
+        var calFailedItemCount: Byte = 50
 
-        public int mTxTotalPackets = 20;
-        public int mTxUnackPackets = 21;
-        public int mTxFlushPackets = 22;
-        public int mTxLastSubeventPackets = 23;
-        public int mCrcErrorPackets = 24;
-        public int mRxDupPackets = 25;
-        public int mRxUnRecvPackets = 26;
-        public short mCoexInfoMask = 1;
+        var txTotalPackets = 20
+        var txUnackPackets = 21
+        var txFlushPackets = 22
+        var txLastSubeventPackets = 23
+        var crcErrorPackets = 24
+        var rxDupPackets = 25
+        var rxUnRecvPackets = 26
+        var coexInfoMask: Short = 1
 
         // BQR VS LSTO
-        public byte mConnState = (byte) 0x89;
-        public int mBasebandStats = 21;
-        public int mSlotsUsed = 22;
-        public short mCxmDenials = 23;
-        public short mTxSkipped = 24;
-        public short mRfLoss = 25;
-        public int mNativeClock = 26;
-        public int mLastTxAckTimestampLsto = 27;
+        var connState: Byte = 0x89.toByte()
+        var basebandStats = 21
+        var slotsUsed = 22
+        var cxmDenials: Short = 23
+        var txSkipped: Short = 24
+        var rfLoss: Short = 25
+        var nativeClock = 26
+        var lastTxAckTimestampLsto = 27
 
         // BQR VS A2DP Choppy
-        public int mArrivalTime = 28;
-        public int mScheduleTime = 29;
-        public short mGlitchCountA2dp = 30;
-        public short mTxCxmDenialsA2dp = 31;
-        public short mRxCxmDenialsA2dp = 32;
-        public byte mAclTxQueueLength = 33;
-        public byte mLinkQuality = 3;
+        var arrivalTime = 28
+        var scheduleTime = 29
+        var glitchCountA2dp: Short = 30
+        var txCxmDenialsA2dp: Short = 31
+        var rxCxmDenialsA2dp: Short = 32
+        var aclTxQueueLength: Byte = 33
+        var linkQuality: Byte = 3
 
         // BQR VS SCO Choppy
-        public short mGlitchCountSco = 35;
-        public byte mIntervalEsco = 36;
-        public byte mWindowEsco = 37;
-        public byte mAirFormat = 2;
-        public short mInstanceCount = 39;
-        public short mTxCxmDenialsSco = 40;
-        public short mRxCxmDenialsSco = 41;
-        public short mTxAbortCount = 42;
-        public short mLateDispatch = 43;
-        public short mMicIntrMiss = 44;
-        public short mLpaIntrMiss = 45;
-        public short mSprIntrMiss = 46;
-        public short mPlcFillCount = 47;
-        public short mPlcDiscardCount = 51;
-        public short mMissedInstanceCount = 52;
-        public short mTxRetransmitSlotCount = 53;
-        public short mRxRetransmitSlotCount = 54;
-        public short mGoodRxFrameCount = 55;
+        var glitchCountSco: Short = 35
+        var intervalEsco: Byte = 36
+        var windowEsco: Byte = 37
+        var airFormat: Byte = 2
+        var instanceCount: Short = 39
+        var txCxmDenialsSco: Short = 40
+        var rxCxmDenialsSco: Short = 41
+        var txAbortCount: Short = 42
+        var lateDispatch: Short = 43
+        var micIntrMiss: Short = 44
+        var lpaIntrMiss: Short = 45
+        var sprIntrMiss: Short = 46
+        var plcFillCount: Short = 47
+        var plcDiscardCount: Short = 51
+        var missedInstanceCount: Short = 52
+        var txRetransmitSlotCount: Short = 53
+        var rxRetransmitSlotCount: Short = 54
+        var goodRxFrameCount: Short = 55
 
         // BQR VS Connect Fail
-        public byte mFailReason = 0x3a;
+        var failReason: Byte = 0x3a
 
         // BQR Energy Monitor
-        public short mAvgCurrentConsume = 56;
-        public int mIdleTotalTime = 57;
-        public int mIdleStateEnterCount = 58;
-        public int mActiveTotalTime = 59;
-        public int mActiveStateEnterCount = 60;
-        public int mBredrTxTotalTime = 61;
-        public int mBredrTxStateEnterCount = 62;
-        public byte mBredrTxAvgPowerLevel = 63;
-        public int mBredrRxTotalTime = 64;
-        public int mBredrRxStateEnterCount = 65;
-        public int mLeTxTotalTime = 66;
-        public int mLeTxStateEnterCount = 67;
-        public byte mLeTxAvgPowerLevel = 68;
-        public int mLeRxTotalTime = 69;
-        public int mLeRxStateEnterCount = 70;
-        public int mReportTotalTime = 71;
-        public int mRxActiveOneChainTime = 72;
-        public int mRxActiveTwoChainTime = 73;
-        public int mTxiPaActiveOneChainTime = 74;
-        public int mTxiPaActiveTwoChainTime = 75;
-        public int mTxePaActiveOneChainTime = 76;
-        public int mTxePaActiveTwoChainTime = 77;
+        var avgCurrentConsume: Short = 56
+        var idleTotalTime = 57
+        var idleStateEnterCount = 58
+        var activeTotalTime = 59
+        var activeStateEnterCount = 60
+        var bredrTxTotalTime = 61
+        var bredrTxStateEnterCount = 62
+        var bredrTxAvgPowerLevel: Byte = 63
+        var bredrRxTotalTime = 64
+        var bredrRxStateEnterCount = 65
+        var leTxTotalTime = 66
+        var leTxStateEnterCount = 67
+        var leTxAvgPowerLevel: Byte = 68
+        var leRxTotalTime = 69
+        var leRxStateEnterCount = 70
+        var reportTotalTime = 71
+        var rxActiveOneChainTime = 72
+        var rxActiveTwoChainTime = 73
+        var txiPaActiveOneChainTime = 74
+        var txiPaActiveTwoChainTime = 75
+        var txePaActiveOneChainTime = 76
+        var txePaActiveTwoChainTime = 77
 
         // BQR Rf Stats
-        public byte mExtensionInfo = 78;
-        public int mReportTimePeriod = 79;
-        public int mTxPoweriPaBf = 80;
-        public int mTxPowerePaBf = 81;
-        public int mTxPoweriPaDiv = 82;
-        public int mTxPowerePaDiv = 83;
-        public int mRssiChainOver50 = 84;
-        public int mRssiChain50To55 = 85;
-        public int mRssiChain55To60 = 86;
-        public int mRssiChain60To65 = 87;
-        public int mRssiChain65To70 = 88;
-        public int mRssiChain70To75 = 89;
-        public int mRssiChain75To80 = 90;
-        public int mRssiChain80To85 = 91;
-        public int mRssiChain85To90 = 92;
-        public int mRssiChainUnder90 = 93;
-        public int mRssiDeltaUnder2 = 94;
-        public int mRssiDelta2To5 = 95;
-        public int mRssiDelta5To8 = 96;
-        public int mRssiDelta8To11 = 97;
-        public int mRssiDeltaOver11 = 98;
+        var extensionInfo: Byte = 78
+        var reportTimePeriod = 79
+        var txPoweriPaBf = 80
+        var txPowerePaBf = 81
+        var txPoweriPaDiv = 82
+        var txPowerePaDiv = 83
+        var rssiChainOver50 = 84
+        var rssiChain50To55 = 85
+        var rssiChain55To60 = 86
+        var rssiChain60To65 = 87
+        var rssiChain65To70 = 88
+        var rssiChain70To75 = 89
+        var rssiChain75To80 = 90
+        var rssiChain80To85 = 91
+        var rssiChain85To90 = 92
+        var rssiChainUnder90 = 93
+        var rssiDeltaUnder2 = 94
+        var rssiDelta2To5 = 95
+        var rssiDelta5To8 = 96
+        var rssiDelta8To11 = 97
+        var rssiDeltaOver11 = 98
 
-        public static int[] QualityReportId = {
-            BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR,
-            BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO,
-            BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY,
-            BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY,
-            BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL,
-            BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR,
-            BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS,
-        };
+        fun getByteArray(): ByteArray {
+            val ba: ByteBuffer
+            val addrBuff = ByteBuffer.wrap(address, 0, address.size)
 
-        static {
-            if (Flags.bluetoothQualityReportV8()) {
-                QualityReportId =
-                        java.util.Arrays.copyOf(QualityReportId, QualityReportId.length + 1);
-                QualityReportId[QualityReportId.length - 1] =
-                        BluetoothQualityReport.QUALITY_REPORT_ID_LEA_CHOPPY;
-            }
-        }
+            ba =
+                when (qualityReportId.toInt()) {
+                    BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR ->
+                        ByteBuffer.allocate(bqrCommonSize)
+                    BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO ->
+                        ByteBuffer.allocate(bqrCommonSize + bqrVsLstoSize)
+                    BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY ->
+                        ByteBuffer.allocate(bqrCommonSize + bqrVsA2dpChoppySize)
+                    BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY ->
+                        ByteBuffer.allocate(bqrCommonSize + bqrVsScoChoppySize)
+                    BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL ->
+                        ByteBuffer.allocate(bqrCommonSize + bqrConnectFailSize)
+                    BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR ->
+                        ByteBuffer.allocate(1 + bqrEnergyMonitorSize)
+                    BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS ->
+                        ByteBuffer.allocate(1 + bqrRfStatsSize)
+                    else -> ByteBuffer.allocate(bqrCommonSize)
+                }
 
-        private BQRParameters() {}
+            ba.order(ByteOrder.LITTLE_ENDIAN)
 
-        public static BQRParameters getInstance() {
-            if (INSTANCE == null) {
-                INSTANCE = new BQRParameters();
-            }
-            return INSTANCE;
-        }
+            ba.put(qualityReportId)
 
-        public void setQualityReportId(byte id) {
-            mQualityReportId = id;
-        }
-
-        public int getQualityReportId() {
-            return (int) mQualityReportId;
-        }
-
-        public byte[] getByteArray() {
-            ByteBuffer ba;
-            ByteBuffer addrBuff = ByteBuffer.wrap(mAddress, 0, mAddress.length);
-
-            switch ((int) mQualityReportId) {
-                case BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR:
-                    ba = ByteBuffer.allocate(mBqrCommonSize);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO:
-                    ba = ByteBuffer.allocate(mBqrCommonSize + mBqrVsLstoSize);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY:
-                    ba = ByteBuffer.allocate(mBqrCommonSize + mBqrVsA2dpChoppySize);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY:
-                    ba = ByteBuffer.allocate(mBqrCommonSize + mBqrVsScoChoppySize);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL:
-                    ba = ByteBuffer.allocate(mBqrCommonSize + mBqrConnectFailSize);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR:
-                    ba = ByteBuffer.allocate(1 + mBqrEnergyMonitorSize);
-                    break;
-                case BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS:
-                    ba = ByteBuffer.allocate(1 + mBqrRfStatsSize);
-                    break;
-                default:
-                    ba = ByteBuffer.allocate(mBqrCommonSize);
-                    break;
-            }
-
-            ba.order(ByteOrder.LITTLE_ENDIAN);
-
-            ba.put(mQualityReportId);
-
-            if (mQualityReportId
-                    == (byte) BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR) {
-                ba.putShort(mAvgCurrentConsume);
-                ba.putInt(mIdleTotalTime);
-                ba.putInt(mIdleStateEnterCount);
-                ba.putInt(mActiveTotalTime);
-                ba.putInt(mActiveStateEnterCount);
-                ba.putInt(mBredrTxTotalTime);
-                ba.putInt(mBredrTxStateEnterCount);
-                ba.put(mBredrTxAvgPowerLevel);
-                ba.putInt(mBredrRxTotalTime);
-                ba.putInt(mBredrRxStateEnterCount);
-                ba.putInt(mLeTxTotalTime);
-                ba.putInt(mLeTxStateEnterCount);
-                ba.put(mLeTxAvgPowerLevel);
-                ba.putInt(mLeRxTotalTime);
-                ba.putInt(mLeRxStateEnterCount);
-                ba.putInt(mReportTotalTime);
-                ba.putInt(mRxActiveOneChainTime);
-                ba.putInt(mRxActiveTwoChainTime);
-                ba.putInt(mTxiPaActiveOneChainTime);
-                ba.putInt(mTxiPaActiveTwoChainTime);
-                ba.putInt(mTxePaActiveOneChainTime);
-                ba.putInt(mTxePaActiveTwoChainTime);
-            } else if (mQualityReportId
-                    == (byte) BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS) {
-                ba.put(mExtensionInfo);
-                ba.putInt(mReportTimePeriod);
-                ba.putInt(mTxPoweriPaBf);
-                ba.putInt(mTxPowerePaBf);
-                ba.putInt(mTxPoweriPaDiv);
-                ba.putInt(mTxPowerePaDiv);
-                ba.putInt(mRssiChainOver50);
-                ba.putInt(mRssiChain50To55);
-                ba.putInt(mRssiChain55To60);
-                ba.putInt(mRssiChain60To65);
-                ba.putInt(mRssiChain65To70);
-                ba.putInt(mRssiChain70To75);
-                ba.putInt(mRssiChain75To80);
-                ba.putInt(mRssiChain80To85);
-                ba.putInt(mRssiChain85To90);
-                ba.putInt(mRssiChainUnder90);
-                ba.putInt(mRssiDeltaUnder2);
-                ba.putInt(mRssiDelta2To5);
-                ba.putInt(mRssiDelta5To8);
-                ba.putInt(mRssiDelta8To11);
-                ba.putInt(mRssiDeltaOver11);
+            if (
+                qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR.toByte()
+            ) {
+                ba.putShort(avgCurrentConsume)
+                ba.putInt(idleTotalTime)
+                ba.putInt(idleStateEnterCount)
+                ba.putInt(activeTotalTime)
+                ba.putInt(activeStateEnterCount)
+                ba.putInt(bredrTxTotalTime)
+                ba.putInt(bredrTxStateEnterCount)
+                ba.put(bredrTxAvgPowerLevel)
+                ba.putInt(bredrRxTotalTime)
+                ba.putInt(bredrRxStateEnterCount)
+                ba.putInt(leTxTotalTime)
+                ba.putInt(leTxStateEnterCount)
+                ba.put(leTxAvgPowerLevel)
+                ba.putInt(leRxTotalTime)
+                ba.putInt(leRxStateEnterCount)
+                ba.putInt(reportTotalTime)
+                ba.putInt(rxActiveOneChainTime)
+                ba.putInt(rxActiveTwoChainTime)
+                ba.putInt(txiPaActiveOneChainTime)
+                ba.putInt(txiPaActiveTwoChainTime)
+                ba.putInt(txePaActiveOneChainTime)
+                ba.putInt(txePaActiveTwoChainTime)
+            } else if (
+                qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS.toByte()
+            ) {
+                ba.put(extensionInfo)
+                ba.putInt(reportTimePeriod)
+                ba.putInt(txPoweriPaBf)
+                ba.putInt(txPowerePaBf)
+                ba.putInt(txPoweriPaDiv)
+                ba.putInt(txPowerePaDiv)
+                ba.putInt(rssiChainOver50)
+                ba.putInt(rssiChain50To55)
+                ba.putInt(rssiChain55To60)
+                ba.putInt(rssiChain60To65)
+                ba.putInt(rssiChain65To70)
+                ba.putInt(rssiChain70To75)
+                ba.putInt(rssiChain75To80)
+                ba.putInt(rssiChain80To85)
+                ba.putInt(rssiChain85To90)
+                ba.putInt(rssiChainUnder90)
+                ba.putInt(rssiDeltaUnder2)
+                ba.putInt(rssiDelta2To5)
+                ba.putInt(rssiDelta5To8)
+                ba.putInt(rssiDelta8To11)
+                ba.putInt(rssiDeltaOver11)
             } else {
-                ba.put(mPacketType);
-                ba.putShort(mConnectionHandle);
-                ba.put(mConnectionRole);
-                ba.put(mTxPowerLevel);
-                ba.put(mRssi);
-                ba.put(mSnr);
-                ba.put(mUnusedAfhChannelCount);
-                ba.put(mAfhSelectUnidealChannelCount);
-                ba.putShort(mLsto);
-                ba.putInt(mPiconetClock);
-                ba.putInt(mRetransmissionCount);
-                ba.putInt(mNoRxCount);
-                ba.putInt(mNakCount);
-                ba.putInt(mLastTxAckTimestamp);
-                ba.putInt(mFlowOffCount);
-                ba.putInt(mLastFlowOnTimestamp);
-                ba.putInt(mOverflowCount);
-                ba.putInt(mUnderflowCount);
-                ba.put(addrBuff);
-                ba.put(mCalFailedItemCount);
-                ba.putInt(mTxTotalPackets);
-                ba.putInt(mTxUnackPackets);
-                ba.putInt(mTxFlushPackets);
-                ba.putInt(mTxLastSubeventPackets);
-                ba.putInt(mCrcErrorPackets);
-                ba.putInt(mRxDupPackets);
-                ba.putInt(mRxUnRecvPackets);
-                ba.putShort(mCoexInfoMask);
+                ba.put(packetType)
+                ba.putShort(connectionHandle)
+                ba.put(connectionRole)
+                ba.put(txPowerLevel)
+                ba.put(rssi)
+                ba.put(snr)
+                ba.put(unusedAfhChannelCount)
+                ba.put(afhSelectUnidealChannelCount)
+                ba.putShort(lsto)
+                ba.putInt(piconetClock)
+                ba.putInt(retransmissionCount)
+                ba.putInt(noRxCount)
+                ba.putInt(nakCount)
+                ba.putInt(lastTxAckTimestamp)
+                ba.putInt(flowOffCount)
+                ba.putInt(lastFlowOnTimestamp)
+                ba.putInt(overflowCount)
+                ba.putInt(underflowCount)
+                ba.put(addrBuff)
+                ba.put(calFailedItemCount)
+                ba.putInt(txTotalPackets)
+                ba.putInt(txUnackPackets)
+                ba.putInt(txFlushPackets)
+                ba.putInt(txLastSubeventPackets)
+                ba.putInt(crcErrorPackets)
+                ba.putInt(rxDupPackets)
+                ba.putInt(rxUnRecvPackets)
+                ba.putShort(coexInfoMask)
 
-                if (mQualityReportId
-                        == (byte) BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO) {
-                    ba.put(mConnState);
-                    ba.putInt(mBasebandStats);
-                    ba.putInt(mSlotsUsed);
-                    ba.putShort(mCxmDenials);
-                    ba.putShort(mTxSkipped);
-                    ba.putShort(mRfLoss);
-                    ba.putInt(mNativeClock);
-                    ba.putInt(mLastTxAckTimestampLsto);
-                } else if (mQualityReportId
-                        == (byte) BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY) {
-                    ba.putInt(mArrivalTime);
-                    ba.putInt(mScheduleTime);
-                    ba.putShort(mGlitchCountA2dp);
-                    ba.putShort(mTxCxmDenialsA2dp);
-                    ba.putShort(mRxCxmDenialsA2dp);
-                    ba.put(mAclTxQueueLength);
-                    ba.put(mLinkQuality);
-                } else if (mQualityReportId
-                        == (byte) BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY) {
-                    ba.putShort(mGlitchCountSco);
-                    ba.put(mIntervalEsco);
-                    ba.put(mWindowEsco);
-                    ba.put(mAirFormat);
-                    ba.putShort(mInstanceCount);
-                    ba.putShort(mTxCxmDenialsSco);
-                    ba.putShort(mRxCxmDenialsSco);
-                    ba.putShort(mTxAbortCount);
-                    ba.putShort(mLateDispatch);
-                    ba.putShort(mMicIntrMiss);
-                    ba.putShort(mLpaIntrMiss);
-                    ba.putShort(mSprIntrMiss);
-                    ba.putShort(mPlcFillCount);
-                    ba.putShort(mPlcDiscardCount);
-                    ba.putShort(mMissedInstanceCount);
-                    ba.putShort(mTxRetransmitSlotCount);
-                    ba.putShort(mRxRetransmitSlotCount);
-                    ba.putShort(mGoodRxFrameCount);
-
-                } else if (mQualityReportId
-                        == (byte) BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL) {
-                    ba.put(mFailReason);
+                if (
+                    qualityReportId ==
+                        BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO.toByte()
+                ) {
+                    ba.put(connState)
+                    ba.putInt(basebandStats)
+                    ba.putInt(slotsUsed)
+                    ba.putShort(cxmDenials)
+                    ba.putShort(txSkipped)
+                    ba.putShort(rfLoss)
+                    ba.putInt(nativeClock)
+                    ba.putInt(lastTxAckTimestampLsto)
+                } else if (
+                    qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY.toByte()
+                ) {
+                    ba.putInt(arrivalTime)
+                    ba.putInt(scheduleTime)
+                    ba.putShort(glitchCountA2dp)
+                    ba.putShort(txCxmDenialsA2dp)
+                    ba.putShort(rxCxmDenialsA2dp)
+                    ba.put(aclTxQueueLength)
+                    ba.put(linkQuality)
+                } else if (
+                    qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY.toByte()
+                ) {
+                    ba.putShort(glitchCountSco)
+                    ba.put(intervalEsco)
+                    ba.put(windowEsco)
+                    ba.put(airFormat)
+                    ba.putShort(instanceCount)
+                    ba.putShort(txCxmDenialsSco)
+                    ba.putShort(rxCxmDenialsSco)
+                    ba.putShort(txAbortCount)
+                    ba.putShort(lateDispatch)
+                    ba.putShort(micIntrMiss)
+                    ba.putShort(lpaIntrMiss)
+                    ba.putShort(sprIntrMiss)
+                    ba.putShort(plcFillCount)
+                    ba.putShort(plcDiscardCount)
+                    ba.putShort(missedInstanceCount)
+                    ba.putShort(txRetransmitSlotCount)
+                    ba.putShort(rxRetransmitSlotCount)
+                    ba.putShort(goodRxFrameCount)
+                } else if (
+                    qualityReportId == BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL.toByte()
+                ) {
+                    ba.put(failReason)
                 }
             }
-            return ba.array();
+            return ba.array()
+        }
+
+        companion object {
+            private var instance: BqrParameters? = null
+
+            const val bqrCommonSize = 85
+            const val bqrVsLstoSize = 23
+            const val bqrVsA2dpChoppySize = 16
+            const val bqrVsScoChoppySize = 33
+            const val bqrConnectFailSize = 1
+            const val bqrEnergyMonitorSize = 81
+            const val bqrRfStatsSize = 82
+
+            var qualityReportIdArray =
+                intArrayOf(
+                    BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR,
+                    BluetoothQualityReport.QUALITY_REPORT_ID_APPROACH_LSTO,
+                    BluetoothQualityReport.QUALITY_REPORT_ID_A2DP_CHOPPY,
+                    BluetoothQualityReport.QUALITY_REPORT_ID_SCO_CHOPPY,
+                    BluetoothQualityReport.QUALITY_REPORT_ID_CONN_FAIL,
+                    BluetoothQualityReport.QUALITY_REPORT_ID_ENERGY_MONITOR,
+                    BluetoothQualityReport.QUALITY_REPORT_ID_RF_STATS,
+                )
+
+            init {
+                if (Flags.bluetoothQualityReportV8()) {
+                    qualityReportIdArray =
+                        qualityReportIdArray.copyOf(qualityReportIdArray.size + 1)
+                    qualityReportIdArray[qualityReportIdArray.size - 1] =
+                        BluetoothQualityReport.QUALITY_REPORT_ID_LEA_CHOPPY
+                }
+            }
+
+            fun getInstance(): BqrParameters {
+                if (instance == null) {
+                    instance = BqrParameters()
+                }
+                return instance!!
+            }
         }
     }
 }
