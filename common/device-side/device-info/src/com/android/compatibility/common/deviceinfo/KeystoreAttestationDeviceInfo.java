@@ -30,6 +30,7 @@ import android.util.Log;
 import com.android.compatibility.common.util.DeviceInfoStore;
 
 import com.google.android.attestation.AuthorizationList;
+import com.google.android.attestation.ParsedAttestationRecord;
 import com.google.android.attestation.RootOfTrust;
 
 import java.io.IOException;
@@ -118,17 +119,22 @@ public final class KeystoreAttestationDeviceInfo extends DeviceInfo {
             return;
         }
 
-        AuthorizationList authorizationList;
-
+        ParsedAttestationRecord record;
         try {
-            authorizationList = createParsedAttestationRecord(
-                    x509Certificates).teeEnforced;
+            record = createParsedAttestationRecord(x509Certificates);
         } catch (IOException e) {
             Log.w(TAG, "Failed to parse the attestation extension", e);
             return;
         }
 
+        AuthorizationList authorizationList = record.teeEnforced;
+
         store.startGroup(resultGroupName);
+        store.addResult("attestation_version", record.attestationVersion);
+        store.addResult("attestation_security_level", record.attestationSecurityLevel.name());
+        store.addResult("keymint_version", record.keymasterVersion);
+        store.addResult("keymint_security_level", record.keymasterSecurityLevel.name());
+
         if (authorizationList.osVersion.isPresent()) {
             store.addResult("os_version", authorizationList.osVersion.get());
         }
