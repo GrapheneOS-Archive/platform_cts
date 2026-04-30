@@ -44,7 +44,6 @@ class GeneratorTest {
         assertThat(output.getTestBody())
             .isEqualTo(
                 """
-                val packageName = RemoteDeviceControllerRoleHolder.sTestApp.packageName()
                 assertPermissionIsGranted(packageName, MY_PERMISSION, "MY_POLICY")
                 """
                     .trimIndent()
@@ -74,7 +73,6 @@ class GeneratorTest {
         assertThat(output.getTestBody())
             .isEqualTo(
                 """
-                val packageName = RemoteDeviceControllerRoleHolder.sTestApp.packageName()
                 assertPermissionIsGranted(packageName, PERMISSION_1, "POLICY_1")
                 assertPermissionIsGranted(packageName, PERMISSION_2, "POLICY_2")
                 """
@@ -101,7 +99,6 @@ class GeneratorTest {
         assertThat(output.getTestBody())
             .isEqualTo(
                 """
-                val packageName = RemoteDeviceControllerRoleHolder.sTestApp.packageName()
                 assertPermissionIsGranted(packageName, DC_PERMISSION, "DC_POLICY")
                 assertPermissionIsNotGranted(packageName, NO_DC_PERMISSION, "NO_DC_POLICY")
                 """
@@ -127,7 +124,6 @@ class GeneratorTest {
         assertThat(output.getTestBody())
             .isEqualTo(
                 """
-                val packageName = RemoteDeviceControllerRoleHolder.sTestApp.packageName()
                 assertPermissionIsGranted(packageName, "com.custom.PERMISSION", "CUSTOM_POLICY")
                 """
                     .trimIndent()
@@ -155,7 +151,13 @@ class GeneratorTest {
     }
 
     private fun String.getTestBody(): String {
-        return Regex("fun deviceController_holdsAllRequiredPermissions\\(\\) \\{([^}]*)\\}")
+        return Regex(
+                "fun deviceController_holdsAllRequiredPermissions\\(\\) \\{\\s+" +
+                    "val packageName = RemoteDeviceControllerRoleHolder.sTestApp.packageName\\(\\)\\s+" +
+                    "(.*?)" +
+                    "\\s+\\}",
+                RegexOption.DOT_MATCHES_ALL,
+            )
             .find(this)
             ?.groupValues
             ?.get(1)
