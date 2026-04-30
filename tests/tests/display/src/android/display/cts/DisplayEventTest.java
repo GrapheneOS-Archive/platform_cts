@@ -146,7 +146,6 @@ public class DisplayEventTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS)
     public void testDisplayStateChangedEvent() {
         registerDisplayListener((int) DisplayManager.EVENT_TYPE_DISPLAY_STATE);
 
@@ -164,7 +163,6 @@ public class DisplayEventTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS)
     public void testDisplayRefreshRateChangedEvent() {
         assumeTrue(notInConcurrentDisplayState());
         registerDisplayListener((int) DisplayManager.EVENT_TYPE_DISPLAY_REFRESH_RATE);

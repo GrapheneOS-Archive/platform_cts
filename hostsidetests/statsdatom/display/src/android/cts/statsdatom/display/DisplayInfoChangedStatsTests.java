@@ -38,15 +38,11 @@ import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
 import android.display.EventSource;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.os.StatsLog;
 import com.android.os.display.DisplayExtensionAtoms;
 import com.android.os.display.DisplayInfoChanged;
-import com.android.server.display.feature.flags.Flags;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.IBuildReceiver;
@@ -57,7 +53,6 @@ import com.google.protobuf.ExtensionRegistry;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -66,10 +61,6 @@ import java.util.List;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class DisplayInfoChangedStatsTests extends BaseHostJUnit4Test implements IBuildReceiver {
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
 
     private IBuildInfo mCtsBuild;
 
@@ -241,7 +232,6 @@ public class DisplayInfoChangedStatsTests extends BaseHostJUnit4Test implements 
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS)
     public void testDisplayEventStateReported() throws Exception {
         // Upload config to collect DisplayInfoChanged event
         ConfigUtils.uploadConfigForPushedAtom(
