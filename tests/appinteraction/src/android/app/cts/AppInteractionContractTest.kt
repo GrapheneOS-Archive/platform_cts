@@ -26,11 +26,9 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
 import com.android.bedstead.harrier.BedsteadJUnit4
@@ -54,10 +52,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequiresFlagsEnabled(FLAG_ENABLE_APP_INTERACTION_API)
+@RequireFlagsEnabled(FLAG_ENABLE_APP_INTERACTION_API)
 class AppInteractionContractTest {
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
@@ -158,7 +154,7 @@ class AppInteractionContractTest {
 
     @ApiTest(apis = ["android.app.AppInteractionContract#getDeviceAssistancePackageNames"])
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
-    @RequiresFlagsEnabled(FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
+    @RequireFlagsEnabled(FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     @Test
     fun getDeviceAssistancePackageNames_withExecuteAppFunctionsSystemPermission_shouldSucceed() {
         getDeviceAssistancePackageNames_withPermission_shouldSucceed_base()

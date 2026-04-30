@@ -33,6 +33,7 @@ android_test {
         "truth",
         "android.app.appfunctions.flags-aconfig-java",
         "bedstead-enterprise",
+        "bedstead-flags",
         "bedstead-root",
         "testng",
     ],
