@@ -492,6 +492,86 @@ class TestFileGeneratorTest {
     }
 
     @Test
+    fun stringPolicy_pureWhitespaceAllowed_addsWhitespaceStringsToValidValues() {
+        val metadata =
+            stringPolicyMetadata(
+                "MY_STRING_POLICY_NAME",
+                StringPolicyMetadata.newBuilder()
+                    .setEmptyStringAllowed(true)
+                    .setPureWhitespaceAllowed(true),
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
+
+                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
+
+                    override val validValues =
+                        listOf(
+                            "",
+                            "a-value",
+                            "   ",
+                        )
+
+                    override val invalidValueTestCases = listOf()
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun stringPolicy_pureWhitespaceNotAllowed_addsWhitespaceStringsToInvalidValues() {
+        val metadata =
+            stringPolicyMetadata(
+                "MY_STRING_POLICY_NAME",
+                StringPolicyMetadata.newBuilder()
+                    .setEmptyStringAllowed(true)
+                    .setPureWhitespaceAllowed(false),
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
+
+                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
+
+                    override val validValues =
+                        listOf(
+                            "",
+                            "a-value",
+                        )
+
+                    override val invalidValueTestCases =
+                        listOf(
+                            InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
+                        )
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
     fun stringPolicy_emptyStringAllowed_generatesTestClass() {
         val metadata =
             stringPolicyMetadata(
@@ -514,7 +594,10 @@ class TestFileGeneratorTest {
                             "a-value",
                         )
 
-                    override val invalidValueTestCases = listOf()
+                    override val invalidValueTestCases =
+                        listOf(
+                            InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
+                        )
 
                     override fun getDeviceState() = deviceState
 
@@ -552,6 +635,7 @@ class TestFileGeneratorTest {
                     override val invalidValueTestCases =
                         listOf(
                             InvalidValueTestCase("", expectedError="Empty string is not allowed"),
+                            InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                         )
 
                     override fun getDeviceState() = deviceState
@@ -591,6 +675,7 @@ class TestFileGeneratorTest {
                     override val invalidValueTestCases =
                         listOf(
                             InvalidValueTestCase("aaaaaa", expectedError="String length exceeds max length"),
+                            InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                         )
 
                     override fun getDeviceState() = deviceState
@@ -718,6 +803,7 @@ class TestFileGeneratorTest {
                     override val invalidValueTestCases =
                         listOf(
                             InvalidValueTestCase(listOf(""), expectedError="Empty string is not allowed"),
+                            InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
                         )
 
                     override fun getDeviceState() = deviceState
@@ -760,6 +846,7 @@ class TestFileGeneratorTest {
 
                     override val invalidValueTestCases =
                         listOf(
+                            InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase(listOf(), expectedError="Empty list is not allowed"),
                         )
 
@@ -1000,6 +1087,7 @@ class TestFileGeneratorTest {
                     override val invalidValueTestCases =
                         listOf(
                             InvalidValueTestCase("", expectedError="Empty string is not allowed"),
+                            InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                         )
 
                     override fun getDeviceState() = deviceState

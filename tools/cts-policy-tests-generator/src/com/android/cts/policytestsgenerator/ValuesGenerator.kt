@@ -82,12 +82,15 @@ object ValuesGenerator {
                 if (metadata.emptyStringAllowed) {
                     add("")
                 }
-
                 // hasMaxLength: A string with the maximum allowed length.
                 if (metadata.hasMaxLength()) {
                     add("a".repeat(metadata.maxLength))
                 } else {
                     add("a-value")
+                }
+                // pureWhitespaceAllowed: A string with pure whitespace.
+                if (metadata.pureWhitespaceAllowed) {
+                    add("   ")
                 }
             }
             .quoteAll()
@@ -99,7 +102,6 @@ object ValuesGenerator {
             if (!metadata.emptyStringAllowed) {
                 add(InvalidValueTestCase("".quote(), "Empty string is not allowed"))
             }
-
             // hasMaxLength
             if (metadata.hasMaxLength()) {
                 add(
@@ -108,6 +110,10 @@ object ValuesGenerator {
                         "String length exceeds max length",
                     )
                 )
+            }
+            // pureWhitespaceAllowed
+            if (!metadata.pureWhitespaceAllowed) {
+                add(InvalidValueTestCase("   ".quote(), "Pure whitespace is not allowed"))
             }
         }
 
