@@ -36,12 +36,14 @@ import static com.android.queryable.queries.ActivityQuery.activity;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.Application;
 import android.app.UiAutomation;
 import android.compat.testing.PlatformCompatChangeRule;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.os.RemoteCallback;
@@ -406,6 +408,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateDspHotwordDetectorNoHDSNoExecutorMainThread_callbackRunsOnMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateAlwaysOnHotwordDetectorNoHotwordDetectionService(/* useExecutor= */
                 false, /* runOnMainThread= */ true, /* callbackShouldRunOnMainThread= */ true);
     }
@@ -415,6 +418,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateDspHotwordDetectorNoHDSNoExecutorOtherThread_callbackRunsOnNonMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateAlwaysOnHotwordDetectorNoHotwordDetectionService(/* useExecutor= */
                 false, /* runOnMainThread= */ false, /* callbackShouldRunOnMainThread= */ false);
     }
@@ -424,6 +428,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateDspHotwordDetectorNoHDSWithExecutor_callbackRunsOnNonMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateAlwaysOnHotwordDetectorNoHotwordDetectionService(/* useExecutor= */
                 true, /* runOnMainThread= */ true, /* callbackShouldRunOnMainThread= */ false);
     }
@@ -454,6 +459,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateAlwaysOnHotwordDetectorNoExecutorMainThread_callbackRunsOnMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateAlwaysOnHotwordDetector(/* useExecutor= */ false, /* runOnMainThread= */ true,
                 /* callbackShouldRunOnMainThread= */ true);
     }
@@ -463,6 +469,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateAlwaysOnHotwordDetectorNoExecutorOtherThread_callbackRunsOnNonMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateAlwaysOnHotwordDetector(/* useExecutor= */ false, /* runOnMainThread= */ false,
                 /* callbackShouldRunOnMainThread= */ false);
     }
@@ -472,6 +479,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateAlwaysOnHotwordDetectorWithExecutor_callbackRunsOnNonMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateAlwaysOnHotwordDetector(/* useExecutor= */ true, /* runOnMainThread= */ true,
                 /* callbackShouldRunOnMainThread= */ false);
     }
@@ -534,6 +542,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateHotwordDetectorNoExecutorMainThread_callbackRunsOnMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateHotwordDetector(/* useExecutor= */ false, /* runOnMainThread= */ true,
                 /* callbackShouldRunOnMainThread= */ true);
     }
@@ -543,6 +552,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateHotwordDetectorNoExecutorOtherThread_callbackRunsOnMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateHotwordDetector(/* useExecutor= */ false, /* runOnMainThread= */ false,
                 /* callbackShouldRunOnMainThread= */ true);
     }
@@ -552,6 +562,7 @@ public class VoiceInteractionServiceTest {
     @Test
     public void testCreateHotwordDetectorWithExecutor_callbackRunsOnNonMainThread()
             throws Exception {
+        assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
         testCreateHotwordDetector(/* useExecutor= */ true, /* runOnMainThread= */ true,
                 /* callbackShouldRunOnMainThread= */ false);
     }
