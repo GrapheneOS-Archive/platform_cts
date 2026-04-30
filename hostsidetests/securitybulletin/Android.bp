@@ -43,6 +43,9 @@ java_test_host {
         ":BUG-475542441-attacker",
         ":BUG-475542441-redirector",
         ":BUG-498720726-POC",
+        ":Bug_477024345_attacker",
+        ":Bug_477024345_forwarder",
+        ":Bug_477024345_victim",
     ],
     data_device_bins_both: [
         "Bug-115739809",
