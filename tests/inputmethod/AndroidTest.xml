@@ -33,11 +33,6 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <!--
-            MockIME always needs to be instaleld as a full package, even when CTS is running
-            for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
-        <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
         <option name="force-queryable" value="false" />
@@ -45,11 +40,6 @@
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            MockIME always needs to be installed as a full package, even when CTS is running
-            for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
@@ -59,11 +49,6 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <!--
-            MockSpellChecker always needs to be instaleld as a full package, even when CTS is
-            running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
-        <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
         <option name="force-queryable" value="false" />
@@ -71,20 +56,10 @@
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            SpellCheckingIme always needs to be instaleld as a full package, even when CTS is
-            running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <option name="test-file-name" value="CtsSpellCheckingIme.apk" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            HiddenFromPickerIme always needs to be installed as a full package, even when CTS is
-            running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
@@ -93,11 +68,6 @@
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            CtsMockA11yInputMethod always needs to be instaleld as a full package, even when CTS is
-            running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
@@ -117,11 +87,6 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <!--
-            CtsMockInputMethodWithSubtypes always needs to be installed as a full package, even when
-            CTS is running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
-        <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
         <option name="force-queryable" value="false" />
@@ -129,11 +94,6 @@
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            TestIme always needs to be installed as a full package, even when CTS is running for
-            instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
