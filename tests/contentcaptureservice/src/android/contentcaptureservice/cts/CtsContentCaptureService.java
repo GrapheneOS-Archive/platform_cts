@@ -52,6 +52,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -645,6 +646,8 @@ public class CtsContentCaptureService extends ContentCaptureService {
         private final CountDownLatch mCreated = new CountDownLatch(1);
         private final CountDownLatch mDestroyed = new CountDownLatch(1);
         private boolean mReadyToClear = true;
+        private Map<String, Integer> mPackagesVersion;
+        private Map<ComponentName, Integer> mActivitiesVersion;
         private Pair<Set<String>, Set<ComponentName>> mWhitelist;
 
         private CtsContentCaptureService mService;
@@ -674,6 +677,8 @@ public class CtsContentCaptureService extends ContentCaptureService {
                 sw.mWhitelist = mWhitelist;
             }
 
+            mService.setContentCaptureVersions(mPackagesVersion, mActivitiesVersion);
+
             return mService;
         }
 
@@ -695,6 +700,14 @@ public class CtsContentCaptureService extends ContentCaptureService {
             final ArraySet<String> pkgs = new ArraySet<>(1);
             pkgs.add(MY_PACKAGE);
             whitelist(new Pair<>(pkgs, null));
+        }
+
+        /** Set which Content Capture Versions are enabled when the service connects. */
+        public void setContentCaptureVersions(
+                @Nullable Map<String, Integer> packages,
+                @Nullable Map<ComponentName, Integer> activities) {
+            mPackagesVersion = packages;
+            mActivitiesVersion = activities;
         }
 
         @Override

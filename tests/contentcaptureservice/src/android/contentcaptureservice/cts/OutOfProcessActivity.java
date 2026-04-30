@@ -26,6 +26,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.util.Log;
 import android.view.contentcapture.ContentCaptureManager;
+import android.view.contentcapture.ContentCaptureSession;
 
 import com.android.compatibility.common.util.BlockingBroadcastReceiver;
 
@@ -47,6 +48,7 @@ public class OutOfProcessActivity extends Activity {
     public static final int ACTION_NONE = 0;
     public static final int ACTION_CHECK_MANAGER_AND_FINISH = 1;
     public static final int ACTION_KILL_APP_TEST = 2;
+    public static final int ACTION_CHECK_VERSION_AND_FINISH = 3;
 
     public static final String NO_MANAGER = "NoMgr";
     public static final String HAS_MANAGER = "Mgr:";
@@ -60,7 +62,8 @@ public class OutOfProcessActivity extends Activity {
 
         mIntent = getIntent();
         int startAction = mIntent.getIntExtra(EXTRA_ACTION, ACTION_NONE);
-        if (startAction == ACTION_CHECK_MANAGER_AND_FINISH) {
+        if (startAction == ACTION_CHECK_MANAGER_AND_FINISH
+                || startAction == ACTION_CHECK_VERSION_AND_FINISH) {
             finish();
         } else if (startAction == ACTION_KILL_APP_TEST) {
             final PendingIntent pendingIntent =
@@ -100,6 +103,31 @@ public class OutOfProcessActivity extends Activity {
                     Log.w(TAG, "Pending intent " + pendingIntent + " canceled");
                 }
                 Log.v(TAG, "So Long, and Thanks for All the Fish!");
+            }
+        } else if (action == ACTION_CHECK_VERSION_AND_FINISH) {
+            final ContentCaptureManager ccm = getSystemService(ContentCaptureManager.class);
+            String checkResult = NO_MANAGER;
+            if (ccm != null) {
+                try {
+                    ContentCaptureSession session =
+                            getWindow().getDecorView().getContentCaptureSession();
+                    int version = session.getContentCaptureVersion();
+                    boolean v1 = version == ContentCaptureSession.VERSION_1;
+                    boolean v2 = version == ContentCaptureSession.VERSION_2;
+                    checkResult = "V1:" + v1 + ",V2:" + v2;
+                } catch (Exception e) {
+                    checkResult = "Error:" + e;
+                }
+            }
+
+            if (pendingIntent != null) {
+                try {
+                    final Intent result = new Intent();
+                    result.putExtra(EXTRA_VERIFY_RESULT, checkResult);
+                    pendingIntent.send(this, 0, result);
+                } catch (PendingIntent.CanceledException e) {
+                    Log.w(TAG, "Pending intent " + pendingIntent + " canceled");
+                }
             }
         }
     }
