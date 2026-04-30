@@ -318,7 +318,10 @@ public class AccessibilityNodeInfoTest {
                 "android.view.accessibility.AccessibilityNodeInfo#Selection",
                 "android.view.accessibility.AccessibilityNodeInfo#SelectionPosition"
             })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API)
+    @RequiresFlagsEnabled({
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES
+    })
     public void selectionComesThroughParcel() {
         AccessibilityNodeInfo a = new AccessibilityNodeInfo();
         a.setText("a");
@@ -327,8 +330,14 @@ public class AccessibilityNodeInfoTest {
         AccessibilityNodeInfo info = new AccessibilityNodeInfo();
         AccessibilityNodeInfo.Selection selection =
                 new AccessibilityNodeInfo.Selection(
-                        new AccessibilityNodeInfo.SelectionPosition(a, 1),
-                        new AccessibilityNodeInfo.SelectionPosition(b, 2));
+                        new AccessibilityNodeInfo.SelectionPosition.Builder(a, 1)
+                                .setOffsetType(
+                                        AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT)
+                                .build(),
+                        new AccessibilityNodeInfo.SelectionPosition.Builder(b, 2)
+                                .setOffsetType(
+                                        AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                                .build());
         info.setSelection(selection);
         final Parcel parcel = Parcel.obtain();
         info.writeToParcel(parcel, 0);
@@ -337,6 +346,63 @@ public class AccessibilityNodeInfoTest {
                 AccessibilityNodeInfo.CREATOR.createFromParcel(parcel);
         final AccessibilityNodeInfo.Selection unparceledSelection = unparceledNode.getSelection();
         assertEquals(selection, unparceledSelection);
+
+        // Also verify offset types are preserved
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT,
+                unparceledSelection.getStart().getOffsetType());
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD,
+                unparceledSelection.getEnd().getOffsetType());
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES)
+    public void testSelectionPosition_defaultOffsetType() {
+        AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+        AccessibilityNodeInfo.SelectionPosition position =
+                new AccessibilityNodeInfo.SelectionPosition(node, 0);
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT, position.getOffsetType());
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES)
+    public void testSelectionPosition_builderSetsOffsetType() {
+        AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+        AccessibilityNodeInfo.SelectionPosition position =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(node, 5)
+                        .setOffsetType(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                        .build();
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD,
+                position.getOffsetType());
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES)
+    public void testSelectionPosition_builderWithView() {
+        final View view = new View(getContext());
+        AccessibilityNodeInfo.SelectionPosition position =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(view, 5).build();
+        assertEquals(5, position.getOffset());
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT, position.getOffsetType());
+
+        AccessibilityNodeInfo.SelectionPosition positionWithDescendant =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(view, 2, 10)
+                        .setOffsetType(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                        .build();
+        assertEquals(10, positionWithDescendant.getOffset());
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD,
+                positionWithDescendant.getOffsetType());
     }
 
     @SmallTest
