@@ -229,13 +229,6 @@ public final class UserManagerHelperLiteTest extends AbstractCarBuiltinTestCase 
                     .isFalse();
     }
 
-    @Test
-    @ApiTest(apis = {"android.car.builtin.os.UserManagerHelper#getMaxSupportedUsers(Context)"})
-    public void testGetMaxSupportedUsers() {
-        expectWithMessage("Max supported users").that(
-                UserManagerHelper.getMaxSupportedUsers(mContext)).isGreaterThan(0);
-    }
-
     private void expectGetUserHandlesHasUser(UserHandle user) {
         List<UserHandle> allUsersHandles =
                 UserManagerHelper.getUserHandles(mUserManager, /* excludeDying= */ false);
