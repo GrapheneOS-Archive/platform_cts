@@ -127,6 +127,11 @@ public class AudioMultichannelMixdownActivity
     private boolean mUsbInterfaceRun;
     private boolean mUsbHeadsetRun;
 
+    private boolean mSpeakerMicPass = true;
+    private boolean mAnalogJackPass = true;
+    private boolean mUsbInterfacePass = true;
+    private boolean mUsbHeadsetPass = true;
+
     // Routes
     // - USB Interface (w/loopback)
     AudioDeviceInfo mUsbInterfaceOut;
@@ -542,6 +547,8 @@ public class AudioMultichannelMixdownActivity
             String completedString = " - " + getString(R.string.audio_mixdown_completed);
             String notCompletedString = " - " + getString(R.string.audio_mixdown_not_completed);
 
+            String failedMpcString = " - Failed MPC 34+ 12-channel mixdown requirement";
+
             // Speaker/Mic
             mTextFormatter.openParagraph();
             mTextFormatter.openBold();
@@ -549,6 +556,11 @@ public class AudioMultichannelMixdownActivity
             mTextFormatter.appendText(mSpeakerMicRequired ? requiredString : notRequiredString);
             if (mSpeakerMicRequired) {
                 mTextFormatter.appendText(mSpeakerMicRun ? completedString : notCompletedString);
+                if (mSpeakerMicRun && !mSpeakerMicPass) {
+                    mTextFormatter.openTextColor("red");
+                    mTextFormatter.appendText(failedMpcString);
+                    mTextFormatter.closeTextColor();
+                }
             }
             mTextFormatter.closeBold();
 
@@ -567,6 +579,11 @@ public class AudioMultichannelMixdownActivity
             mTextFormatter.appendText(mAnalogJackRequired ? requiredString : notRequiredString);
             if (mAnalogJackRequired) {
                 mTextFormatter.appendText(mAnalogJackRun ? completedString : notCompletedString);
+                if (mAnalogJackRun && !mAnalogJackPass) {
+                    mTextFormatter.openTextColor("red");
+                    mTextFormatter.appendText(failedMpcString);
+                    mTextFormatter.closeTextColor();
+                }
             }
             mTextFormatter.closeBold();
 
@@ -585,6 +602,11 @@ public class AudioMultichannelMixdownActivity
             mTextFormatter.appendText(mUsbInterfaceRequired ? requiredString : notRequiredString);
             if (mUsbInterfaceRequired) {
                 mTextFormatter.appendText(mUsbInterfaceRun ? completedString : notCompletedString);
+                if (mUsbInterfaceRun && !mUsbInterfacePass) {
+                    mTextFormatter.openTextColor("red");
+                    mTextFormatter.appendText(failedMpcString);
+                    mTextFormatter.closeTextColor();
+                }
             }
             mTextFormatter.closeBold();
 
@@ -603,6 +625,11 @@ public class AudioMultichannelMixdownActivity
             mTextFormatter.appendText(mUsbHeadsetRequired ? requiredString : notRequiredString);
             if (mUsbHeadsetRequired) {
                 mTextFormatter.appendText(mUsbHeadsetRun ? completedString : notCompletedString);
+                if (mUsbHeadsetRun && !mUsbHeadsetPass) {
+                    mTextFormatter.openTextColor("red");
+                    mTextFormatter.appendText(failedMpcString);
+                    mTextFormatter.closeTextColor();
+                }
             }
             mTextFormatter.closeBold();
 
@@ -896,15 +923,39 @@ public class AudioMultichannelMixdownActivity
         } else if (mTestPhase == mTestManager.getNumTestPhases() - 1) {
             // we are done here
             mTestManager.mState = TestManager.TESTSTATUS_COMPLETE;
+
+            boolean routePassed = true;
+            if (android.os.Build.VERSION.MEDIA_PERFORMANCE_CLASS >= 34) {
+                int maxChannels = 0;
+                int maxChannelMask = 0;
+                for (TestPhase testPhase : mTestManager.mTestModules) {
+                    int channels = Integer.bitCount(testPhase.mOutputMask);
+                    if (channels > maxChannels) {
+                        maxChannels = channels;
+                        maxChannelMask = testPhase.mOutputMask;
+                    }
+                }
+
+                for (TestPhase testPhase : mTestManager.mTestModules) {
+                    if (testPhase.mOutputMask == maxChannelMask && !testPhase.mPass) {
+                        routePassed = false;
+                    }
+                }
+            }
+
             // which route has been now tested
             if (mSelectedOutput.equals(mSpeakerOut)) {
                 mSpeakerMicRun = true;
+                mSpeakerMicPass = routePassed;
             } else if (mSelectedOutput.equals(mAnalogHeadsetOut)) {
                 mAnalogJackRun = true;
+                mAnalogJackPass = routePassed;
             } else if (mSelectedOutput.equals(mUsbHeadsetOut)) {
                 mUsbHeadsetRun = true;
+                mUsbHeadsetPass = routePassed;
             } else if (mSelectedOutput.equals(mUsbInterfaceOut)) {
                 mUsbInterfaceRun = true;
+                mUsbInterfacePass = routePassed;
             }
 
             stopTest();
@@ -1041,10 +1092,10 @@ public class AudioMultichannelMixdownActivity
         // For now just grant a pass if all have been run,
         // but ultimately we want them to pass all paths
         boolean pass =
-                (!mSpeakerMicRequired || mSpeakerMicRun)
-                && (!mAnalogJackRequired || mAnalogJackRun)
-                && (!mUsbInterfaceRequired || mUsbInterfaceRun)
-                && (!mUsbHeadsetRequired || mUsbHeadsetRun);
+                (!mSpeakerMicRequired || (mSpeakerMicRun && mSpeakerMicPass))
+                && (!mAnalogJackRequired || (mAnalogJackRun && mAnalogJackPass))
+                && (!mUsbInterfaceRequired || (mUsbInterfaceRun && mUsbInterfacePass))
+                && (!mUsbHeadsetRequired || (mUsbHeadsetRun && mUsbHeadsetPass));
 
         return pass;
     }

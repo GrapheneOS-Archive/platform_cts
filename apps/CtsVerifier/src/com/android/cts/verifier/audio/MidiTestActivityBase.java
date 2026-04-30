@@ -33,6 +33,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
+import android.os.Build;
 import android.widget.Button;
 import android.widget.TextView;
 
@@ -120,7 +121,11 @@ public abstract class MidiTestActivityBase
 
         // May as well calculate this right off the bat.
         mHasMIDI = hasMIDI();
-        ((TextView)findViewById(R.id.midiHasMIDILbl)).setText("" + mHasMIDI);
+        String midiSupportString = String.valueOf(mHasMIDI);
+        if (!mHasMIDI && Build.VERSION.MEDIA_PERFORMANCE_CLASS >= 33) {
+            midiSupportString += " (Fails Media Performance Class 33+ requirement)";
+        }
+        ((TextView)findViewById(R.id.midiHasMIDILbl)).setText(midiSupportString);
 
         mUSBTestBtn = (Button)findViewById(R.id.midiTestUSBInterfaceBtn);
         mUSBTestBtn.setOnClickListener(this);
@@ -201,8 +206,14 @@ public abstract class MidiTestActivityBase
     boolean calcTestPassed() {
         boolean hasPassed = false;
         if (!mHasMIDI) {
-            // if it doesn't report MIDI support, then it doesn't have to pass the other tests.
-            hasPassed = true;
+            if (Build.VERSION.MEDIA_PERFORMANCE_CLASS >= 33) {
+                // Media Performance Class 33 and above MUST support class compliant MIDI devices
+                // and declare the MIDI feature flag.
+                hasPassed = false;
+            } else {
+                // if it doesn't report MIDI support, then it doesn't have to pass the other tests.
+                hasPassed = true;
+            }
         } else {
             hasPassed = mUSBTestModule.hasTestPassed() &&
                     mVirtualTestModule.hasTestPassed() &&
