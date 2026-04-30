@@ -193,6 +193,42 @@ class SystemBluetoothTest {
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     @Throws(InterruptedException::class)
+    fun startAndCancelDiscoveryCollision() {
+        uiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION)
+
+        val filter = IntentFilter()
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+        val receiver = mock<BroadcastReceiver>()
+        val inOrder = inOrder(receiver)
+        context.registerReceiver(receiver, filter)
+
+        Permissions.withPermissions(BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE).use {
+
+            // Call start and cancel discovery in quick succession
+            assertThat(adapter.startDiscovery()).isTrue()
+            assertThat(adapter.cancelDiscovery()).isTrue()
+
+            inOrder
+                .verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
+                .onReceive(
+                    any(),
+                    MockitoHamcrest.argThat(hasAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)),
+                )
+            inOrder
+                .verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
+                .onReceive(
+                    any(),
+                    MockitoHamcrest.argThat(hasAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)),
+                )
+        }
+
+        context.unregisterReceiver(receiver)
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    @Throws(InterruptedException::class)
     fun validateRepeatedDeviceDiscovery() {
         uiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION)
 
