@@ -16,6 +16,8 @@
 
 package android.devicepolicy.cts;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -228,6 +230,114 @@ public final class DisabledManagementRetailDemoModeTest {
                     TestApis.devicePolicy().getDeviceOwner().toString().contains(mPkg));
         } finally {
             // Remove the DeviceOwner set on the RetailDemo component.
+            DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
+            if (deviceOwner != null) {
+                deviceOwner.remove();
+            }
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasPermission({CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
+    @RequiresFlagsEnabled({
+        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
+    })
+    @Test
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#isAdminActive",
+                "android.app.admin.DevicePolicyManager#setActiveAdmin",
+            })
+    public void testIsAdminActive_success() throws Exception {
+        // Verify that retail demo package is not registered as an active device admin.
+        assertFalse(
+                "Retail demo package should not be the active admin",
+                sDevicePolicyManager.isAdminActive(mAdminComponent));
+
+        try {
+            // Set the active device admin.
+            sDevicePolicyManager.setActiveAdmin(mAdminComponent, false);
+
+            // Verify that retail demo package is registered as an active device admin.
+            assertTrue(
+                    "Retail demo package should be the active admin",
+                    sDevicePolicyManager.isAdminActive(mAdminComponent));
+        } finally {
+            // Removing the active admin set on the retail demo app.
+            sDevicePolicyManager.forceRemoveActiveAdmin(
+                    mAdminComponent, UserHandle.getCallingUserId());
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasPermission({
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_DEVICE_ADMINS,
+        INTERACT_ACROSS_USERS,
+        QUERY_USERS
+    })
+    @RequiresFlagsEnabled({
+        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
+    })
+    @Test
+    @ApiTest(apis = "android.app.admin.DisabledDeviceManagementTest#getDeviceOwnerUserId")
+    public void testGetDeviceOwnerUserId_success() throws Exception {
+        try {
+            // Set the Retail demo app component as the device owner.
+            setOwner(OwnerType.DEVICE);
+
+            assertTrue(
+                    "Device Owner should not be a null",
+                    TestApis.devicePolicy().getDeviceOwner() != null);
+
+            // Verifies that the current calling user is the device owner.
+            assertEquals(
+                    sDevicePolicyManager.getDeviceOwnerUserId(), UserHandle.getCallingUserId());
+        } finally {
+            // Remove the device owner from retail demo package.
+            DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
+            if (deviceOwner != null) {
+                deviceOwner.remove();
+            }
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasPermission({
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_DEVICE_ADMINS,
+        INTERACT_ACROSS_USERS,
+        QUERY_USERS
+    })
+    @RequiresFlagsEnabled({
+        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
+        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
+    })
+    @Test
+    @ApiTest(
+            apis =
+                    "android.app.admin.DisabledDeviceManagementTest"
+                            + "#getDeviceOwnerComponentOnCallingUser")
+    public void testGetDeviceOwnerComponentOnUser_success() throws Exception {
+        try {
+            // Set the Retail demo app component as the device owner.
+            setOwner(OwnerType.DEVICE);
+
+            assertTrue(
+                    "Device Owner should not be a null",
+                    TestApis.devicePolicy().getDeviceOwner() != null);
+
+            // Verify that the device owner set on the calling user is actually the retail demo.
+            assertEquals(
+                    sDevicePolicyManager.getDeviceOwnerComponentOnCallingUser(), mAdminComponent);
+        } finally {
             DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
             if (deviceOwner != null) {
                 deviceOwner.remove();
