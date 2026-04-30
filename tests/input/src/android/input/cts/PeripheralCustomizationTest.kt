@@ -16,6 +16,8 @@
 
 package android.input.cts
 
+import android.app.AppOpsManager.MODE_ALLOWED
+import android.app.AppOpsManager.MODE_DEFAULT
 import android.hardware.input.CustomizationTrigger
 import android.hardware.input.InputManager
 import android.hardware.input.SystemAction
@@ -27,6 +29,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.AppOpsUtils
 import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
@@ -35,9 +38,11 @@ import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
 import org.hamcrest.Matchers.allOf
+import org.junit.AfterClass
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +72,22 @@ class PeripheralCustomizationTest {
         private const val VALUE_DOWN = 1
 
         private const val KEY_F1 = 59
+
+        private const val OPSTR_MANAGE_PERIPHERAL = "android:manage_peripheral_customization"
+        private val context = InstrumentationRegistry.getInstrumentation().targetContext
+        private val PACKAGE_NAME = context.packageName
+
+        @JvmStatic
+        @BeforeClass
+        fun setUpClass() {
+            AppOpsUtils.setOpMode(PACKAGE_NAME, OPSTR_MANAGE_PERIPHERAL, MODE_ALLOWED)
+        }
+
+        @JvmStatic
+        @AfterClass
+        fun tearDownClass() {
+            AppOpsUtils.setOpMode(PACKAGE_NAME, OPSTR_MANAGE_PERIPHERAL, MODE_DEFAULT)
+        }
     }
 
     @Before
