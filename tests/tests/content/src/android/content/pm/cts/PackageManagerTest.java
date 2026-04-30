@@ -177,6 +177,8 @@ import androidx.test.rule.ServiceTestRule;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.FileUtils;
@@ -2391,6 +2393,83 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
                             COMPONENT_ENABLED_STATE_ENABLED, 0 /* flags */));
         } finally {
             mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void resolveContentProviderForUid_withPermission_returnsProvider() {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.RESOLVE_COMPONENT_FOR_UID)) {
+            String authority = "ctstest";
+            ProviderInfo result =
+                    mPackageManager.resolveContentProviderForUid(
+                            authority,
+                            PackageManager.ComponentInfoFlags.of(0),
+                            android.os.Process.myUid());
+            assertNotNull(result);
+            assertEquals(PROVIDER_NAME, result.name);
+        }
+    }
+
+    @Test
+    public void resolveContentProviderForUid_withoutPermission_throwsException() {
+        String authority = "ctstest";
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mPackageManager.resolveContentProviderForUid(
+                                authority,
+                                PackageManager.ComponentInfoFlags.of(0),
+                                android.os.Process.myUid()));
+    }
+
+    @Test
+    public void resolveContentProviderForUid_invalidAuthority_returnsNull() {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.RESOLVE_COMPONENT_FOR_UID)) {
+            String authority = "non.existent.authority";
+            ProviderInfo result =
+                    mPackageManager.resolveContentProviderForUid(
+                            authority,
+                            PackageManager.ComponentInfoFlags.of(0),
+                            android.os.Process.myUid());
+            assertNull(result);
+        }
+    }
+
+    @Test
+    public void resolveContentProviderForUid_crossUid_returnsProvider() {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.RESOLVE_COMPONENT_FOR_UID)) {
+            String authority = "ctstest";
+            // Test resolution for Shell UID, which should have broad visibility
+            ProviderInfo result =
+                    mPackageManager.resolveContentProviderForUid(
+                            authority,
+                            PackageManager.ComponentInfoFlags.of(0),
+                            android.os.Process.SHELL_UID);
+            assertNotNull(result);
+            assertEquals(PROVIDER_NAME, result.name);
+        }
+    }
+
+    @Test
+    public void resolveContentProviderForUid_withDirectBootFlag_returnsNull() {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.RESOLVE_COMPONENT_FOR_UID)) {
+            String authority = "ctstest";
+            // The mock provider is not direct boot aware by default
+            ProviderInfo result =
+                    mPackageManager.resolveContentProviderForUid(
+                            authority,
+                            PackageManager.ComponentInfoFlags.of(
+                                    PackageManager.MATCH_DIRECT_BOOT_AWARE),
+                            android.os.Process.myUid());
+            assertNull(result);
         }
     }
 
