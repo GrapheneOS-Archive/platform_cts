@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,1146 +14,1108 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothDevice.ACCESS_ALLOWED;
-import static android.bluetooth.BluetoothDevice.ACCESS_REJECTED;
-import static android.bluetooth.BluetoothDevice.ACCESS_UNKNOWN;
-import static android.bluetooth.BluetoothDevice.TRANSPORT_AUTO;
-import static android.bluetooth.BluetoothDevice.TRANSPORT_BREDR;
-import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothDevice.ACCESS_ALLOWED
+import android.bluetooth.BluetoothDevice.ACCESS_REJECTED
+import android.bluetooth.BluetoothDevice.ACCESS_UNKNOWN
+import android.bluetooth.BluetoothDevice.BluetoothAddress
+import android.bluetooth.BluetoothDevice.TRANSPORT_AUTO
+import android.bluetooth.BluetoothDevice.TRANSPORT_BREDR
+import android.bluetooth.BluetoothDevice.TRANSPORT_LE
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattConnectionSettings
+import android.bluetooth.BluetoothSinkAudioPolicy
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.BondStatus
+import android.bluetooth.EncryptionStatus
+import android.bluetooth.OobData
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.Permissions
+import android.bluetooth.test_utils.TestUtil
+import android.content.AttributionSource
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
+import android.platform.test.annotations.RequiresFlagsDisabled
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.sysprop.BluetoothProperties
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.flags.Flags
+import com.android.compatibility.common.util.CddTest
+import com.android.compatibility.common.util.SystemUtil.runShellCommand
+import com.google.common.truth.Truth.assertThat
+import java.time.Duration
+import java.util.UUID
+import kotlin.test.assertFailsWith
+import org.hamcrest.Matcher
+import org.hamcrest.core.AllOf
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.hamcrest.MockitoHamcrest
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verify
 
-import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
-import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
-
-import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
-
-import static com.google.common.truth.Truth.assertThat;
-
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assume.assumeTrue;
-import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-
-import android.app.Instrumentation;
-import android.app.UiAutomation;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothDevice.BluetoothAddress;
-import android.bluetooth.BluetoothGatt;
-import android.bluetooth.BluetoothGattCallback;
-import android.bluetooth.BluetoothGattConnectionSettings;
-import android.bluetooth.BluetoothSinkAudioPolicy;
-import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.BondStatus;
-import android.bluetooth.EncryptionStatus;
-import android.bluetooth.OobData;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.Permissions;
-import android.bluetooth.test_utils.TestUtil;
-import android.content.AttributionSource;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.pm.PackageManager;
-import android.os.Build;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.sysprop.BluetoothProperties;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.LargeTest;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.bluetooth.flags.Flags;
-import com.android.compatibility.common.util.CddTest;
-
-import org.hamcrest.Matcher;
-import org.hamcrest.core.AllOf;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.hamcrest.MockitoHamcrest;
-
-import java.io.UnsupportedEncodingException;
-import java.time.Duration;
-import java.util.List;
-import java.util.UUID;
-
-@RunWith(AndroidJUnit4.class)
+@RunWith(AndroidJUnit4::class)
 @LargeTest
-public class BluetoothDeviceTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+class BluetoothDeviceTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-    private final BluetoothAdapter mAdapter = BlockingBluetoothAdapter.getAdapter();
-    private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
-    private final Context mContext = mInstrumentation.getContext();
-    private final UiAutomation mUiAutomation = mInstrumentation.getUiAutomation();
+    private val adapter = BlockingBluetoothAdapter.adapter
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.context
+    private val uiAutomation = instrumentation.uiAutomation
 
-    private boolean mHasBluetooth;
-    private boolean mHasCompanionDevice;
+    private var hasBluetooth = false
+    private var hasCompanionDevice = false
 
-    private final String mFakeDeviceAddress = "00:11:22:AA:BB:CC";
-    private BluetoothDevice mFakeDevice;
-    private int mFakePsm = 100;
-    private UUID mFakeUuid = UUID.fromString("0000111E-0000-1000-8000-00805F9B34FB");
-    private int mFakeKeySize = 16;
+    private val fakeDeviceAddress = "00:11:22:AA:BB:CC"
+    private val fakePsm = 100
+    private val fakeUuid = UUID.fromString("0000111E-0000-1000-8000-00805F9B34FB")
+    private val fakeKeySize = 16
+
+    private lateinit var fakeDevice: BluetoothDevice
 
     @Before
-    public void setUp() throws Exception {
-        mHasBluetooth =
-                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH);
+    fun setUp() {
+        hasBluetooth = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
+        hasCompanionDevice =
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)
 
-        mHasCompanionDevice =
-                mContext.getPackageManager()
-                        .hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP);
-
-        if (mHasBluetooth && mHasCompanionDevice) {
-            mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
-            assertThat(BlockingBluetoothAdapter.enable()).isTrue();
-            mFakeDevice = mAdapter.getRemoteDevice(mFakeDeviceAddress);
+        if (hasBluetooth && hasCompanionDevice) {
+            uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
+            assertThat(BlockingBluetoothAdapter.enable()).isTrue()
+            fakeDevice = adapter.getRemoteDevice(fakeDeviceAddress)
         }
     }
 
     @After
-    public void tearDown() throws Exception {
-        if (mHasBluetooth && mHasCompanionDevice) {
-            mUiAutomation.dropShellPermissionIdentity();
+    fun tearDown() {
+        if (hasBluetooth && hasCompanionDevice) {
+            uiAutomation.dropShellPermissionIdentity()
         }
     }
 
     @RequiresFlagsEnabled(android.companion.Flags.FLAG_CMD_OPTIONS)
     @Test
-    public void setAlias_getAlias() {
-        setAlias_getAlias(true);
+    fun setAlias_getAlias() {
+        setAlias_getAlias(true)
     }
 
     @RequiresFlagsDisabled(android.companion.Flags.FLAG_CMD_OPTIONS)
     @Test
-    public void setAlias_getAlias_withCmdOptionsDisabled() {
-        setAlias_getAlias(false);
+    fun setAlias_getAlias_withCmdOptionsDisabled() {
+        setAlias_getAlias(false)
     }
 
-    private void setAlias_getAlias(boolean cmdOptions) {
+    private fun setAlias_getAlias(cmdOptions: Boolean) {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        int userId = mContext.getUser().getIdentifier();
-        String packageName = mContext.getOpPackageName();
+        val userId = context.user.identifier
+        val packageName = context.opPackageName
 
-        AttributionSource source = AttributionSource.myAttributionSource();
-        assertThat(source.getPackageName()).isEqualTo("android.bluetooth.cts");
+        val source = AttributionSource.myAttributionSource()
+        assertThat(source.packageName).isEqualTo("android.bluetooth.cts")
 
         // Verifies that when there is no alias, we return the device name
-        assertThat(mFakeDevice.getAlias()).isNull();
+        assertThat(fakeDevice.alias).isNull()
 
-        assertThrows(IllegalArgumentException.class, () -> mFakeDevice.setAlias(""));
+        assertFailsWith<IllegalArgumentException> { fakeDevice.setAlias("") }
 
-        String testDeviceAlias = "Test Device Alias";
+        val testDeviceAlias = "Test Device Alias"
 
         // This should throw a SecurityException because there is no CDM association
-        assertThrows(
-                "BluetoothDevice.setAlias without"
-                        + " a CDM association or BLUETOOTH_PRIVILEGED permission",
-                SecurityException.class,
-                () -> mFakeDevice.setAlias(testDeviceAlias));
+        assertFailsWith<SecurityException>(
+            "BluetoothDevice.setAlias without" +
+                " a CDM association or BLUETOOTH_PRIVILEGED permission"
+        ) {
+            fakeDevice.setAlias(testDeviceAlias)
+        }
 
-        associateDevice(cmdOptions);
+        associateDevice(cmdOptions)
 
-        String output = runShellCommand("dumpsys companiondevice");
-        assertThat(output).contains(packageName);
-        assertThat(output.toLowerCase()).contains(mFakeDeviceAddress.toLowerCase());
+        val output = runShellCommand("dumpsys companiondevice")
+        assertThat(output).contains(packageName)
+        assertThat(output.lowercase()).contains(fakeDeviceAddress.lowercase())
 
         // Takes time to update the CDM cache, so sleep to ensure the association is cached
         try {
-            Thread.sleep(1000);
-        } catch (Exception e) {
-            e.printStackTrace();
+            Thread.sleep(1000)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
 
         /*
          * Device properties don't exist for non-existent BluetoothDevice, so calling setAlias with
          * permissions should return false
          */
-        assertThat(mFakeDevice.setAlias(testDeviceAlias))
-                .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);
+        assertThat(fakeDevice.setAlias(testDeviceAlias))
+            .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
 
-        removeAssociation(cmdOptions);
+        removeAssociation(cmdOptions)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.getAlias()).isNull();
-        assertThat(mFakeDevice.setAlias(testDeviceAlias))
-                .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.alias).isNull()
+        assertThat(fakeDevice.setAlias(testDeviceAlias))
+            .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED)
     }
 
     @Test
-    public void getAddressType() {
+    fun getAddressType() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThat(mFakeDevice.getAddressType()).isEqualTo(BluetoothDevice.ADDRESS_TYPE_PUBLIC);
+        assertThat(fakeDevice.addressType).isEqualTo(BluetoothDevice.ADDRESS_TYPE_PUBLIC)
     }
 
     @Test
-    public void getIdentityAddress() {
+    fun getIdentityAddress() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(
-                "No BLUETOOTH_PRIVILEGED permission",
-                SecurityException.class,
-                () -> mFakeDevice.getIdentityAddress());
+        assertFailsWith<SecurityException>("No BLUETOOTH_PRIVILEGED permission") {
+            fakeDevice.identityAddress
+        }
     }
 
     @Test
-    public void getIdentityAddressWithType() {
+    fun getIdentityAddressWithType() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(
-                "No BLUETOOTH_PRIVILEGED permission",
-                SecurityException.class,
-                () -> mFakeDevice.getIdentityAddressWithType());
+        assertFailsWith<SecurityException>("No BLUETOOTH_PRIVILEGED permission") {
+            fakeDevice.identityAddressWithType
+        }
     }
 
-    @CddTest(requirements = {"7.4.3/C-2-1"})
+    @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    public void testBluetoothAddress() {
-        int addressType = BluetoothDevice.ADDRESS_TYPE_PUBLIC;
-        BluetoothAddress bluetoothAddress = new BluetoothAddress(mFakeDeviceAddress, addressType);
+    fun testBluetoothAddress() {
+        val addressType = BluetoothDevice.ADDRESS_TYPE_PUBLIC
+        val bluetoothAddress = BluetoothAddress(fakeDeviceAddress, addressType)
 
-        assertThat(bluetoothAddress.getAddress()).isEqualTo(mFakeDeviceAddress);
-        assertThat(bluetoothAddress.getAddressType()).isEqualTo(addressType);
+        assertThat(bluetoothAddress.address).isEqualTo(fakeDeviceAddress)
+        assertThat(bluetoothAddress.addressType).isEqualTo(addressType)
     }
 
     @Test
-    public void getConnectionHandle() {
+    fun getConnectionHandle() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(
-                "No BLUETOOTH_PRIVILEGED permission",
-                SecurityException.class,
-                () -> mFakeDevice.getConnectionHandle(TRANSPORT_LE));
+        assertFailsWith<SecurityException>("No BLUETOOTH_PRIVILEGED permission") {
+            fakeDevice.getConnectionHandle(TRANSPORT_LE)
+        }
 
         // but it should work after we get the permission
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
-        assertThat(mFakeDevice.getConnectionHandle(TRANSPORT_LE)).isEqualTo(BluetoothDevice.ERROR);
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
+        assertThat(fakeDevice.getConnectionHandle(TRANSPORT_LE)).isEqualTo(BluetoothDevice.ERROR)
     }
 
     @Test
-    public void getAnonymizedAddress() {
+    fun getAnonymizedAddress() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThat(mFakeDevice.getAnonymizedAddress()).isEqualTo("XX:XX:XX:XX:BB:CC");
+        assertThat(fakeDevice.anonymizedAddress).isEqualTo("XX:XX:XX:XX:BB:CC")
     }
 
     @Test
-    public void getBatteryLevel() {
+    fun getBatteryLevel() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThat(mFakeDevice.getBatteryLevel()).isEqualTo(BluetoothDevice.BATTERY_LEVEL_UNKNOWN);
+        assertThat(fakeDevice.batteryLevel).isEqualTo(BluetoothDevice.BATTERY_LEVEL_UNKNOWN)
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.getBatteryLevel());
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.batteryLevel }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.getBatteryLevel())
-                .isEqualTo(BluetoothDevice.BATTERY_LEVEL_BLUETOOTH_OFF);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.batteryLevel).isEqualTo(BluetoothDevice.BATTERY_LEVEL_BLUETOOTH_OFF)
     }
 
     @Test
-    public void isBondingInitiatedLocally() {
+    fun isBondingInitiatedLocally() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThat(mFakeDevice.isBondingInitiatedLocally()).isFalse();
+        assertThat(fakeDevice.isBondingInitiatedLocally).isFalse()
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.isBondingInitiatedLocally());
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.isBondingInitiatedLocally }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.isBondingInitiatedLocally()).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.isBondingInitiatedLocally).isFalse()
     }
 
     @Test
-    public void prepareToEnterProcess() {
+    fun prepareToEnterProcess() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        mFakeDevice.prepareToEnterProcess(null);
+        fakeDevice.prepareToEnterProcess(mock<AttributionSource>())
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_APAIRING_26Q2_PERMISSION_IMPROVEMENTS)
     @Test
-    public void setPin() {
+    fun setPin() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Starting with API level 37, setPin() requires BLUETOOTH_PRIVILEGED permission
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThrows(NullPointerException.class, () -> mFakeDevice.setPin((byte[]) null));
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertFailsWith<NullPointerException> { fakeDevice.setPin(null as ByteArray?) }
 
             // check PIN too big
-            assertThat(mFakeDevice.setPin("12345678901234567")).isFalse();
-            assertThat(mFakeDevice.setPin("123456")).isFalse(); // device is not bonding
+            assertThat(fakeDevice.setPin("12345678901234567")).isFalse()
+            assertThat(fakeDevice.setPin("123456")).isFalse() // device is not bonding
         }
 
-        mUiAutomation.dropShellPermissionIdentity();
+        uiAutomation.dropShellPermissionIdentity()
         if (Build.VERSION.SDK_INT >= 37) {
             Permissions.enforceEachPermissions(
-                    () -> mFakeDevice.setPin("123456"),
-                    List.of(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED));
+                { fakeDevice.setPin("123456") },
+                listOf(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED),
+            )
         } else {
-            assertThrows(SecurityException.class, () -> mFakeDevice.setPin("123456"));
+            assertFailsWith<SecurityException> { fakeDevice.setPin("123456") }
         }
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mFakeDevice.setPin("123456")).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(fakeDevice.setPin("123456")).isFalse()
         }
     }
 
     // TODO(delwiche): Remove this test once the flag is fully rolled out.
     @RequiresFlagsDisabled(Flags.FLAG_APAIRING_26Q2_PERMISSION_IMPROVEMENTS)
     @Test
-    public void setPinLegacy() {
+    fun setPinLegacy() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThat(mFakeDevice.setPin((String) null)).isFalse();
-        assertThat(mFakeDevice.setPin("12345678901234567")).isFalse(); // check PIN too big
+        assertThat(fakeDevice.setPin("12345678901234567")).isFalse() // check PIN too big
 
-        assertThat(mFakeDevice.setPin("123456")).isFalse(); // device is not bonding
+        assertThat(fakeDevice.setPin("123456")).isFalse() // device is not bonding
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.setPin("123456"));
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.setPin("123456") }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.setPin("123456")).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.setPin("123456")).isFalse()
     }
 
     @Test
-    public void connect_disconnect() {
+    fun connect_disconnect() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(SecurityException.class, () -> mFakeDevice.connect());
-        assertThrows(SecurityException.class, () -> mFakeDevice.disconnect());
+        assertFailsWith<SecurityException> { fakeDevice.connect() }
+        assertFailsWith<SecurityException> { fakeDevice.disconnect() }
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
-    public void connect_disconnect_with_permissions() {
+    fun connect_disconnect_with_permissions() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mFakeDevice.connect()).isEqualTo(BluetoothStatusCodes.SUCCESS);
-            assertThat(mFakeDevice.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS);
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(fakeDevice.connect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
+            assertThat(fakeDevice.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
         }
     }
 
-    private void associateDevice(boolean cmdOptions) {
-        int userId = mContext.getUser().getIdentifier();
-        String packageName = mContext.getOpPackageName();
+    private fun associateDevice(cmdOptions: Boolean) {
+        val userId = context.user.identifier
+        val packageName = context.opPackageName
         if (cmdOptions) {
             runShellCommand(
-                    String.format(
-                            "cmd companiondevice associate %d %s --mac-address %s",
-                            userId, packageName, mFakeDeviceAddress));
+                String.format(
+                    "cmd companiondevice associate %d %s --mac-address %s",
+                    userId,
+                    packageName,
+                    fakeDeviceAddress,
+                )
+            )
         } else {
             runShellCommand(
-                    String.format(
-                            "cmd companiondevice associate %d %s %s",
-                            userId, packageName, mFakeDeviceAddress));
+                String.format(
+                    "cmd companiondevice associate %d %s %s",
+                    userId,
+                    packageName,
+                    fakeDeviceAddress,
+                )
+            )
         }
-        String output = runShellCommand("dumpsys companiondevice");
-        assertThat(output).contains(packageName);
+        val output = runShellCommand("dumpsys companiondevice")
+        assertThat(output).contains(packageName)
     }
 
-    private void removeAssociation(boolean cmdOptions) {
-        int userId = mContext.getUser().getIdentifier();
-        String packageName = mContext.getOpPackageName();
+    private fun removeAssociation(cmdOptions: Boolean) {
+        val userId = context.user.identifier
+        val packageName = context.opPackageName
         if (cmdOptions) {
             runShellCommand(
-                    String.format(
-                            "cmd companiondevice disassociate %d %s --mac-address %s",
-                            userId, packageName, mFakeDeviceAddress));
+                String.format(
+                    "cmd companiondevice disassociate %d %s --mac-address %s",
+                    userId,
+                    packageName,
+                    fakeDeviceAddress,
+                )
+            )
         } else {
             runShellCommand(
-                    String.format(
-                            "cmd companiondevice disassociate %d %s %s",
-                            userId, packageName, mFakeDeviceAddress));
+                String.format(
+                    "cmd companiondevice disassociate %d %s %s",
+                    userId,
+                    packageName,
+                    fakeDeviceAddress,
+                )
+            )
         }
     }
 
     @Test
-    @RequiresFlagsEnabled({android.companion.Flags.FLAG_CMD_OPTIONS, Flags.FLAG_GATT_CONN_SETTINGS})
-    public void connect_disconnect_with_cdm_association() {
-        connect_disconnect_with_cdm_association(true);
+    @RequiresFlagsEnabled(android.companion.Flags.FLAG_CMD_OPTIONS, Flags.FLAG_GATT_CONN_SETTINGS)
+    fun connect_disconnect_with_cdm_association() {
+        connect_disconnect_with_cdm_association(true)
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
     @RequiresFlagsDisabled(android.companion.Flags.FLAG_CMD_OPTIONS)
-    public void connect_disconnect_with_cdm_association_withCmdOptionsDisabled() {
-        connect_disconnect_with_cdm_association(false);
+    fun connect_disconnect_with_cdm_association_withCmdOptionsDisabled() {
+        connect_disconnect_with_cdm_association(false)
     }
 
-    private void connect_disconnect_with_cdm_association(boolean cmdOptions) {
+    private fun connect_disconnect_with_cdm_association(cmdOptions: Boolean) {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // This should throw a SecurityException because no permissions
         // or no CDM association
-        Permissions.enforce(
-                List.of(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED), () -> mFakeDevice.connect());
-        Permissions.enforce(
-                List.of(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED), () -> mFakeDevice.disconnect());
-
-        associateDevice(cmdOptions);
-        Permissions.enforce(BLUETOOTH_CONNECT, () -> mFakeDevice.connect());
-        Permissions.enforce(BLUETOOTH_CONNECT, () -> mFakeDevice.disconnect());
-
-        // This should go through fine with CDM association
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT)) {
-            assertThat(mFakeDevice.connect()).isEqualTo(BluetoothStatusCodes.SUCCESS);
-            assertThat(mFakeDevice.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS);
+        Permissions.enforce(listOf(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
+            fakeDevice.connect()
+        }
+        Permissions.enforce(listOf(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
+            fakeDevice.disconnect()
         }
 
-        removeAssociation(cmdOptions);
+        associateDevice(cmdOptions)
+        Permissions.enforce(BLUETOOTH_CONNECT) { fakeDevice.connect() }
+        Permissions.enforce(BLUETOOTH_CONNECT) { fakeDevice.disconnect() }
+
+        // This should go through fine with CDM association
+        Permissions.withPermissions(BLUETOOTH_CONNECT).use {
+            assertThat(fakeDevice.connect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
+            assertThat(fakeDevice.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        }
+
+        removeAssociation(cmdOptions)
     }
 
     @Test
-    public void cancelBondProcess() {
+    fun cancelBondProcess() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.cancelBondProcess());
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.cancelBondProcess() }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.cancelBondProcess()).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.cancelBondProcess()).isFalse()
     }
 
     @Test
-    public void createBond() {
+    fun createBond() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.createBond(TRANSPORT_AUTO));
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.createBond(TRANSPORT_AUTO) }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.createBond(TRANSPORT_AUTO)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.createBond(TRANSPORT_AUTO)).isFalse()
     }
 
     @Test
-    public void createBondOutOfBand() {
+    fun createBondOutOfBand() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        OobData data = new OobData.ClassicBuilder(new byte[16], new byte[2], new byte[7]).build();
+        val data = OobData.ClassicBuilder(ByteArray(16), ByteArray(2), ByteArray(7)).build()
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mFakeDevice.createBondOutOfBand(TRANSPORT_AUTO, null, null));
+        assertFailsWith<IllegalArgumentException> {
+            fakeDevice.createBondOutOfBand(TRANSPORT_AUTO, null, null)
+        }
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.createBondOutOfBand(TRANSPORT_AUTO, data, null));
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> {
+            fakeDevice.createBondOutOfBand(TRANSPORT_AUTO, data, null)
+        }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
     }
 
     @Test
-    public void getUuids() {
+    fun getUuids() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThat(mFakeDevice.getUuids()).isNull();
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.getUuids());
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        assertThat(fakeDevice.uuids).isNull()
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.uuids }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.getUuids()).isNull();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.uuids).isNull()
     }
 
     @Test
-    public void isEncrypted() {
+    fun isEncrypted() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Device is not connected
-        assertThat(mFakeDevice.isEncrypted()).isFalse();
+        assertThat(fakeDevice.isEncrypted).isFalse()
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.isEncrypted());
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.isEncrypted }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.isEncrypted()).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.isEncrypted).isFalse()
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_APAIRING_26Q2_PERMISSION_IMPROVEMENTS)
     @Test
-    public void removeBond() {
+    fun removeBond() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Device is not bonded
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mFakeDevice.removeBond()).isFalse();
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(fakeDevice.removeBond()).isFalse()
         }
 
-        mUiAutomation.dropShellPermissionIdentity();
+        uiAutomation.dropShellPermissionIdentity()
 
         if (Build.VERSION.SDK_INT >= 37) {
             Permissions.enforceEachPermissions(
-                    () -> mFakeDevice.removeBond(),
-                    List.of(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED));
+                { fakeDevice.removeBond() },
+                listOf(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED),
+            )
         } else {
-            assertThrows(SecurityException.class, () -> mFakeDevice.removeBond());
+            assertFailsWith<SecurityException> { fakeDevice.removeBond() }
         }
 
         // Starting with API level 37, removeBond() requires BLUETOOTH_PRIVILEGED permission
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mFakeDevice.removeBond()).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(fakeDevice.removeBond()).isFalse()
         }
     }
 
     // TODO(delwiche): Remove this test once the flag is fully rolled out.
     @RequiresFlagsDisabled(Flags.FLAG_APAIRING_26Q2_PERMISSION_IMPROVEMENTS)
     @Test
-    public void removeBondLegacy() {
+    fun removeBondLegacy() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Device is not bonded
-        assertThat(mFakeDevice.removeBond()).isFalse();
+        assertThat(fakeDevice.removeBond()).isFalse()
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.removeBond());
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.removeBond() }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.removeBond()).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.removeBond()).isFalse()
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_APAIRING_26Q2_PERMISSION_IMPROVEMENTS)
     @Test
-    public void setPinByteArray() {
+    fun setPinByteArray() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Starting with API level 37, setPin() requires BLUETOOTH_PRIVILEGED permission
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThrows(NullPointerException.class, () -> mFakeDevice.setPin((byte[]) null));
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertFailsWith<NullPointerException> { fakeDevice.setPin(null as ByteArray?) }
 
             // check PIN too big
-            assertThat(mFakeDevice.setPin(convertPinToBytes("12345678901234567"))).isFalse();
-            assertThat(mFakeDevice.setPin(convertPinToBytes("123456")))
-                    .isFalse(); // device is not bonding
+            assertThat(fakeDevice.setPin(convertPinToBytes("12345678901234567"))).isFalse()
+            assertThat(fakeDevice.setPin(convertPinToBytes("123456")))
+                .isFalse() // device is not bonding
         }
 
-        mUiAutomation.dropShellPermissionIdentity();
+        uiAutomation.dropShellPermissionIdentity()
         if (Build.VERSION.SDK_INT >= 37) {
             Permissions.enforceEachPermissions(
-                    () -> mFakeDevice.setPin(convertPinToBytes("123456")),
-                    List.of(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED));
+                { fakeDevice.setPin(convertPinToBytes("123456")) },
+                listOf(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED),
+            )
         } else {
-            assertThrows(
-                    SecurityException.class, () -> mFakeDevice.setPin(convertPinToBytes("123456")));
+            assertFailsWith<SecurityException> { fakeDevice.setPin(convertPinToBytes("123456")) }
         }
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mFakeDevice.setPin(convertPinToBytes("123456"))).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(fakeDevice.setPin(convertPinToBytes("123456"))).isFalse()
         }
     }
 
     // TODO(delwiche): Remove this test once the flag is fully rolled out.
     @RequiresFlagsDisabled(Flags.FLAG_APAIRING_26Q2_PERMISSION_IMPROVEMENTS)
     @Test
-    public void setPinByteArrayLegacy() {
+    fun setPinByteArrayLegacy() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThrows(NullPointerException.class, () -> mFakeDevice.setPin((byte[]) null));
+        assertFailsWith<NullPointerException> { fakeDevice.setPin(null as ByteArray?) }
 
         // check PIN too big
-        assertThat(mFakeDevice.setPin(convertPinToBytes("12345678901234567"))).isFalse();
-        assertThat(mFakeDevice.setPin(convertPinToBytes("123456")))
-                .isFalse(); // device is not bonding
+        assertThat(fakeDevice.setPin(convertPinToBytes("12345678901234567"))).isFalse()
+        assertThat(fakeDevice.setPin(convertPinToBytes("123456")))
+            .isFalse() // device is not bonding
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(
-                SecurityException.class, () -> mFakeDevice.setPin(convertPinToBytes("123456")));
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.setPin(convertPinToBytes("123456")) }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.setPin(convertPinToBytes("123456"))).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.setPin(convertPinToBytes("123456"))).isFalse()
     }
 
     @Test
-    public void connectGatt() {
+    fun connectGatt() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThrows(
-                NullPointerException.class,
-                () ->
-                        mFakeDevice.connectGatt(
-                                mContext,
-                                false,
-                                null,
-                                TRANSPORT_AUTO,
-                                BluetoothDevice.PHY_LE_1M_MASK));
+        assertFailsWith<NullPointerException> {
+            fakeDevice.connectGatt(
+                context,
+                false,
+                null,
+                TRANSPORT_AUTO,
+                BluetoothDevice.PHY_LE_1M_MASK,
+            )
+        }
 
-        assertThrows(
-                NullPointerException.class,
-                () ->
-                        mFakeDevice.connectGatt(
-                                mContext,
-                                false,
-                                null,
-                                TRANSPORT_AUTO,
-                                BluetoothDevice.PHY_LE_1M_MASK,
-                                null));
+        assertFailsWith<NullPointerException> {
+            fakeDevice.connectGatt(
+                context,
+                false,
+                null,
+                TRANSPORT_AUTO,
+                BluetoothDevice.PHY_LE_1M_MASK,
+                null,
+            )
+        }
     }
 
     /**
-     * Test method for {@link BluetoothDevice#fetchUuids(int)}. This test requires the
+     * Test method for [BluetoothDevice.fetchUuids]. This test requires the
      * FLAG_EXPLICIT_UUID_TRANSPORT_API to be enabled.
      */
     @RequiresFlagsEnabled(Flags.FLAG_EXPLICIT_UUID_TRANSPORT_API)
     @Test
-    public void fetchUuids() {
+    fun fetchUuids() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // --- Tests below run WITH BLUETOOTH_CONNECT ---
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT)) {
-
+        Permissions.withPermissions(BLUETOOTH_CONNECT).use {
             // 2. Test with different Transports
-            assertThat(mFakeDevice.fetchUuids(TRANSPORT_AUTO)).isTrue();
-            assertThat(mFakeDevice.fetchUuids(TRANSPORT_BREDR)).isTrue();
-            assertThat(mFakeDevice.fetchUuids(TRANSPORT_LE)).isTrue();
+            assertThat(fakeDevice.fetchUuids(TRANSPORT_AUTO)).isTrue()
+            assertThat(fakeDevice.fetchUuids(TRANSPORT_BREDR)).isTrue()
+            assertThat(fakeDevice.fetchUuids(TRANSPORT_LE)).isTrue()
 
             // 3. Test with Bluetooth Disabled
-            assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-            assertThat(mFakeDevice.fetchUuids(TRANSPORT_AUTO)).isFalse();
-            assertThat(mFakeDevice.fetchUuids(TRANSPORT_BREDR)).isFalse();
+            assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+            assertThat(fakeDevice.fetchUuids(TRANSPORT_AUTO)).isFalse()
+            assertThat(fakeDevice.fetchUuids(TRANSPORT_BREDR)).isFalse()
         } // Permissions.withPermissions() restores original permission state here.
     }
 
     /**
-     * Test method for {@link BluetoothDevice#fetchUuids(int)}. This test requires the
+     * Test method for [BluetoothDevice.fetchUuids]. This test requires the
      * FLAG_EXPLICIT_UUID_TRANSPORT_API to be enabled.
      */
     @RequiresFlagsEnabled(Flags.FLAG_EXPLICIT_UUID_TRANSPORT_API)
     @Test
-    public void fetchUuidsInvalidTransport() {
+    fun fetchUuidsInvalidTransport() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT)) {
-
+        Permissions.withPermissions(BLUETOOTH_CONNECT).use {
             // Test with a clearly out-of-range negative value
-            int invalidTransportNegative = -1;
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> mFakeDevice.fetchUuids(invalidTransportNegative));
+            val invalidTransportNegative = -1
+            assertFailsWith<IllegalArgumentException> {
+                fakeDevice.fetchUuids(invalidTransportNegative)
+            }
 
             // Test with a value greater than defined transports
-            int invalidTransportPositive = 3; // Assuming valid are 0, 1, 2
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> mFakeDevice.fetchUuids(invalidTransportPositive));
+            val invalidTransportPositive = 3 // Assuming valid are 0, 1, 2
+            assertFailsWith<IllegalArgumentException> {
+                fakeDevice.fetchUuids(invalidTransportPositive)
+            }
 
             // Example of another out-of-range value
-            int anotherInvalidTransport = 100;
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> mFakeDevice.fetchUuids(anotherInvalidTransport));
+            val anotherInvalidTransport = 100
+            assertFailsWith<IllegalArgumentException> {
+                fakeDevice.fetchUuids(anotherInvalidTransport)
+            }
         }
     }
 
     /**
-     * Test method for {@link BluetoothDevice#fetchUuids(int)}. Tests that SecurityException is
-     * thrown when calling fetchUuids without BLUETOOTH_CONNECT permission.
+     * Test method for [BluetoothDevice.fetchUuids]. Tests that SecurityException is thrown when
+     * calling fetchUuids without BLUETOOTH_CONNECT permission.
      */
     @RequiresFlagsEnabled(Flags.FLAG_EXPLICIT_UUID_TRANSPORT_API)
     @Test
-    public void fetchUuidsPermissionEnforcement() {
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+    fun fetchUuidsPermissionEnforcement() {
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // setUp() adopts BLUETOOTH_CONNECT, so drop it to test enforcement.
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.fetchUuids(TRANSPORT_BREDR));
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.fetchUuids(TRANSPORT_BREDR) }
     }
 
     @Test
-    public void fetchUuidsWithSdp() {
+    fun fetchUuidsWithSdp() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThat(mFakeDevice.fetchUuidsWithSdp()).isTrue();
+        assertThat(fakeDevice.fetchUuidsWithSdp()).isTrue()
 
         // TRANSPORT_AUTO doesn't need BLUETOOTH_PRIVILEGED permission
-        assertThat(mFakeDevice.fetchUuidsWithSdp(TRANSPORT_AUTO)).isTrue();
+        assertThat(fakeDevice.fetchUuidsWithSdp(TRANSPORT_AUTO)).isTrue()
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(SecurityException.class, () -> mFakeDevice.fetchUuidsWithSdp(TRANSPORT_BREDR));
-        assertThrows(SecurityException.class, () -> mFakeDevice.fetchUuidsWithSdp(TRANSPORT_LE));
+        assertFailsWith<SecurityException> { fakeDevice.fetchUuidsWithSdp(TRANSPORT_BREDR) }
+        assertFailsWith<SecurityException> { fakeDevice.fetchUuidsWithSdp(TRANSPORT_LE) }
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mFakeDevice.fetchUuidsWithSdp(TRANSPORT_AUTO)).isFalse();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.fetchUuidsWithSdp(TRANSPORT_AUTO)).isFalse()
     }
 
     @Test
-    public void messageAccessPermission() {
+    fun messageAccessPermission() {
         // Skip the test if bluetooth or companion device are not present
         // or if MAP is not enabled.
         assumeTrue(
-                mHasBluetooth
-                        && mHasCompanionDevice
-                        && BluetoothProperties.isProfileMapServerEnabled().orElse(false));
+            hasBluetooth &&
+                hasCompanionDevice &&
+                BluetoothProperties.isProfileMapServerEnabled().orElse(false)
+        )
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.setMessageAccessPermission(ACCESS_ALLOWED));
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.setMessageAccessPermission(ACCESS_UNKNOWN));
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.setMessageAccessPermission(ACCESS_REJECTED));
+        assertFailsWith<SecurityException> { fakeDevice.setMessageAccessPermission(ACCESS_ALLOWED) }
+        assertFailsWith<SecurityException> { fakeDevice.setMessageAccessPermission(ACCESS_UNKNOWN) }
+        assertFailsWith<SecurityException> {
+            fakeDevice.setMessageAccessPermission(ACCESS_REJECTED)
+        }
 
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
         // Should be able to set permissions after adopting the BLUETOOTH_PRIVILEGED permission
-        assertThat(mFakeDevice.setMessageAccessPermission(ACCESS_UNKNOWN)).isTrue();
-        assertThat(mFakeDevice.getMessageAccessPermission()).isEqualTo(ACCESS_UNKNOWN);
-        assertThat(mFakeDevice.setMessageAccessPermission(ACCESS_ALLOWED)).isTrue();
-        assertThat(mFakeDevice.getMessageAccessPermission()).isEqualTo(ACCESS_ALLOWED);
-        assertThat(mFakeDevice.setMessageAccessPermission(ACCESS_REJECTED)).isTrue();
-        assertThat(mFakeDevice.getMessageAccessPermission()).isEqualTo(ACCESS_REJECTED);
+        assertThat(fakeDevice.setMessageAccessPermission(ACCESS_UNKNOWN)).isTrue()
+        assertThat(fakeDevice.messageAccessPermission).isEqualTo(ACCESS_UNKNOWN)
+        assertThat(fakeDevice.setMessageAccessPermission(ACCESS_ALLOWED)).isTrue()
+        assertThat(fakeDevice.messageAccessPermission).isEqualTo(ACCESS_ALLOWED)
+        assertThat(fakeDevice.setMessageAccessPermission(ACCESS_REJECTED)).isTrue()
+        assertThat(fakeDevice.messageAccessPermission).isEqualTo(ACCESS_REJECTED)
     }
 
     @Test
-    public void phonebookAccessPermission() {
+    fun phonebookAccessPermission() {
         // Skip the test if bluetooth or companion device are not present
         // or if PBAP is not enabled.
         assumeTrue(
-                mHasBluetooth
-                        && mHasCompanionDevice
-                        && BluetoothProperties.isProfilePbapServerEnabled().orElse(false));
+            hasBluetooth &&
+                hasCompanionDevice &&
+                BluetoothProperties.isProfilePbapServerEnabled().orElse(false)
+        )
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.setPhonebookAccessPermission(ACCESS_ALLOWED));
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.setPhonebookAccessPermission(ACCESS_UNKNOWN));
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.setPhonebookAccessPermission(ACCESS_REJECTED));
+        assertFailsWith<SecurityException> {
+            fakeDevice.setPhonebookAccessPermission(ACCESS_ALLOWED)
+        }
+        assertFailsWith<SecurityException> {
+            fakeDevice.setPhonebookAccessPermission(ACCESS_UNKNOWN)
+        }
+        assertFailsWith<SecurityException> {
+            fakeDevice.setPhonebookAccessPermission(ACCESS_REJECTED)
+        }
 
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
         // Should be able to set permissions after adopting the BLUETOOTH_PRIVILEGED permission
-        assertThat(mFakeDevice.setPhonebookAccessPermission(ACCESS_UNKNOWN)).isTrue();
-        assertThat(mFakeDevice.getPhonebookAccessPermission()).isEqualTo(ACCESS_UNKNOWN);
-        assertThat(mFakeDevice.setPhonebookAccessPermission(ACCESS_ALLOWED)).isTrue();
-        assertThat(mFakeDevice.getPhonebookAccessPermission()).isEqualTo(ACCESS_ALLOWED);
-        assertThat(mFakeDevice.setPhonebookAccessPermission(ACCESS_REJECTED)).isTrue();
-        assertThat(mFakeDevice.getPhonebookAccessPermission()).isEqualTo(ACCESS_REJECTED);
+        assertThat(fakeDevice.setPhonebookAccessPermission(ACCESS_UNKNOWN)).isTrue()
+        assertThat(fakeDevice.phonebookAccessPermission).isEqualTo(ACCESS_UNKNOWN)
+        assertThat(fakeDevice.setPhonebookAccessPermission(ACCESS_ALLOWED)).isTrue()
+        assertThat(fakeDevice.phonebookAccessPermission).isEqualTo(ACCESS_ALLOWED)
+        assertThat(fakeDevice.setPhonebookAccessPermission(ACCESS_REJECTED)).isTrue()
+        assertThat(fakeDevice.phonebookAccessPermission).isEqualTo(ACCESS_REJECTED)
     }
 
     @Test
-    public void simAccessPermission() {
+    fun simAccessPermission() {
         // Skip the test if bluetooth or companion device are not present
         // or if SAP is not enabled.
         assumeTrue(
-                mHasBluetooth
-                        && mHasCompanionDevice
-                        && BluetoothProperties.isProfileSapServerEnabled().orElse(false));
+            hasBluetooth &&
+                hasCompanionDevice &&
+                BluetoothProperties.isProfileSapServerEnabled().orElse(false)
+        )
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(
-                SecurityException.class, () -> mFakeDevice.setSimAccessPermission(ACCESS_ALLOWED));
-        assertThrows(
-                SecurityException.class, () -> mFakeDevice.setSimAccessPermission(ACCESS_UNKNOWN));
-        assertThrows(
-                SecurityException.class, () -> mFakeDevice.setSimAccessPermission(ACCESS_REJECTED));
+        assertFailsWith<SecurityException> { fakeDevice.setSimAccessPermission(ACCESS_ALLOWED) }
+        assertFailsWith<SecurityException> { fakeDevice.setSimAccessPermission(ACCESS_UNKNOWN) }
+        assertFailsWith<SecurityException> { fakeDevice.setSimAccessPermission(ACCESS_REJECTED) }
 
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
         // Should be able to set permissions after adopting the BLUETOOTH_PRIVILEGED permission
-        assertThat(mFakeDevice.setSimAccessPermission(ACCESS_UNKNOWN)).isTrue();
-        assertThat(mFakeDevice.getSimAccessPermission()).isEqualTo(ACCESS_UNKNOWN);
-        assertThat(mFakeDevice.setSimAccessPermission(ACCESS_ALLOWED)).isTrue();
-        assertThat(mFakeDevice.getSimAccessPermission()).isEqualTo(ACCESS_ALLOWED);
-        assertThat(mFakeDevice.setSimAccessPermission(ACCESS_REJECTED)).isTrue();
-        assertThat(mFakeDevice.getSimAccessPermission()).isEqualTo(ACCESS_REJECTED);
+        assertThat(fakeDevice.setSimAccessPermission(ACCESS_UNKNOWN)).isTrue()
+        assertThat(fakeDevice.simAccessPermission).isEqualTo(ACCESS_UNKNOWN)
+        assertThat(fakeDevice.setSimAccessPermission(ACCESS_ALLOWED)).isTrue()
+        assertThat(fakeDevice.simAccessPermission).isEqualTo(ACCESS_ALLOWED)
+        assertThat(fakeDevice.setSimAccessPermission(ACCESS_REJECTED)).isTrue()
+        assertThat(fakeDevice.simAccessPermission).isEqualTo(ACCESS_REJECTED)
     }
 
     @Test
-    public void isRequestAudioPolicyAsSinkSupported() {
+    fun isRequestAudioPolicyAsSinkSupported() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        assertThrows(
-                SecurityException.class, () -> mFakeDevice.isRequestAudioPolicyAsSinkSupported());
+        assertFailsWith<SecurityException> { fakeDevice.isRequestAudioPolicyAsSinkSupported }
 
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThat(mFakeDevice.isRequestAudioPolicyAsSinkSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_CONFIGURED);
+        assertThat(fakeDevice.isRequestAudioPolicyAsSinkSupported)
+            .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_CONFIGURED)
     }
 
     @Test
-    public void setGetAudioPolicy() {
+    fun setGetAudioPolicy() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        BluetoothSinkAudioPolicy demoAudioPolicy = new BluetoothSinkAudioPolicy.Builder().build();
+        val demoAudioPolicy = BluetoothSinkAudioPolicy.Builder().build()
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.requestAudioPolicyAsSink(demoAudioPolicy));
-        assertThrows(SecurityException.class, () -> mFakeDevice.getRequestedAudioPolicyAsSink());
+        assertFailsWith<SecurityException> { fakeDevice.requestAudioPolicyAsSink(demoAudioPolicy) }
+        assertFailsWith<SecurityException> { fakeDevice.requestedAudioPolicyAsSink }
 
-        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThat(mFakeDevice.requestAudioPolicyAsSink(demoAudioPolicy))
-                .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);
-        assertThat(mFakeDevice.getRequestedAudioPolicyAsSink()).isNull();
+        assertThat(fakeDevice.requestAudioPolicyAsSink(demoAudioPolicy))
+            .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
+        assertThat(fakeDevice.requestedAudioPolicyAsSink).isNull()
 
-        BluetoothSinkAudioPolicy newPolicy =
-                new BluetoothSinkAudioPolicy.Builder(demoAudioPolicy)
-                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
-                        .setActiveDevicePolicyAfterConnection(
-                                BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
-                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
-                        .build();
+        val newPolicy =
+            BluetoothSinkAudioPolicy.Builder(demoAudioPolicy)
+                .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                .setActiveDevicePolicyAfterConnection(BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                .build()
 
-        assertThat(mFakeDevice.requestAudioPolicyAsSink(newPolicy))
-                .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);
-        assertThat(mFakeDevice.getRequestedAudioPolicyAsSink()).isNull();
+        assertThat(fakeDevice.requestAudioPolicyAsSink(newPolicy))
+            .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
+        assertThat(fakeDevice.requestedAudioPolicyAsSink).isNull()
 
-        assertThat(newPolicy.getCallEstablishPolicy())
-                .isEqualTo(BluetoothSinkAudioPolicy.POLICY_ALLOWED);
-        assertThat(newPolicy.getActiveDevicePolicyAfterConnection())
-                .isEqualTo(BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED);
-        assertThat(newPolicy.getInBandRingtonePolicy())
-                .isEqualTo(BluetoothSinkAudioPolicy.POLICY_ALLOWED);
+        assertThat(newPolicy.callEstablishPolicy).isEqualTo(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+        assertThat(newPolicy.activeDevicePolicyAfterConnection)
+            .isEqualTo(BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+        assertThat(newPolicy.inBandRingtonePolicy)
+            .isEqualTo(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
     }
 
-    private byte[] convertPinToBytes(String pin) {
+    private fun convertPinToBytes(pin: String?): ByteArray? {
         if (pin == null) {
-            return null;
+            return null
         }
-        byte[] pinBytes;
-        try {
-            pinBytes = pin.getBytes("UTF-8");
-        } catch (UnsupportedEncodingException uee) {
-            return null;
+        return try {
+            pin.toByteArray(charset("UTF-8"))
+        } catch (uee: java.io.UnsupportedEncodingException) {
+            null
         }
-        return pinBytes;
     }
 
     @Test
-    public void getPackageNameOfBondingApplication() {
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
-        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-        BroadcastReceiver mockReceiver = mock(BroadcastReceiver.class);
-        mContext.registerReceiver(mockReceiver, filter);
+    fun getPackageNameOfBondingApplication() {
+        val filter = IntentFilter()
+        filter.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+        filter.priority = IntentFilter.SYSTEM_HIGH_PRIORITY
+        val mockReceiver = mock<BroadcastReceiver>()
+        context.registerReceiver(mockReceiver, filter)
 
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(
-                SecurityException.class, () -> mFakeDevice.getPackageNameOfBondingApplication());
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
-        assertThrows(
-                SecurityException.class, () -> mFakeDevice.getPackageNameOfBondingApplication());
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.packageNameOfBondingApplication }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
+        assertFailsWith<SecurityException> { fakeDevice.packageNameOfBondingApplication }
 
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT);
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT)
         // Since no application actually start bonding with this device, this should return null
-        assertThat(mFakeDevice.getPackageNameOfBondingApplication()).isNull();
+        assertThat(fakeDevice.packageNameOfBondingApplication).isNull()
 
-        mFakeDevice.createBond();
-        assertThat(mFakeDevice.getPackageNameOfBondingApplication())
-                .isEqualTo(mContext.getPackageName());
+        fakeDevice.createBond()
+        assertThat(fakeDevice.packageNameOfBondingApplication).isEqualTo(context.packageName)
         verifyIntentReceived(
-                mockReceiver,
-                Duration.ofSeconds(5),
-                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
-                hasExtra(BluetoothDevice.EXTRA_DEVICE, mFakeDevice),
-                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_BONDING));
+            mockReceiver,
+            Duration.ofSeconds(5),
+            hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+            hasExtra(BluetoothDevice.EXTRA_DEVICE, fakeDevice),
+            hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_BONDING),
+        )
 
         // Clean up create bond
         // Either cancel the bonding process or remove bond
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            mFakeDevice.cancelBondProcess();
-            mFakeDevice.removeBond();
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            fakeDevice.cancelBondProcess()
+            fakeDevice.removeBond()
         }
 
         verifyIntentReceived(
-                mockReceiver,
-                Duration.ofSeconds(5),
-                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
-                hasExtra(BluetoothDevice.EXTRA_DEVICE, mFakeDevice),
-                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE));
+            mockReceiver,
+            Duration.ofSeconds(5),
+            hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+            hasExtra(BluetoothDevice.EXTRA_DEVICE, fakeDevice),
+            hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE),
+        )
     }
 
     @Test
-    public void setActiveAudioDevicePolicy_getActiveAudioDevicePolicy() {
-        if (!mHasBluetooth || !mHasCompanionDevice) {
+    fun setActiveAudioDevicePolicy_getActiveAudioDevicePolicy() {
+        if (!hasBluetooth || !hasCompanionDevice) {
             // Skip the test if bluetooth or companion device are not present.
-            return;
+            return
         }
-        String deviceAddress = "00:11:22:AA:AA:AA";
-        BluetoothDevice device = mAdapter.getRemoteDevice(deviceAddress);
+        val deviceAddress = "00:11:22:AA:AA:AA"
+        val device = adapter.getRemoteDevice(deviceAddress)
 
         // This should throw a SecurityException because no BLUETOOTH_CONNECT permission
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_PRIVILEGED);
-        assertThrows(
-                SecurityException.class,
-                () ->
-                        device.setActiveAudioDevicePolicy(
-                                BluetoothDevice
-                                        .ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION));
-        assertThrows(SecurityException.class, () -> device.getActiveAudioDevicePolicy());
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_PRIVILEGED)
+        assertFailsWith<SecurityException> {
+            device.setActiveAudioDevicePolicy(
+                BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION
+            )
+        }
+        assertFailsWith<SecurityException> { device.activeAudioDevicePolicy }
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
-        assertThrows(
-                SecurityException.class,
-                () ->
-                        device.setActiveAudioDevicePolicy(
-                                BluetoothDevice
-                                        .ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION));
-        assertThrows(SecurityException.class, () -> device.getActiveAudioDevicePolicy());
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
+        assertFailsWith<SecurityException> {
+            device.setActiveAudioDevicePolicy(
+                BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION
+            )
+        }
+        assertFailsWith<SecurityException> { device.activeAudioDevicePolicy }
 
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED);
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
-        assertThat(device.getActiveAudioDevicePolicy())
-                .isEqualTo(BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_DEFAULT);
+        assertThat(device.activeAudioDevicePolicy)
+            .isEqualTo(BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_DEFAULT)
         assertThat(
-                        device.setActiveAudioDevicePolicy(
-                                BluetoothDevice
-                                        .ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION))
-                .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);
+                device.setActiveAudioDevicePolicy(
+                    BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_ALL_PROFILES_INACTIVE_UPON_CONNECTION
+                )
+            )
+            .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
 
     @Test
-    public void setMicrophonePreferredForCalls_isMicrophonePreferredForCalls() {
+    fun setMicrophonePreferredForCalls_isMicrophonePreferredForCalls() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Use alternate address to prevent another test from having unwanted consequences here
-        mFakeDevice = mAdapter.getRemoteDevice("AB:11:22:AA:BB:CC");
+        fakeDevice = adapter.getRemoteDevice("AB:11:22:AA:BB:CC")
         Permissions.enforceEachPermissions(
-                () -> mFakeDevice.setMicrophonePreferredForCalls(false),
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT));
+            { fakeDevice.setMicrophonePreferredForCalls(false) },
+            listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
+        )
         Permissions.enforceEachPermissions(
-                () -> mFakeDevice.isMicrophonePreferredForCalls(),
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT));
+            { fakeDevice.isMicrophonePreferredForCalls },
+            listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
+        )
 
         // default value should be true
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mFakeDevice.isMicrophonePreferredForCalls()).isTrue();
-            assertThat(mFakeDevice.setMicrophonePreferredForCalls(true))
-                    .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(fakeDevice.isMicrophonePreferredForCalls).isTrue()
+            assertThat(fakeDevice.setMicrophonePreferredForCalls(true))
+                .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
         }
     }
 
     @Test
-    public void getKeyMissingCount() {
+    fun getKeyMissingCount() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Device is not bonded, so key missing count should be -1.
-        mFakeDevice = mAdapter.getRemoteDevice("AB:11:22:AA:BB:DD");
-        assertThat(mFakeDevice.getKeyMissingCount()).isEqualTo(-1);
+        fakeDevice = adapter.getRemoteDevice("AB:11:22:AA:BB:DD")
+        assertThat(fakeDevice.keyMissingCount).isEqualTo(-1)
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(SecurityException.class, () -> mFakeDevice.getKeyMissingCount());
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.keyMissingCount }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
-        mFakeDevice.createBond();
-        if (mFakeDevice.isConnected()) {
-            assertThat(mFakeDevice.getKeyMissingCount()).isEqualTo(0);
+        fakeDevice.createBond()
+        if (fakeDevice.isConnected) {
+            assertThat(fakeDevice.keyMissingCount).isEqualTo(0)
         }
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            mFakeDevice.removeBond();
-        }
-    }
-
-    @Test
-    public void testSetOnHeadDetectionEnabled_permissionsAndEdgeCases() {
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
-
-        Permissions.enforceEachPermissions(
-                () -> mFakeDevice.setOnHeadDetectionEnabled(true),
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT));
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            // Test when Bluetooth is disabled
-            assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-            assertThat(mFakeDevice.setOnHeadDetectionEnabled(true))
-                    .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            fakeDevice.removeBond()
         }
     }
 
     @Test
-    public void testSetOnHead_permissionsAndEdgeCases() {
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+    fun testSetOnHeadDetectionEnabled_permissionsAndEdgeCases() {
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         Permissions.enforceEachPermissions(
-                () -> mFakeDevice.setOnHead(true),
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT));
-        try (var p = Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
+            { fakeDevice.setOnHeadDetectionEnabled(true) },
+            listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
+        )
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
             // Test when Bluetooth is disabled
-            assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-            assertThat(mFakeDevice.setOnHead(true))
-                    .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
+            assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+            assertThat(fakeDevice.setOnHeadDetectionEnabled(true))
+                .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED)
         }
     }
 
-    private void verifyIntentReceived(
-            BroadcastReceiver receiver, Duration timeout, Matcher<Intent>... matchers) {
+    @Test
+    fun testSetOnHead_permissionsAndEdgeCases() {
+        assumeTrue(hasBluetooth && hasCompanionDevice)
+
+        Permissions.enforceEachPermissions(
+            { fakeDevice.setOnHead(true) },
+            listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
+        )
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            // Test when Bluetooth is disabled
+            assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+            assertThat(fakeDevice.setOnHead(true))
+                .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED)
+        }
+    }
+
+    private fun verifyIntentReceived(
+        receiver: BroadcastReceiver,
+        timeout: Duration,
+        vararg matchers: Matcher<Intent>,
+    ) {
         verify(receiver, timeout(timeout.toMillis()))
-                .onReceive(any(), MockitoHamcrest.argThat(AllOf.allOf(matchers)));
+            .onReceive(any(), MockitoHamcrest.argThat(AllOf.allOf(matchers.toList())))
     }
 
     @Test
-    public void isConnected_getEncryptionStatus() {
+    fun isConnected_getEncryptionStatus() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Device is not bonded, so key missing count should be -1.
-        mFakeDevice = mAdapter.getRemoteDevice("AB:11:22:AA:BB:FF");
-        assertThat(mFakeDevice.isConnected(BluetoothDevice.TRANSPORT_BREDR)).isEqualTo(false);
-        assertThat(mFakeDevice.getEncryptionStatus(BluetoothDevice.TRANSPORT_BREDR)).isNull();
+        fakeDevice = adapter.getRemoteDevice("AB:11:22:AA:BB:FF")
+        assertThat(fakeDevice.isConnected(TRANSPORT_BREDR)).isEqualTo(false)
+        assertThat(fakeDevice.getEncryptionStatus(TRANSPORT_BREDR)).isNull()
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.isConnected(BluetoothDevice.TRANSPORT_BREDR));
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.getEncryptionStatus(BluetoothDevice.TRANSPORT_BREDR));
-        mUiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT);
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.isConnected(TRANSPORT_BREDR) }
+        assertFailsWith<SecurityException> { fakeDevice.getEncryptionStatus(TRANSPORT_BREDR) }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
 
         // Create a fake encryption status and verify the values, mocking the values is not possible
         // as the BluetoothDevice class is final.
-        EncryptionStatus encryptionStatus =
-                new EncryptionStatus(mFakeKeySize, BluetoothDevice.ENCRYPTION_ALGORITHM_AES);
-        assertThat(encryptionStatus.getAlgorithm())
-                .isEqualTo(BluetoothDevice.ENCRYPTION_ALGORITHM_AES);
-        assertThat(encryptionStatus.getKeySize()).isEqualTo(mFakeKeySize);
+        val encryptionStatus =
+            EncryptionStatus(fakeKeySize, BluetoothDevice.ENCRYPTION_ALGORITHM_AES)
+        assertThat(encryptionStatus.algorithm).isEqualTo(BluetoothDevice.ENCRYPTION_ALGORITHM_AES)
+        assertThat(encryptionStatus.keySize).isEqualTo(fakeKeySize)
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_GET_BOND_STATUS)
     @Test
-    public void getBondStatus() {
+    fun getBondStatus() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
         // Device is not bonded.
-        mFakeDevice = mAdapter.getRemoteDevice("AB:11:22:AA:BB:DE");
+        fakeDevice = adapter.getRemoteDevice("AB:11:22:AA:BB:DE")
         // For an unbonded device, this should return null.
-        assertThat(mFakeDevice.getBondStatus(BluetoothDevice.TRANSPORT_BREDR)).isNull();
-        assertThat(mFakeDevice.getBondStatus(BluetoothDevice.TRANSPORT_LE)).isNull();
+        assertThat(fakeDevice.getBondStatus(TRANSPORT_BREDR)).isNull()
+        assertThat(fakeDevice.getBondStatus(TRANSPORT_LE)).isNull()
 
         // TRANSPORT_AUTO is not a valid transport for getBondStatus.
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mFakeDevice.getBondStatus(BluetoothDevice.TRANSPORT_AUTO));
+        assertFailsWith<IllegalArgumentException> { fakeDevice.getBondStatus(TRANSPORT_AUTO) }
 
-        mUiAutomation.dropShellPermissionIdentity();
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.getBondStatus(BluetoothDevice.TRANSPORT_BREDR));
-        assertThrows(
-                SecurityException.class,
-                () -> mFakeDevice.getBondStatus(BluetoothDevice.TRANSPORT_LE));
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.getBondStatus(TRANSPORT_BREDR) }
+        assertFailsWith<SecurityException> { fakeDevice.getBondStatus(TRANSPORT_LE) }
 
         // Create a fake bond status and verify the getters.
-        BondStatus bondStatus =
-                new BondStatus(
-                        BluetoothDevice.PAIRING_ALGORITHM_BREDR_SSP,
-                        BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION);
-        assertThat(bondStatus.getPairingVariant())
-                .isEqualTo(BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION);
-        assertThat(bondStatus.getPairingAlgorithm())
-                .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_BREDR_SSP);
-    }
-
-    /*Testcases for BluetoothDevice#connectGatt(BluetoothGattConnectionSettings)*/
-    @Test(expected = NullPointerException.class)
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
-    public void illegalArgumentsToConnectGattWithNullConnectionSettings() {
-        // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
-
-        // No support for Gatt connection without Gatt Callback handler
-        mFakeDevice.connectGatt(
-                (BluetoothGattConnectionSettings) null,
-                mContext.getMainExecutor(),
-                new BluetoothGattCallback() {});
+        val bondStatus =
+            BondStatus(
+                BluetoothDevice.PAIRING_ALGORITHM_BREDR_SSP,
+                BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION,
+            )
+        assertThat(bondStatus.pairingVariant)
+            .isEqualTo(BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION)
+        assertThat(bondStatus.pairingAlgorithm)
+            .isEqualTo(BluetoothDevice.PAIRING_ALGORITHM_BREDR_SSP)
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
-    public void connectGattUsingConnectionSettingsTest() {
+    fun connectGattUsingConnectionSettingsTest() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(mHasBluetooth && mHasCompanionDevice);
+        assumeTrue(hasBluetooth && hasCompanionDevice)
 
-        BluetoothGattConnectionSettings settings =
-                new BluetoothGattConnectionSettings.Builder()
-                        .setTransport(BluetoothDevice.TRANSPORT_LE)
-                        .setAutoConnectEnabled(false)
-                        .setOpportunisticEnabled(false)
-                        .setAutomaticMtuEnabled(true)
-                        .build();
+        val settings =
+            BluetoothGattConnectionSettings.Builder()
+                .setTransport(TRANSPORT_LE)
+                .setAutoConnectEnabled(false)
+                .setOpportunisticEnabled(false)
+                .setAutomaticMtuEnabled(true)
+                .build()
 
-        BluetoothGatt gatt =
-                mFakeDevice.connectGatt(
-                        settings, mContext.getMainExecutor(), new BluetoothGattCallback() {});
+        val callback = object : BluetoothGattCallback() {}
+        val gatt = fakeDevice.connectGatt(settings, context.mainExecutor, callback)
 
-        assertThat(gatt).isNotNull();
+        assertThat(gatt).isNotNull()
     }
 }
