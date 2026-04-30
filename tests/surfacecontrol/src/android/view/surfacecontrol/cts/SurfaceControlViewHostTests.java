@@ -2286,6 +2286,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         waitUntilEmbeddedViewDrawn();
 
         // When surface view is focused, it should transfer focus to the embedded view.
+        assertTrue(
+                "Failed to wait for embedded window to be visible",
+                waitForWindowVisible(mEmbeddedView));
         requestSurfaceViewFocus();
         assertWindowFocused(mEmbeddedView, true);
         // assert host does not have focus
