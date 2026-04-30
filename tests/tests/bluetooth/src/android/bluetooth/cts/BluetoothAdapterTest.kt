@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2009 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,745 +14,710 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.Manifest.permission.BLUETOOTH_SCAN;
-import static android.Manifest.permission.LOCAL_MAC_ADDRESS;
-import static android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_DISABLED;
-import static android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_FILTERED;
-import static android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_FULL;
-import static android.bluetooth.BluetoothDevice.ADDRESS_TYPE_PUBLIC;
-import static android.bluetooth.BluetoothDevice.ADDRESS_TYPE_RANDOM;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
-import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
+import android.Manifest.permission.BLUETOOTH_SCAN
+import android.Manifest.permission.LOCAL_MAC_ADDRESS
+import android.bluetooth.BluetoothActivityEnergyInfo
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_DISABLED
+import android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_FILTERED
+import android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_FULL
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothDevice.ADDRESS_TYPE_PUBLIC
+import android.bluetooth.BluetoothDevice.ADDRESS_TYPE_RANDOM
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.bluetooth.BluetoothProfile.STATE_CONNECTING
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTING
+import android.bluetooth.BluetoothQualityReport
+import android.bluetooth.BluetoothServerSocket
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
+import android.bluetooth.test_utils.Permissions
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Parcel
+import android.os.SystemProperties
+import android.platform.test.annotations.PlatinumTest
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.MediumTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.flags.Flags
+import com.android.compatibility.common.util.ApiLevelUtil
+import com.google.common.collect.Range
+import com.google.common.truth.Truth.assertThat
+import java.time.Duration
+import java.util.UUID
+import java.util.concurrent.Executor
+import kotlin.test.assertFailsWith
+import org.hamcrest.Matcher
+import org.hamcrest.core.AllOf
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.hamcrest.MockitoHamcrest
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verify
 
-import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
-import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
-
-import static com.google.common.truth.Truth.assertThat;
-
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assume.assumeTrue;
-import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothQualityReport;
-import android.bluetooth.BluetoothServerSocket;
-import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.test_utils.BlockingBluetoothAdapter;
-import android.bluetooth.test_utils.Permissions;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.pm.PackageManager;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.SystemProperties;
-import android.platform.test.annotations.PlatinumTest;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.android.bluetooth.flags.Flags;
-import com.android.compatibility.common.util.ApiLevelUtil;
-
-import com.google.common.collect.Range;
-
-import org.hamcrest.Matcher;
-import org.hamcrest.core.AllOf;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.hamcrest.MockitoHamcrest;
-
-import java.io.IOException;
-import java.time.Duration;
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.Executor;
-
-/** Very basic test, just of the static methods of {@link BluetoothAdapter}. */
-@RunWith(AndroidJUnit4.class)
+/** Very basic test, just of the static methods of [BluetoothAdapter]. */
+@RunWith(AndroidJUnit4::class)
 @MediumTest
-public class BluetoothAdapterTest {
-    private static final String TAG = BluetoothAdapterTest.class.getSimpleName();
+class BluetoothAdapterTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-    private static final String ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio";
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    private val hasBluetooth =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-    private final boolean mHasBluetooth =
-            mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH);
-
-    private BluetoothAdapter mAdapter;
+    private lateinit var adapter: BluetoothAdapter
 
     @Before
-    public void setUp() {
-        if (mHasBluetooth) {
-            mAdapter = BlockingBluetoothAdapter.getAdapter();
-            assertThat(mAdapter).isNotNull();
-            assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+    fun setUp() {
+        if (hasBluetooth) {
+            adapter = BlockingBluetoothAdapter.adapter
+            assertThat(adapter).isNotNull()
+            assertThat(BlockingBluetoothAdapter.enable()).isTrue()
         }
     }
 
+    @Suppress("DEPRECATION") // Testing deprecated adapter
     @Test
-    public void getDefaultAdapter() {
+    fun getDefaultAdapter() {
         /*
          * Note: If the target doesn't support Bluetooth at all, then
          * this method should return null.
          */
-        if (mHasBluetooth) {
-            assertThat(BluetoothAdapter.getDefaultAdapter()).isNotNull();
+        if (hasBluetooth) {
+            assertThat(BluetoothAdapter.getDefaultAdapter()).isNotNull()
         } else {
-            assertThat(BluetoothAdapter.getDefaultAdapter()).isNull();
+            assertThat(BluetoothAdapter.getDefaultAdapter()).isNull()
         }
     }
 
     @Test
-    public void checkBluetoothAddress() {
+    fun checkBluetoothAddress() {
         // Can't be null.
-        assertThat(BluetoothAdapter.checkBluetoothAddress(null)).isFalse();
+        assertThat(BluetoothAdapter.checkBluetoothAddress(null)).isFalse()
 
         // Must be 17 characters long.
-        assertThat(BluetoothAdapter.checkBluetoothAddress("")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("0")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:0")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:0")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:0")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:0")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00:")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00:0")).isFalse();
+        assertThat(BluetoothAdapter.checkBluetoothAddress("")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("0")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:0")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:0")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:0")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:0")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00:")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00:0")).isFalse()
 
         // Must have colons between octets.
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00x00:00:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00.00:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00-00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00900:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00?00")).isFalse();
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00x00:00:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00.00:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00-00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00900:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00?00")).isFalse()
 
         // Hex letters must be uppercase.
-        assertThat(BluetoothAdapter.checkBluetoothAddress("a0:00:00:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("0b:00:00:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:c0:00:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:0d:00:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:e0:00:00:00")).isFalse();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:0f:00:00:00")).isFalse();
+        assertThat(BluetoothAdapter.checkBluetoothAddress("a0:00:00:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("0b:00:00:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:c0:00:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:0d:00:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:e0:00:00:00")).isFalse()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:0f:00:00:00")).isFalse()
 
-        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00:00")).isTrue();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("12:34:56:78:9A:BC")).isTrue();
-        assertThat(BluetoothAdapter.checkBluetoothAddress("DE:F0:FE:DC:B8:76")).isTrue();
+        assertThat(BluetoothAdapter.checkBluetoothAddress("00:00:00:00:00:00")).isTrue()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("12:34:56:78:9A:BC")).isTrue()
+        assertThat(BluetoothAdapter.checkBluetoothAddress("DE:F0:FE:DC:B8:76")).isTrue()
     }
 
     @Test
     @PlatinumTest(focusArea = "bluetooth")
-    public void enableDisable() {
-        assumeTrue(mHasBluetooth);
+    fun enableDisable() {
+        assumeTrue(hasBluetooth)
 
-        for (int i = 0; i < 5; i++) {
-            assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-            assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+        for (i in 0 until 5) {
+            assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+            assertThat(BlockingBluetoothAdapter.enable()).isTrue()
         }
     }
 
     @Test
-    public void getAddress() {
-        assumeTrue(mHasBluetooth);
+    fun getAddress() {
+        assumeTrue(hasBluetooth)
 
-        assertThrows(SecurityException.class, () -> mAdapter.getAddress());
+        assertFailsWith<SecurityException> { adapter.address }
 
-        String address;
-        try (var p = Permissions.with(BLUETOOTH_CONNECT, LOCAL_MAC_ADDRESS)) {
-            address = mAdapter.getAddress();
-        }
+        val address = Permissions.with(BLUETOOTH_CONNECT, LOCAL_MAC_ADDRESS).use { adapter.address }
 
-        assertThat(BluetoothAdapter.checkBluetoothAddress(address)).isTrue();
+        assertThat(BluetoothAdapter.checkBluetoothAddress(address)).isTrue()
     }
 
     @Test
-    public void setName_getName() {
-        assumeTrue(mHasBluetooth);
-        final Duration setNameTimeout = Duration.ofSeconds(5);
-        final String genericName = "Generic Device 1";
+    fun setName_getName() {
+        assumeTrue(hasBluetooth)
+        val setNameTimeout = Duration.ofSeconds(5)
+        val genericName = "Generic Device 1"
 
-        assertThrows(SecurityException.class, () -> mAdapter.setName("The name"));
-        assertThrows(SecurityException.class, () -> mAdapter.getName());
+        assertFailsWith<SecurityException> { adapter.name = "The name" }
+        assertFailsWith<SecurityException> { adapter.name }
 
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED);
-        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-        BroadcastReceiver mockReceiver = mock(BroadcastReceiver.class);
-        mContext.registerReceiver(mockReceiver, filter);
+        val filter =
+            IntentFilter().apply {
+                addAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED)
+                priority = IntentFilter.SYSTEM_HIGH_PRIORITY
+            }
+        val mockReceiver = mock<BroadcastReceiver>()
+        context.registerReceiver(mockReceiver, filter)
 
-        try (var p = Permissions.with(BLUETOOTH_CONNECT)) {
-            String originalName = mAdapter.getName();
-            assertThat(originalName).isNotNull();
+        Permissions.with(BLUETOOTH_CONNECT).use {
+            val originalName = adapter.name
+            assertThat(originalName).isNotNull()
 
             // Check renaming the adapter
-            assertThat(mAdapter.setName(genericName)).isTrue();
+            assertThat(adapter.setName(genericName)).isTrue()
             verifyIntentReceived(
-                    mockReceiver,
-                    setNameTimeout,
-                    hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
-                    hasExtra(BluetoothAdapter.EXTRA_LOCAL_NAME, genericName));
-            assertThat(mAdapter.getName()).isEqualTo(genericName);
+                mockReceiver,
+                setNameTimeout,
+                hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
+                hasExtra(BluetoothAdapter.EXTRA_LOCAL_NAME, genericName),
+            )
+            assertThat(adapter.name).isEqualTo(genericName)
 
             // Check setting adapter back to original name
-            assertThat(mAdapter.setName(originalName)).isTrue();
+            assertThat(adapter.setName(originalName)).isTrue()
             verifyIntentReceived(
-                    mockReceiver,
-                    setNameTimeout,
-                    hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
-                    hasExtra(BluetoothAdapter.EXTRA_LOCAL_NAME, originalName));
-            assertThat(mAdapter.getName()).isEqualTo(originalName);
+                mockReceiver,
+                setNameTimeout,
+                hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
+                hasExtra(BluetoothAdapter.EXTRA_LOCAL_NAME, originalName),
+            )
+            assertThat(adapter.name).isEqualTo(originalName)
         }
     }
 
     @Test
-    public void getBondedDevices() {
-        assumeTrue(mHasBluetooth);
+    fun getBondedDevices() {
+        assumeTrue(hasBluetooth)
 
-        assertThrows(SecurityException.class, () -> mAdapter.getBondedDevices());
+        assertFailsWith<SecurityException> { adapter.bondedDevices }
 
-        try (var p = Permissions.with(BLUETOOTH_CONNECT)) {
-            assertThat(mAdapter.getBondedDevices()).isNotNull();
-        }
+        Permissions.with(BLUETOOTH_CONNECT).use { assertThat(adapter.bondedDevices).isNotNull() }
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mAdapter.getBondedDevices()).isEmpty();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(adapter.bondedDevices).isEmpty()
     }
 
     @Test
-    public void getProfileConnectionState() {
-        assumeTrue(mHasBluetooth);
+    fun getProfileConnectionState() {
+        assumeTrue(hasBluetooth)
 
-        try (var p = Permissions.with(BLUETOOTH_CONNECT)) {
-            assertThat(mAdapter.getProfileConnectionState(BluetoothProfile.A2DP))
-                    .isEqualTo(BluetoothAdapter.STATE_DISCONNECTED);
+        Permissions.with(BLUETOOTH_CONNECT).use {
+            assertThat(adapter.getProfileConnectionState(BluetoothProfile.A2DP))
+                .isEqualTo(STATE_DISCONNECTED)
         }
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        try (var p = Permissions.with(BLUETOOTH_CONNECT)) {
-            assertThat(mAdapter.getProfileConnectionState(BluetoothProfile.A2DP))
-                    .isEqualTo(BluetoothAdapter.STATE_DISCONNECTED);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        Permissions.with(BLUETOOTH_CONNECT).use {
+            assertThat(adapter.getProfileConnectionState(BluetoothProfile.A2DP))
+                .isEqualTo(STATE_DISCONNECTED)
         }
-        // getProfileConnectionState is caching it's return value and cts test doesn't know how to
+        // getProfileConnectionState is caching its return value and cts test doesn't know how to
         // deal with it
-        // assertThrows(SecurityException.class,
-        //         () -> mAdapter.getProfileConnectionState(BluetoothProfile.A2DP));
+        // assertFailsWith<SecurityException> {
+        //     adapter.getProfileConnectionState(BluetoothProfile.A2DP)
+        // }
     }
 
     @Test
-    public void getRemoteDevice() {
-        assumeTrue(mHasBluetooth);
+    fun getRemoteDevice() {
+        assumeTrue(hasBluetooth)
 
         // getRemoteDevice() should work even with Bluetooth disabled
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // test bad addresses
-        assertThrows(IllegalArgumentException.class, () -> mAdapter.getRemoteDevice((String) null));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.getRemoteDevice("00:00:00:00:00:00:00:00"));
-        assertThrows(IllegalArgumentException.class, () -> mAdapter.getRemoteDevice((byte[]) null));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.getRemoteDevice(new byte[] {0x00, 0x00, 0x00, 0x00, 0x00}));
+        assertFailsWith<IllegalArgumentException> { adapter.getRemoteDevice(null as String?) }
+        assertFailsWith<IllegalArgumentException> {
+            adapter.getRemoteDevice("00:00:00:00:00:00:00:00")
+        }
+        assertFailsWith<IllegalArgumentException> { adapter.getRemoteDevice(null as ByteArray?) }
+        assertFailsWith<IllegalArgumentException> {
+            adapter.getRemoteDevice(byteArrayOf(0x00, 0x00, 0x00, 0x00, 0x00))
+        }
 
         // test success
-        BluetoothDevice device = mAdapter.getRemoteDevice("00:11:22:AA:BB:CC");
-        assertThat(device.getAddress()).isEqualTo("00:11:22:AA:BB:CC");
-        device = mAdapter.getRemoteDevice(new byte[] {0x01, 0x02, 0x03, 0x04, 0x05, 0x06});
-        assertThat(device.getAddress()).isEqualTo("01:02:03:04:05:06");
+        var device = adapter.getRemoteDevice("00:11:22:AA:BB:CC")
+        assertThat(device.address).isEqualTo("00:11:22:AA:BB:CC")
+        device = adapter.getRemoteDevice(byteArrayOf(0x01, 0x02, 0x03, 0x04, 0x05, 0x06))
+        assertThat(device.address).isEqualTo("01:02:03:04:05:06")
     }
 
     @Test
-    public void getRemoteLeDevice() {
-        assumeTrue(mHasBluetooth);
+    fun getRemoteLeDevice() {
+        assumeTrue(hasBluetooth)
 
         // getRemoteLeDevice() should work even with Bluetooth disabled
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
 
         // test bad addresses
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.getRemoteLeDevice((String) null, ADDRESS_TYPE_PUBLIC));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.getRemoteLeDevice("01:02:03:04:05:06:07:08", ADDRESS_TYPE_PUBLIC));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.getRemoteLeDevice("01:02:03:04:05", ADDRESS_TYPE_PUBLIC));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.getRemoteLeDevice("00:01:02:03:04:05", ADDRESS_TYPE_RANDOM + 1));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.getRemoteLeDevice("00:01:02:03:04:05", ADDRESS_TYPE_PUBLIC - 1));
+        assertFailsWith<IllegalArgumentException> {
+            adapter.getRemoteLeDevice("01:02:03:04:05:06:07:08", ADDRESS_TYPE_PUBLIC)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            adapter.getRemoteLeDevice("01:02:03:04:05", ADDRESS_TYPE_PUBLIC)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            adapter.getRemoteLeDevice("00:01:02:03:04:05", ADDRESS_TYPE_RANDOM + 1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            adapter.getRemoteLeDevice("00:01:02:03:04:05", ADDRESS_TYPE_PUBLIC - 1)
+        }
 
         // test success
-        assertThat(
-                        mAdapter.getRemoteLeDevice("00:11:22:AA:BB:CC", ADDRESS_TYPE_PUBLIC)
-                                .getAddress())
-                .isEqualTo("00:11:22:AA:BB:CC");
-        assertThat(
-                        mAdapter.getRemoteLeDevice("01:02:03:04:05:06", ADDRESS_TYPE_RANDOM)
-                                .getAddress())
-                .isEqualTo("01:02:03:04:05:06");
+        assertThat(adapter.getRemoteLeDevice("00:11:22:AA:BB:CC", ADDRESS_TYPE_PUBLIC).address)
+            .isEqualTo("00:11:22:AA:BB:CC")
+        assertThat(adapter.getRemoteLeDevice("01:02:03:04:05:06", ADDRESS_TYPE_RANDOM).address)
+            .isEqualTo("01:02:03:04:05:06")
     }
 
     @Test
-    public void isLeAudioSupported() throws IOException {
-        assumeTrue(mHasBluetooth);
+    fun isLeAudioSupported() {
+        assumeTrue(hasBluetooth)
 
-        assertThat(mAdapter.isLeAudioSupported()).isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN);
+        assertThat(adapter.isLeAudioSupported).isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
     }
 
     @Test
-    public void isLeAudioBroadcastSourceSupported() throws IOException {
-        assumeTrue(mHasBluetooth);
+    fun isLeAudioBroadcastSourceSupported() {
+        assumeTrue(hasBluetooth)
 
-        assertThat(mAdapter.isLeAudioBroadcastSourceSupported())
-                .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN);
+        assertThat(adapter.isLeAudioBroadcastSourceSupported)
+            .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
     }
 
     @Test
-    public void isLeAudioBroadcastAssistantSupported() throws IOException {
-        assumeTrue(mHasBluetooth);
+    fun isLeAudioBroadcastAssistantSupported() {
+        assumeTrue(hasBluetooth)
 
-        assertThat(mAdapter.isLeAudioBroadcastAssistantSupported())
-                .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN);
+        assertThat(adapter.isLeAudioBroadcastAssistantSupported)
+            .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
     }
 
     @Test
-    public void isLeCocSocketOffloadSupported() {
-        assumeTrue(mHasBluetooth);
+    fun isLeCocSocketOffloadSupported() {
+        assumeTrue(hasBluetooth)
 
-        assertThrows(SecurityException.class, () -> mAdapter.isLeCocSocketOffloadSupported());
+        assertFailsWith<SecurityException> { adapter.isLeCocSocketOffloadSupported }
 
-        try (var p = Permissions.with(BLUETOOTH_PRIVILEGED)) {
-            assertThat(mAdapter.isLeCocSocketOffloadSupported()).isAnyOf(true, false);
+        Permissions.with(BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.isLeCocSocketOffloadSupported).isAnyOf(true, false)
         }
     }
 
     @Test
-    public void isRfcommSocketOffloadSupported() {
-        assumeTrue(mHasBluetooth);
+    fun isRfcommSocketOffloadSupported() {
+        assumeTrue(hasBluetooth)
 
-        assertThrows(SecurityException.class, () -> mAdapter.isRfcommSocketOffloadSupported());
+        assertFailsWith<SecurityException> { adapter.isRfcommSocketOffloadSupported }
 
-        try (var p = Permissions.with(BLUETOOTH_PRIVILEGED)) {
-            assertThat(mAdapter.isRfcommSocketOffloadSupported()).isAnyOf(true, false);
+        Permissions.with(BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.isRfcommSocketOffloadSupported).isAnyOf(true, false)
         }
     }
 
     @Test
-    public void isDistanceMeasurementSupported() throws IOException {
-        assumeTrue(mHasBluetooth);
+    fun isDistanceMeasurementSupported() {
+        assumeTrue(hasBluetooth)
 
-        try (var p = Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mAdapter.isDistanceMeasurementSupported())
-                    .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN);
+        Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.isDistanceMeasurementSupported)
+                .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
         }
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_OVER_HDT_PHY_API)
-    public void isLeHighDataThroughputPhySupported() throws Exception {
-        assumeTrue(mHasBluetooth);
+    fun isLeHighDataThroughputPhySupported() {
+        assumeTrue(hasBluetooth)
 
-        assertThat(mAdapter.isLeHighDataThroughputPhySupported())
-                .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN);
+        assertThat(adapter.isLeHighDataThroughputPhySupported)
+            .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
     }
 
     @Test
-    public void getMaxConnectedAudioDevices() {
-        assumeTrue(mHasBluetooth);
-        assertThrows(SecurityException.class, () -> mAdapter.getMaxConnectedAudioDevices());
+    fun getMaxConnectedAudioDevices() {
+        assumeTrue(hasBluetooth)
+        assertFailsWith<SecurityException> { adapter.maxConnectedAudioDevices }
 
-        try (var p = Permissions.with(BLUETOOTH_CONNECT)) {
+        Permissions.with(BLUETOOTH_CONNECT).use {
             // Range defined in com.android.bluetooth.btservice.AdapterProperties
-            assertThat(mAdapter.getMaxConnectedAudioDevices()).isIn(Range.closed(1, 5));
+            assertThat(adapter.maxConnectedAudioDevices).isIn(Range.closed(1, 5))
         }
     }
 
     @Test
-    public void listenUsingRfcommWithServiceRecord() throws IOException {
-        assumeTrue(mHasBluetooth);
+    fun listenUsingRfcommWithServiceRecord() {
+        assumeTrue(hasBluetooth)
 
-        BluetoothServerSocket socket;
-        try (var p = Permissions.with(BLUETOOTH_CONNECT)) {
-            socket = mAdapter.listenUsingRfcommWithServiceRecord("test", UUID.randomUUID());
+        val socket: BluetoothServerSocket? =
+            Permissions.with(BLUETOOTH_CONNECT).use {
+                adapter.listenUsingRfcommWithServiceRecord("test", UUID.randomUUID())
+            }
+        assertThat(socket).isNotNull()
+        socket?.close()
+
+        assertFailsWith<SecurityException> {
+            adapter.listenUsingRfcommWithServiceRecord("test", UUID.randomUUID())
         }
-        assertThat(socket).isNotNull();
-        socket.close();
-
-        assertThrows(
-                SecurityException.class,
-                () -> mAdapter.listenUsingRfcommWithServiceRecord("test", UUID.randomUUID()));
     }
 
     @Test
-    public void discoverableTimeout() {
-        assumeTrue(mHasBluetooth);
+    fun discoverableTimeout() {
+        assumeTrue(hasBluetooth)
 
-        Duration minutes = Duration.ofMinutes(2);
+        val minutes = Duration.ofMinutes(2)
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.setDiscoverableTimeout(Duration.ofDays(25000)));
-        Permissions.enforce(
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN),
-                () -> mAdapter.setDiscoverableTimeout(minutes));
-        try (var p = Permissions.with(BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mAdapter.setDiscoverableTimeout(minutes))
-                    .isEqualTo(BluetoothStatusCodes.SUCCESS);
-            assertThat(mAdapter.getDiscoverableTimeout()).isEqualTo(minutes);
+        assertFailsWith<IllegalArgumentException> {
+            adapter.setDiscoverableTimeout(Duration.ofDays(25000))
         }
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mAdapter.getDiscoverableTimeout()).isNull();
-        assertThat(mAdapter.setDiscoverableTimeout(minutes))
-                .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
+        Permissions.enforce(listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN)) {
+            adapter.setDiscoverableTimeout(minutes)
+        }
+        Permissions.with(BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.setDiscoverableTimeout(minutes))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
+            assertThat(adapter.discoverableTimeout).isEqualTo(minutes)
+        }
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(adapter.discoverableTimeout).isNull()
+        assertThat(adapter.setDiscoverableTimeout(minutes))
+            .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED)
     }
 
     @Test
-    public void getConnectionState() {
-        assumeTrue(mHasBluetooth);
+    fun getConnectionState() {
+        assumeTrue(hasBluetooth)
 
         // Verify return value if Bluetooth is not enabled
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mAdapter.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(adapter.connectionState).isEqualTo(STATE_DISCONNECTED)
     }
 
     @Test
-    public void getMostRecentlyConnectedDevices() {
-        assumeTrue(mHasBluetooth);
+    fun getMostRecentlyConnectedDevices() {
+        assumeTrue(hasBluetooth)
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
-        assertThrows(SecurityException.class, () -> mAdapter.getMostRecentlyConnectedDevices());
+        assertFailsWith<SecurityException> { adapter.mostRecentlyConnectedDevices }
 
         // Verify return value if Bluetooth is not enabled
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mAdapter.getMostRecentlyConnectedDevices()).isEmpty();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(adapter.mostRecentlyConnectedDevices).isEmpty()
     }
 
     @Test
-    public void getUuids() {
-        assumeTrue(mHasBluetooth);
+    fun getUuids() {
+        assumeTrue(hasBluetooth)
 
-        Permissions.enforce(BLUETOOTH_CONNECT, mAdapter::getUuidsList);
-        assertThrows(SecurityException.class, () -> mAdapter.getUuidsList());
+        Permissions.enforce(BLUETOOTH_CONNECT, adapter::getUuidsList)
+        assertFailsWith<SecurityException> { adapter.uuidsList }
 
-        try (var p = Permissions.with(BLUETOOTH_CONNECT)) {
-            assertThat(mAdapter.getUuidsList()).isNotNull();
-        }
+        Permissions.with(BLUETOOTH_CONNECT).use { assertThat(adapter.uuidsList).isNotNull() }
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
-        assertThat(mAdapter.getUuidsList()).isEmpty();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(adapter.uuidsList).isEmpty()
     }
 
     @Test
-    public void nameForState() {
-        assertThat(BluetoothAdapter.nameForState(BluetoothAdapter.STATE_ON)).isEqualTo("ON");
-        assertThat(BluetoothAdapter.nameForState(BluetoothAdapter.STATE_OFF)).isEqualTo("OFF");
+    fun nameForState() {
+        assertThat(BluetoothAdapter.nameForState(BluetoothAdapter.STATE_ON)).isEqualTo("ON")
+        assertThat(BluetoothAdapter.nameForState(BluetoothAdapter.STATE_OFF)).isEqualTo("OFF")
         assertThat(BluetoothAdapter.nameForState(BluetoothAdapter.STATE_TURNING_ON))
-                .isEqualTo("TURNING_ON");
+            .isEqualTo("TURNING_ON")
         assertThat(BluetoothAdapter.nameForState(BluetoothAdapter.STATE_TURNING_OFF))
-                .isEqualTo("TURNING_OFF");
+            .isEqualTo("TURNING_OFF")
 
-        assertThat(BluetoothAdapter.nameForState(BluetoothAdapter.STATE_BLE_ON))
-                .isEqualTo("BLE_ON");
+        assertThat(BluetoothAdapter.nameForState(BluetoothAdapter.STATE_BLE_ON)).isEqualTo("BLE_ON")
     }
 
     @Test
-    public void BluetoothConnectionCallback_disconnectReasonText() {
+    fun BluetoothConnectionCallback_disconnectReasonText() {
         assertThat(
-                        BluetoothAdapter.BluetoothConnectionCallback.disconnectReasonToString(
-                                BluetoothStatusCodes.ERROR_UNKNOWN))
-                .isEqualTo("Reason unknown");
+                BluetoothAdapter.BluetoothConnectionCallback.disconnectReasonToString(
+                    BluetoothStatusCodes.ERROR_UNKNOWN
+                )
+            )
+            .isEqualTo("Reason unknown")
     }
 
     @Test
-    public void registerBluetoothConnectionCallback() {
-        assumeTrue(mHasBluetooth);
+    fun registerBluetoothConnectionCallback() {
+        assumeTrue(hasBluetooth)
 
-        Executor executor = mock(Executor.class);
-        BluetoothAdapter.BluetoothConnectionCallback callback =
-                new BluetoothAdapter.BluetoothConnectionCallback() {};
+        val executor = mock<Executor>()
+        val callback = object : BluetoothAdapter.BluetoothConnectionCallback() {}
 
         // placeholder call for coverage
-        callback.onDeviceConnected(null);
-        callback.onDeviceDisconnected(null, BluetoothStatusCodes.ERROR_UNKNOWN);
+        callback.onDeviceConnected(mock<BluetoothDevice>())
+        callback.onDeviceDisconnected(mock<BluetoothDevice>(), BluetoothStatusCodes.ERROR_UNKNOWN)
 
-        try (var p = Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mAdapter.registerBluetoothConnectionCallback(executor, callback)).isTrue();
-            assertThat(mAdapter.unregisterBluetoothConnectionCallback(callback)).isTrue();
+        Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.registerBluetoothConnectionCallback(executor, callback)).isTrue()
+            assertThat(adapter.unregisterBluetoothConnectionCallback(callback)).isTrue()
         }
     }
 
     @Test
-    public void requestControllerActivityEnergyInfo() {
-        assumeTrue(mHasBluetooth);
+    fun requestControllerActivityEnergyInfo() {
+        assumeTrue(hasBluetooth)
 
-        Executor executor = mock(Executor.class);
-        BluetoothAdapter.OnBluetoothActivityEnergyInfoCallback callback =
-                mock(BluetoothAdapter.OnBluetoothActivityEnergyInfoCallback.class);
+        val executor = mock<Executor>()
+        val callback = mock<BluetoothAdapter.OnBluetoothActivityEnergyInfoCallback>()
 
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.requestControllerActivityEnergyInfo(null, callback));
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.requestControllerActivityEnergyInfo(executor, null));
-    }
-
-    // CTS doesn't run with a compatible remote device.
-    // In order to trigger the callbacks, there is no alternative to a direct call on mock
-    @Test
-    @SuppressWarnings("DirectInvocationOnMock")
-    public void fakeActivityEnergyInfoCallbackCoverage() {
-        BluetoothAdapter.OnBluetoothActivityEnergyInfoCallback callback =
-                mock(BluetoothAdapter.OnBluetoothActivityEnergyInfoCallback.class);
-
-        callback.onBluetoothActivityEnergyInfoAvailable(null);
-        callback.onBluetoothActivityEnergyInfoError(0);
+        // placeholder call for coverage
+        Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            adapter.requestControllerActivityEnergyInfo(executor, callback)
+        }
     }
 
     @Test
-    public void clearBluetooth() {
-        assumeTrue(mHasBluetooth);
+    fun fakeActivityEnergyInfoCallbackCoverage() {
+        val callback = mock<BluetoothAdapter.OnBluetoothActivityEnergyInfoCallback>()
+
+        fun createBluetoothActivityEnergyInfo(): BluetoothActivityEnergyInfo {
+            val parcel = Parcel.obtain()
+            try {
+                parcel.writeLong(0L)
+                parcel.writeInt(0)
+                parcel.writeLong(0L)
+                parcel.writeLong(0L)
+                parcel.writeLong(0L)
+                parcel.writeLong(0L)
+                parcel.writeTypedList(null as List<android.bluetooth.UidTraffic>?)
+                parcel.setDataPosition(0)
+                return BluetoothActivityEnergyInfo.CREATOR.createFromParcel(parcel)
+            } finally {
+                parcel.recycle()
+            }
+        }
+
+        val bluetoothActivityEnergyInfo = createBluetoothActivityEnergyInfo()
+        callback.onBluetoothActivityEnergyInfoAvailable(bluetoothActivityEnergyInfo)
+        callback.onBluetoothActivityEnergyInfoError(0)
+    }
+
+    @Test
+    fun clearBluetooth() {
+        assumeTrue(hasBluetooth)
 
         Permissions.enforce(
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT), () -> mAdapter.clearBluetooth());
+            listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
+            adapter::clearBluetooth,
+        )
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue();
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
         // Verify throws RuntimeException when trying to save sysprop for later (permission denied)
-        assertThrows(RuntimeException.class, () -> mAdapter.clearBluetooth());
+        assertFailsWith<RuntimeException> { adapter.clearBluetooth() }
     }
 
-    private void assertConnectionStateName(int connectionState, String name) {
-        assertThat(BluetoothProfile.getConnectionStateName(connectionState)).isEqualTo(name);
-    }
-
-    @Test
-    public void BluetoothProfile_getConnectionStateName() {
-        assumeTrue(mHasBluetooth);
-
-        assertConnectionStateName(STATE_DISCONNECTED, "STATE_DISCONNECTED");
-        assertConnectionStateName(STATE_CONNECTED, "STATE_CONNECTED");
-        assertConnectionStateName(STATE_CONNECTING, "STATE_CONNECTING");
-        assertConnectionStateName(STATE_CONNECTED, "STATE_CONNECTED");
-        assertConnectionStateName(STATE_DISCONNECTING, "STATE_DISCONNECTING");
-        assertConnectionStateName(STATE_DISCONNECTING + 1, "STATE_UNKNOWN");
-    }
-
-    private void assertProfileName(int profile, String name) {
-        assertThat(BluetoothProfile.getProfileName(profile)).isEqualTo(name);
+    private fun assertConnectionStateName(connectionState: Int, name: String) {
+        assertThat(BluetoothProfile.getConnectionStateName(connectionState)).isEqualTo(name)
     }
 
     @Test
-    public void BluetoothProfile_getProfileName() {
-        assertProfileName(BluetoothProfile.HEADSET, "HEADSET");
-        assertProfileName(BluetoothProfile.A2DP, "A2DP");
-        assertProfileName(BluetoothProfile.HID_HOST, "HID_HOST");
-        assertProfileName(BluetoothProfile.PAN, "PAN");
-        assertProfileName(BluetoothProfile.PBAP, "PBAP");
-        assertProfileName(BluetoothProfile.GATT, "GATT");
-        assertProfileName(BluetoothProfile.GATT_SERVER, "GATT_SERVER");
-        assertProfileName(BluetoothProfile.MAP, "MAP");
-        assertProfileName(BluetoothProfile.SAP, "SAP");
-        assertProfileName(BluetoothProfile.A2DP_SINK, "A2DP_SINK");
-        assertProfileName(BluetoothProfile.AVRCP_CONTROLLER, "AVRCP_CONTROLLER");
-        assertProfileName(BluetoothProfile.HEADSET_CLIENT, "HEADSET_CLIENT");
-        assertProfileName(BluetoothProfile.PBAP_CLIENT, "PBAP_CLIENT");
-        assertProfileName(BluetoothProfile.MAP_CLIENT, "MAP_CLIENT");
-        assertProfileName(BluetoothProfile.HID_DEVICE, "HID_DEVICE");
-        assertProfileName(BluetoothProfile.OPP, "OPP");
-        assertProfileName(BluetoothProfile.HEARING_AID, "HEARING_AID");
-        assertProfileName(BluetoothProfile.LE_AUDIO, "LE_AUDIO");
-        assertProfileName(BluetoothProfile.HAP_CLIENT, "HAP_CLIENT");
+    fun BluetoothProfile_getConnectionStateName() {
+        assumeTrue(hasBluetooth)
+
+        assertConnectionStateName(STATE_DISCONNECTED, "STATE_DISCONNECTED")
+        assertConnectionStateName(STATE_CONNECTED, "STATE_CONNECTED")
+        assertConnectionStateName(STATE_CONNECTING, "STATE_CONNECTING")
+        assertConnectionStateName(STATE_CONNECTED, "STATE_CONNECTED")
+        assertConnectionStateName(STATE_DISCONNECTING, "STATE_DISCONNECTING")
+        assertConnectionStateName(STATE_DISCONNECTING + 1, "STATE_UNKNOWN")
+    }
+
+    private fun assertProfileName(profile: Int, name: String) {
+        assertThat(BluetoothProfile.getProfileName(profile)).isEqualTo(name)
+    }
+
+    @Test
+    fun BluetoothProfile_getProfileName() {
+        assertProfileName(BluetoothProfile.HEADSET, "HEADSET")
+        assertProfileName(BluetoothProfile.A2DP, "A2DP")
+        assertProfileName(BluetoothProfile.HID_HOST, "HID_HOST")
+        assertProfileName(BluetoothProfile.PAN, "PAN")
+        assertProfileName(BluetoothProfile.PBAP, "PBAP")
+        assertProfileName(BluetoothProfile.GATT, "GATT")
+        assertProfileName(BluetoothProfile.GATT_SERVER, "GATT_SERVER")
+        assertProfileName(BluetoothProfile.MAP, "MAP")
+        assertProfileName(BluetoothProfile.SAP, "SAP")
+        assertProfileName(BluetoothProfile.A2DP_SINK, "A2DP_SINK")
+        assertProfileName(BluetoothProfile.AVRCP_CONTROLLER, "AVRCP_CONTROLLER")
+        assertProfileName(BluetoothProfile.HEADSET_CLIENT, "HEADSET_CLIENT")
+        assertProfileName(BluetoothProfile.PBAP_CLIENT, "PBAP_CLIENT")
+        assertProfileName(BluetoothProfile.MAP_CLIENT, "MAP_CLIENT")
+        assertProfileName(BluetoothProfile.HID_DEVICE, "HID_DEVICE")
+        assertProfileName(BluetoothProfile.OPP, "OPP")
+        assertProfileName(BluetoothProfile.HEARING_AID, "HEARING_AID")
+        assertProfileName(BluetoothProfile.LE_AUDIO, "LE_AUDIO")
+        assertProfileName(BluetoothProfile.HAP_CLIENT, "HAP_CLIENT")
 
         if (!ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
-            return;
+            return
         }
 
-        assertProfileName(BluetoothProfile.VOLUME_CONTROL, "VOLUME_CONTROL");
-        assertProfileName(BluetoothProfile.CSIP_SET_COORDINATOR, "CSIP_SET_COORDINATOR");
-        assertProfileName(BluetoothProfile.LE_AUDIO_BROADCAST, "LE_AUDIO_BROADCAST");
+        assertProfileName(BluetoothProfile.VOLUME_CONTROL, "VOLUME_CONTROL")
+        assertProfileName(BluetoothProfile.CSIP_SET_COORDINATOR, "CSIP_SET_COORDINATOR")
+        assertProfileName(BluetoothProfile.LE_AUDIO_BROADCAST, "LE_AUDIO_BROADCAST")
         assertProfileName(
-                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, "LE_AUDIO_BROADCAST_ASSISTANT");
+            BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
+            "LE_AUDIO_BROADCAST_ASSISTANT",
+        )
     }
 
     @Test
-    public void autoOnApi() {
-        assumeTrue(mHasBluetooth);
+    fun autoOnApi() {
+        assumeTrue(hasBluetooth)
 
-        assertThrows(SecurityException.class, () -> mAdapter.isAutoOnSupported());
-        assertThrows(SecurityException.class, () -> mAdapter.isAutoOnEnabled());
-        assertThrows(SecurityException.class, () -> mAdapter.setAutoOnEnabled(false));
+        assertFailsWith<SecurityException> { adapter.isAutoOnSupported }
+        assertFailsWith<SecurityException> { adapter.isAutoOnEnabled }
+        assertFailsWith<SecurityException> { adapter.isAutoOnEnabled = false }
 
-        try (var p = Permissions.with(BLUETOOTH_PRIVILEGED)) {
+        Permissions.with(BLUETOOTH_PRIVILEGED).use {
             // Not all devices support the auto on feature
-            assumeTrue(mAdapter.isAutoOnSupported());
+            assumeTrue(adapter.isAutoOnSupported)
 
-            mAdapter.setAutoOnEnabled(false);
-            assertThat(mAdapter.isAutoOnEnabled()).isFalse();
+            adapter.isAutoOnEnabled = false
+            assertThat(adapter.isAutoOnEnabled).isFalse()
 
-            mAdapter.setAutoOnEnabled(true);
-            assertThat(mAdapter.isAutoOnEnabled()).isTrue();
+            adapter.isAutoOnEnabled = true
+            assertThat(adapter.isAutoOnEnabled).isTrue()
         }
     }
 
     @Test
-    public void getSetBluetoothHciSnoopLoggingMode() {
-        assumeTrue(mHasBluetooth);
+    fun getSetBluetoothHciSnoopLoggingMode() {
+        assumeTrue(hasBluetooth)
 
-        assertThrows(
-                SecurityException.class,
-                () -> mAdapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_FULL));
-        assertThrows(SecurityException.class, () -> mAdapter.getBluetoothHciSnoopLoggingMode());
+        assertFailsWith<SecurityException> {
+            adapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_FULL)
+        }
+        assertFailsWith<SecurityException> { adapter.bluetoothHciSnoopLoggingMode }
 
-        try (var p = Permissions.with(BLUETOOTH_PRIVILEGED)) {
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> mAdapter.setBluetoothHciSnoopLoggingMode(-1));
+        Permissions.with(BLUETOOTH_PRIVILEGED).use {
+            assertFailsWith<IllegalArgumentException> {
+                adapter.setBluetoothHciSnoopLoggingMode(-1)
+            }
 
-            assertThat(mAdapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_FULL))
-                    .isEqualTo(BluetoothStatusCodes.SUCCESS);
-            assertThat(mAdapter.getBluetoothHciSnoopLoggingMode())
-                    .isEqualTo(BT_SNOOP_LOG_MODE_FULL);
+            assertThat(adapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_FULL))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
+            assertThat(adapter.bluetoothHciSnoopLoggingMode).isEqualTo(BT_SNOOP_LOG_MODE_FULL)
 
-            assertThat(mAdapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_FILTERED))
-                    .isEqualTo(BluetoothStatusCodes.SUCCESS);
-            assertThat(mAdapter.getBluetoothHciSnoopLoggingMode())
-                    .isEqualTo(BT_SNOOP_LOG_MODE_FILTERED);
+            assertThat(adapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_FILTERED))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
+            assertThat(adapter.bluetoothHciSnoopLoggingMode).isEqualTo(BT_SNOOP_LOG_MODE_FILTERED)
 
-            assertThat(mAdapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_DISABLED))
-                    .isEqualTo(BluetoothStatusCodes.SUCCESS);
-            assertThat(mAdapter.getBluetoothHciSnoopLoggingMode())
-                    .isEqualTo(BT_SNOOP_LOG_MODE_DISABLED);
+            assertThat(adapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_DISABLED))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
+            assertThat(adapter.bluetoothHciSnoopLoggingMode).isEqualTo(BT_SNOOP_LOG_MODE_DISABLED)
         }
     }
 
     @Test
-    public void setPreferredAudioProfiles_getPreferredAudioProfiles() {
-        assumeTrue(mHasBluetooth);
+    fun setPreferredAudioProfiles_getPreferredAudioProfiles() {
+        assumeTrue(hasBluetooth)
 
-        String deviceAddress = "00:11:22:AA:BB:CC";
-        BluetoothDevice device = mAdapter.getRemoteDevice(deviceAddress);
+        val deviceAddress = "00:11:22:AA:BB:CC"
+        val device = adapter.getRemoteDevice(deviceAddress)
 
-        Bundle preferences = new Bundle();
-        preferences.putInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, BluetoothProfile.HEADSET);
+        val preferences = Bundle()
+        preferences.putInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, BluetoothProfile.HEADSET)
 
-        // Test invalid input
-        assertThrows(
-                NullPointerException.class, () -> mAdapter.setPreferredAudioProfiles(device, null));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.setPreferredAudioProfiles(device, preferences));
-        assertThrows(NullPointerException.class, () -> mAdapter.getPreferredAudioProfiles(null));
+        preferences.putInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, BluetoothProfile.HID_HOST)
+        assertFailsWith<IllegalArgumentException> {
+            adapter.setPreferredAudioProfiles(device, preferences)
+        }
 
-        preferences.putInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, BluetoothProfile.HID_HOST);
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.setPreferredAudioProfiles(device, preferences));
+        preferences.putInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, BluetoothProfile.LE_AUDIO)
+        preferences.putInt(BluetoothAdapter.AUDIO_MODE_DUPLEX, BluetoothProfile.A2DP)
+        assertFailsWith<IllegalArgumentException> {
+            adapter.setPreferredAudioProfiles(device, preferences)
+        }
 
-        preferences.putInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, BluetoothProfile.LE_AUDIO);
-        preferences.putInt(BluetoothAdapter.AUDIO_MODE_DUPLEX, BluetoothProfile.A2DP);
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.setPreferredAudioProfiles(device, preferences));
+        preferences.putInt(BluetoothAdapter.AUDIO_MODE_DUPLEX, BluetoothProfile.GATT)
+        assertFailsWith<IllegalArgumentException> {
+            adapter.setPreferredAudioProfiles(device, preferences)
+        }
 
-        preferences.putInt(BluetoothAdapter.AUDIO_MODE_DUPLEX, BluetoothProfile.GATT);
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.setPreferredAudioProfiles(device, preferences));
+        preferences.putInt(BluetoothAdapter.AUDIO_MODE_DUPLEX, BluetoothProfile.HEADSET)
 
-        preferences.putInt(BluetoothAdapter.AUDIO_MODE_DUPLEX, BluetoothProfile.HEADSET);
-
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.setPreferredAudioProfiles(null, preferences));
-
-        Permissions.enforce(
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
-                () -> mAdapter.getPreferredAudioProfiles(device));
-        Permissions.enforce(
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
-                () -> mAdapter.setPreferredAudioProfiles(device, preferences));
+        Permissions.enforce(listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT)) {
+            adapter.getPreferredAudioProfiles(device)
+        }
+        Permissions.enforce(listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT)) {
+            adapter.setPreferredAudioProfiles(device, preferences)
+        }
         // Check what happens when the device is not bonded
-        try (var p = Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mAdapter.getPreferredAudioProfiles(device).isEmpty()).isTrue();
-            assertThat(mAdapter.setPreferredAudioProfiles(device, preferences))
-                    .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);
+        Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.getPreferredAudioProfiles(device).isEmpty()).isTrue()
+            assertThat(adapter.setPreferredAudioProfiles(device, preferences))
+                .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
         }
     }
 
     @Test
-    public void preferredAudioProfileCallbacks() {
-        assumeTrue(mHasBluetooth);
+    fun preferredAudioProfileCallbacks() {
+        assumeTrue(hasBluetooth)
 
-        Executor executor = mContext.getMainExecutor();
-        BluetoothAdapter.PreferredAudioProfilesChangedCallback callback =
-                mock(BluetoothAdapter.PreferredAudioProfilesChangedCallback.class);
+        val executor = context.mainExecutor
+        val callback = mock<BluetoothAdapter.PreferredAudioProfilesChangedCallback>()
 
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.registerPreferredAudioProfilesChangedCallback(null, callback));
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.registerPreferredAudioProfilesChangedCallback(executor, null));
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.unregisterPreferredAudioProfilesChangedCallback(null));
+        Permissions.enforce(listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT)) {
+            adapter.registerPreferredAudioProfilesChangedCallback(executor, callback)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            adapter.unregisterPreferredAudioProfilesChangedCallback(callback)
+        }
 
-        Permissions.enforce(
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
-                () -> mAdapter.registerPreferredAudioProfilesChangedCallback(executor, callback));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.unregisterPreferredAudioProfilesChangedCallback(callback));
-
-        try (var p = Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
+        Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
             if (SystemProperties.getBoolean(ENABLE_DUAL_MODE_AUDIO, false)) {
                 assertThat(
-                                mAdapter.registerPreferredAudioProfilesChangedCallback(
-                                        executor, callback))
-                        .isEqualTo(BluetoothStatusCodes.SUCCESS);
-                assertThat(mAdapter.unregisterPreferredAudioProfilesChangedCallback(callback))
-                        .isEqualTo(BluetoothStatusCodes.SUCCESS);
+                        adapter.registerPreferredAudioProfilesChangedCallback(executor, callback)
+                    )
+                    .isEqualTo(BluetoothStatusCodes.SUCCESS)
+                assertThat(adapter.unregisterPreferredAudioProfilesChangedCallback(callback))
+                    .isEqualTo(BluetoothStatusCodes.SUCCESS)
             } else {
                 assertThat(
-                                mAdapter.registerPreferredAudioProfilesChangedCallback(
-                                        executor, callback))
-                        .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-                assertThrows(
-                        IllegalArgumentException.class,
-                        () -> mAdapter.unregisterPreferredAudioProfilesChangedCallback(callback));
+                        adapter.registerPreferredAudioProfilesChangedCallback(executor, callback)
+                    )
+                    .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
+                assertFailsWith<IllegalArgumentException> {
+                    adapter.unregisterPreferredAudioProfilesChangedCallback(callback)
+                }
             }
         }
     }
@@ -760,105 +725,110 @@ public class BluetoothAdapterTest {
     // CTS doesn't run with a compatible remote device.
     // In order to trigger the callbacks, there is no alternative to a direct call on mock
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
-    public void fakePreferredAudioProfilesCallbackCoverage() {
-        BluetoothAdapter.PreferredAudioProfilesChangedCallback callback =
-                mock(BluetoothAdapter.PreferredAudioProfilesChangedCallback.class);
-        callback.onPreferredAudioProfilesChanged(null, null, 0);
+    fun fakePreferredAudioProfilesCallbackCoverage() {
+        assumeTrue(hasBluetooth)
+        val deviceAddress = "00:11:22:AA:BB:CC"
+        val device = adapter.getRemoteDevice(deviceAddress)
+
+        val callback = mock<BluetoothAdapter.PreferredAudioProfilesChangedCallback>()
+        callback.onPreferredAudioProfilesChanged(device, Bundle.EMPTY, 0)
     }
 
     @Test
-    public void bluetoothQualityReportReadyCallbacks() {
-        assumeTrue(mHasBluetooth);
+    fun bluetoothQualityReportReadyCallbacks() {
+        assumeTrue(hasBluetooth)
 
-        String deviceAddress = "00:11:22:AA:BB:CC";
-        BluetoothDevice device = mAdapter.getRemoteDevice(deviceAddress);
+        val deviceAddress = "00:11:22:AA:BB:CC"
+        val device = adapter.getRemoteDevice(deviceAddress)
 
-        Executor executor = mContext.getMainExecutor();
-        BluetoothAdapter.BluetoothQualityReportReadyCallback callback =
-                mock(BluetoothAdapter.BluetoothQualityReportReadyCallback.class);
+        val executor = context.mainExecutor
+        val callback = mock<BluetoothAdapter.BluetoothQualityReportReadyCallback>()
 
-        BluetoothQualityReport bqr =
-                BluetoothQualityReportTest.getBqr(BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR);
+        Permissions.enforce(listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT)) {
+            adapter.registerBluetoothQualityReportReadyCallback(executor, callback)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            adapter.unregisterBluetoothQualityReportReadyCallback(callback)
+        }
 
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.registerBluetoothQualityReportReadyCallback(null, callback));
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.registerBluetoothQualityReportReadyCallback(executor, null));
-        assertThrows(
-                NullPointerException.class,
-                () -> mAdapter.unregisterBluetoothQualityReportReadyCallback(null));
-
-        Permissions.enforce(
-                List.of(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
-                () -> mAdapter.registerBluetoothQualityReportReadyCallback(executor, callback));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mAdapter.unregisterBluetoothQualityReportReadyCallback(callback));
-
-        try (var p = Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)) {
-            assertThat(mAdapter.registerBluetoothQualityReportReadyCallback(executor, callback))
-                    .isEqualTo(BluetoothStatusCodes.SUCCESS);
-            assertThat(mAdapter.unregisterBluetoothQualityReportReadyCallback(callback))
-                    .isEqualTo(BluetoothStatusCodes.SUCCESS);
+        Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.registerBluetoothQualityReportReadyCallback(executor, callback))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
+            assertThat(adapter.unregisterBluetoothQualityReportReadyCallback(callback))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
         }
     }
 
     // CTS doesn't run with a compatible remote device.
     // In order to trigger the callbacks, there is no alternative to a direct call on mock
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
-    public void fakeQualityReportCallbackCoverage() {
-        BluetoothAdapter.BluetoothQualityReportReadyCallback callback =
-                mock(BluetoothAdapter.BluetoothQualityReportReadyCallback.class);
-        callback.onBluetoothQualityReportReady(null, null, 0);
+    fun fakeQualityReportCallbackCoverage() {
+        assumeTrue(hasBluetooth)
+        val deviceAddress = "00:11:22:AA:BB:CC"
+        val device = adapter.getRemoteDevice(deviceAddress)
+
+        val minimalRawData =
+            ByteArray(85).apply {
+                this[0] = 0x01 // BluetoothQualityReport.QUALITY_REPORT_ID_MONITOR
+            }
+
+        val bluetoothQualityReport =
+            BluetoothQualityReport.Builder(minimalRawData)
+                .setRemoteAddress("00:11:22:33:44:55")
+                .setRemoteName("FakeDevice")
+                .build()
+
+        val callback = mock<BluetoothAdapter.BluetoothQualityReportReadyCallback>()
+        callback.onBluetoothQualityReportReady(device, bluetoothQualityReport, 0)
     }
 
     @Test
-    public void notifyActiveDeviceChangeApplied() {
-        assumeTrue(mHasBluetooth);
+    fun notifyActiveDeviceChangeApplied() {
+        assumeTrue(hasBluetooth)
 
-        String deviceAddress = "00:11:22:AA:BB:CC";
-        BluetoothDevice device = mAdapter.getRemoteDevice(deviceAddress);
+        val deviceAddress = "00:11:22:AA:BB:CC"
+        val device = adapter.getRemoteDevice(deviceAddress)
 
-        assertThrows(
-                NullPointerException.class, () -> mAdapter.notifyActiveDeviceChangeApplied(null));
-
-        assertThat(mAdapter.notifyActiveDeviceChangeApplied(device))
-                .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED);
+        assertThat(adapter.notifyActiveDeviceChangeApplied(device))
+            .isEqualTo(BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED)
     }
 
     @Test
-    public void getAdapterProxy() {
-        assumeTrue(mHasBluetooth);
-        BluetoothProfile.ServiceListener listener = mock(BluetoothProfile.ServiceListener.class);
+    fun getAdapterProxy() {
+        assumeTrue(hasBluetooth)
+        val listener = mock<BluetoothProfile.ServiceListener>()
 
-        assertThat(mAdapter.getProfileProxy(null, listener, BluetoothProfile.A2DP)).isFalse();
-        assertThat(mAdapter.getProfileProxy(mContext, null, BluetoothProfile.A2DP)).isFalse();
-        assertThat(mAdapter.getProfileProxy(mContext, listener, 99)).isFalse();
+        assertThat(adapter.getProfileProxy(null, listener, BluetoothProfile.A2DP)).isFalse()
+        assertThat(adapter.getProfileProxy(context, null, BluetoothProfile.A2DP)).isFalse()
+        assertThat(adapter.getProfileProxy(context, listener, 99)).isFalse()
     }
 
-    private void verifyIntentReceived(
-            BroadcastReceiver receiver, Duration timeout, Matcher<Intent>... matchers) {
+    private fun verifyIntentReceived(
+        receiver: BroadcastReceiver,
+        timeout: Duration,
+        vararg matchers: Matcher<Intent>,
+    ) {
         verify(receiver, timeout(timeout.toMillis()))
-                .onReceive(any(), MockitoHamcrest.argThat(AllOf.allOf(matchers)));
+            .onReceive(any(), MockitoHamcrest.argThat(AllOf.allOf(matchers.toList())))
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
-    public void getSupportedGattOffloadCapabilities() {
-        assumeTrue(mHasBluetooth);
+    fun getSupportedGattOffloadCapabilities() {
+        assumeTrue(hasBluetooth)
 
-        assertThrows(SecurityException.class, () -> mAdapter.getSupportedGattOffloadCapabilities());
+        assertFailsWith<SecurityException> { adapter.supportedGattOffloadCapabilities }
 
-        try (var p = Permissions.with(BLUETOOTH_PRIVILEGED)) {
-            assertThat(mAdapter.getSupportedGattOffloadCapabilities()).isNotNull();
-            assertThat(mAdapter.getSupportedGattOffloadCapabilities().isClientOffloadSupported())
-                    .isAnyOf(true, false);
-            assertThat(mAdapter.getSupportedGattOffloadCapabilities().isServerOffloadSupported())
-                    .isAnyOf(true, false);
+        Permissions.with(BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.supportedGattOffloadCapabilities).isNotNull()
+            assertThat(adapter.supportedGattOffloadCapabilities!!.isClientOffloadSupported)
+                .isAnyOf(true, false)
+            assertThat(adapter.supportedGattOffloadCapabilities!!.isServerOffloadSupported)
+                .isAnyOf(true, false)
         }
+    }
+
+    companion object {
+        private const val ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio"
     }
 }
