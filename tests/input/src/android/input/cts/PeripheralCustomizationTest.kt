@@ -43,7 +43,10 @@ import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
 import org.hamcrest.Matchers.allOf
 import org.junit.AfterClass
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Before
@@ -349,6 +352,60 @@ class PeripheralCustomizationTest {
 
             verifyKeyPressWithPolling(keyboard, KEY_F1, KeyEvent.KEYCODE_F1)
             verifyKeyPress(keyboard, KEY_F2, KeyEvent.KEYCODE_F2)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.hardware.input.InputManager#getPeripheralCustomization"]
+    )
+    fun testGetPeripheralCustomization_returnsCorrectAction() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            val trigger = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F1)
+            val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+
+            val result = inputManager.getPeripheralCustomization(vendorId, productId, trigger)
+
+            // Use type-casting and field comparison to ensure values match
+            assertNotNull(result)
+            assertTrue(result is SystemAction)
+            assertEquals(
+                "System action type should match",
+                action.systemActionType,
+                (result as SystemAction).systemActionType
+            )
+
+            inputManager.removeAllPeripheralCustomizations(vendorId, productId)
+            assertNull(inputManager.getPeripheralCustomization(vendorId, productId, trigger))
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#getPeripheralCustomization"
+        ]
+    )
+    fun testGetPeripheralCustomization_unmappedKeyReturnsNull() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F7")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            val trigger = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F7)
+            assertNull(inputManager.getPeripheralCustomization(vendorId, productId, trigger))
         }
     }
 
