@@ -1431,4 +1431,58 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         }
         return true;
     }
+
+    @Test
+    public void testCarrierRoamingNtnModeEmergencyOnly() throws Exception {
+        logd(TAG, "testCarrierRoamingNtnModeEmergencyOnly");
+        if (!shouldTestSatelliteWithMockService()) return;
+
+        // Ensure clean start from TN OOS and Technology NONE
+        sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
+        sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
+        TimeUnit.MILLISECONDS.sleep(10000);
+
+        CarrierRoamingNtnListenerTest listener = new CarrierRoamingNtnListenerTest();
+        listener.clearModeChanges();
+
+        adoptShellIdentity();
+        sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), listener);
+        try {
+            // Wait for initial callback after registration and clear it
+            listener.waitForModeChanged(1);
+            assertFalse("Initial NTN mode should be inactive", listener.getNtnMode());
+            listener.clearModeChanges();
+
+            // Set satellite technology back for the test as LTE DTC
+            sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_DTC);
+
+            // Case 1: Drop to EmergencyOnly (Limited Service) on Satellite from OOS
+            sMockModemManager.changeNetworkService(
+                    SLOT_ID_0,
+                    MOCK_SIM_PROFILE_ID_TWN_CHT,
+                    false,
+                    NetworkRegistrationInfo.DOMAIN_PS,
+                    2000);
+
+            // Verify NTN mode is NOT active
+            // Wait for a short duration and confirm mode remains false
+            TimeUnit.MILLISECONDS.sleep(2000);
+            assertFalse(
+                    "NTN mode should not be active for emergency-only registration from OOS",
+                    listener.getNtnMode());
+
+            // Case 2: Register for Full Service on Satellite
+            sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
+
+            // Verify NTN mode is active (Connecting to satellite triggers callback)
+            assertTrue(
+                    "NTN mode should be active for full-service registration",
+                    listener.waitForModeChanged(1));
+            assertTrue(listener.getNtnMode());
+
+        } finally {
+            sTelephonyManager.unregisterTelephonyCallback(listener);
+            dropShellIdentity();
+        }
+    }
 }
