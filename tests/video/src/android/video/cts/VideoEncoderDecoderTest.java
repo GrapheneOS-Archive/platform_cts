@@ -51,6 +51,7 @@ import com.android.compatibility.common.util.ResultUnit;
 import com.android.compatibility.common.util.Stat;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -81,6 +82,7 @@ import java.util.Random;
 public class VideoEncoderDecoderTest {
     private static final String TAG = "VideoEncoderDecoderTest";
     private static final String REPORT_LOG_NAME = "CtsVideoTestCases";
+    private static final boolean mIsRelaxedTimingDevice;
     // this wait time affects fps as too big value will work as a blocker if device fps
     // is not very high.
     private static final long VIDEO_CODEC_WAIT_TIME_US = 1000;
@@ -174,6 +176,28 @@ public class VideoEncoderDecoderTest {
     }
 
     private TestConfig mTestConfig;
+
+    static {
+        boolean isRelaxedTimingDevice = false;
+        try {
+            isRelaxedTimingDevice = Build.IS_EMULATOR || MediaUtils.onFrankenDevice();
+        } catch (Exception e) {
+            Log.w(TAG, "Cannot determine if device is RelaxedTimingDevice type. " + e);
+        }
+        mIsRelaxedTimingDevice = isRelaxedTimingDevice;
+    }
+
+    /**
+     * Check if running on a relaxed timing device, such as Cuttlefish, GSI, or Emulator.
+     *
+     * <p>Such a device is not an actual shipping configuration, but one where functional
+     * compatibility is being tested instead of performance.
+     *
+     * @return true if a relaxed timing device.
+     */
+    public static boolean isRelaxedTimingDevice() {
+        return mIsRelaxedTimingDevice;
+    }
 
     private static boolean isPreferredAbi() {
         boolean prefers64Bit = false;
@@ -333,6 +357,8 @@ public class VideoEncoderDecoderTest {
             "android.media.MediaFormat#KEY_MAX_B_FRAMES"})
     @Test
     public void testPerf() throws Exception {
+        // Skip testing performance test on non-production devices
+        Assume.assumeFalse("Skipping perf test on non-production devices", isRelaxedTimingDevice());
         perf(mMediaType, mWidth, mHeight, mEncoderName, mMaxBFrames);
     }
 
