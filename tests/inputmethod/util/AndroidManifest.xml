@@ -26,7 +26,7 @@
         <activity android:name="android.view.inputmethod.cts.util.TestActivity"
             android:theme="@style/AppTheme"
             android:label="TestActivity"
-            android:configChanges="fontScale|smallestScreenSize|screenSize|screenLayout|orientation"
+            android:configChanges="fontScale|smallestScreenSize|screenSize|screenLayout|orientation|uiMode"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
