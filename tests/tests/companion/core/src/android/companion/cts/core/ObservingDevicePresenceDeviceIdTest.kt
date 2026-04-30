@@ -105,7 +105,10 @@ class ObservingDevicePresenceDeviceIdTest : CoreTestBase() {
                     "PackagesToNotify should not be null"
                 )
 
-                // Load the association from disk the,
+                // Re-call startObservingDevicePresence should be no changes.
+                cdm.startObservingDevicePresence(request)
+
+                // Load the association from disk the
                 // packagesToNotify list should be still remaining.
                 runShellCommand("cmd companiondevice refresh-cache")
                 assertNotNull(
@@ -119,6 +122,43 @@ class ObservingDevicePresenceDeviceIdTest : CoreTestBase() {
                     cdm.allAssociations[0].packagesToNotify,
                     "PackagesToNotify should be null"
                 )
+                // Re-call stopObservingDevicePresence should be no changes.
+                cdm.stopObservingDevicePresence(request)
+                assertNull(
+                    cdm.allAssociations[0].packagesToNotify,
+                    "PackagesToNotify should be null"
+                )
+            }
+        }
+    }
+    @Test
+    fun testObservingDevicePresence_deviceId_failed_on_own_package() {
+        targetApp.associate(MAC_ADDRESS_A)
+        withShellPermissionIdentity {
+            val id = cdm.allAssociations[0].id
+            val deviceId: DeviceId = createDeviceId(null, MAC_ADDRESS_A)
+            val newDeviceId = cdm.createAndSetDeviceId(id, deviceId)
+            if (newDeviceId != null) {
+                val request = ObservingDevicePresenceRequest.Builder()
+                    .setDeviceId(newDeviceId).build()
+                // Try to call startObservingDevicePresence with own package.
+                assertFailsWith(IllegalArgumentException::class) {
+                    cdm.startObservingDevicePresence(request)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testObservingDevicePresence_deviceId_not_exists() {
+        withShellPermissionIdentity {
+            val deviceId: DeviceId = createDeviceId(null, MAC_ADDRESS_A)
+            val request = ObservingDevicePresenceRequest.Builder().setDeviceId(deviceId).build()
+            assertFailsWith(IllegalArgumentException::class) {
+                cdm.startObservingDevicePresence(request)
+            }
+            assertFailsWith(IllegalArgumentException::class) {
+                cdm.stopObservingDevicePresence(request)
             }
         }
     }
