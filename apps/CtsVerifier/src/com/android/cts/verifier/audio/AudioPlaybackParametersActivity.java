@@ -436,6 +436,7 @@ public class AudioPlaybackParametersActivity
 
         if (isOffload) {
             audioTrack.setOffloadEndOfStream();
+            audioTrack.stop();
         } else {
             // Update marker if we didn't write everything
             int actualFrames = bytesWritten / frameSize;
