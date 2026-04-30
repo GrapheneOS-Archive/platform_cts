@@ -16,9 +16,8 @@
 
 package android.bluetooth.cts
 
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanResult
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
 import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Parcel
@@ -36,13 +35,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ScanResultTest {
 
-    private lateinit var bluetoothAdapter: BluetoothAdapter
+    private val adapter = BlockingBluetoothAdapter.adapter
 
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().context
         Assume.assumeTrue(context.isBleSupported())
-        bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
     }
 
     /** Test read and write parcel of ScanResult */
@@ -50,7 +48,7 @@ class ScanResultTest {
     @SmallTest
     @Test
     fun scanResultParceling() {
-        val device = bluetoothAdapter.getRemoteDevice(DEVICE_ADDRESS)
+        val device = adapter.getRemoteDevice(DEVICE_ADDRESS)
         val result =
             ScanResult(device, TestUtil.parseScanRecord(SCAN_RECORD), RSSI, TIMESTAMP_NANOS)
         val parcel = Parcel.obtain()
@@ -69,7 +67,7 @@ class ScanResultTest {
     @SmallTest
     @Test
     fun describeContents() {
-        val device = bluetoothAdapter.getRemoteDevice(DEVICE_ADDRESS)
+        val device = adapter.getRemoteDevice(DEVICE_ADDRESS)
         val result =
             ScanResult(device, TestUtil.parseScanRecord(SCAN_RECORD), RSSI, TIMESTAMP_NANOS)
         assertThat(result.describeContents()).isEqualTo(0)
@@ -79,7 +77,7 @@ class ScanResultTest {
     @SmallTest
     @Test
     fun constructor() {
-        val device = bluetoothAdapter.getRemoteDevice(DEVICE_ADDRESS)
+        val device = adapter.getRemoteDevice(DEVICE_ADDRESS)
         val eventType = 0xAAAA
         val primaryPhy = 0xAAAB
         val secondaryPhy = 0xAABA
