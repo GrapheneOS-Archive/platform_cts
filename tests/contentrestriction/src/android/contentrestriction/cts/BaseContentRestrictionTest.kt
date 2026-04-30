@@ -110,7 +110,7 @@ open class BaseContentRestrictionTest {
                                 .actions()
                                 .contains(
                                     ContentRestrictionAppService
-                                        .ACTION_CONTENT_RESTRICTION_APP_SERVICE
+                                        .ACTION_CONTENT_SAFETY_APP_SERVICE
                                 )
                         )
                 )
@@ -118,7 +118,7 @@ open class BaseContentRestrictionTest {
                 .take(count)
         check(testApps.size == count) {
             "Could not find ${count} app(s) with service action " +
-                ContentRestrictionAppService.ACTION_CONTENT_RESTRICTION_APP_SERVICE
+                ContentRestrictionAppService.ACTION_CONTENT_SAFETY_APP_SERVICE
         }
 
         runBlocking {
