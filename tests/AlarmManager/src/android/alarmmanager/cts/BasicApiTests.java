@@ -48,6 +48,7 @@ import android.util.Log;
 import androidx.annotation.GuardedBy;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.LargeTest;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
@@ -294,6 +295,7 @@ public class BasicApiTests {
     /** Basic test to ensure permission requirements for setting exact allow while idle alarms. */
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOW_LISTENERS_WHILE_IDLE)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public void testSetExactAllowWhileIdle() throws Exception {
         final long futurityMs = 1000;
         mMockAlarmReceiver.reset();
