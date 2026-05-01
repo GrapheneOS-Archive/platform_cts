@@ -47,11 +47,11 @@ import android.provider.ContactsContract.CommonDataKinds.Website;
 import android.provider.ContactsContract.Data;
 import android.provider.ContactsContract.RawContacts;
 import android.support.test.uiautomator.By;
+import android.support.test.uiautomator.BySelector;
 import android.support.test.uiautomator.UiDevice;
 import android.support.test.uiautomator.UiObject2;
 import android.support.test.uiautomator.Until;
 import android.util.Log;
-import android.widget.EditText;
 
 import com.android.bedstead.nene.TestApis;
 
@@ -60,6 +60,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -316,10 +317,10 @@ public class ContactsPickerTestHelper {
     /** Verifies if a contact is found using the search bar, then returns the same. */
     private static UiObject2 getContactWithSearch(
             UiDevice uiDevice, String name, boolean shouldBeFound) {
+        BySelector inputSelector = By.clazz(Pattern.compile(".*(EditText|AutoCompleteTextView)"));
         UiObject2 contactItem = null;
         UiObject2 searchInput =
-                uiDevice.wait(
-                        Until.findObject(By.clazz(EditText.class)), ELEMENT_DISPLAY_TIMEOUT_MS);
+                uiDevice.wait(Until.findObject(inputSelector), ELEMENT_DISPLAY_TIMEOUT_MS);
 
         if (searchInput == null) {
             UiObject2 searchBar =
@@ -329,9 +330,7 @@ public class ContactsPickerTestHelper {
             if (searchBar != null) {
                 searchBar.click();
                 searchInput =
-                        uiDevice.wait(
-                                Until.findObject(By.clazz(EditText.class)),
-                                ELEMENT_DISPLAY_TIMEOUT_MS);
+                        uiDevice.wait(Until.findObject(inputSelector), ELEMENT_DISPLAY_TIMEOUT_MS);
             }
         }
 
