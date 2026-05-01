@@ -347,6 +347,7 @@
     <option name="compatibility:include-filter" value="CtsApacheHttpTestCases android.net.http.cts.SslCertificateTest#testConstructor"/>
     <option name="compatibility:include-filter" value="CtsApacheHttpTestCases android.net.http.cts.SslCertificate_DNameTest#testDName"/>
     <option name="compatibility:include-filter" value="CtsApacheHttpTestCases android.net.http.cts.SslErrorTest#testAddError"/>
+    <option name="compatibility:include-filter" value="CtsApacheHttpTestCases android.net.http.cts.X509TrustManagerExtensionsTest#testIsUserAddedCertificateDefaults"/>
     <!-- CtsAppBindingHostTestCases -->
     <option name="compatibility:include-filter" value="CtsAppBindingHostTestCases com.android.cts.appbinding.AppBindingHostTest#testOomAdjustment"/>
     <option name="compatibility:include-filter" value="CtsAppBindingHostTestCases com.android.cts.appbinding.AppBindingHostTest#testSimpleBind1"/>
@@ -9367,8 +9368,6 @@
     <!-- CtsNetSecPolicyUsesCleartextTrafficUnspecifiedTestCases -->
     <option name="compatibility:include-filter" value="CtsNetSecPolicyUsesCleartextTrafficUnspecifiedTestCases android.security.net.config.cts.NetworkSecurityPolicyCleartextUnspecifiedTest#testCleartextDownloadManagerDenied"/>
     <option name="compatibility:include-filter" value="CtsNetSecPolicyUsesCleartextTrafficUnspecifiedTestCases android.security.net.config.cts.NetworkSecurityPolicyCleartextUnspecifiedTest#testTlsDownloadManagerAllowed"/>
-    <!-- CtsNetSecPolicyNetworkSecurityPolicyTestCases -->
-    <option name="compatibility:include-filter" value="CtsNetSecPolicyNetworkSecurityPolicyTestCases android.net.http.cts.X509TrustManagerExtensionsTest#testIsUserAddedCertificateDefaults"/>
     <!-- CtsNfcTestCases -->
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.AidGroupTest#test_ReadWriteParcel"/>
     <option name="compatibility:include-filter" value="CtsNfcTestCases android.nfc.cts.ApduServiceInfoTest#test_getShouldAutoTransact_overwrite"/>
