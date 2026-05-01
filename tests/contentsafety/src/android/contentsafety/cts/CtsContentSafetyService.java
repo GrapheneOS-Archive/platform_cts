@@ -16,6 +16,7 @@
 
 package android.contentsafety.cts;
 
+import android.content.LocusId;
 import android.os.CancellationSignal;
 import android.os.OutcomeReceiver;
 import android.os.ParcelFileDescriptor;
@@ -50,6 +51,11 @@ public class CtsContentSafetyService extends ContentSafetyService {
     public List<String> onGetSupportedMimeTypes() {
         Log.i(TAG, "Received onGetSupportedMimeTypes");
         return Arrays.asList("JPEG", "PNG", "MPEG");
+    }
+
+    @Override
+    public void onCancelClassification(@NonNull List<LocusId> locusIds) {
+        Log.i(TAG, "Received onCancelClassification");
     }
 
     @Override

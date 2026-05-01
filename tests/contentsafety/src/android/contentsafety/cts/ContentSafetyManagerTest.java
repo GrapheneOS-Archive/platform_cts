@@ -34,6 +34,7 @@ import static org.junit.Assume.assumeFalse;
 import android.app.contentsafety.ContentSafetyManager;
 import android.app.contentsafety.FeatureException;
 import android.content.Context;
+import android.content.LocusId;
 import android.content.pm.PackageManager;
 import android.os.CancellationSignal;
 import android.os.OutcomeReceiver;
@@ -190,6 +191,20 @@ public class ContentSafetyManagerTest {
     }
 
     @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureDoesNotHavePermission(CHECK_CONTENT_SAFETY)
+    public void noAccessWhenAttemptingCancelClassification() {
+        assertThat(mContext.checkCallingOrSelfPermission(CHECK_CONTENT_SAFETY))
+                .isEqualTo(PackageManager.PERMISSION_DENIED);
+
+        // Test non system app throws SecurityException
+        assertThrows(
+                "no access to cancelClassification from non system component",
+                SecurityException.class,
+                () -> mContentSafetyManager.cancelClassification(List.of(new LocusId("id"))));
+    }
+
+    @Test
     @RequireFlagsEnabled(FLAG_ENABLE_CONTENTSAFETY)
     @EnsureDoesNotHavePermission(CHECK_CONTENT_SAFETY)
     public void noAccessWhenAttemptingGetRemoteSettingsServicePackageName() {
@@ -293,6 +308,13 @@ public class ContentSafetyManagerTest {
 
         assertThat(types).isNotNull();
         assertThat(types).containsExactly("JPEG", "PNG", "MPEG");
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void cancelClassificationPass() {
+        mContentSafetyManager.cancelClassification(List.of(new LocusId("id")));
     }
 
     // ================Tests cancellation signal is executed as expected=====================
