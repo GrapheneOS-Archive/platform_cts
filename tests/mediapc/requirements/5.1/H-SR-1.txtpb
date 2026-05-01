@@ -16,10 +16,13 @@
 # proto-message: Requirement
 id: "5.1/H-SR-1"
 group: GROUP_MEDIA
+abbreviated_spec: "SR: Film Grain for AV1 HW decoder"
+specification:
+  "Are STRONGLY RECOMMENDED to support Film Grain for AV1 hardware "
+  "decoder."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification: "Are STRONGLY RECOMMENDED to support Film Grain for AV1 hardware decoder."
   }
 }
