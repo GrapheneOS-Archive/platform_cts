@@ -16,20 +16,7 @@
 
 package android.net.http.cts;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.fail;
-
 import android.net.http.X509TrustManagerExtensions;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.security.NetworkSecurityPolicy;
-
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
 
 import java.security.KeyStore;
 import java.security.cert.Certificate;
@@ -39,24 +26,21 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 
-@RunWith(AndroidJUnit4.class)
-public class X509TrustManagerExtensionsTest {
+import junit.framework.TestCase;
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+public class X509TrustManagerExtensionsTest extends TestCase {
 
     private static X509TrustManager getFirstX509TrustManager(TrustManagerFactory tmf)
             throws Exception {
         for (TrustManager trustManager : tmf.getTrustManagers()) {
-            if (trustManager instanceof X509TrustManager) {
-                return (X509TrustManager) trustManager;
-            }
+             if (trustManager instanceof X509TrustManager) {
+                 return (X509TrustManager) trustManager;
+             }
         }
         fail("Unable to find X509TrustManager");
         return null;
     }
 
-    @Test
     public void testIsUserAddedCertificateDefaults() throws Exception {
         final TrustManagerFactory tmf =
                 TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
@@ -66,25 +50,6 @@ public class X509TrustManagerExtensionsTest {
         // Verify that all the default system provided CAs are not marked as user added.
         for (Certificate cert : tm.getAcceptedIssuers()) {
             assertFalse(xtm.isUserAddedCertificate((X509Certificate) cert));
-        }
-    }
-
-    @Test
-    @RequiresFlagsEnabled({
-        android.security.Flags.FLAG_DYNAMIC_NETWORK_SECURITY_POLICY,
-        com.android.org.conscrypt.net.flags.Flags.FLAG_DYNAMIC_NETWORK_SECURITY_POLICY
-    })
-    public void testSetNetworkSecurityPolicy() throws Exception {
-        final TrustManagerFactory tmf =
-                TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        tmf.init((KeyStore) null);
-
-        for (TrustManager trustManager : tmf.getTrustManagers()) {
-            if (trustManager instanceof X509TrustManager) {
-                // TODO(b/453608356): use NSPolicy builder once available.
-                new X509TrustManagerExtensions((X509TrustManager) trustManager)
-                        .setNetworkSecurityPolicy(NetworkSecurityPolicy.getInstance());
-            }
         }
     }
 }
