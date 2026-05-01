@@ -18,6 +18,8 @@ package android.display.cts;
 
 import static android.hardware.display.BrightnessCorrection.createScaleAndTranslateLog;
 
+import static com.android.server.display.feature.flags.Flags.FLAG_LAYOUT_PARAMS_BRIGHTNESS_UNIT;
+
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
@@ -41,6 +43,9 @@ import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.util.Log;
 import android.util.Pair;
@@ -60,6 +65,7 @@ import junitparams.Parameters;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -76,12 +82,16 @@ import java.util.function.Predicate;
 @RunWith(JUnitParamsRunner.class)
 public class BrightnessTest extends TestBase {
     private static final String TAG = "BrightnessTest";
-    private static final float PERCENTAGE_DELTA = 0.05f;
+    private static final float BRIGHTNESS_DELTA = 0.0001f;
+    private static final float BRIGHTNESS_PERCENTAGE_DELTA = 0.05f;
 
     private Map<Long, BrightnessChangeEvent> mLastReadEvents = new HashMap<>();
     private DisplayManager mDisplayManager;
     private Context mContext;
     private PackageManager mPackageManager;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() {
@@ -438,12 +448,57 @@ public class BrightnessTest extends TestBase {
             float actualBrightness =
                     mDisplayManager.getBrightness(
                             Display.DEFAULT_DISPLAY, DisplayManager.BRIGHTNESS_UNIT_PERCENTAGE);
-            assertEquals(actualBrightness, brightness, /* delta= */ PERCENTAGE_DELTA);
+            assertEquals(actualBrightness, brightness, /* delta= */ BRIGHTNESS_PERCENTAGE_DELTA);
         }
     }
 
     @Test
-    public void testBrightnessChangeListener() throws Exception {
+    @RequiresFlagsEnabled(FLAG_LAYOUT_PARAMS_BRIGHTNESS_UNIT)
+    @Parameters({"0", "0.02", "0.131", "0.39", "0.5432", "0.8", "1"})
+    public void testSetBrightness_unitRaw(float brightness) throws Exception {
+        try (var brtCloseable = new BrightnessCloseable()) {
+            mDisplayManager.setBrightness(
+                    Display.DEFAULT_DISPLAY, brightness, DisplayManager.BRIGHTNESS_UNIT_RAW);
+            float expectedBrightness =
+                    Math.clamp(
+                            brightness,
+                            brtCloseable.getMinimumBrightness(),
+                            brtCloseable.getMaximumBrightness());
+            float actualBrightness =
+                    mDisplayManager.getBrightness(
+                            Display.DEFAULT_DISPLAY, DisplayManager.BRIGHTNESS_UNIT_RAW);
+            assertEquals(expectedBrightness, actualBrightness, /* delta= */ BRIGHTNESS_DELTA);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_LAYOUT_PARAMS_BRIGHTNESS_UNIT)
+    @Parameters({"-1", "1.5", "NaN"})
+    public void testSetBrightness_unitRaw_invalidValue(float brightness) throws Exception {
+        try (var brtCloseable = new BrightnessCloseable()) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () ->
+                            mDisplayManager.setBrightness(
+                                    Display.DEFAULT_DISPLAY,
+                                    brightness,
+                                    DisplayManager.BRIGHTNESS_UNIT_RAW));
+        }
+    }
+
+    @Test
+    public void testSetBrightnessPermission() {
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mDisplayManager.setBrightness(
+                                Display.DEFAULT_DISPLAY,
+                                0,
+                                DisplayManager.BRIGHTNESS_UNIT_PERCENTAGE));
+    }
+
+    @Test
+    public void testBrightnessChangeListener_unitPercentage() throws Exception {
         try (var brtCloseable = new BrightnessCloseable()) {
             float brightness = 33.7f;
             CountDownLatch signal = new CountDownLatch(1);
@@ -463,7 +518,8 @@ public class BrightnessTest extends TestBase {
                                     mDisplayManager.getBrightness(
                                             Display.DEFAULT_DISPLAY,
                                             DisplayManager.BRIGHTNESS_UNIT_PERCENTAGE);
-                            if (Math.abs(newBrightness - brightness) < PERCENTAGE_DELTA) {
+                            if (Math.abs(newBrightness - brightness)
+                                    < BRIGHTNESS_PERCENTAGE_DELTA) {
                                 signal.countDown();
                             }
                         }
@@ -471,6 +527,41 @@ public class BrightnessTest extends TestBase {
 
             mDisplayManager.setBrightness(
                     Display.DEFAULT_DISPLAY, brightness, DisplayManager.BRIGHTNESS_UNIT_PERCENTAGE);
+
+            assertTrue(signal.await(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_LAYOUT_PARAMS_BRIGHTNESS_UNIT)
+    public void testBrightnessChangeListener_unitRaw() throws Exception {
+        try (var brtCloseable = new BrightnessCloseable()) {
+            float brightness = brtCloseable.getMiddleBrightness();
+            CountDownLatch signal = new CountDownLatch(1);
+            mDisplayManager.registerDisplayListener(
+                    mContext.getMainExecutor(),
+                    DisplayManager.EVENT_TYPE_DISPLAY_BRIGHTNESS,
+                    new DisplayManager.DisplayListener() {
+                        @Override
+                        public void onDisplayAdded(int displayId) {}
+
+                        @Override
+                        public void onDisplayRemoved(int displayId) {}
+
+                        @Override
+                        public void onDisplayChanged(int displayId) {
+                            float newBrightness =
+                                    mDisplayManager.getBrightness(
+                                            Display.DEFAULT_DISPLAY,
+                                            DisplayManager.BRIGHTNESS_UNIT_RAW);
+                            if (Math.abs(newBrightness - brightness) < BRIGHTNESS_DELTA) {
+                                signal.countDown();
+                            }
+                        }
+                    });
+
+            mDisplayManager.setBrightness(
+                    Display.DEFAULT_DISPLAY, brightness, DisplayManager.BRIGHTNESS_UNIT_RAW);
 
             assertTrue(signal.await(5, TimeUnit.SECONDS));
         }
