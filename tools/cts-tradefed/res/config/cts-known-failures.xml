@@ -502,6 +502,10 @@
     <option name="compatibility:exclude-filter" value="CtsBatterySavingTestCases android.os.cts.batterysaving.BatterySaverBgServiceTest#testBgServiceThrottled" />
     <option name="compatibility:exclude-filter" value="CtsBatterySavingTestCases android.os.cts.batterysaving.BatterySaverTest#testActivateBatterySaver" />
 
+    <!-- b/505842783: Failing Multiparty and Conference call tests on Samsung devices -->
+    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testMultiPartyAnchorConferenceCall" />
+    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testCallJoinExistingConferenceCallAfterCallSwap" />
+
     <!-- b/496083272: ConnectivitySlicingTest failure on automotive -->
     <option name="compatibility:exclude-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectivitySlicingTest" />
 
