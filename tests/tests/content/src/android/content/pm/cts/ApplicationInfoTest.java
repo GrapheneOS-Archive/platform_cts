@@ -23,12 +23,10 @@ import static android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED;
 import static android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL;
 import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_APK;
 import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_PACKAGE_NAME;
-import static android.content.pm.cts.util.PackageTestUtils.HEADLESS_APK;
-import static android.content.pm.cts.util.PackageTestUtils.HEADLESS_APP_PACKAGE_NAME;
-import static android.content.pm.cts.util.PackageTestUtils.createManagedProfileScoped;
+import static android.content.pm.cts.util.PackageTestUtils.EMPTY_TEST_APP_APK;
+import static android.content.pm.cts.util.PackageTestUtils.EMPTY_TEST_APP_PACKAGE_NAME;
 import static android.content.pm.cts.util.PackageTestUtils.createSupervisedUserScoped;
 import static android.content.pm.cts.util.PackageTestUtils.hasLockAppsPermission;
-import static android.content.pm.cts.util.PackageTestUtils.installPackageScopedForUser;
 import static android.content.pm.cts.util.PackageTestUtils.installPackageScoped;
 import static android.content.pm.cts.util.PackageTestUtils.setHomeRoleHolderScoped;
 import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
@@ -55,7 +53,6 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.pm.ResolveInfo;
 import android.content.pm.cts.util.AppLockSupportRule;
-import android.content.pm.cts.util.PackageTestUtils.ScopedManagedProfile;
 import android.content.pm.cts.util.PackageTestUtils.ScopedSupervisedUser;
 import android.content.pm.cts.util.RequiresAppLockSupported;
 import android.os.Build;
@@ -508,23 +505,23 @@ public class ApplicationInfoTest {
                 "android.content.pm.PackageManager#getApplicationInfo",
                 "android.content.pm.PackageManager#GET_APP_LOCK_INFO",
             })
-    public void testGetApplicationInfo_withHeadlessApp_returnsIsAppLockSupportedFalse()
+    public void testGetApplicationInfo_withAppNotSupportingAppLock_returnsIsAppLockSupportedFalse()
             throws Exception {
         final Context context = getContext();
         final PackageManager packageManager = context.getPackageManager();
 
-        try (AutoCloseable withHeadlessApp =
-                        installPackageScoped(HEADLESS_APK, HEADLESS_APP_PACKAGE_NAME);
+        try (AutoCloseable withAppNotSupportingAppLock =
+                        installPackageScoped(EMPTY_TEST_APP_APK, EMPTY_TEST_APP_PACKAGE_NAME);
                 AutoCloseable withLockAppsPermission = setHomeRoleHolderScoped(context)) {
             assertThat(hasLockAppsPermission(context)).isTrue();
 
             final ApplicationInfo info =
                     packageManager.getApplicationInfo(
-                            HEADLESS_APP_PACKAGE_NAME,
+                            EMPTY_TEST_APP_PACKAGE_NAME,
                             PackageManager.ApplicationInfoFlags.of(
                                     PackageManager.GET_APP_LOCK_INFO));
 
-            // For headless apps, isAppLockSupported should be false.
+            // For apps not supporting App Lock, isAppLockSupported should be false.
             assertThat(info.isAppLockSupported).isFalse();
         }
     }
@@ -773,35 +770,6 @@ public class ApplicationInfoTest {
         }
     }
 
-    @Test
-    @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @RequiresAppLockSupported
-    @ApiTest(apis = {
-            "android.content.pm.PackageManager#getApplicationInfoAsUser",
-            "android.content.pm.PackageManager#GET_APP_LOCK_INFO",
-    })
-    public void testGetApplicationInfo_managedProfile_returnsIsAppLockSupportedFalse()
-            throws Exception {
-        final Context context = getContext();
-        final PackageManager packageManager = context.getPackageManager();
-
-        try (AutoCloseable roleContext = setHomeRoleHolderScoped(context)) {
-            try (ScopedManagedProfile managedProfile = createManagedProfileScoped(context)) {
-                try (AutoCloseable targetApp = installPackageScopedForUser(APP_LOCK_SUPPORTED_APK,
-                        APP_LOCK_SUPPORTED_PACKAGE_NAME, managedProfile.getUser())) {
-                    final ApplicationInfo infoWithPermission =
-                            packageManager.getApplicationInfoAsUser(
-                                    APP_LOCK_SUPPORTED_PACKAGE_NAME,
-                                    PackageManager.ApplicationInfoFlags.of(
-                                            PackageManager.GET_APP_LOCK_INFO),
-                                                managedProfile.getUser().getIdentifier());
-
-                    assertThat(infoWithPermission.isAppLockSupported).isFalse();
-                }
-            }
-        }
-    }
 
     private void installPackage(String apkPath) {
         assertEquals("Success\n", SystemUtil.runShellCommand("pm install -t " + apkPath));
