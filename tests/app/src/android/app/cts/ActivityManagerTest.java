@@ -1108,7 +1108,6 @@ public final class ActivityManagerTest {
 
         // Wait until it finishes and end the receiver then.
         assertThat(appEndReceiver.getResult()).isEqualTo(RESULT_OK);
-        Log.e("SOSO", "Done waiting for activity exit");
 
         if (isCurrentHomeActivityFocused()) {
             // At this time the timerReceiver should not fire, even though the activity has shut
