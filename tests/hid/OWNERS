@@ -1,2 +1,2 @@
-# Bug component: 136048
-include platform/frameworks/base:/core/java/android/hardware/hid/OWNERS
+# Bug component: 1612658
+include platform/frameworks/native:/services/hidservice/OWNERS
