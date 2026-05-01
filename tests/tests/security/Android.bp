@@ -125,9 +125,37 @@ android_test {
         ":CtsMultiuserCPOther",
         ":LargeInputMethodTestApp",
         ":CtsSuspendTestApp",
+        ":ManifestProcessTagWithinLimitTestApp",
+        ":ManifestProcessTagOverLimitTestApp",
     ],
     assets: [":all_apex_certs{.der}"],
     use_embedded_native_libs: false,
+}
+
+android_test_helper_app {
+    name: "ManifestProcessTagWithinLimitTestApp",
+    manifest: ":process-tags-within-limit",
+}
+
+genrule {
+    name: "process-tags-within-limit",
+    srcs: ["testdata/manifestprocesstaglimittestapp/AndroidManifest.xml"],
+    out: ["testdata/manifestprocesstaglimittestapp/WithinLimitAndroidManifest.xml"],
+    tool_files: ["testdata/manifestprocesstaglimittestapp/inject_process_tags.awk"],
+    cmd: "awk -v num=19 -f $(location) $(in) > $(out)",
+}
+
+android_test_helper_app {
+    name: "ManifestProcessTagOverLimitTestApp",
+    manifest: ":process-tags-over-limit",
+}
+
+genrule {
+    name: "process-tags-over-limit",
+    srcs: ["testdata/manifestprocesstaglimittestapp/AndroidManifest.xml"],
+    out: ["testdata/manifestprocesstaglimittestapp/OverLimitAndroidManifest.xml"],
+    tool_files: ["testdata/manifestprocesstaglimittestapp/inject_process_tags.awk"],
+    cmd: "awk -v num=20 -f $(location) $(in) > $(out)",
 }
 
 android_test_helper_app {
