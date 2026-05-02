@@ -1089,6 +1089,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         assumeTrue(
                 "Skipping test: HAL version is lower than 2.4",
                 getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) >= RADIO_HAL_VERSION_2_4);
+        assumeTrue(
+                "Skipping test: Satellite is disabled by default for user reason",
+                isSatelliteEnabledByUserByDefault());
 
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
         sMockModemManager.clearEventOnSetSatelliteNetworkInfo();
@@ -1415,5 +1418,17 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             logd(TAG, "pollIntArrayFromCarrierConfig: unexpected exception: " + e);
         }
         return finalVal.get();
+    }
+
+    private boolean isSatelliteEnabledByUserByDefault() {
+        int resId =
+                getContext()
+                        .getResources()
+                        .getIdentifier(
+                                "config_satellite_enabled_reason_user_default", "bool", "android");
+        if (resId > 0) {
+            return getContext().getResources().getBoolean(resId);
+        }
+        return true;
     }
 }
