@@ -17,14 +17,15 @@
 id: "7.1.4.1/H-1-2"
 group: GROUP_GRAPHICS
 name: "EGL"
+abbreviated_spec: "Support {{.egl_img_context_priority}} and {{.egl_ext_protected_content}}"
 description: "Supports EGL_IMG_context_priority and EGL_EXT_protected_content extensions."
+specification:
+  "MUST support the {{.egl_img_context_priority}} and "
+  "{{.egl_ext_protected_content}} extensions."
 specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support the EGL_IMG_context_priority and EGL_EXT_protected_content "
-      "extensions."
     required_values {
       key: "egl_ext_protected_content"
       value {
@@ -37,15 +38,27 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "egl_ext_protected_content"
+      value {
+        string_value: "EGL_EXT_protected_content"
+      }
+    }
+    spec_values {
+      key: "egl_img_context_priority"
+      value {
+        string_value: "EGL_IMG_context_priority"
+      }
+    }
+    value_diff_explanation:
+      "The spec_values are the names of the extensions used in the "
+      "specification text."
   }
 }
 specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support the EGL_IMG_context_priority and EGL_EXT_protected_content "
-      "extensions."
     required_values {
       key: "egl_ext_protected_content"
       value {
@@ -58,6 +71,21 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "egl_ext_protected_content"
+      value {
+        string_value: "EGL_EXT_protected_content"
+      }
+    }
+    spec_values {
+      key: "egl_img_context_priority"
+      value {
+        string_value: "EGL_IMG_context_priority"
+      }
+    }
+    value_diff_explanation:
+      "The spec_values are the names of the extensions used in the "
+      "specification text."
   }
 }
 measurements {
