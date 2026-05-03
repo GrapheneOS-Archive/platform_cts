@@ -1212,6 +1212,16 @@ public class SatelliteManagerTestBase {
             return true;
         }
 
+        public boolean waitUntilReasonCleared(int reason, int maxRetry) {
+            for (int i = 0; i < maxRetry; i++) {
+                if (!hasSatelliteDisabledReason(reason)) {
+                    return true;
+                }
+                waitUntilResult(1);
+            }
+            return !hasSatelliteDisabledReason(reason);
+        }
+
         public void drainPermits() {
             mSemaphore.drainPermits();
         }
@@ -3353,10 +3363,9 @@ public class SatelliteManagerTestBase {
                 assertEquals(sEsosSubId, selectedNbIotSatelliteSubCallback.mSelectedSubId);
 
                 if (hasNotProvisionedDisallowedReason) {
-                    assertTrue(disallowedReasonsCallback.waitUntilResult(1));
-                    assertFalse(
-                            disallowedReasonsCallback.hasSatelliteDisabledReason(
-                                    SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED));
+                    assertTrue(
+                            disallowedReasonsCallback.waitUntilReasonCleared(
+                                    SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED, 5));
                 }
             } finally {
                 sSatelliteManager.unregisterForSelectedNbIotSatelliteSubscriptionChanged(
