@@ -30,12 +30,14 @@ android_test {
         "androidx.test.rules",
         "com.android.hardware.input-aconfig-java",
         "compatibility-device-util-axt",
+        "cts-input-lib",
     ],
     libs: [
         "android.test.base.stubs.test",
         "android.test.runner.stubs.test",
     ],
     srcs: ["src/**/*.kt"],
+    resource_dirs: ["res"],
     // Tag this module as a cts test artifact
     test_suites: [
         "cts",

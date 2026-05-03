@@ -23,15 +23,18 @@ import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
+import com.android.cts.input.InputJsonParser
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -49,77 +52,84 @@ import org.junit.runner.RunWith
 class HidApiTest {
     @get:Rule val createCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()!!
 
-    private var mContext: Context? = null
+    private val mInstrumentation = InstrumentationRegistry.getInstrumentation()
+    private val mContext: Context = ApplicationProvider.getApplicationContext()
     private var mHidManager: HidManager? = null
     private val executor = Executors.newSingleThreadExecutor()
+    private var mFakeButtonpad: FakeButtonpad? = null
 
     @Before
     fun setUp() {
-        mContext = ApplicationProvider.getApplicationContext()
-        mHidManager = mContext!!.getSystemService(HidManager::class.java)
+        mHidManager = mContext.getSystemService(HidManager::class.java)
+        mFakeButtonpad = FakeButtonpad(mInstrumentation, null)
+    }
+
+    @After
+    fun tearDown() {
+        mFakeButtonpad?.close()
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidManager#getDevices"])
     @Test
     fun test_getDevices() {
-        val hidDevices = mHidManager!!.getDevices()
-
-        // TODO(b/502269054): Use uinput to create a fake HID device and validate the API with that.
-        for (hidDevice in hidDevices) {
-            // Test that transport is known.
-            val validTransports = listOf(
-                HidDevice.TRANSPORT_USB,
-                HidDevice.TRANSPORT_BLUETOOTH,
-                HidDevice.TRANSPORT_SPI,
-                HidDevice.TRANSPORT_I2C,
-                HidDevice.TRANSPORT_VIRTUAL,
-            )
-            assertWithMessage("Transport must be one of the known types")
-                .that(hidDevice.transport)
-                .isIn(validTransports)
-
-            // Test that VID is within range.
-            assertWithMessage("Vendor ID must be in range 0x0000..0xFFFF")
-                .that(hidDevice.vendorId)
-                .isIn(0x0000..0xFFFF)
-
-            // Test that PID is within range.
-            assertWithMessage("Product ID must be in range 0x0000..0xFFFF")
-                .that(hidDevice.productId)
-                .isIn(0..0xFFFF)
-
-            // Test that descriptor is non-null.
-            assertWithMessage("Descriptor must not be null")
-                .that(hidDevice.reportDescriptor)
-                .isNotNull()
+        val parser = InputJsonParser(mContext)
+        val jsonStr = parser.readRegisterCommand(FakeButtonpad.RESOURCE_ID)
+        val json = JSONObject(jsonStr)
+        val expectedVid = json.getInt("vid")
+        val expectedPid = json.getInt("pid")
+        val descriptorArray = json.getJSONArray("descriptor")
+        val expectedDescriptor = ByteArray(descriptorArray.length()) { i ->
+            descriptorArray.getInt(i).toByte()
         }
+
+        var targetDevice: HidDevice? = null
+        for (i in 0 until MAX_POLL_ITERATIONS) {
+            val devices = mHidManager!!.getDevices()
+            targetDevice = devices.find {
+              it.vendorId == expectedVid && it.productId == expectedPid
+            }
+            if (targetDevice != null) {
+                break
+            }
+            Thread.sleep(POLL_INTERVAL_MS)
+        }
+
+        assertWithMessage("Expected HID device not found in time")
+            .that(targetDevice)
+            .isNotNull()
+
+        assertWithMessage("Transport must be USB")
+            .that(targetDevice!!.transport)
+            .isEqualTo(HidDevice.TRANSPORT_USB)
+
+        assertWithMessage("Report descriptor must match")
+            .that(targetDevice.reportDescriptor)
+            .isEqualTo(expectedDescriptor)
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#open"])
     @Test
     fun test_open() {
-        for (device in getHidDevices()) {
-            assertWithMessage("Device ${device.name} failed to open")
-                .that(openDeviceBlocking(device)).isTrue()
-            device.close()
-        }
+        val device = waitForHidDevice()
+        assertWithMessage("Device ${device.name} failed to open")
+            .that(openDeviceBlocking(device)).isTrue()
+        device.close()
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#close"])
     @Test
     fun test_close() {
-        for (device in getHidDevices()) {
-            assumeTrue("Setup failed: could not open device", openDeviceBlocking(device))
-            device.close()
-            assertWithMessage("Device should report as closed after close()")
-                .that(device.isOpen).isFalse()
-        }
+        val device = waitForHidDevice()
+        assumeTrue("Setup failed: could not open device", openDeviceBlocking(device))
+        device.close()
+        assertWithMessage("Device should report as closed after close()")
+            .that(device.isOpen).isFalse()
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#open"])
     @Test
     fun test_stateTransition_ConcurrentOpen() {
-        val device = getHidDevices()[0]
+        val device = waitForHidDevice()
         val latch = CountDownLatch(2)
         val successCount = AtomicInteger(0)
 
@@ -145,7 +155,7 @@ class HidApiTest {
     @ApiTest(apis = ["android.hardware.hid.HidDevice#open", "android.hardware.hid.HidDevice#close"])
     @Test
     fun test_stateTransition_SequentialOpenClose() {
-        val device = getHidDevices()[0]
+        val device = waitForHidDevice()
         val latch = CountDownLatch(1)
         device.open(executor, object : OutcomeReceiver<HidDevice, Exception> {
             override fun onResult(res: HidDevice) = latch.countDown()
@@ -156,10 +166,22 @@ class HidApiTest {
         assertFalse(device.isOpen)
     }
 
-    private fun getHidDevices(): List<HidDevice> {
-        val hidDevices = mHidManager!!.getDevices()
-        assumeFalse("No HID devices found; skipping the test.", hidDevices.isEmpty())
-        return hidDevices
+    private fun waitForHidDevice(): HidDevice {
+        val buttonpad = mFakeButtonpad
+        assumeTrue("Fake buttonpad is not initialized", buttonpad != null)
+        val expectedVid = buttonpad!!.vendorId
+        val expectedPid = buttonpad.productId
+
+        for (i in 0 until MAX_POLL_ITERATIONS) {
+            val devices = mHidManager!!.getDevices()
+            val match = devices.find { it.vendorId == expectedVid && it.productId == expectedPid }
+            if (match != null) {
+                return match
+            }
+            Thread.sleep(POLL_INTERVAL_MS)
+        }
+        assumeTrue("Setup failed: fake HID device not registered in time", false)
+        throw IllegalStateException("Unreachable")
     }
 
     private fun openDeviceBlocking(device: HidDevice): Boolean {
@@ -169,5 +191,10 @@ class HidApiTest {
             override fun onError(e: Exception) = latch.countDown()
         })
         return latch.await(5, TimeUnit.SECONDS) && device.isOpen
+    }
+
+    companion object {
+        private const val MAX_POLL_ITERATIONS = 50
+        private const val POLL_INTERVAL_MS = 100L
     }
 }
