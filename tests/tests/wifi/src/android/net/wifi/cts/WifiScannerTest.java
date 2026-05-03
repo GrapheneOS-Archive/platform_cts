@@ -893,12 +893,17 @@ public class WifiScannerTest extends WifiJUnit4TestBase {
      * Test one shot scans with {@link WifiScanner.ScanSettings#ignoreLocationSettings} set when
      * wifi is completely off. This scan request should cause a wifi turn on to process the scan.
      */
+    @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     public void testScanWithIgnoreLocationSettingsScanLocationAndWifiIsOff() throws Exception {
         assertFalse(mWifiManager.isWifiEnabled());
         setWifiScanningEnabled(mWifiManager, false);
         setLocationModeEnabled(mLocationManager, false);
 
+        try {
+            // Add sleep to ensure Wifi service processed the location mode change
+            Thread.sleep(2000);
+        } catch (InterruptedException e) { }
         // Trigger a regular scan, should fail.
         WifiScanListener listener = new WifiScanListener();
         oneShotScanFailure(listener);
