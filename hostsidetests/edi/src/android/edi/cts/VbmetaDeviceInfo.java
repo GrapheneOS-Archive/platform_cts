@@ -29,7 +29,6 @@ import com.android.tradefed.util.FileUtil;
 import com.android.tradefed.util.RunUtil;
 import com.android.tradefed.util.TarUtil;
 import com.android.tradefed.util.ZipUtil;
-import com.android.tradefed.util.ZipUtil2;
 
 import org.junit.Before;
 
@@ -69,7 +68,7 @@ public class VbmetaDeviceInfo extends DeviceInfo {
                         TarUtil.extractTarGzipToTemp(mCurrentBuildPath, DECOMPRESSED_DIR_NAME);
             } else if (ZipUtil.isZipFileValid(mCurrentBuildPath, false)) {
                 decompressedDir = FileUtil.createTempDir(DECOMPRESSED_DIR_NAME);
-                ZipUtil2.extractZip(mCurrentBuildPath, decompressedDir);
+                ZipUtil.extractZip(mCurrentBuildPath, decompressedDir);
             } else {
                 // TODO(b/308712140): Adds support for .rar build packages.
                 CLog.w("Cannot extract %s.", mCurrentBuildPath);
