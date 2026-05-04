@@ -67,11 +67,6 @@ import javax.annotation.Nullable;
 @UseParametersRunnerFactory(DeviceJUnit4ClassRunnerWithParameters.RunnerFactory.class)
 @OptionClass(alias = "pc-veq-test")
 public class CtsVideoQualityFloorHostTest implements IDeviceTest {
-    private static final String RES_VER = "1.1";
-    private static final String RES_URL =
-            "https://dl.google.com/android/xts/cts/hostsidetests/videoqualityfloor/tests-"
-                    + RES_VER
-                    + ".tar.gz";
 
     // variables related to host-side of the test
     private static final int MINIMUM_VALID_SDK = 31;
@@ -157,35 +152,34 @@ public class CtsVideoQualityFloorHostTest implements IDeviceTest {
         Assert.assertTrue("Failed to install package on device : " + DEVICE_SIDE_TEST_PACKAGE,
                 getDevice().isPackageInstalled(DEVICE_SIDE_TEST_PACKAGE));
 
-        // set up host-side working directory
+        // Locate host-side working directory prepared by MediaPreparer
         String tmpBase = System.getProperty("java.io.tmpdir");
-        String dirName = "CtsVideoQualityFloorHostTest_" + RES_VER;
-        String tmpDir = tmpBase + "/" + dirName;
-        LogUtil.CLog.i("tmpBase= " + tmpBase + " tmpDir =" + tmpDir);
-        sHostWorkDir = new File(tmpDir);
-        if (mReset || sHostWorkDir.isFile()) {
-            File cwd = new File(".");
-            runCommand("rm -rf " + tmpDir, cwd);
-        }
-        try {
-            if (!sHostWorkDir.isDirectory()) {
-                Assert.assertTrue("Failed to create directory : " + sHostWorkDir.getAbsolutePath(),
-                        sHostWorkDir.mkdirs());
+        File mediaDir = new File(tmpBase, "vqf/input");
+        File[] subDirs = mediaDir.listFiles(File::isDirectory);
+        if (subDirs != null) {
+            for (File subDir : subDirs) {
+                if (new File(subDir, "json").isDirectory()
+                        && new File(subDir, "samples").isDirectory()) {
+                    sHostWorkDir = subDir;
+                    break;
+                }
             }
-        } catch (SecurityException e) {
-            LogUtil.CLog.e("Unable to establish temp directory " + sHostWorkDir.getPath());
+        }
+
+        Assert.assertNotNull(
+                "Failed to find media directory prepared by MediaPreparer", sHostWorkDir);
+
+        // Ensure the ffmpeg binary is executable (since standard ZIP extraction might discard
+        // permissions)
+        File ffmpeg = new File(sHostWorkDir, "bin/ffmpeg");
+        if (ffmpeg.isFile()) {
+            Assert.assertTrue(
+                    "Failed to set ffmpeg executable permission",
+                    ffmpeg.setExecutable(true, false));
         }
 
         // Clean up output folders before starting the test
         runCommand("rm -rf " + "output_*", sHostWorkDir);
-
-        // Download the test suite tar file.
-        downloadFile(RES_URL, sHostWorkDir);
-
-        // Unpack the test suite tar file.
-        String fileName = RES_URL.substring(RES_URL.lastIndexOf('/') + 1);
-        int result = runCommand("tar xvzf " + fileName, sHostWorkDir);
-        Assert.assertEquals("Failed to untar " + fileName, 0, result);
 
         sIsTestSetUpDone = true;
     }
@@ -317,32 +311,7 @@ public class CtsVideoQualityFloorHostTest implements IDeviceTest {
         return p.waitFor();
     }
 
-    // Download the indicated file (within the base_url folder) to our desired destination
-    // simple caching -- if file exists, we do not re-download
-    private void downloadFile(String url, File destDir) {
-        String fileName = url.substring(RES_URL.lastIndexOf('/') + 1);
-        File destination = new File(destDir, fileName);
 
-        // save bandwidth, also allows a user to manually preload files
-        LogUtil.CLog.i("Do we already have a copy of file " + destination.getPath());
-        if (destination.isFile()) {
-            LogUtil.CLog.i("Skipping re-download of file " + destination.getPath());
-            return;
-        }
-
-        String cmd = "wget -O " + destination.getPath() + " " + url;
-        LogUtil.CLog.i("wget_cmd = " + cmd);
-
-        int result = 0;
-        try {
-            result = runCommand(cmd, destDir);
-        } catch (IOException e) {
-            result = -2;
-        } catch (InterruptedException e) {
-            result = -3;
-        }
-        Assert.assertEquals("download file failed.\n", 0, result);
-    }
 
     private void runDeviceTests(String pkgName, @Nullable String testClassName,
             @Nullable String testMethodName) throws DeviceNotAvailableException {
