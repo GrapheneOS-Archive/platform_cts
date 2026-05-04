@@ -35,7 +35,6 @@ import android.hardware.devicestate.DeviceState;
 import android.hardware.devicestate.DeviceStateManager;
 import android.hardware.display.DisplayManager;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.SecurityTest;
 import android.server.wm.MultiDisplayTestBase;
 import android.server.wm.WindowManagerState;
@@ -58,7 +57,6 @@ import org.junit.Test;
 import java.util.concurrent.TimeUnit;
 
 @MediumTest
-@AppModeFull(reason = "Instant apps cannot rely on ACTION_CLOSE_SYSTEM_DIALOGS")
 public final class InputMethodPickerTest extends MultiDisplayTestBase {
 
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);

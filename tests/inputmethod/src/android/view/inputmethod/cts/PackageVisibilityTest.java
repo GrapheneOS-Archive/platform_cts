@@ -25,8 +25,6 @@ import static org.junit.Assert.fail;
 
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeInstant;
 import android.view.inputmethod.cts.util.EndToEndImeTestBase;
 import android.view.inputmethod.cts.util.MockTestActivityUtil;
 
@@ -56,16 +54,9 @@ public final class PackageVisibilityTest extends EndToEndImeTestBase {
 
     static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
 
-    @AppModeFull
     @Test
     public void testTargetPackageIsVisibleFromImeFull() throws Exception {
         testTargetPackageIsVisibleFromIme(false /* instant */);
-    }
-
-    @AppModeInstant
-    @Test
-    public void testTargetPackageIsVisibleFromImeInstant() throws Exception {
-        testTargetPackageIsVisibleFromIme(true /* instant */);
     }
 
     private void testTargetPackageIsVisibleFromIme(boolean instant) throws Exception {

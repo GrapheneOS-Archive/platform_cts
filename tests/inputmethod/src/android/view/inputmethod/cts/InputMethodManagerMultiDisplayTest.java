@@ -31,7 +31,6 @@ import android.content.ComponentName;
 import android.hardware.devicestate.DeviceState;
 import android.hardware.devicestate.DeviceStateManager;
 import android.os.RemoteException;
-import android.platform.test.annotations.AppModeFull;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.WindowManagerState;
 import android.util.Log;
@@ -58,7 +57,6 @@ import org.junit.Test;
 import java.util.concurrent.TimeUnit;
 
 @MediumTest
-@AppModeFull(reason = "Instant apps cannot query the installed IMEs")
 public final class InputMethodManagerMultiDisplayTest extends ActivityManagerTestBase {
     private static final String TAG = "InputMethodManagerMultiDisplayTest";
     private static final String MOCK_IME_PACKAGE_NAME = "com.android.cts.mockimewithsubtypes";

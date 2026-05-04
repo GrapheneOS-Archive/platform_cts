@@ -46,7 +46,6 @@ import android.content.pm.PackageManager;
 import android.os.Debug;
 import android.os.SystemClock;
 import android.os.UserHandle;
-import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.SecurityTest;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.WindowManagerStateHelper;
@@ -292,7 +291,6 @@ public final class InputMethodManagerTest {
      * Shows the IME Switcher menu and verifies Mock IME is shown, but Hidden from picker IME is
      * not.
      */
-    @AppModeFull(reason = "Instant apps cannot rely on ACTION_CLOSE_SYSTEM_DIALOGS")
     @Test
     public void testInputMethodPickerShownItems() {
         assumeFalse(mContext.getPackageManager().hasSystemFeature(
@@ -352,7 +350,6 @@ public final class InputMethodManagerTest {
     }
 
     /** Shows the IME Switcher menu and verifies switching to Mock IME by tapping on the item. */
-    @AppModeFull(reason = "Instant apps cannot rely on ACTION_CLOSE_SYSTEM_DIALOGS")
     @Test
     public void testInputMethodPickerSwitchIme() throws Exception {
         assumeFalse(mContext.getPackageManager().hasSystemFeature(

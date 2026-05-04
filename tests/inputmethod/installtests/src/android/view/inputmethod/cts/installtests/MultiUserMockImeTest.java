@@ -52,7 +52,6 @@ import android.content.pm.InstantAppInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -854,7 +853,6 @@ public final class MultiUserMockImeTest {
     }
 
     @Test
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @RequireFeature(CommonPackages.FEATURE_MANAGED_USERS)
     @EnsureHasWorkProfile
     @DebugInputRule.DebugInput(bug = 385227171)

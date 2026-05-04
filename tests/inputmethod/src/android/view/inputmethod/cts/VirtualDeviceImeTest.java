@@ -50,7 +50,6 @@ import android.hardware.display.VirtualDisplay;
 import android.inputmethodservice.InputMethodService;
 import android.os.Bundle;
 import android.os.UserHandle;
-import android.platform.test.annotations.AppModeFull;
 import android.server.wm.Condition;
 import android.util.Log;
 import android.view.Display;
@@ -85,7 +84,6 @@ import java.util.Optional;
  * Tests for IME behavior on virtual devices.
  */
 @RunWith(AndroidJUnit4.class)
-@AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 public class VirtualDeviceImeTest {
 
     @ClassRule

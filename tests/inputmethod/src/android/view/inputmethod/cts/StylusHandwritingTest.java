@@ -63,7 +63,6 @@ import android.graphics.Region;
 import android.hardware.input.InputManager;
 import android.inputmethodservice.InputMethodService;
 import android.os.Process;
-import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -2077,7 +2076,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * started.
      * TODO(b/210039666): support instant apps for this test.
      */
-    @AppModeFull(reason = "Launching external activity from this test is not yet supported.")
     @ApiTest(apis = {
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegation",
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegationAsync",
@@ -2097,7 +2095,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * set.
      * TODO(b/210039666): support instant apps for this test.
      */
-    @AppModeFull(reason = "Launching external activity from this test is not yet supported.")
     @ApiTest(apis = {
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegation",
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegationAsync",
@@ -2191,7 +2188,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             "android.view.View#setHandwritingDelegatorCallback",
             "android.view.View#setIsHandwritingDelegate"})
     @RequiresFlagsEnabled(FLAG_HOME_SCREEN_HANDWRITING_DELEGATOR)
-    @AppModeFull(reason = "Launching external activity from this test is not yet supported.")
     public void testHandwriting_delegateFromHomePackage() throws Exception {
         testHandwriting_delegateFromHomePackage(/* setHomeDelegatorAllowed= */ true);
     }
@@ -2213,7 +2209,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             "android.view.View#setHandwritingDelegatorCallback",
             "android.view.View#setIsHandwritingDelegate"})
     @RequiresFlagsEnabled(FLAG_HOME_SCREEN_HANDWRITING_DELEGATOR)
-    @AppModeFull(reason = "Launching external activity from this test is not yet supported.")
     public void testHandwriting_delegateFromHomePackage_fail() throws Exception {
         testHandwriting_delegateFromHomePackage(/* setHomeDelegatorAllowed= */ false);
     }

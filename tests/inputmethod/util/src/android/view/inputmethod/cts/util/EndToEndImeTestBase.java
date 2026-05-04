@@ -16,7 +16,6 @@
 
 package android.view.inputmethod.cts.util;
 
-import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -29,8 +28,6 @@ import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.os.Process;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeInstant;
 
 import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -45,7 +42,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.rules.TestName;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 public abstract class EndToEndImeTestBase {
@@ -139,39 +135,14 @@ public abstract class EndToEndImeTestBase {
      */
     @Before
     public void verifyAppModeConsistency() {
-        final Class<?> thisClass = this.getClass();
-        final String testMethodName = mTestName.getMethodName();
-        final String fullTestMethodName = thisClass.getSimpleName() + "#" + testMethodName;
-
-        final Method testMethod;
-        try {
-            testMethod = thisClass.getMethod(testMethodName);
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException("Failed to find " + fullTestMethodName, e);
-        }
-
-        final boolean hasAppModeFull = testMethod.getAnnotation(AppModeFull.class) != null;
-        final boolean hasAppModeInstant = testMethod.getAnnotation(AppModeInstant.class) != null;
-
-        if (hasAppModeFull && hasAppModeInstant) {
-            fail("Both @AppModeFull and @AppModeInstant are found in " + fullTestMethodName
-                    + ", which does not make sense. "
-                    + "Remove both to make it clear that this test is app-mode agnostic, "
-                    + "or specify one of them otherwise.");
-        }
-
         // We want to explicitly check this condition in case tests are executed with atest
         // command.  See Bug 158617529 for details.
-        if (hasAppModeFull) {
-            assumeFalse("This test should run under and only under the full app mode.",
-                    InstrumentationRegistry.getInstrumentation().getTargetContext()
-                            .getPackageManager().isInstantApp());
-        }
-        if (hasAppModeInstant) {
-            assumeTrue("This test should run under and only under the instant app mode.",
-                    InstrumentationRegistry.getInstrumentation().getTargetContext()
-                            .getPackageManager().isInstantApp());
-        }
+        assumeFalse(
+                "This test should run under and only under the full app mode.",
+                InstrumentationRegistry.getInstrumentation()
+                        .getTargetContext()
+                        .getPackageManager()
+                        .isInstantApp());
     }
 
     @Before

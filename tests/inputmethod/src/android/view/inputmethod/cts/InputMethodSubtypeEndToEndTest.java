@@ -31,7 +31,6 @@ import android.Manifest;
 import android.app.Instrumentation;
 import android.content.ComponentName;
 import android.content.Context;
-import android.platform.test.annotations.AppModeFull;
 import android.text.TextUtils;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -347,7 +346,6 @@ public final class InputMethodSubtypeEndToEndTest extends EndToEndImeTestBase {
      * Regression test for Bug 342105635.
      */
     @Test
-    @AppModeFull(reason = "Instant app mode is irrelevant in this scenario.")
     public void testSetAdditionalInputMethodSubtypeDoesNotRemoveImesInvisibleFromCaller()
             throws Exception  {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();

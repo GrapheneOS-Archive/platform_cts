@@ -78,8 +78,6 @@ import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeInstant;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -752,7 +750,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @Test
     public void testHideImeAfterBackPressed_ScreenOffOn() throws Exception {
         final var wmState = new WindowManagerStateHelper();
@@ -1181,7 +1178,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @Test
     public void testImeState_Unspecified_EditorDialogLostFocusAfterUnlocked() throws Exception {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_UNSPECIFIED);
@@ -1195,7 +1191,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @Test
     public void testImeState_Visible_EditorDialogLostFocusAfterUnlocked() throws Exception {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_VISIBLE);
@@ -1209,7 +1204,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @Test
     public void testImeState_AlwaysVisible_EditorDialogLostFocusAfterUnlocked() throws Exception {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
@@ -1223,7 +1217,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @Test
     public void testImeState_Hidden_EditorDialogLostFocusAfterUnlocked() throws Exception {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_HIDDEN);
@@ -1237,7 +1230,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @Test
     public void testImeState_AlwaysHidden_EditorDialogLostFocusAfterUnlocked() throws Exception {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -1414,28 +1406,14 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         }
     }
 
-    @AppModeFull
     @Test
     public void testImeVisibilityWhenImeTransitionBetweenActivities_Full() throws Exception {
         runImeVisibilityWhenImeTransitionBetweenActivities(false /* instant */);
     }
 
-    @AppModeInstant
-    @Test
-    public void testImeVisibilityWhenImeTransitionBetweenActivities_Instant() throws Exception {
-        runImeVisibilityWhenImeTransitionBetweenActivities(true /* instant */);
-    }
-
-    @AppModeFull
     @Test
     public void testImeInvisibleWhenForceStopPkgProcess_Full() throws Exception {
         runImeVisibilityTestWhenForceStopPackage(false /* instant */);
-    }
-
-    @AppModeInstant
-    @Test
-    public void testImeInvisibleWhenForceStopPkgProcess_Instant() throws Exception {
-        runImeVisibilityTestWhenForceStopPackage(true /* instant */);
     }
 
     private void verifyBackEventsBypassImeWithBackDisposition(
@@ -2733,8 +2711,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * to dismiss the keyboard while a notification is being displayed. We also skip this test on
      * non-phone, non-tablet form factors.
      */
-    // Instant apps cannot post notification.
-    @AppModeFull
     @Test
     public void testIMEVisibleWhenNotificationComes() throws Throwable {
         final Context targetContext = mInstrumentation.getTargetContext();
@@ -2813,7 +2789,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * notification shade and make sure the IME is still hidden on the launched activity.
      */
     @Test
-    @AppModeFull(reason = "Instant apps cannot create notifications")
     @RequiresFlagsEnabled(Flags.FLAG_DISABLE_IME_RESTORE_ON_ACTIVITY_CREATE)
     @RequireNotAutomotive(reason = "Auto has a different notification UI")
     @RequireNotWatch(reason = "Watch has a different notification UI")
@@ -3002,7 +2977,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * the editText.
      */
     @Test
-    @AppModeFull
     public void testImeUnbindsOnImePackageCleared() throws Exception {
         final String marker = getTestMarker();
         AtomicReference<EditText> editTextRef = new AtomicReference<>();

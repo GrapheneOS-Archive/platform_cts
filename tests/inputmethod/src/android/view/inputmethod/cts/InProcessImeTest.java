@@ -30,7 +30,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.UserHandle;
-import android.platform.test.annotations.AppModeFull;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -141,7 +140,6 @@ public final class InProcessImeTest extends EndToEndImeTestBase {
      * {@link android.inputmethodservice.InputMethodService#onUpdateSelection(int, int, int, int,
      * int, int)}, which can cause an infinite-loop.
      */
-    @AppModeFull(reason = "No need to consider instant apps that host IME")
     @Test
     public void testOnUpdateSelectionForInProcessIme() throws Exception {
         PollingCheck.check("Make sure InProcIme is not running in the initial state.", TIMEOUT,

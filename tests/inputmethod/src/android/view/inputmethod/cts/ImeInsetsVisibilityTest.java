@@ -53,7 +53,6 @@ import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.platform.test.annotations.AppModeFull;
 import android.util.Pair;
 import android.view.Gravity;
 import android.view.View;
@@ -267,7 +266,6 @@ public final class ImeInsetsVisibilityTest extends EndToEndImeTestBase {
     }
 
     @RequireNotAutomotive(reason = "IME show picker is disabled on automotive")
-    @AppModeFull(reason = "Instant apps cannot rely on ACTION_CLOSE_SYSTEM_DIALOGS")
     @Test
     public void testEditTextPositionAndPersistWhenAboveImeWindowShown() throws Exception {
         Assume.assumeFalse(isPreventImeStartup());
