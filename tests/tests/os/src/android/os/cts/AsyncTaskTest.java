@@ -75,8 +75,19 @@ public class AsyncTaskTest {
         doTestAsyncTask(DURATION);
     }
 
+    public void signalFinishAndWait() {
+        mMyAsyncTask.mReadyToFinish.countDown();
+        new PollingCheck(DURATION) {
+            protected boolean check() {
+                return mMyAsyncTask.getStatus() == AsyncTask.Status.FINISHED;
+            }
+        }.run();
+    }
+
     private void doTestAsyncTask(final long timeout) throws Throwable {
         startAsyncTask();
+        mMyAsyncTask.waitForReadyToCancel();
+        mMyAsyncTask.mReadyToFinish.countDown();
         if (timeout > 0) {
             assertEquals(RESULT, mMyAsyncTask.get(DURATION, TimeUnit.MILLISECONDS).longValue());
         } else {
@@ -134,11 +145,11 @@ public class AsyncTaskTest {
     @Test
     public void testCancelWithInterrupt() throws Throwable {
         startAsyncTask();
-        Thread.sleep(COMPUTE_TIME / 2);
+        mMyAsyncTask.waitForReadyToCancel();
         assertTrue(mMyAsyncTask.cancel(true));
         // already cancelled
         assertFalse(mMyAsyncTask.cancel(true));
-        Thread.sleep(DURATION);
+        signalFinishAndWait();
         assertTrue(mMyAsyncTask.isCancelled());
         assertTrue(mMyAsyncTask.isOnCancelledCalled);
         assertNotNull(mMyAsyncTask.exception);
@@ -148,11 +159,11 @@ public class AsyncTaskTest {
     @Test
     public void testCancel() throws Throwable {
         startAsyncTask();
-        Thread.sleep(COMPUTE_TIME / 2);
+        mMyAsyncTask.waitForReadyToCancel();
         assertTrue(mMyAsyncTask.cancel(false));
         // already cancelled
         assertFalse(mMyAsyncTask.cancel(false));
-        Thread.sleep(DURATION);
+        signalFinishAndWait();
         assertTrue(mMyAsyncTask.isCancelled());
         assertTrue(mMyAsyncTask.isOnCancelledCalled);
         assertNull(mMyAsyncTask.exception);
@@ -161,7 +172,7 @@ public class AsyncTaskTest {
     @Test
     public void testCancelTooLate() throws Throwable {
         startAsyncTask();
-        Thread.sleep(DURATION);
+        signalFinishAndWait();
         assertFalse(mMyAsyncTask.cancel(false));
         assertTrue(mMyAsyncTask.isCancelled());
         assertFalse(mMyAsyncTask.isOnCancelledCalled);
@@ -268,13 +279,29 @@ public class AsyncTaskTest {
         public Integer[] updateValue;
         public String[] parameters;
 
+        public final CountDownLatch mReadyToCancel = new CountDownLatch(1);
+        public final CountDownLatch mReadyToFinish = new CountDownLatch(1);
+
+        public void waitForReadyToCancel() throws InterruptedException {
+            if (!mReadyToCancel.await(5, TimeUnit.SECONDS)) {
+                fail("Timed out waiting for mReadyToCancel");
+            }
+        }
+
         @Override
         protected Long doInBackground(String... params) {
             hasRun = true;
             parameters = params;
             try {
                 publishProgress(UPDATE_VALUE);
-                Thread.sleep(COMPUTE_TIME);
+                mReadyToCancel.countDown();
+                try {
+                    if (!mReadyToFinish.await(5, TimeUnit.SECONDS)) {
+                        exception = new java.util.concurrent.TimeoutException("Timed out waiting for mReadyToFinish");
+                    }
+                } catch (InterruptedException e) {
+                    exception = e;
+                }
             } catch (Exception e) {
                 exception = e;
             }
