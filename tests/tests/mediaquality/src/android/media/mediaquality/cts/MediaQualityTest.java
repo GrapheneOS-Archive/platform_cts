@@ -734,6 +734,155 @@ public class MediaQualityTest {
         Assert.assertEquals(80, retrievedParams.getInt(PictureQuality.PARAMETER_BRIGHTNESS));
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW_C)
+    @Test
+    public void testPictureProfileStreamStatusVariantsPersistence() throws InterruptedException {
+        String profileName = "testVariantPersistence";
+        PersistableBundle baseParams = getPictureTestParams(50, 50, 50);
+        PersistableBundle variantParams = new PersistableBundle();
+        variantParams.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 80);
+        String status = PictureProfile.STATUS_HDR10;
+
+        PictureProfile toCreate =
+                new PictureProfile.Builder(profileName)
+                        .setProfileType(PictureProfile.TYPE_APPLICATION)
+                        .setPackageName(PACKAGE_NAME)
+                        .setParameters(baseParams)
+                        .addStreamStatusVariant(status, variantParams)
+                        .build();
+
+        mManager.createPictureProfile(toCreate);
+
+        boolean created =
+                waitForCondition(
+                        () -> {
+                            PictureProfile p =
+                                    mManager.getPictureProfile(
+                                            toCreate.getProfileType(),
+                                            toCreate.getName(),
+                                            includeParams(true));
+                            return p != null;
+                        });
+        Assert.assertTrue("Profile should be created within the timeout.", created);
+
+        PictureProfile fetched =
+                mManager.getPictureProfile(
+                        toCreate.getProfileType(), toCreate.getName(), includeParams(true));
+        Assert.assertNotNull("Fetched profile should not be null", fetched);
+
+        java.util.Map<String, PersistableBundle> fetchedVariants =
+                fetched.getStreamStatusVariants();
+        Assert.assertNotNull("Fetched variants map should not be null", fetchedVariants);
+        Assert.assertTrue(
+                "Fetched variants should contain the added status",
+                fetchedVariants.containsKey(status));
+
+        PersistableBundle fetchedVariantParams = fetchedVariants.get(status);
+        Assert.assertEquals(
+                "Brightness value in variant mismatch",
+                80,
+                fetchedVariantParams.getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
+    @Test
+    public void testUpdatePictureProfileImmediateReadBack() throws InterruptedException {
+        String profileName = "ImmediateReadBack";
+        PictureProfile toCreate = getTestPictureProfile(profileName);
+        mManager.createPictureProfile(toCreate);
+        boolean created =
+                waitForCondition(
+                        () ->
+                                mManager.getPictureProfile(
+                                                toCreate.getProfileType(),
+                                                toCreate.getName(),
+                                                includeParams(true))
+                                        != null);
+        Assert.assertTrue("Profile was not created within the timeout.", created);
+
+        PictureProfile profile =
+                mManager.getPictureProfile(
+                        toCreate.getProfileType(), toCreate.getName(), includeParams(true));
+        Assert.assertNotNull(profile);
+
+        // Update 1: Modify Contrast
+        PersistableBundle params1 = new PersistableBundle(profile.getParameters());
+        params1.putInt(PictureQuality.PARAMETER_CONTRAST, 10);
+        PictureProfile toUpdate1 =
+                new PictureProfile.Builder(profile).setParameters(params1).build();
+        mManager.updatePictureProfile(profile.getProfileId(), toUpdate1);
+
+        // Update 2: Fetch and modify Brightness
+        PictureProfile profileAfterUpdate1 =
+                mManager.getPictureProfile(
+                        toCreate.getProfileType(), toCreate.getName(), includeParams(true));
+        Assert.assertNotNull(profileAfterUpdate1);
+
+        PersistableBundle params2 = new PersistableBundle(profileAfterUpdate1.getParameters());
+        params2.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 20);
+        PictureProfile toUpdate2 =
+                new PictureProfile.Builder(profileAfterUpdate1).setParameters(params2).build();
+        mManager.updatePictureProfile(profileAfterUpdate1.getProfileId(), toUpdate2);
+
+        // Immediately read back
+        PictureProfile immediateProfile =
+                mManager.getPictureProfile(
+                        toUpdate2.getProfileType(), toUpdate2.getName(), includeParams(true));
+
+        Assert.assertNotNull("Immediate profile should not be null", immediateProfile);
+        Assert.assertEquals(
+                "Immediate read-back should retain the previous contrast change",
+                10,
+                immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_CONTRAST));
+        Assert.assertEquals(
+                "Immediate read-back should reflect the new brightness change",
+                20,
+                immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
+    @Test
+    public void testDeletePictureProfileClearsPendingUpdate() throws InterruptedException {
+        String profileName = "DeleteClearsUpdate";
+        PictureProfile toCreate = getTestPictureProfile(profileName);
+        mManager.createPictureProfile(toCreate);
+
+        boolean created =
+                waitForCondition(
+                        () ->
+                                mManager.getPictureProfile(
+                                                toCreate.getProfileType(),
+                                                toCreate.getName(),
+                                                includeParams(false))
+                                        != null);
+        Assert.assertTrue("Profile was not created within the timeout.", created);
+
+        PictureProfile profile =
+                mManager.getPictureProfile(
+                        toCreate.getProfileType(), toCreate.getName(), includeParams(false));
+        Assert.assertNotNull(profile);
+
+        // Update the profile to trigger the 1000ms debounce task
+        PersistableBundle newParams = new PersistableBundle();
+        newParams.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 88);
+        PictureProfile toUpdate =
+                new PictureProfile.Builder(profile).setParameters(newParams).build();
+        mManager.updatePictureProfile(profile.getProfileId(), toUpdate);
+
+        // Immediately delete the profile before the debounce task executes
+        mManager.removePictureProfile(profile.getProfileId());
+
+        // Wait longer than the debounce delay (1000ms) to ensure the task would have run
+        android.os.SystemClock.sleep(1500);
+
+        // Verify the profile is still null (not resurrected)
+        PictureProfile afterDelay =
+                mManager.getPictureProfile(
+                        toCreate.getProfileType(), toCreate.getName(), includeParams(false));
+        Assert.assertNull(
+                "Profile should be null and not resurrected by pending update.", afterDelay);
+    }
+
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
     @Test
     public void testGetSoundProfileHandles() throws InterruptedException {
@@ -779,6 +928,9 @@ public class MediaQualityTest {
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
     @Test
     public void testSetAndGetDefaultPictureProfile() throws InterruptedException {
+        PictureProfile originalDefault = mManager.getDefaultPictureProfile();
+        String originalDefaultId = originalDefault != null ? originalDefault.getProfileId() : null;
+
         PictureProfile toCreate = getTestPictureProfile("testSetAndGetDefaultPictureProfile");
         mManager.createPictureProfile(toCreate);
 
@@ -795,23 +947,31 @@ public class MediaQualityTest {
                 mManager.getPictureProfile(
                         toCreate.getProfileType(), toCreate.getName(), includeParams(false));
 
-        mManager.setDefaultPictureProfile(profile.getProfileId());
-        boolean defaultSet =
-                waitForCondition(
-                        () -> {
-                            PictureProfile defaultProfile = mManager.getDefaultPictureProfile();
-                            return defaultProfile != null
-                                    && toCreate.getName().equals(defaultProfile.getName());
-                        });
-        Assert.assertTrue("Default picture profile was not set within the timeout.", defaultSet);
-        PictureProfile defaultProfile = mManager.getDefaultPictureProfile();
-        assertNotNull(defaultProfile);
-        assertEquals(toCreate.getName(), defaultProfile.getName());
+        try {
+            mManager.setDefaultPictureProfile(profile.getProfileId());
+            boolean defaultSet =
+                    waitForCondition(
+                            () -> {
+                                PictureProfile defaultProfile = mManager.getDefaultPictureProfile();
+                                return defaultProfile != null
+                                        && toCreate.getName().equals(defaultProfile.getName());
+                            });
+            Assert.assertTrue(
+                    "Default picture profile was not set within the timeout.", defaultSet);
+            PictureProfile defaultProfile = mManager.getDefaultPictureProfile();
+            assertNotNull(defaultProfile);
+            assertEquals(toCreate.getName(), defaultProfile.getName());
+        } finally {
+            mManager.setDefaultPictureProfile(originalDefaultId);
+        }
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
     @Test
     public void testSetAndGetDefaultSoundProfile() throws InterruptedException {
+        SoundProfile originalDefault = mManager.getDefaultSoundProfile();
+        String originalDefaultId = originalDefault != null ? originalDefault.getProfileId() : null;
+
         SoundProfile toCreate = getTestSoundProfile("testSetAndGetDefaultSoundProfile");
         mManager.createSoundProfile(toCreate);
 
@@ -828,18 +988,22 @@ public class MediaQualityTest {
                 mManager.getSoundProfile(
                         toCreate.getProfileType(), toCreate.getName(), includeParams(false));
 
-        mManager.setDefaultSoundProfile(profile.getProfileId());
-        boolean defaultSet =
-                waitForCondition(
-                        () -> {
-                            SoundProfile defaultProfile = mManager.getDefaultSoundProfile();
-                            return defaultProfile != null
-                                    && toCreate.getName().equals(defaultProfile.getName());
-                        });
-        Assert.assertTrue("Default sound profile was not set within the timeout.", defaultSet);
-        SoundProfile defaultSoundProfile = mManager.getDefaultSoundProfile();
-        assertNotNull(defaultSoundProfile);
-        assertEquals(toCreate.getName(), defaultSoundProfile.getName());
+        try {
+            mManager.setDefaultSoundProfile(profile.getProfileId());
+            boolean defaultSet =
+                    waitForCondition(
+                            () -> {
+                                SoundProfile defaultProfile = mManager.getDefaultSoundProfile();
+                                return defaultProfile != null
+                                        && toCreate.getName().equals(defaultProfile.getName());
+                            });
+            Assert.assertTrue("Default sound profile was not set within the timeout.", defaultSet);
+            SoundProfile defaultSoundProfile = mManager.getDefaultSoundProfile();
+            assertNotNull(defaultSoundProfile);
+            assertEquals(toCreate.getName(), defaultSoundProfile.getName());
+        } finally {
+            mManager.setDefaultSoundProfile(originalDefaultId);
+        }
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
@@ -970,6 +1134,65 @@ public class MediaQualityTest {
         PictureProfile profile = mManager.getCurrentPictureProfileForTvInput(dummyInputId);
 
         Assert.assertNull("Should be null for dummy input", profile);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
+    @Test
+    public void testUpdatePictureProfileForTvInputImmediateReadBack() throws InterruptedException {
+        String dummyInputId = "com.example.tvinput/HDMI_TEST_UPDATE";
+        PersistableBundle baseParams = getPictureTestParams(50, 50, 50);
+
+        PictureProfile toCreate =
+                new PictureProfile.Builder(PictureProfile.NAME_DEFAULT)
+                        .setProfileType(PictureProfile.TYPE_SYSTEM)
+                        .setPackageName(PACKAGE_NAME)
+                        .setInputId(dummyInputId)
+                        .setParameters(baseParams)
+                        .build();
+
+        mManager.createPictureProfile(toCreate);
+
+        boolean created =
+                waitForCondition(
+                        () -> mManager.getCurrentPictureProfileForTvInput(dummyInputId) != null);
+        Assert.assertTrue("Profile was not created within the timeout.", created);
+
+        PictureProfile profile = mManager.getCurrentPictureProfileForTvInput(dummyInputId);
+        Assert.assertNotNull(profile);
+
+        // Update 1: Modify Contrast
+        PersistableBundle params1 = new PersistableBundle(profile.getParameters());
+        params1.putInt(PictureQuality.PARAMETER_CONTRAST, 10);
+        PictureProfile toUpdate1 =
+                new PictureProfile.Builder(profile).setParameters(params1).build();
+        mManager.updatePictureProfile(profile.getProfileId(), toUpdate1);
+
+        // Update 2: Fetch and modify Brightness
+        PictureProfile profileAfterUpdate1 =
+                mManager.getCurrentPictureProfileForTvInput(dummyInputId);
+        Assert.assertNotNull(profileAfterUpdate1);
+
+        PersistableBundle params2 = new PersistableBundle(profileAfterUpdate1.getParameters());
+        params2.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 20);
+        PictureProfile toUpdate2 =
+                new PictureProfile.Builder(profileAfterUpdate1).setParameters(params2).build();
+        mManager.updatePictureProfile(profileAfterUpdate1.getProfileId(), toUpdate2);
+
+        // Immediately read back
+        PictureProfile immediateProfile = mManager.getCurrentPictureProfileForTvInput(dummyInputId);
+
+        Assert.assertNotNull("Immediate profile should not be null", immediateProfile);
+        Assert.assertEquals(
+                "Immediate read-back should retain the previous contrast change",
+                10,
+                immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_CONTRAST));
+        Assert.assertEquals(
+                "Immediate read-back should reflect the new brightness change",
+                20,
+                immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+
+        // Cleanup
+        mManager.removePictureProfile(profile.getProfileId());
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
