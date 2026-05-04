@@ -23,6 +23,8 @@ import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.View.OnClickListener;
@@ -35,6 +37,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
@@ -56,6 +59,8 @@ class AudioLoopbackCalibrationDialog extends Dialog
         implements OnClickListener, AppCallback, AdapterView.OnItemSelectedListener {
     public static final String TAG = "AudioLoopbackCalibrationDialog";
 
+    private static final int PLAY_DURATION_MS = 1000;
+
     private Context mContext;
     private AudioManager mAudioManager;
 
@@ -75,6 +80,24 @@ class AudioLoopbackCalibrationDialog extends Dialog
     private int mEncoding = BuilderBase.ENCODING_PCM_FLOAT;
     private int mNumDisplayChannels;
     private WaveScopeView mWaveView = null;
+
+    // for auto calibration
+    private Handler mAutoCalHandler;
+    private volatile boolean mIsAutoCalibrating = false;
+
+    private int mAutoCalChannelIndex = 0;
+
+    private int mOriginalVolume;
+    private int mMinVolume;
+    private int mMaxVolume;
+    // The current search range for the volume binary search.
+    private int mSearchMinVol;
+    private int mSearchMaxVol;
+    private int mTestVol;
+    private int mCalibratedVol = -1;
+
+    private static final float CLIPPING_THRESHOLD = 0.8f;
+    private volatile boolean mClipping;
     private TextView mStatusText;
 
     public void setOutputChannelMask(int mask) {
@@ -129,6 +152,8 @@ class AudioLoopbackCalibrationDialog extends Dialog
         mAudioSinkProvider = new AppCallbackAudioSinkProvider(mAudioCallbackHandler);
 
         mDuplexAudioManager = new DuplexAudioManager(null, null);
+
+        mAutoCalHandler = new Handler(Looper.getMainLooper());
     }
 
     @Override
@@ -187,6 +212,7 @@ class AudioLoopbackCalibrationDialog extends Dialog
         mChannelSpinner.setAdapter(channelAdapter);
 
         findViewById(R.id.audio_calibration_stop).setOnClickListener(this);
+        findViewById(R.id.audio_calibration_auto).setOnClickListener(this);
         findViewById(R.id.audio_calibration_done).setOnClickListener(this);
 
         // Setup the Devices spinners
@@ -228,7 +254,8 @@ class AudioLoopbackCalibrationDialog extends Dialog
 
     @Override
     public void onStop() {
-        stopAudio();
+        stopCalibration();
+        mDuplexAudioManager.unwind();
         mAudioManager.unregisterAudioDeviceCallback(mConnectionListener);
         super.onStop();
     }
@@ -255,37 +282,33 @@ class AudioLoopbackCalibrationDialog extends Dialog
         return arrayAdapter;
     }
 
+    private void updateComponentStatus(View component, boolean enabled) {
+        component.setEnabled(enabled);
+        component.setAlpha(enabled ? 1.0f : 0.5f);
+    }
+
     private void updateButtons() {
         mStartButton.setEnabled(!mPlaying);
         findViewById(R.id.audio_calibration_stop).setEnabled(mPlaying);
-        mInputsSpinner.setEnabled(!mPlaying);
-        mInputsSpinner.setAlpha(!mPlaying ? 1.0f : 0.5f);
-        mOutputsSpinner.setEnabled(!mPlaying);
-        mOutputsSpinner.setAlpha(!mPlaying ? 1.0f : 0.5f);
+        updateComponentStatus(mInputsSpinner, !mPlaying);
+        updateComponentStatus(mOutputsSpinner, !mPlaying);
     }
 
     private void onAudioLoopbackReady() {
         mPlaying = true;
         mStatusText.setText(R.string.audio_loopback_playing);
-        mChannelSpinner.setEnabled(true);
-        updateButtons();
     }
 
     private void onAudioLoopbackError(String message) {
         mPlaying = false;
         mStatusText.setText(message);
-        mChannelSpinner.setEnabled(true);
-        updateButtons();
     }
 
-    void startAudio(int channelIndex) {
-        if (mPlaying) {
-            return;
-        }
+    boolean startAudio(int channelIndex) {
+        stopAudio();
 
         mActiveChannelIndex = channelIndex;
         mStatusText.setText(R.string.audio_loopback_starting);
-        mChannelSpinner.setEnabled(false);
 
         // Ensure any previous audio is completely torn down before starting new initialization
         // because we might change devices/channels.
@@ -339,6 +362,7 @@ class AudioLoopbackCalibrationDialog extends Dialog
                 onAudioLoopbackReady();
             }
         }
+        return mPlaying;
     }
 
     void stopAudio() {
@@ -354,15 +378,6 @@ class AudioLoopbackCalibrationDialog extends Dialog
         mActiveChannelIndex = -1;
 
         mStatusText.setText("");
-        updateButtons();
-    }
-
-    @Override
-    public void dismiss() {
-        // Full teardown on dismiss
-        mDuplexAudioManager.unwind();
-        mPlaying = false;
-        super.dismiss();
     }
 
     //
@@ -372,10 +387,12 @@ class AudioLoopbackCalibrationDialog extends Dialog
         if (v.getId() == R.id.audio_calibration_start) {
             int position = mChannelSpinner.getSelectedItemPosition();
             if (position != AdapterView.INVALID_POSITION) {
-                startAudio(mChannelIndices.get(position));
+                startManualCalibration(mChannelIndices.get(position));
             }
         } else if (v.getId() == R.id.audio_calibration_stop) {
-            stopAudio();
+            stopCalibration();
+        } else if (v.getId() == R.id.audio_calibration_auto) {
+            startAutoCalibration();
         } else if (v.getId() == R.id.audio_calibration_done) {
             dismiss();
         }
@@ -386,6 +403,14 @@ class AudioLoopbackCalibrationDialog extends Dialog
     //
     @Override
     public void onDataReady(float[] audioData, int numFrames) {
+        if(mIsAutoCalibrating) {
+            for (float sample : audioData) {
+                if (Math.abs(sample) > CLIPPING_THRESHOLD) {
+                    mClipping = true;
+                    break;
+                }
+            }
+        }
         mWaveView.setPCMFloatBuff(audioData, mNumDisplayChannels, numFrames);
     }
 
@@ -406,9 +431,7 @@ class AudioLoopbackCalibrationDialog extends Dialog
         }
 
         void stateChangeHandler() {
-            if (mPlaying) {
-                stopAudio();
-            }
+            stopCalibration();
 
             mInputDevices = mAudioManager.getDevices(AudioManager.GET_DEVICES_INPUTS);
             mInputsSpinner.setAdapter(fillAdapter(mInputDevices));
@@ -439,32 +462,222 @@ class AudioLoopbackCalibrationDialog extends Dialog
             int newChannelIndex = mChannelIndices.get(position);
             if (mPlaying && newChannelIndex != mActiveChannelIndex) {
                 mChannelSpinner.setEnabled(false);
-                stopAudio();
-                startAudio(newChannelIndex);
+                startManualCalibration(newChannelIndex);
             }
             return;
         }
 
-        if (mPlaying) {
-            stopAudio();
-        }
+        stopCalibration();
         if (parent.getId() == R.id.input_devices_spinner) {
-            if (position == 0) {
-                mSelectedInputDevice = null;
-            } else {
-                mSelectedInputDevice = mInputDevices[position - 1];
-            }
+            mSelectedInputDevice = (position == 0) ? null : mInputDevices[position - 1];
         } else {
-            if (position == 0) {
-                mSelectedOutputDevice = null;
-            } else {
-                mSelectedOutputDevice = mOutputDevices[position - 1];
-            }
+            mSelectedOutputDevice = (position == 0) ? null : mOutputDevices[position - 1];
         }
     }
 
     @Override
     public void onNothingSelected(AdapterView<?> parent) {
         // NOP
+    }
+
+    /**
+     * Stops any ongoing calibration, whether automatic or manual.
+     * This is a general-purpose method to halt all calibration activities.
+     */
+    private void stopCalibration() {
+        stopAutoCalibration();
+        stopManualCalibration();
+    }
+
+    /**
+     * Starts the manual calibration process for a specific channel.
+     * This stops any ongoing calibration and starts audio playback on the selected channel,
+     * allowing the user to manually adjust settings.
+     *
+     * @param channelIndex The audio channel to start calibration on. It is expected that
+     *     mChannelIndices.get(position) is a valid channel index.
+     */
+    private void startManualCalibration(int channelIndex) {
+        stopCalibration();
+        if (!startAudio(channelIndex)) {
+            String message = "Failed to start audio streams for channel: " + channelIndex;
+            Log.e(TAG, message);
+            Toast.makeText(mContext, message, Toast.LENGTH_SHORT).show();
+        }
+        updateComponentStatus(mChannelSpinner, true);
+        updateButtons();
+    }
+
+    /**
+     * Stops the manual calibration process.
+     * This simply stops any audio playback that was started for manual calibration.
+     */
+    private void stopManualCalibration() {
+        stopAudio();
+        updateComponentStatus(mChannelSpinner, true);
+        updateButtons();
+    }
+
+    /**
+     * Starts the automatic volume calibration process. This process uses a binary search algorithm
+     * to find the highest volume level that does not cause audio clipping. It starts by calibrating
+     * the lowest channel index, then uses the result as an upper bound to calibrate the next
+     * channel and so on.
+     */
+    private void startAutoCalibration() {
+        if (mIsAutoCalibrating) {
+            return;
+        }
+        Log.i(TAG, "Starting Automatic Volume Calibration...");
+        stopCalibration();
+        updateComponentStatus(mChannelSpinner, false);
+        updateComponentStatus(mInputsSpinner, false);
+        updateComponentStatus(mOutputsSpinner, false);
+        findViewById(R.id.audio_calibration_stop).setEnabled(true);
+        mStartButton.setEnabled(false);
+        Toast.makeText(mContext, "Starting Automatic Volume Calibration...", Toast.LENGTH_SHORT)
+                .show();
+        mIsAutoCalibrating = true;
+        mAutoCalChannelIndex = 0;
+        mOriginalVolume = mAudioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+        mMaxVolume = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        mMinVolume = mAudioManager.getStreamMinVolume(AudioManager.STREAM_MUSIC);
+        if (mMinVolume >= mMaxVolume || mChannelIndices.isEmpty()) {
+            finishAutoCalibration(false, "Invalid volume range or no channels.");
+            return;
+        }
+        mSearchMinVol = mMinVolume;
+        mSearchMaxVol = mMaxVolume;
+        mCalibratedVol = -1;
+        mAutoCalHandler.post(this::autoCalibrateStep);
+    }
+
+    /**
+     * Performs a single step of the auto-calibration binary search.
+     * It sets a test volume, plays a sine wave, and checks for clipping. Based on the result, it
+     * adjusts the search range and schedules the next step. When the current channel search is
+     * complete, it begins the next channel search.
+     */
+    private void autoCalibrateStep() {
+        if (!mIsAutoCalibrating) {
+            return;
+        }
+        // When the search range is empty, we have found the volume that doesn't clip.
+        if (mSearchMinVol > mSearchMaxVol) {
+            mCalibratedVol = Math.max(mSearchMaxVol, mMinVolume);
+            mAutoCalChannelIndex++;
+            if (mAutoCalChannelIndex < mChannelIndices.size()) {
+                // Continue searching for the next channel
+                mSearchMinVol = mMinVolume;
+                mSearchMaxVol = mCalibratedVol;
+                mAutoCalHandler.post(this::autoCalibrateStep);
+            } else {
+                finishAutoCalibration(true, null);
+            }
+            return;
+        }
+
+        mTestVol = mSearchMinVol + (mSearchMaxVol - mSearchMinVol) / 2;
+        mTestVol = Math.max(mTestVol, mMinVolume);
+        int channel = mChannelIndices.get(mAutoCalChannelIndex);
+        mAudioManager.setStreamVolume(AudioManager.STREAM_MUSIC, mTestVol, 0);
+        mClipping = false;
+        Runnable nextStep =
+                () -> {
+                    // If we are clipping, the max search volume is the test volume - 1.
+                    // Otherwise, the min search volume is the test volume + 1.
+                    if (mClipping) {
+                        mSearchMaxVol = mTestVol - 1;
+                    } else {
+                        mSearchMinVol = mTestVol + 1;
+                    }
+                    // Search for the next volume step.
+                    mAutoCalHandler.post(this::autoCalibrateStep);
+                };
+        Log.i(TAG, "Trying volume " + mTestVol + " for channel " + channel
+                + " minSearchVol: " + mSearchMinVol + " maxSearchVol: " + mSearchMaxVol);
+        if (!startAudioForDuration(channel, PLAY_DURATION_MS, nextStep)) {
+            finishAutoCalibration(false, "Failed to start audio streams for channel: " + channel);
+        }
+    }
+
+    /**
+     * Starts audio playback on a specific channel for a set duration. After the duration expires,
+     * the onCompleteCallback is executed.
+     *
+     * @param channelIndex The audio channel to play on.
+     * @param durationMs The duration to wait before executing the callback in milliseconds.
+     * @param onCompleteCallback The Runnable to execute after the duration expires.
+     * @return true if audio is successfully playing.
+     */
+    private boolean startAudioForDuration(
+            int channelIndex, int durationMs, Runnable onCompleteCallback) {
+        if (durationMs <= 0) {
+            Log.e(TAG, "Duration is not positive: " + durationMs);
+            return false;
+        }
+
+        if (!startAudio(channelIndex)) {
+            Log.e(TAG, "Failed to start audio streams for channel: " + channelIndex);
+            return false;
+        }
+
+        mAutoCalHandler.postDelayed(
+                () -> {
+                    stopAudio();
+                    if (onCompleteCallback != null) {
+                        onCompleteCallback.run();
+                    }
+                },
+                durationMs);
+        return true;
+    }
+
+    /**
+     * Stops the automatic calibration process if it is currently running.
+     */
+    private void stopAutoCalibration() {
+        if (mIsAutoCalibrating) {
+            finishAutoCalibration(false, "Auto calibration canceled.");
+        }
+    }
+
+    /**
+     * Finishes the auto-calibration process.
+     * This can be called upon success, failure, or cancellation. It stops all pending callbacks,
+     * resets the state, and restores the original volume or sets the new calibrated volume. A toast
+     * message is shown to the user indicating the result.
+     *
+     * @param success true if the calibration completed successfully.
+     * @param endMessage A message to display to the user.
+     */
+    private void finishAutoCalibration(boolean success, String endMessage) {
+        if (!mIsAutoCalibrating) {
+            return;
+        }
+        mAutoCalHandler.removeCallbacksAndMessages(null);
+        stopAudio();
+        mDuplexAudioManager.unwind();
+        updateComponentStatus(mChannelSpinner, true);
+        updateButtons();
+        mIsAutoCalibrating = false;
+
+        String message;
+        boolean findGoodVolume = success && (mCalibratedVol >= mMinVolume);
+        if (findGoodVolume) {
+            mAudioManager.setStreamVolume(AudioManager.STREAM_MUSIC, mCalibratedVol, 0);
+            message = "Auto calibration succeeded. Volume set to " + mCalibratedVol;
+            Log.i(TAG, message);
+        } else {
+            mAudioManager.setStreamVolume(AudioManager.STREAM_MUSIC, mOriginalVolume, 0);
+            if (success) {
+                message = "Auto calibration couldn't find a good volume. Restoring original.";
+                Log.i(TAG, message);
+            } else {
+                message = (endMessage != null) ? endMessage : "Auto calibration failed.";
+                Log.e(TAG, message);
+            }
+        }
+        Toast.makeText(mContext, message, Toast.LENGTH_LONG).show();
     }
 }

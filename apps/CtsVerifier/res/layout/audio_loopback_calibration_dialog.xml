@@ -78,6 +78,12 @@
                 android:id="@+id/audio_calibration_stop"
                 style="?android:attr/buttonBarButtonStyle"/>
             <Button
+                android:id="@+id/audio_calibration_auto"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:text="@string/audio_general_auto"
+                style="?android:attr/buttonBarButtonStyle" />
+            <Button
                 android:text="@string/audio_general_done"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
