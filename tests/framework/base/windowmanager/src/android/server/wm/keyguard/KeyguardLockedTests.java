@@ -302,7 +302,7 @@ public class KeyguardLockedTests extends KeyguardTestBase {
 
         // Ensure that the device is unlockable with the credential so that lockouts are because of
         // repeated wrong credentials, not simply that the device cannot unlock with any credential.
-        mLockScreenSession.enterLockCredentialAndConfirm();
+        mLockScreenSession.unlock();
         mWmState.waitAndAssertKeyguardGone();
         assertFalse(
                 "Keyguard is not unlocked after using configured credential",
@@ -573,7 +573,7 @@ public class KeyguardLockedTests extends KeyguardTestBase {
                 WINDOWING_MODE_PINNED, ACTIVITY_TYPE_STANDARD);
 
         // Enter the credentials and ensure that the activity actually entered picture-in-picture.
-        mLockScreenSession.enterLockCredentialAndConfirm();
+        mLockScreenSession.unlock();
         mWmState.waitAndAssertKeyguardGone();
         waitForEnterPip(PIP_ACTIVITY);
         mWmState.assertContainsStack("Must contain pinned stack.", WINDOWING_MODE_PINNED,
