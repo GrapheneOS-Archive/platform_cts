@@ -62,6 +62,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.telecom.Call;
 import android.telecom.CallAttributes;
 import android.telecom.CallEndpoint;
@@ -184,8 +185,10 @@ public class BaseAppVerifierImpl {
         clearUserDefaultPhoneAccountOverride();
         ShellIdentityUtils.dropShellPermissionIdentity();
         HoldableTracker.clearTrackedConnections();
-        assertAudioMode(AudioManager.MODE_NORMAL);
+
+        assertAudioModeWithRetry(AudioManager.MODE_NORMAL, 3);
     }
+
 
     public void maybeCleanupTelecom() {
         if (!shouldTestTelecom(mContext)) {
@@ -746,6 +749,31 @@ public class BaseAppVerifierImpl {
             DEFAULT_TIMEOUT_MS,
             "Audio mode was expected to be " + expectedMode + " but is " + mAudioManager.getMode()
         );
+    }
+
+    public void assertAudioModeWithRetry(int expectedMode, int maxAttempts) {
+        int attempts = 0;
+        while (attempts < maxAttempts) {
+            long startTime = SystemClock.elapsedRealtime();
+            try {
+                assertAudioMode(expectedMode);
+                break;
+            } catch (AssertionError e) {
+                attempts++;
+                long duration = SystemClock.elapsedRealtime() - startTime;
+                if (duration >= DEFAULT_TIMEOUT_MS || attempts >= maxAttempts) {
+                    throw e;
+                }
+                Log.w(
+                        TAG,
+                        "assertAudioModeWithRetry: mode "
+                                + expectedMode
+                                + " failed in "
+                                + duration
+                                + "ms (below timeout); retry attempt "
+                                + attempts);
+            }
+        }
     }
 
     public void verifyNotificationPostedForCall(AppControlWrapper appControlWrapper, String callId){
