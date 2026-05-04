@@ -125,7 +125,13 @@ public class DecoderLowLatencyTest extends MediaTestBase {
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{3}")
+    /**
+     * Parameter Map:
+     * 0: mediaType
+     * 1: testFile
+     * 3: decoderName
+     */
+    @Parameterized.Parameters(name = "{3}_{0}_{1}")
     public static Collection<Object[]> input() {
         final List<Object[]> exhaustiveArgsList = new ArrayList<>(Arrays.asList(new Object[][]{
                 // test video, frame count
