@@ -176,7 +176,12 @@ public class AudioSineSweepTest extends CodecEncoderTestBase {
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{6}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 6: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{6}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = true;
         final boolean needAudio = true;

@@ -109,7 +109,12 @@ public class CodecInfoTest {
         mCodecInfo = codecInfo;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}")
+    /**
+     * Parameter Map:
+     * 0: mediaType
+     * 1: codecName
+     */
+    @Parameterized.Parameters(name = "{0}_{1}")
     public static Collection<Object[]> input() {
         final List<Object[]> argsList = new ArrayList<>();
         MediaCodecList codecList = new MediaCodecList(MediaCodecList.REGULAR_CODECS);

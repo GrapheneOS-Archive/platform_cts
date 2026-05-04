@@ -72,7 +72,15 @@ public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase
                 colorFormat, isOutputToneMapped, usePersistentSurface, allTestParams);
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{2}_{3}_{9}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: mediaType
+     * 2: decoder
+     * 3: testFileMediaType
+     * 9: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}_{3}_{9}")
     public static Collection<Object[]> input() throws IOException {
         final List<Object[]> args = new ArrayList<>(Arrays.asList(new Object[][]{
                 // mediaType, testFileMediaType, testFile, bitRate, frameRate, toneMap

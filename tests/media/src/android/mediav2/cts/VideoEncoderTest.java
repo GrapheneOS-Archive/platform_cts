@@ -128,7 +128,13 @@ public class VideoEncoderTest extends CodecEncoderTestBase {
         return selectCodecs(mediaType, formats, null, true).size() != 0 ? CODEC_ANY : CODEC_SHOULD;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{4}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: mediaType
+     * 4: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{4}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = true;
         final boolean needAudio = false;

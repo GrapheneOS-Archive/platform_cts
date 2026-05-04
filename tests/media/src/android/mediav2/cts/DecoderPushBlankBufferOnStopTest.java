@@ -69,7 +69,13 @@ public class DecoderPushBlankBufferOnStopTest extends CodecDecoderTestBase {
         mPushBlankBuffersOnStop = pushBlankBuffersOnStop;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{4}")
+    /**
+     * Parameter Map:
+     * 0: decoder
+     * 1: mediaType
+     * 4: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{4}")
     public static Collection<Object[]> input() {
         final List<Object[]> args = new ArrayList<>(Arrays.asList(new Object[][]{
                 {MediaFormat.MIMETYPE_VIDEO_MPEG2, "bbb_340x280_768kbps_30fps_mpeg2.mp4"},

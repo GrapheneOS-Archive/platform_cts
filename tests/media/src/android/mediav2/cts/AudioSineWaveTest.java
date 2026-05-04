@@ -190,7 +190,12 @@ public class AudioSineWaveTest extends CodecEncoderTestBase {
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{7}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 7: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{7}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = true;
         final boolean needAudio = true;
