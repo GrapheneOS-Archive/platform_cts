@@ -26,6 +26,8 @@ import static android.accessibilityservice.cts.utils.AsyncUtils.DEFAULT_TIMEOUT_
 import static android.accessibilityservice.cts.utils.DisplayUtils.VirtualDisplaySession;
 import static android.accessibilityservice.cts.utils.DisplayUtils.getNavBarHeight;
 import static android.accessibilityservice.cts.utils.DisplayUtils.getStatusBarHeight;
+import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
+import static android.content.pm.PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT;
 import static android.content.pm.PackageManager.FEATURE_LEANBACK;
 import static android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE;
 import static android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED;
@@ -72,6 +74,9 @@ import android.os.LocaleList;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.SparseArray;
@@ -96,6 +101,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.compatibility.common.util.TestUtils;
 
 import org.hamcrest.Description;
 import org.hamcrest.TypeSafeMatcher;
@@ -143,10 +149,11 @@ public class AccessibilityWindowQueryTest {
     private AccessibilityDumpOnFailureRule mDumpOnFailureRule =
             new AccessibilityDumpOnFailureRule();
 
+    private final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Rule
-    public final RuleChain mRuleChain = RuleChain
-            .outerRule(mActivityRule)
-            .around(mDumpOnFailureRule);
+    public final RuleChain mRuleChain =
+            RuleChain.outerRule(mCheckFlagsRule).around(mActivityRule).around(mDumpOnFailureRule);
 
     @BeforeClass
     public static void oneTimeSetup() throws Exception {
@@ -751,6 +758,159 @@ public class AccessibilityWindowQueryTest {
             for (View view : views) {
                 mActivity.getWindowManager().removeView(view);
             }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_WINDOW_INFO_ASSOCIATION)
+    public void testAccessibilityWindowAssociation_windowControlAttachedToWindow()
+            throws Exception {
+        assumeTrue(
+                sInstrumentation
+                        .getContext()
+                        .getPackageManager()
+                        .hasSystemFeature(FEATURE_FREEFORM_WINDOW_MANAGEMENT));
+
+        final ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
+        options.setLaunchBounds(new Rect(100, 100, 600, 600));
+        options.setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+
+        try (ActivityScenario<NonDefaultDisplayActivity> scenario =
+                ActivityScenario.launch(NonDefaultDisplayActivity.class, options.toBundle())) {
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            sUiAutomation.waitForIdle(TIMEOUT_WINDOW_STATE_IDLE, DEFAULT_TIMEOUT_MS);
+
+            final AtomicReference<AccessibilityWindowInfo> captionBarWindowRef =
+                    new AtomicReference<>();
+            TestUtils.waitUntil(
+                    "Timed out waiting for window control",
+                    () -> {
+                        final AccessibilityWindowInfo window =
+                                sUiAutomation.getWindows().stream()
+                                        .filter(
+                                                w ->
+                                                        w.getType()
+                                                                == AccessibilityWindowInfo
+                                                                        .TYPE_WINDOW_CONTROL)
+                                        .findFirst()
+                                        .orElse(null);
+                        captionBarWindowRef.set(window);
+                        return window != null;
+                    });
+
+            final AccessibilityWindowInfo captionBarWindow = captionBarWindowRef.get();
+            final AccessibilityWindowInfo activityWindow =
+                    sUiAutomation.getRootInActiveWindow().getWindow();
+
+            com.google.common.truth.Truth.assertThat(captionBarWindow).isNotNull();
+            com.google.common.truth.Truth.assertThat(activityWindow).isNotNull();
+
+            com.google.common.truth.Truth.assertThat(captionBarWindow.getControlledWindowsCount())
+                    .isEqualTo(1);
+            com.google.common.truth.Truth.assertThat(activityWindow.getWindowControl().getId())
+                    .isEqualTo(captionBarWindow.getId());
+            com.google.common.truth.Truth.assertThat(
+                            captionBarWindow.getControlledWindow(0).getId())
+                    .isEqualTo(activityWindow.getId());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_WINDOW_INFO_ASSOCIATION)
+    public void testAccessibilityWindowAssociation_multipleControlledWindows() throws Exception {
+        assumeTrue(
+                sInstrumentation
+                        .getContext()
+                        .getPackageManager()
+                        .hasSystemFeature(FEATURE_FREEFORM_WINDOW_MANAGEMENT));
+
+        final ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
+        options.setLaunchBounds(new Rect(100, 100, 600, 600));
+        options.setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+
+        mActivityRule.getScenario().close();
+
+        try (ActivityScenario<NonDefaultDisplayActivity> scenario =
+                ActivityScenario.launch(NonDefaultDisplayActivity.class, options.toBundle())) {
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            sUiAutomation.waitForIdle(TIMEOUT_WINDOW_STATE_IDLE, DEFAULT_TIMEOUT_MS);
+
+            final View[] dialogView = new View[1];
+            final String dialogTitle = "application sub-panel";
+
+            scenario.onActivity(
+                    activity -> {
+                        dialogView[0] = new View(activity);
+                        WindowManager.LayoutParams dialogParams =
+                                new WindowManager.LayoutParams(
+                                        WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL);
+                        dialogParams.accessibilityTitle = dialogTitle;
+                        dialogParams.token = activity.getWindow().getDecorView().getWindowToken();
+                        dialogParams.width = 200;
+                        dialogParams.height = 200;
+                        dialogParams.flags =
+                                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                                        | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
+                                        | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+                        dialogView[0].setBackgroundColor(android.graphics.Color.RED);
+                        activity.getWindowManager().addView(dialogView[0], dialogParams);
+                    });
+
+            sUiAutomation.waitForIdle(TIMEOUT_WINDOW_STATE_IDLE, DEFAULT_TIMEOUT_MS);
+
+            final AtomicReference<AccessibilityWindowInfo> cbWindowRef = new AtomicReference<>();
+            TestUtils.waitUntil(
+                    "Timed out waiting for window control",
+                    () -> {
+                        final AccessibilityWindowInfo window =
+                                sUiAutomation.getWindows().stream()
+                                        .filter(
+                                                w ->
+                                                        w.getType()
+                                                                == AccessibilityWindowInfo
+                                                                        .TYPE_WINDOW_CONTROL)
+                                        .findFirst()
+                                        .orElse(null);
+                        cbWindowRef.set(window);
+                        return window != null;
+                    });
+
+            final AccessibilityWindowInfo cbWindow = cbWindowRef.get();
+
+            com.google.common.truth.Truth.assertThat(cbWindow).isNotNull();
+
+            TestUtils.waitUntil(
+                    "Timed out waiting for caption bar window refresh",
+                    () -> {
+                        cbWindow.refresh();
+                        return cbWindow.getControlledWindowsCount() == 2;
+                    });
+
+            final List<AccessibilityWindowInfo> windows = sUiAutomation.getWindows();
+            final AccessibilityWindowInfo activityWindow =
+                    sUiAutomation.getRootInActiveWindow().getWindow();
+            final AccessibilityWindowInfo dialogWindow =
+                    windows.stream()
+                            .filter(w -> TextUtils.equals(w.getTitle(), dialogTitle))
+                            .findFirst()
+                            .orElse(null);
+
+            com.google.common.truth.Truth.assertThat(cbWindow).isNotNull();
+            com.google.common.truth.Truth.assertThat(activityWindow).isNotNull();
+            com.google.common.truth.Truth.assertThat(dialogWindow).isNotNull();
+
+            com.google.common.truth.Truth.assertThat(cbWindow.getControlledWindowsCount())
+                    .isEqualTo(2);
+
+            List<Integer> controlledWindowIds = new ArrayList<>();
+            controlledWindowIds.add(cbWindow.getControlledWindow(0).getId());
+            controlledWindowIds.add(cbWindow.getControlledWindow(1).getId());
+
+            com.google.common.truth.Truth.assertThat(controlledWindowIds)
+                    .containsExactly(activityWindow.getId(), dialogWindow.getId());
         }
     }
 
