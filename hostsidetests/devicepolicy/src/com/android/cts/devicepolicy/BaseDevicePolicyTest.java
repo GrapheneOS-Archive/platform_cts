@@ -480,11 +480,33 @@ public abstract class BaseDevicePolicyTest extends BaseHostJUnit4Test {
             getDevice().executeShellCommand(stopUserCommand);
             // Ephemeral users may have already been removed after being stopped.
             if (listUsers().contains(userId)) {
-                assertWithMessage("user %s removed", userId)
-                        .that(getDevice().removeUser(userId))
-                        .isTrue();
+                boolean removed = getDevice().removeUser(userId);
+                if (!removed) {
+                    String diagnostics = getRemoveUserDiagnostics(userId);
+                    assertWithMessage("user %s removed. Diagnostics: %s", userId, diagnostics)
+                            .that(removed)
+                            .isTrue();
+                }
             }
         }
+    }
+
+    private String getRemoveUserDiagnostics(int userId) {
+        CLog.e("Failed to remove user %d via ITestDevice.removeUser. Gathering diagnostics...", userId);
+        String diagnostics = "";
+        try {
+            String dumpsysUser = getDevice().executeShellCommand("dumpsys user");
+            diagnostics += "\ndumpsys user:\n" + dumpsysUser;
+        } catch (Exception e) {
+            diagnostics += "\nFailed to run dumpsys user: " + e.getMessage();
+        }
+        try {
+            String logcat = getDevice().executeShellCommand("logcat -d -t 200 -s UserManagerService:V");
+            diagnostics += "\nUserManagerService latest logs:\n" + logcat;
+        } catch (Exception e) {
+            diagnostics += "\nFailed to run logcat: " + e.getMessage();
+        }
+        return diagnostics;
     }
 
     protected void removeTestUsers() throws Exception {
