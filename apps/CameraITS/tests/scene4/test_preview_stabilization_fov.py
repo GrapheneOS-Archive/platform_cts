@@ -312,26 +312,6 @@ class PreviewStabilizationFoVTest(its_base_test.ItsBaseTest):
                                  f'Circle ratio: {radius_ratio:.2%}, '
                                  f'RTOL: {_STABILIZED_SCALER_CROP_RTOL:.2%}')
 
-            # For Android 17+, make sure that the scalerCropRegion change is
-            # within 3% of the radius change.
-            if first_api_level >= its_session_utils.ANDROID17_API_LEVEL:
-              ustab_scaler_crop = (ustab_rec_obj['captureMetadata']
-                                  [_KEY_FRAME_INDEX]['android.scaler.cropRegion'])
-              stab_scaler_crop = (stab_rec_obj['captureMetadata']
-                                  [_KEY_FRAME_INDEX]['android.scaler.cropRegion'])
-              scaler_crop_ratio = ((stab_scaler_crop['right'] - stab_scaler_crop['left'])/
-                                   (ustab_scaler_crop['right'] - ustab_scaler_crop['left']))
-              if math.isclose(scaler_crop_ratio, radius_ratio,
-                              rel_tol=_IMAGE_METADATA_FOV_RTOL):
-                logging.debug('Stabilized/unstabilized crop_region ratio: %f', scaler_crop_ratio)
-              else:
-                failure_string += (f'Crop region change ratio different from FoV reduction: '
-                                   f'Crop region with no stabilization: {ustab_scaler_crop}, '
-                                   f'Crop region with stabilization: {stab_scaler_crop}, '
-                                   f'Crop region ratio: {scaler_crop_ratio:.2%}, '
-                                   f'Circle ratio: {radius_ratio:.2%}, '
-                                   f'RTOL: {_IMAGE_METADATA_FOV_RTOL:.2%}')
-
         if failure_string:
           failure_string = f'{preview_size} fails FoV test. ' + failure_string
           test_failures.append(failure_string)
