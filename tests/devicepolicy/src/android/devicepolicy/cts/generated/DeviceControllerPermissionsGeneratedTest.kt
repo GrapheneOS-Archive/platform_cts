@@ -24,14 +24,19 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_FACTORY_RESET
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FUN
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_SAFE_BOOT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_VPN
 import android.Manifest.permission.SET_TIME
 import android.Manifest.permission.SET_TIME_ZONE
+import android.app.admin.flags.Flags
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.bedstead.harrier.annotations.parameterized.IncludeNone
+import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
+import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
 import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.remotedpc.RemoteDeviceControllerRoleHolder
@@ -50,7 +55,9 @@ import org.junit.runner.RunWith
  */
 @RunWith(BedsteadJUnit4::class)
 @RequireRunOnSystemUser
-@IncludeNone
+@RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+@RequireHeadlessSystemUserMode(reason = "Device Controller requires HSUM")
+@RequireResourcesBooleanValue(configName = "config_enableMultiuserManagement", requiredValue = true)
 class DeviceControllerPermissionsGeneratedTest {
 
     @Before
@@ -123,6 +130,7 @@ class DeviceControllerPermissionsGeneratedTest {
             MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS,
             "MANAGED_ESIM_OUTGOING_TRANSFER_POLICY",
         )
+        assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_SAFE_BOOT, "SAFE_BOOT")
         assertPermissionIsNotGranted(
             packageName,
             MANAGE_DEVICE_POLICY_SCREEN_CAPTURE,
@@ -133,6 +141,7 @@ class DeviceControllerPermissionsGeneratedTest {
             MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD,
             "UNIVERSAL_CLIPBOARD",
         )
+        assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_VPN, "USER_CONFIGURED_VPN")
     }
 
     private fun assertPermissionIsGranted(

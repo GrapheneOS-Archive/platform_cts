@@ -59,9 +59,12 @@ class Generator(val allPolicies: PolicyMetadataList) {
 package android.devicepolicy.cts.generated
 
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.app.admin.flags.Flags
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.bedstead.harrier.annotations.parameterized.IncludeNone
+import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
+import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
 import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.remotedpc.RemoteDeviceControllerRoleHolder
@@ -81,7 +84,12 @@ $permissionImports
  */
 @RunWith(BedsteadJUnit4::class)
 @RequireRunOnSystemUser
-@IncludeNone
+@RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+@RequireHeadlessSystemUserMode(reason = "Device Controller requires HSUM")
+@RequireResourcesBooleanValue(
+    configName = "config_enableMultiuserManagement",
+    requiredValue = true
+)
 class DeviceControllerPermissionsGeneratedTest {
 
     @Before
