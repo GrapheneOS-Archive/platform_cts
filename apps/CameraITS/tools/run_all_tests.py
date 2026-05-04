@@ -286,14 +286,31 @@ def report_result(device_id, camera_id, tablet_name, results):
     else:
       results_other[scene] = result
 
-  if results_sensor_fusion:
-    report_result_subset(device_id, camera_id,
-                         tablet_name, results_sensor_fusion,
-                         its_device_utils.ITS_SENSOR_FUSION_ACTIVITY)
+  has_executed_sensor_fusion = any(
+      r[RESULT_KEY] != RESULT_NOT_EXECUTED for r in results_sensor_fusion.values()
+  )
+  has_executed_other = any(
+      r[RESULT_KEY] != RESULT_NOT_EXECUTED for r in results_other.values()
+  )
 
-  if results_other:
-    report_result_subset(device_id, camera_id, tablet_name,
-                         results_other, its_device_utils.ITS_TEST_ACTIVITY)
+  # Process the activity that had no executed tests first, to ensure the
+  # activity with executed tests remains visible at the end.
+  if has_executed_sensor_fusion and not has_executed_other:
+    if results_other:
+      report_result_subset(device_id, camera_id, tablet_name,
+                           results_other, its_device_utils.ITS_TEST_ACTIVITY)
+    if results_sensor_fusion:
+      report_result_subset(device_id, camera_id,
+                           tablet_name, results_sensor_fusion,
+                           its_device_utils.ITS_SENSOR_FUSION_ACTIVITY)
+  else:
+    if results_sensor_fusion:
+      report_result_subset(device_id, camera_id,
+                           tablet_name, results_sensor_fusion,
+                           its_device_utils.ITS_SENSOR_FUSION_ACTIVITY)
+    if results_other:
+      report_result_subset(device_id, camera_id, tablet_name,
+                           results_other, its_device_utils.ITS_TEST_ACTIVITY)
 
 def report_result_subset(device_id, camera_id, tablet_name, results, activity_name):
   """Sends a pass/fail result to the device, via an intent.
