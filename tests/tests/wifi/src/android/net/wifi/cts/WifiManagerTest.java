@@ -575,14 +575,19 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     private void waitForNetworkInfoState(NetworkInfo.State state, int timeoutMillis)
             throws Exception {
-        synchronized (sMySync) {
-            if (sNetworkInfo.getState() == state) return;
-            long timeout = System.currentTimeMillis() + timeoutMillis;
-            while (System.currentTimeMillis() < timeout && sNetworkInfo.getState() != state) {
+        long timeout = System.currentTimeMillis() + timeoutMillis;
+        NetworkInfo ni = null;
+        while (System.currentTimeMillis() < timeout) {
+            ni = sConnectivityManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
+            if (ni != null && ni.getState() == state) {
+                return;
+            }
+            synchronized (sMySync) {
                 sMySync.wait(WAIT_MSEC);
             }
-            assertEquals(state, sNetworkInfo.getState());
         }
+        // Use the last captured 'ni' to avoid a race condition from a new query.
+        assertEquals(state, ni != null ? ni.getState() : NetworkInfo.State.UNKNOWN);
     }
 
     private void waitForConnection(int timeoutMillis) throws Exception {
