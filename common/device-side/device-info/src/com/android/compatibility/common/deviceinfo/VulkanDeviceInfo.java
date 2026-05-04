@@ -3276,6 +3276,26 @@ public final class VulkanDeviceInfo extends DeviceInfo {
         }
     }
 
+    private static void emitVkEXTDepthClampZeroOne(DeviceInfoStore store, JSONObject parent)
+            throws IOException, JSONException {
+        JSONObject extDepthClampZeroOneFeatures =
+                parent.optJSONObject(KEY_VK_EXT_DEPTH_CLAMP_ZERO_ONE);
+        if (extDepthClampZeroOneFeatures != null) {
+            store.startGroup(getConvertedName(KEY_VK_EXT_DEPTH_CLAMP_ZERO_ONE));
+            {
+                JSONObject depthClampZeroOneFeaturesEXT =
+                        extDepthClampZeroOneFeatures.getJSONObject(
+                                KEY_DEPTH_CLAMP_ZERO_ONE_FEATURES_EXT);
+                store.startGroup(getConvertedName(KEY_DEPTH_CLAMP_ZERO_ONE_FEATURES_EXT));
+                {
+                    emitBoolean(store, depthClampZeroOneFeaturesEXT, KEY_DEPTH_CLAMP_ZERO_ONE);
+                }
+                store.endGroup();
+            }
+            store.endGroup();
+        }
+    }
+
     private static void emitVkEXTDepthClipControl(DeviceInfoStore store, JSONObject parent)
             throws IOException, JSONException {
         JSONObject extDepthClipControlFeatures =
@@ -5201,6 +5221,29 @@ public final class VulkanDeviceInfo extends DeviceInfo {
                             pipelineRobustnessPropertiesEXT,
                             KEY_DEFAULT_ROBUSTNESS_VERTEX_INPUTS);
                     emitLong(store, pipelineRobustnessPropertiesEXT, KEY_DEFAULT_ROBUSTNESS_IMAGES);
+                }
+                store.endGroup();
+            }
+            store.endGroup();
+        }
+    }
+
+    private static void emitVkEXTPresentModeFifoLatestReady(
+            DeviceInfoStore store, JSONObject parent) throws IOException, JSONException {
+        JSONObject extPresentModeFifoLatestReadyFeatures =
+                parent.optJSONObject(KEY_VK_EXT_PRESENT_MODE_FIFO_LATEST_READY);
+        if (extPresentModeFifoLatestReadyFeatures != null) {
+            store.startGroup(getConvertedName(KEY_VK_EXT_PRESENT_MODE_FIFO_LATEST_READY));
+            {
+                JSONObject presentModeFifoLatestReadyFeaturesEXT =
+                        extPresentModeFifoLatestReadyFeatures.getJSONObject(
+                                KEY_PRESENT_MODE_FIFO_LATEST_READY_FEATURES_EXT);
+                store.startGroup(getConvertedName(KEY_PRESENT_MODE_FIFO_LATEST_READY_FEATURES_EXT));
+                {
+                    emitBoolean(
+                            store,
+                            presentModeFifoLatestReadyFeaturesEXT,
+                            KEY_PRESENT_MODE_FIFO_LATEST_READY);
                 }
                 store.endGroup();
             }
@@ -9479,6 +9522,29 @@ public final class VulkanDeviceInfo extends DeviceInfo {
         }
     }
 
+    private static void emitVkNVFragmentShaderBarycentric(DeviceInfoStore store, JSONObject parent)
+            throws IOException, JSONException {
+        JSONObject nvFragmentShaderBarycentricFeatures =
+                parent.optJSONObject(KEY_VK_NV_FRAGMENT_SHADER_BARYCENTRIC);
+        if (nvFragmentShaderBarycentricFeatures != null) {
+            store.startGroup(getConvertedName(KEY_VK_NV_FRAGMENT_SHADER_BARYCENTRIC));
+            {
+                JSONObject fragmentShaderBarycentricFeaturesNV =
+                        nvFragmentShaderBarycentricFeatures.getJSONObject(
+                                KEY_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_NV);
+                store.startGroup(getConvertedName(KEY_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_NV));
+                {
+                    emitBoolean(
+                            store,
+                            fragmentShaderBarycentricFeaturesNV,
+                            KEY_FRAGMENT_SHADER_BARYCENTRIC);
+                }
+                store.endGroup();
+            }
+            store.endGroup();
+        }
+    }
+
     private static void emitVkNVFragmentShadingRateEnums(DeviceInfoStore store, JSONObject parent)
             throws IOException, JSONException {
         JSONObject nvFragmentShadingRateEnumsFeatures =
@@ -10647,6 +10713,9 @@ public final class VulkanDeviceInfo extends DeviceInfo {
             case KEY_VK_EXT_DEPTH_CLAMP_CONTROL:
                 emitVkEXTDepthClampControl(store, parent);
                 break;
+            case KEY_VK_EXT_DEPTH_CLAMP_ZERO_ONE:
+                emitVkEXTDepthClampZeroOne(store, parent);
+                break;
             case KEY_VK_EXT_DEPTH_CLIP_CONTROL:
                 emitVkEXTDepthClipControl(store, parent);
                 break;
@@ -10802,6 +10871,9 @@ public final class VulkanDeviceInfo extends DeviceInfo {
                 break;
             case KEY_VK_EXT_PIPELINE_ROBUSTNESS:
                 emitVkEXTPipelineRobustness(store, parent);
+                break;
+            case KEY_VK_EXT_PRESENT_MODE_FIFO_LATEST_READY:
+                emitVkEXTPresentModeFifoLatestReady(store, parent);
                 break;
             case KEY_VK_EXT_PRESENT_TIMING:
                 emitVkEXTPresentTiming(store, parent);
@@ -11225,6 +11297,9 @@ public final class VulkanDeviceInfo extends DeviceInfo {
                 break;
             case KEY_VK_NV_EXTERNAL_MEMORY_RDMA:
                 emitVkNVExternalMemoryRdma(store, parent);
+                break;
+            case KEY_VK_NV_FRAGMENT_SHADER_BARYCENTRIC:
+                emitVkNVFragmentShaderBarycentric(store, parent);
                 break;
             case KEY_VK_NV_FRAGMENT_SHADING_RATE_ENUMS:
                 emitVkNVFragmentShadingRateEnums(store, parent);
