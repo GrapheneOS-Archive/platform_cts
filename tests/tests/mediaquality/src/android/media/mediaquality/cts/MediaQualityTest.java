@@ -1240,6 +1240,41 @@ public class MediaQualityTest {
                 .build();
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW_D)
+    @Test
+    public void testPanelMute() throws InterruptedException {
+        boolean originalState = mManager.isPanelMuted();
+        boolean targetState = !originalState;
+
+        try {
+            boolean callSuccess = mManager.setPanelMute(targetState);
+
+            boolean stateUpdated =
+                    waitForCondition(
+                            () -> targetState ? mManager.isPanelMuted() : !mManager.isPanelMuted());
+
+            if (!callSuccess && mManager.isPanelMuted() == originalState) {
+                return;
+            }
+
+            Assert.assertTrue(
+                    "The panel mute state should be updated within the timeout.", stateUpdated);
+
+            Assert.assertEquals(
+                    "The retrieved panel mute status does not match the requested value.",
+                    targetState,
+                    mManager.isPanelMuted());
+        } finally {
+            mManager.setPanelMute(originalState);
+            try {
+                waitForCondition(
+                        () -> originalState ? mManager.isPanelMuted() : !mManager.isPanelMuted());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
     private SoundProfile getTestSoundProfile(String methodName) {
         PersistableBundle bundle = new PersistableBundle();
         bundle.putInt(SoundQuality.PARAMETER_BALANCE, 12);
