@@ -76,7 +76,12 @@ public class EncoderBlockModelTest {
     private String mCodecName;
     private String mMediaType;
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}")
+    /**
+     * Parameter Map:
+     * 0: codecName
+     * 1: mediaType
+     */
+    @Parameterized.Parameters(name = "{0}_{1}")
     public static Collection<Object[]> input() {
         final List<Object[]> exhaustiveArgsList = new ArrayList<>();
         List<String> mediaTypes = new ArrayList<>(Arrays.asList(
