@@ -34,7 +34,7 @@ import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER,
         AnnotationTarget.PROPERTY_SETTER, AnnotationTarget.ANNOTATION_CLASS, AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.RUNTIME) // TODO(b/206441366): Add instant app support
+@Retention(AnnotationRetention.RUNTIME)
 @RequireNotInstantApp(reason = "Instant Apps cannot run Enterprise Tests")
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)
 annotation class EnsureHasNoTestDeviceAdmin(
