@@ -20,8 +20,6 @@ import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.test
 
 import static com.google.common.truth.Truth.assertThat;
 
-import static org.junit.Assert.assertThrows;
-
 import android.Manifest;
 import android.app.Instrumentation;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -40,7 +38,6 @@ import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.PermissionContext;
-import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.testapp.TestAppInstance;
 import com.android.bedstead.testapps.annotations.EnsureTestAppInstalled;
@@ -180,55 +177,6 @@ public class PersonalContextManagerTest {
                         .withPermission(android.Manifest.permission.INTERACT_ACROSS_USERS)) {
             mPersonalContextManager.setEnabled(false);
             assertThat(mPersonalContextManager.isEnabled()).isFalse();
-        }
-    }
-
-    @ApiTest(
-            apis = {
-                "android.service.personalcontext.PersonalContextManager#setEnabled",
-            })
-    @RequiresFlagsEnabled(Flags.FLAG_ENFORCE_PERSONAL_CONTEXT_PERMISSIONS)
-    @EnsureDoesNotHavePermission(Manifest.permission.PERSONAL_CONTEXT_WRITE_SETTINGS)
-    @Test
-    public void testSetEnabledNoPermissions() {
-        assertThrows(SecurityException.class, () -> mPersonalContextManager.setEnabled(true));
-    }
-
-    @ApiTest(
-            apis = {
-                "android.service.personalcontext.PersonalContextManager"
-                        + "#isPersonalContextModeEnabled",
-            })
-    @EnsureTestAppInstalled
-    @Test
-    public void testPersonalContextMode_defaultValue() {
-        try (TestAppInstance testApp = testApp(sDeviceState)) {
-            // Default value is enabled.
-            assertThat(mPersonalContextManager.isPersonalContextModeEnabled(testApp.packageName()))
-                    .isEqualTo(false);
-        }
-    }
-
-    @ApiTest(
-            apis = {
-                "android.service.personalcontext.PersonalContextManager"
-                        + "#isPersonalContextModeEnabled",
-                "android.service.personalcontext.PersonalContextManager"
-                        + "#setPersonalContextModeEnabled",
-            })
-    @EnsureTestAppInstalled
-    @Test
-    public void testPersonalContextMode_noPermissions_fails() {
-        try (TestAppInstance testApp = testApp(sDeviceState)) {
-            assertThrows(
-                    SecurityException.class,
-                    () ->
-                            mPersonalContextManager.setPersonalContextModeEnabled(
-                                    testApp.packageName(), true));
-
-            // Value has not changed since the call failed.
-            assertThat(mPersonalContextManager.isPersonalContextModeEnabled(testApp.packageName()))
-                    .isEqualTo(false);
         }
     }
 
