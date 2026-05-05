@@ -87,6 +87,7 @@ android_test {
     ],
     jni_libs: [
         "libctscamera2_jni",
+        "libcts_jni", // needed for compatibility-device-util-axt
         "libnativehelper_compat_libc++",
     ],
     stl: "c++_shared",
