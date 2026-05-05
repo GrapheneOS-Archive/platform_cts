@@ -28,6 +28,10 @@ import android.media.quality.ActiveProcessingPicture;
 import android.media.quality.AmbientBacklightEvent;
 import android.media.quality.AmbientBacklightMetadata;
 import android.media.quality.AmbientBacklightSettings;
+import android.media.quality.DolbyAudioProcessingCapabilities;
+import android.media.quality.DolbyAudioProcessingSettings;
+import android.media.quality.DtsVirtualXCapabilities;
+import android.media.quality.DtsVirtualXSettings;
 import android.media.quality.EqualizerBand;
 import android.media.quality.EqualizerCapabilities;
 import android.media.quality.EqualizerSettings;
@@ -1209,6 +1213,133 @@ public class MediaQualityTest {
                     Log.e(TAG, "setEqualizerSettings failed");
                 }
             }
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW_D)
+    @Test
+    public void testDolbyAudioProcessing_Capabilities() throws Exception {
+
+        DolbyAudioProcessingSettings original = mManager.getDolbyAudioProcessingSettings();
+        assumeTrue("Hardware does not return Dolby settings (not supported?)", original != null);
+
+        DolbyAudioProcessingCapabilities caps = mManager.getDolbyAudioProcessingCapabilities();
+        assumeTrue("Dolby capabilities are not available", caps != null);
+
+        try {
+            DolbyAudioProcessingSettings testSettings = new DolbyAudioProcessingSettings();
+
+            testSettings.isVolumeLevelerEnabled =
+                    caps.isVolumeLevelerSupported
+                            ? !original.isVolumeLevelerEnabled
+                            : original.isVolumeLevelerEnabled;
+            testSettings.isSurroundVirtualizerEnabled =
+                    caps.isSurroundVirtualizerSupported
+                            ? !original.isSurroundVirtualizerEnabled
+                            : original.isSurroundVirtualizerEnabled;
+            testSettings.isAtmosEnabled =
+                    caps.isAtmosSupported ? !original.isAtmosEnabled : original.isAtmosEnabled;
+
+            testSettings.soundMode = original.soundMode;
+
+            mManager.setDolbyAudioProcessingSettings(testSettings);
+
+            boolean updated =
+                    waitForCondition(
+                            () -> {
+                                DolbyAudioProcessingSettings current =
+                                        mManager.getDolbyAudioProcessingSettings();
+                                return current != null
+                                        && current.isVolumeLevelerEnabled
+                                                == testSettings.isVolumeLevelerEnabled
+                                        && current.isSurroundVirtualizerEnabled
+                                                == testSettings.isSurroundVirtualizerEnabled
+                                        && current.isAtmosEnabled == testSettings.isAtmosEnabled;
+                            });
+
+            Assert.assertTrue("Dolby settings were not updated within the timeout.", updated);
+
+            DolbyAudioProcessingSettings retrieved = mManager.getDolbyAudioProcessingSettings();
+            assertNotNull(retrieved);
+            assertEquals(
+                    "isVolumeLevelerEnabled mismatch",
+                    testSettings.isVolumeLevelerEnabled,
+                    retrieved.isVolumeLevelerEnabled);
+            assertEquals(
+                    "isSurroundVirtualizerEnabled mismatch",
+                    testSettings.isSurroundVirtualizerEnabled,
+                    retrieved.isSurroundVirtualizerEnabled);
+            assertEquals(
+                    "isDolbyAtmosEnabled mismatch",
+                    testSettings.isAtmosEnabled,
+                    retrieved.isAtmosEnabled);
+
+        } finally {
+            mManager.setDolbyAudioProcessingSettings(original);
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW_D)
+    @Test
+    public void testDtsVirtualX_Capabilities() throws Exception {
+        DtsVirtualXSettings original = mManager.getDtsVirtualXSettings();
+        assumeTrue(
+                "Hardware does not return DTS Virtual:X settings (not supported?)",
+                original != null);
+
+        DtsVirtualXCapabilities caps = mManager.getDtsVirtualXCapabilities();
+        assumeTrue("DTS Virtual:X capabilities are not available", caps != null);
+
+        try {
+            DtsVirtualXSettings testSettings = new DtsVirtualXSettings();
+
+            testSettings.tbHdx = caps.isTbHdxSupported ? !original.tbHdx : original.tbHdx;
+            testSettings.limiter = caps.isLimiterSupported ? !original.limiter : original.limiter;
+            testSettings.truSurroundX =
+                    caps.isTruSurroundXSupported ? !original.truSurroundX : original.truSurroundX;
+            testSettings.truVolumeHd =
+                    caps.isTruVolumeHdSupported ? !original.truVolumeHd : original.truVolumeHd;
+            testSettings.dialogClarity =
+                    caps.isDialogClaritySupported
+                            ? !original.dialogClarity
+                            : original.dialogClarity;
+            testSettings.definition =
+                    caps.isDefinitionSupported ? !original.definition : original.definition;
+            testSettings.height = caps.isHeightSupported ? !original.height : original.height;
+
+            mManager.setDtsVirtualXSettings(testSettings);
+
+            boolean updated =
+                    waitForCondition(
+                            () -> {
+                                DtsVirtualXSettings current = mManager.getDtsVirtualXSettings();
+                                return current != null
+                                        && current.tbHdx == testSettings.tbHdx
+                                        && current.limiter == testSettings.limiter
+                                        && current.truSurroundX == testSettings.truSurroundX
+                                        && current.truVolumeHd == testSettings.truVolumeHd
+                                        && current.dialogClarity == testSettings.dialogClarity
+                                        && current.definition == testSettings.definition
+                                        && current.height == testSettings.height;
+                            });
+
+            Assert.assertTrue(
+                    "DTS Virtual:X settings were not updated within the timeout.", updated);
+
+            DtsVirtualXSettings retrieved = mManager.getDtsVirtualXSettings();
+            assertNotNull(retrieved);
+            assertEquals("tbHdx mismatch", testSettings.tbHdx, retrieved.tbHdx);
+            assertEquals("limiter mismatch", testSettings.limiter, retrieved.limiter);
+            assertEquals(
+                    "truSurroundX mismatch", testSettings.truSurroundX, retrieved.truSurroundX);
+            assertEquals("truVolumeHd mismatch", testSettings.truVolumeHd, retrieved.truVolumeHd);
+            assertEquals(
+                    "dialogClarity mismatch", testSettings.dialogClarity, retrieved.dialogClarity);
+            assertEquals("definition mismatch", testSettings.definition, retrieved.definition);
+            assertEquals("height mismatch", testSettings.height, retrieved.height);
+
+        } finally {
+            mManager.setDtsVirtualXSettings(original);
         }
     }
 
