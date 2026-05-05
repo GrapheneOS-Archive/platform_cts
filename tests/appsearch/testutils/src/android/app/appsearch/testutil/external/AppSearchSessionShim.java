@@ -16,10 +16,7 @@
 
 package android.app.appsearch;
 
-import android.annotation.FlaggedApi;
 import android.annotation.SuppressLint;
-
-import com.android.appsearch.flags.Flags;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -150,7 +147,6 @@ public interface AppSearchSessionShim extends Closeable {
      * @return a response containing the writeable file descriptors.
      * @see GenericDocument.Builder#setPropertyBlobHandle
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_BLOB_STORE)
     default @NonNull ListenableFuture<OpenBlobForWriteResponse> openBlobForWriteAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         throw new UnsupportedOperationException(
@@ -177,7 +173,6 @@ public interface AppSearchSessionShim extends Closeable {
      * @param handles The {@link AppSearchBlobHandle}s that identifies the blob data.
      * @return a response containing the remove results.
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_BLOB_STORE)
     default @NonNull ListenableFuture<RemoveBlobResponse> removeBlobAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         throw new UnsupportedOperationException(
@@ -214,7 +209,6 @@ public interface AppSearchSessionShim extends Closeable {
      * @return a response containing the commit results.
      * @see GenericDocument.Builder#setPropertyBlobHandle
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_BLOB_STORE)
     default @NonNull ListenableFuture<CommitBlobResponse> commitBlobAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         throw new UnsupportedOperationException(
@@ -234,7 +228,6 @@ public interface AppSearchSessionShim extends Closeable {
      * @return a response containing the readable file descriptors.
      * @see GenericDocument.Builder#setPropertyBlobHandle
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_BLOB_STORE)
     default @NonNull ListenableFuture<OpenBlobForReadResponse> openBlobForReadAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         throw new UnsupportedOperationException(
@@ -255,7 +248,6 @@ public interface AppSearchSessionShim extends Closeable {
      * @return The pending result of performing this operation which resolves to {@code null} on
      *     success.
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_BLOB_STORE)
     default @NonNull ListenableFuture<Void> setBlobVisibilityAsync(
             @NonNull SetBlobVisibilityRequest request) {
         throw new UnsupportedOperationException(

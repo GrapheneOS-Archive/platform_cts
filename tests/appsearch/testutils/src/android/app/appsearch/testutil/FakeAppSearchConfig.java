@@ -289,12 +289,6 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     }
 
     @Override
-    public boolean getLiteIndexSortAtIndexing() {
-        throwIfClosed();
-        return DEFAULT_LITE_INDEX_SORT_AT_INDEXING;
-    }
-
-    @Override
     public int getLiteIndexSortSize() {
         throwIfClosed();
         return DEFAULT_LITE_INDEX_SORT_SIZE;
@@ -310,12 +304,6 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     public boolean shouldRetrieveParentInfo() {
         throwIfClosed();
         return DEFAULT_SHOULD_RETRIEVE_PARENT_INFO;
-    }
-
-    @Override
-    public boolean getUseNewQualifiedIdJoinIndex() {
-        throwIfClosed();
-        return DEFAULT_USE_NEW_QUALIFIED_ID_JOIN_INDEX;
     }
 
     @Override

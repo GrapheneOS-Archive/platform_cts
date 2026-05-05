@@ -30,9 +30,6 @@ import android.app.appsearch.AppSearchResult;
 import android.app.appsearch.OpenBlobForWriteResponse;
 import android.app.appsearch.testutil.AppSearchTestUtils;
 import android.os.ParcelFileDescriptor;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-
-import com.android.appsearch.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -42,7 +39,6 @@ import org.junit.rules.RuleChain;
 
 import java.io.File;
 
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
 public class OpenBlobForWriteResponseTest {
     @Rule public final RuleChain mRuleChain = AppSearchTestUtils.createCommonTestRules();
 

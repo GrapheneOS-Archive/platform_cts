@@ -16,12 +16,9 @@
 
 package android.app.appsearch;
 
-import android.annotation.FlaggedApi;
 import android.app.appsearch.exceptions.AppSearchException;
 import android.app.appsearch.observer.ObserverCallback;
 import android.app.appsearch.observer.ObserverSpec;
-
-import com.android.appsearch.flags.Flags;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -56,7 +53,6 @@ public interface GlobalSearchSessionShim extends ReadOnlyGlobalSearchSessionShim
      * @return a response containing the readable file descriptors.
      * @see GenericDocument.Builder#setPropertyBlobHandle
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_BLOB_STORE)
     default @NonNull ListenableFuture<OpenBlobForReadResponse> openBlobForReadAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         throw new UnsupportedOperationException(
