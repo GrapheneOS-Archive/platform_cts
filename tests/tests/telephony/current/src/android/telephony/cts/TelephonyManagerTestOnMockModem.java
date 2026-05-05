@@ -416,7 +416,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
         synchronized (mServiceStateChangeLock) {
             mServiceState = ServiceState.STATE_IN_SERVICE;
             mExpectedRegState = ServiceState.STATE_OUT_OF_SERVICE;
-            mExpectedRegFailCause = (int) (Math.random() * (double) 256);
+            mExpectedRegFailCause = (int) (Math.random() * (double) 255) + 1;
         }
 
         sServiceStateChangeCallbackHandler.post(
