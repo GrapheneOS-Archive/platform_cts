@@ -41,6 +41,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
@@ -783,6 +784,13 @@ public class DisplayTest extends TestBase {
      */
     @Test
     public void testModeSwitchOnPrimaryDisplayWithRestart() {
+        // skip this test if app resolution switch vote is disabled
+        int configValue =
+                mContext.getResources()
+                        .getIdentifier("config_appResolutionSwitchVoteDisabled", "bool", "android");
+        boolean isAppResolutionSwitchVoteDisabled = mContext.getResources().getBoolean(configValue);
+        assumeFalse(isAppResolutionSwitchVoteDisabled);
+
         final Display.Mode oldMode = mDefaultDisplay.getMode();
         final Optional<Display.Mode> newMode = Arrays.stream(mDefaultDisplay.getSupportedModes())
                 .filter(x -> !getPhysicalSize(x).equals(getPhysicalSize(oldMode)))
