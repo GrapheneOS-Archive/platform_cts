@@ -22,7 +22,6 @@ import android.content.Intent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnClassifyContentEvent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionDisabledEvent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionEnabledEvent
-import com.android.eventlib.events.services.ServiceBoundEvent
 import com.android.eventlib.events.services.ServiceCreatedEvent
 import com.android.eventlib.events.services.ServiceDestroyedEvent
 import com.android.eventlib.events.services.ServiceLowMemoryEvent
@@ -43,25 +42,28 @@ open class EventLibContentRestrictionAppService : ContentRestrictionAppService()
     }
 
     /**
-     * Get the class name for this [ContentRestrictionAppService].  This is useful for overriding
-     * the class name in premade test apps.
+     * Get the class name for this [ContentRestrictionAppService]. This is useful for overriding the
+     * class name in premade test apps.
      */
     fun getClassName(): String =
         mOverrideContentRestrictionAppServiceClassName
             ?: EventLibContentRestrictionAppService::class.java.name
 
     override fun onContentRestrictionEnabled() {
-        ContentRestrictionAppServiceOnContentRestrictionEnabledEvent.logger(this, getClassName()).log()
+        ContentRestrictionAppServiceOnContentRestrictionEnabledEvent.logger(this, getClassName())
+            .log()
         super.onContentRestrictionEnabled()
     }
 
     override fun onContentRestrictionDisabled() {
-        ContentRestrictionAppServiceOnContentRestrictionDisabledEvent.logger(this, getClassName()).log()
+        ContentRestrictionAppServiceOnContentRestrictionDisabledEvent.logger(this, getClassName())
+            .log()
         super.onContentRestrictionDisabled()
     }
 
     override fun onClassifyContent(content: ClassifiableContent): ContentClassificationResult? {
-        ContentRestrictionAppServiceOnClassifyContentEvent.logger(this, getClassName(), content).log()
+        ContentRestrictionAppServiceOnClassifyContentEvent.logger(this, getClassName(), content)
+            .log()
         return super.onClassifyContent(content)
     }
 
