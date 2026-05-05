@@ -21,6 +21,7 @@ from mobly import test_runner
 
 import its_base_test
 import camera_properties_utils
+import gen2_rig_controller_utils
 import its_session_utils
 import preview_processing_utils
 import sensor_fusion_utils
@@ -148,6 +149,11 @@ class PreviewStabilizationTest(its_base_test.ItsBaseTest):
         raise AssertionError(
             'You must use a valid controller from '
             f'{sensor_fusion_utils.VALID_CONTROLLERS}.'
+        )
+      # Configure and setup gen2 rig
+      if rot_rig['cntl'] == gen2_rig_controller_utils.DEFAULT_GEN2_ROTATOR_NAME:
+        _, _ = gen2_rig_controller_utils.setup_gen2_rig(
+            self.rotator_ch, self.lighting_ch
         )
 
       # Determine preview sizes to test

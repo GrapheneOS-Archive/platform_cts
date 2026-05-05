@@ -178,7 +178,12 @@ class MultiCameraFrameSyncTest(its_base_test.ItsBaseTest):
     )
     if rot_rig['cntl'] == gen2_rig_controller_utils.DEFAULT_GEN2_ROTATOR_NAME:
       logging.debug('using gen2 rotator')
+      rot_rig['cntl'] = self.rotator_cntl
+      rot_rig['ch'] = self.rotator_ch
       rotate_func = gen2_rig_controller_utils.rotation_rig_sensor_fusion
+      _, _ = gen2_rig_controller_utils.setup_gen2_rig(
+          self.rotator_ch, self.lighting_ch
+      )
     else:
       logging.debug('using arduino rotator')
       rotate_func = sensor_fusion_utils.rotation_rig
