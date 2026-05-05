@@ -376,9 +376,14 @@ def jca_ui_zoom(dut, zoom_ratio, log_path):
     set_zoom_ratio_button.click()
     # Wait for the text field to appear after opening the dialog
     if not text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
-      dut.take_screenshot(log_path, prefix='cannot_find_text_field')
-      logging.debug('JCA UI dump: %s', dut.ui.dump())
-      raise AssertionError('Text field not found!')
+      dut.ui(pkg=JETPACK_CAMERA_APP_PACKAGE_NAME).click()
+      if text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+        logging.debug(
+            'JCA UI needed to be clicked after clicking set zoom ratio button')
+      else:
+        dut.take_screenshot(log_path, prefix='cannot_find_text_field')
+        logging.debug('JCA UI dump: %s', dut.ui.dump())
+        raise AssertionError('Text field not found!')
   text_field.set_text(str(zoom_ratio))
   set_zoom_ratio_set_button = dut.ui(
       res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_RESOURCE_ID)
