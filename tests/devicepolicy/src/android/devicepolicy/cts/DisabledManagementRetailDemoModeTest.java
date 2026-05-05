@@ -47,6 +47,7 @@ import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppProvider;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.internal.R;
 
 import org.junit.Before;
@@ -78,6 +79,8 @@ public final class DisabledManagementRetailDemoModeTest {
     private static final String INTERACT_ACROSS_USERS = "android.permission.INTERACT_ACROSS_USERS";
     private static final String QUERY_USERS = "android.permission.QUERY_USERS";
 
+    private static String sReceiver = ".DeviceAdminReceiver";
+
     private ComponentName mAdminComponent;
     private String mPkg;
 
@@ -91,16 +94,15 @@ public final class DisabledManagementRetailDemoModeTest {
         testApp.install(TestApis.users().instrumented());
 
         // Identifying the DeviceAdminReceiver declared under the Test app.
-        String receiver = ".DeviceAdminReceiver";
         PackageInfo pkgInfo =
                 sContext.getPackageManager().getPackageInfo(mPkg, PackageManager.GET_RECEIVERS);
         for (ActivityInfo activityInfo : pkgInfo.receivers) {
-            if (activityInfo != null && activityInfo.name.contains(receiver)) {
-                receiver = activityInfo.name;
+            if (activityInfo != null && activityInfo.name.contains(sReceiver)) {
+                sReceiver = activityInfo.name;
                 break;
             }
         }
-        mAdminComponent = new ComponentName(mPkg, receiver);
+        mAdminComponent = new ComponentName(mPkg, sReceiver);
 
         // For multi-user space enable the retail demo pkg to all the users to set as active admin.
         for (UserReference user : TestApis.users().all()) {
@@ -159,17 +161,33 @@ public final class DisabledManagementRetailDemoModeTest {
         Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
     })
     @Test
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setActiveAdmin")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setActiveAdmin",
+                "android.app.admin.DevicePolicyManager#getActiveAdmins",
+            })
     public void testSetActiveAdmin_success() {
-        // Set the Retail demo app component as the active device admin.
-        sDevicePolicyManager.setActiveAdmin(mAdminComponent, false);
+        // Get the active admins.
+        List<ComponentName> activeAdmins = sDevicePolicyManager.getActiveAdmins();
 
-        assertTrue(
-                "Expected admin component to be active, but it was not found in active admins",
-                sDevicePolicyManager.getActiveAdmins().contains(mAdminComponent));
+        // Initially admin list is expected to be empty.
+        assertTrue(activeAdmins.isEmpty());
 
-        // Removing the active admin set on the Retaildemo app.
-        sDevicePolicyManager.forceRemoveActiveAdmin(mAdminComponent, UserHandle.getCallingUserId());
+        try {
+            // Set the active device admin.
+            sDevicePolicyManager.setActiveAdmin(mAdminComponent, false);
+
+            // Get the active admins and validate it.
+            activeAdmins = sDevicePolicyManager.getActiveAdmins();
+            assertFalse(activeAdmins.isEmpty());
+            assertTrue(activeAdmins.contains(mAdminComponent));
+        } finally {
+            // Removing the active admin set on the retail demo app.
+            sDevicePolicyManager.forceRemoveActiveAdmin(
+                    mAdminComponent, UserHandle.getCallingUserId());
+            // Wait and check the active admin is removed.
+            PollingCheck.waitFor(5000, () -> sDevicePolicyManager.getActiveAdmins().isEmpty());
+        }
     }
 
     @Postsubmit(reason = "new test")
