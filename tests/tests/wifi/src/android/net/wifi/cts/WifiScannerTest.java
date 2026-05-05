@@ -96,7 +96,7 @@ public class WifiScannerTest extends WifiJUnit4TestBase {
     // Allows a larger timeout as new scans may need to wait until current wifi scan finishes.
     private static final int ONE_SHOT_SCAN_TIMEOUT_TIME_MILLIS = 10 * 1000;
     // Retry a couple of times for one shot scan.
-    private static final int ONE_SHOT_SCAN_RETRY_TIMES = 2;
+    private static final int ONE_SHOT_SCAN_RETRY_TIMES = 3;
 
     private final Object mLock = new Object();
     private boolean mCachedScanDataReturned = false;
@@ -893,12 +893,17 @@ public class WifiScannerTest extends WifiJUnit4TestBase {
      * Test one shot scans with {@link WifiScanner.ScanSettings#ignoreLocationSettings} set when
      * wifi is completely off. This scan request should cause a wifi turn on to process the scan.
      */
+    @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     public void testScanWithIgnoreLocationSettingsScanLocationAndWifiIsOff() throws Exception {
         assertFalse(mWifiManager.isWifiEnabled());
         setWifiScanningEnabled(mWifiManager, false);
         setLocationModeEnabled(mLocationManager, false);
 
+        try {
+            // Add sleep to ensure Wifi service processed the location mode change
+            Thread.sleep(2000);
+        } catch (InterruptedException e) { }
         // Trigger a regular scan, should fail.
         WifiScanListener listener = new WifiScanListener();
         oneShotScanFailure(listener);
@@ -934,6 +939,13 @@ public class WifiScannerTest extends WifiJUnit4TestBase {
                         () -> sWifiScanner.startScan(mScanSettings, listener));
             }
             success = listener.await(ONE_SHOT_SCAN_TIMEOUT_TIME_MILLIS);
+            if (success) {
+                ScanData[] scanData = listener.getScanData();
+                if (scanData == null || scanData.length == 0
+                        || scanData[0].getResults().length == 0) {
+                    success = false;
+                }
+            }
             ShellIdentityUtils.invokeWithShellPermissions(() -> sWifiScanner.stopScan(listener));
         }
         // Wait for the failure callback if any
