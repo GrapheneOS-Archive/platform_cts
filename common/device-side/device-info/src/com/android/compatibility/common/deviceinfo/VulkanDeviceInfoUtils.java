@@ -281,6 +281,8 @@ public final class VulkanDeviceInfoUtils {
     public static final String KEY_DEPTH_CLAMP_CONTROL_FEATURES_EXT =
             "depthClampControlFeaturesEXT";
     public static final String KEY_DEPTH_CLAMP_ZERO_ONE = "depthClampZeroOne";
+    public static final String KEY_DEPTH_CLAMP_ZERO_ONE_FEATURES_EXT =
+            "depthClampZeroOneFeaturesEXT";
     public static final String KEY_DEPTH_CLAMP_ZERO_ONE_FEATURES_KHR =
             "depthClampZeroOneFeaturesKHR";
     public static final String KEY_DEPTH_CLIP_CONTROL = "depthClipControl";
@@ -602,6 +604,8 @@ public final class VulkanDeviceInfoUtils {
     public static final String KEY_FRAGMENT_SHADER_BARYCENTRIC = "fragmentShaderBarycentric";
     public static final String KEY_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_KHR =
             "fragmentShaderBarycentricFeaturesKHR";
+    public static final String KEY_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_NV =
+            "fragmentShaderBarycentricFeaturesNV";
     public static final String KEY_FRAGMENT_SHADER_BARYCENTRIC_PROPERTIES_KHR =
             "fragmentShaderBarycentricPropertiesKHR";
     public static final String KEY_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT =
@@ -1477,6 +1481,8 @@ public final class VulkanDeviceInfoUtils {
     public static final String KEY_PRESENT_ID_2_FEATURES_KHR = "presentId2FeaturesKHR";
     public static final String KEY_PRESENT_ID_FEATURES_KHR = "presentIdFeaturesKHR";
     public static final String KEY_PRESENT_MODE_FIFO_LATEST_READY = "presentModeFifoLatestReady";
+    public static final String KEY_PRESENT_MODE_FIFO_LATEST_READY_FEATURES_EXT =
+            "presentModeFifoLatestReadyFeaturesEXT";
     public static final String KEY_PRESENT_MODE_FIFO_LATEST_READY_FEATURES_KHR =
             "presentModeFifoLatestReadyFeaturesKHR";
     public static final String KEY_PRESENT_TIMING = "presentTiming";
@@ -2308,6 +2314,7 @@ public final class VulkanDeviceInfoUtils {
     public static final String KEY_VK_EXT_CUSTOM_RESOLVE = "VK_EXT_custom_resolve";
     public static final String KEY_VK_EXT_DEPTH_BIAS_CONTROL = "VK_EXT_depth_bias_control";
     public static final String KEY_VK_EXT_DEPTH_CLAMP_CONTROL = "VK_EXT_depth_clamp_control";
+    public static final String KEY_VK_EXT_DEPTH_CLAMP_ZERO_ONE = "VK_EXT_depth_clamp_zero_one";
     public static final String KEY_VK_EXT_DEPTH_CLIP_CONTROL = "VK_EXT_depth_clip_control";
     public static final String KEY_VK_EXT_DEPTH_CLIP_ENABLE = "VK_EXT_depth_clip_enable";
     public static final String KEY_VK_EXT_DESCRIPTOR_BUFFER = "VK_EXT_descriptor_buffer";
@@ -2378,6 +2385,8 @@ public final class VulkanDeviceInfoUtils {
     public static final String KEY_VK_EXT_PIPELINE_PROTECTED_ACCESS =
             "VK_EXT_pipeline_protected_access";
     public static final String KEY_VK_EXT_PIPELINE_ROBUSTNESS = "VK_EXT_pipeline_robustness";
+    public static final String KEY_VK_EXT_PRESENT_MODE_FIFO_LATEST_READY =
+            "VK_EXT_present_mode_fifo_latest_ready";
     public static final String KEY_VK_EXT_PRESENT_TIMING = "VK_EXT_present_timing";
     public static final String KEY_VK_EXT_PRIMITIVES_GENERATED_QUERY =
             "VK_EXT_primitives_generated_query";
@@ -2573,6 +2582,8 @@ public final class VulkanDeviceInfoUtils {
             "VK_NV_extended_sparse_address_space";
     public static final String KEY_VK_NV_EXTERNAL_COMPUTE_QUEUE = "VK_NV_external_compute_queue";
     public static final String KEY_VK_NV_EXTERNAL_MEMORY_RDMA = "VK_NV_external_memory_rdma";
+    public static final String KEY_VK_NV_FRAGMENT_SHADER_BARYCENTRIC =
+            "VK_NV_fragment_shader_barycentric";
     public static final String KEY_VK_NV_FRAGMENT_SHADING_RATE_ENUMS =
             "VK_NV_fragment_shading_rate_enums";
     public static final String KEY_VK_NV_INHERITED_VIEWPORT_SCISSOR =
