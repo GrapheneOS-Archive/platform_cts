@@ -242,17 +242,28 @@ public class StrictModeTest extends StrictModeTestBase {
 
     @Test
     public void testClassInstanceLimit() throws Exception {
-        StrictMode.setVmPolicy(
-                new StrictMode.VmPolicy.Builder()
-                        .setClassInstanceLimit(LimitedClass.class, 1)
-                        .build());
+        StrictMode.VmPolicy oldPolicy = StrictMode.getVmPolicy();
         List<LimitedClass> references = new ArrayList<>();
-        assertNoViolation(() -> references.add(new LimitedClass()));
-        references.add(new LimitedClass());
-        inspectViolation(
-                StrictMode::conditionallyCheckInstanceCounts,
-                info -> assertThat(info.getViolationClass())
-                        .isAssignableTo(InstanceCountViolation.class));
+        try {
+            StrictMode.setVmPolicy(
+                    new StrictMode.VmPolicy.Builder()
+                            .setClassInstanceLimit(LimitedClass.class, 1)
+                            .build());
+
+            assertNoViolation(() -> references.add(new LimitedClass()));
+            references.add(new LimitedClass());
+            inspectViolation(
+                    StrictMode::conditionallyCheckInstanceCounts,
+                    info -> assertThat(info.getViolationClass())
+                            .isAssignableTo(InstanceCountViolation.class));
+        } finally {
+            // Restore the old policy to prevent the instance counts check from running on queueIdle
+            // since it will immediately run when idle and can pollute subsequent tests.
+            StrictMode.setVmPolicy(oldPolicy);
+            // Clear the references in case the instance counts check did run so that the garbage
+            // collection within the check will clean up the instances and not report a violation.
+            references.clear();
+        }
     }
 
     private static final class LimitedClass {}
