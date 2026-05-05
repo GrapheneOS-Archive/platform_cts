@@ -19,9 +19,11 @@ package android.hardware.cts;
 import static android.os.Build.VERSION_CODES;
 
 import static com.android.compatibility.common.util.PropertyUtil.getFirstApiLevel;
+import static com.android.compatibility.common.util.PropertyUtil.getProperty;
 import static com.android.compatibility.common.util.PropertyUtil.getVendorApiLevel;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.pm.PackageManager;
@@ -35,6 +37,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Objects;
+
 /**
  * Tests that devices correctly declare the
  * {@link PackageManager#FEATURE_SECURITY_MODEL_COMPATIBLE} feature.
@@ -46,8 +50,17 @@ public class SecurityModelFeatureTest {
     private PackageManager mPackageManager;
     private boolean mHasSecurityFeature = false;
 
+    private boolean isVirtualDevice() {
+        final String virtualDevice = getProperty("ro.hardware.virtual_device");
+
+        return Objects.equals(virtualDevice, "1");
+    }
+
     @Before
     public void setUp() throws Exception {
+        assumeFalse(
+                "Skipping test: Security model feature is removed on emulators", isVirtualDevice());
+
         final int firstApiLevel = Math.min(getFirstApiLevel(), getVendorApiLevel());
         assumeTrue("Skipping test: it only applies to devices that first shipped with S or later.",
                    firstApiLevel >= VERSION_CODES.S);
