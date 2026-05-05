@@ -77,10 +77,14 @@ class ComputerControlInteractionTest {
         // TODO(b/463464798): Added failure test case to verify the behavior
         // when permission dialog is pending on the screen or permission is
         // refused from the settings.
-        val testAppAgent = computerControlRule.launchTestAppAgent(listOf(TEST_APP_PACKAGE_NAME))
-        testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME, className)
-        testAppInteractions.nextAction<Action.ActivityReady>()
-        return testAppAgent
+        return computerControlRule.launchTestAppAgent(listOf(TEST_APP_PACKAGE_NAME)).apply {
+            runCatching {
+                launchApplication(TEST_APP_PACKAGE_NAME, className)
+                testAppInteractions.nextAction<Action.ActivityReady>()
+            }.onFailure {
+                close()
+            }.getOrThrow()
+        }
     }
 
     @Test
