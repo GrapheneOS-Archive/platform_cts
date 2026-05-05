@@ -59,7 +59,6 @@ import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.ThrowingRunnable;
-import com.android.cts.blob.ICommandReceiver;
 import com.android.utils.blob.FakeBlobData;
 import com.android.utils.blob.Utils;
 
@@ -1729,37 +1728,53 @@ public class BlobStoreManagerTest {
         }, "Timed out waiting for storage to be cleared for pkg: " + packageName);
     }
 
-    private static void runWithKeyValues(ThrowingRunnable runnable,
-            Pair<String, String>... keyValues) throws Exception {
+    private void runWithKeyValues(ThrowingRunnable runnable, Pair<String, String>... keyValues)
+            throws Exception {
         final Map<String, String> previousValues = new ArrayMap();
-        SystemUtil.runWithShellPermissionIdentity(() -> {
-            for (Pair<String, String> pair : keyValues) {
-                final String key = pair.first;
-                final String value = pair.second;
-                final String previousValue = DeviceConfig.getProperty(NAMESPACE_BLOBSTORE, key);
-                if (!Objects.equals(previousValue, value)) {
-                    previousValues.put(key, previousValue);
-                    Log.i(TAG, key + " previous value: " + previousValue);
-                    assertThat(DeviceConfig.setProperty(NAMESPACE_BLOBSTORE, key, value,
-                            false /* makeDefault */)).isTrue();
-                }
-                Log.i(TAG, key + " value set: " + value);
-            }
-        });
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    for (Pair<String, String> pair : keyValues) {
+                        final String key = pair.first;
+                        final String value = pair.second;
+                        final String previousValue =
+                                DeviceConfig.getProperty(NAMESPACE_BLOBSTORE, key);
+                        if (!Objects.equals(previousValue, value)) {
+                            previousValues.put(key, previousValue);
+                            Log.i(TAG, key + " previous value: " + previousValue);
+                            assertThat(
+                                            DeviceConfig.setProperty(
+                                                    NAMESPACE_BLOBSTORE,
+                                                    key,
+                                                    value,
+                                                    false /* makeDefault */))
+                                    .isTrue();
+                        }
+                        Log.i(TAG, key + " value set: " + value);
+                    }
+                    mBlobStoreManager.waitForIdle(TIMEOUT_WAIT_FOR_IDLE_MS);
+                });
         try {
             runnable.run();
         } finally {
-            SystemUtil.runWithShellPermissionIdentity(() -> {
-                previousValues.forEach((key, previousValue) -> {
-                    final String currentValue = DeviceConfig.getProperty(
-                            NAMESPACE_BLOBSTORE, key);
-                    if (!Objects.equals(previousValue, currentValue)) {
-                        assertThat(DeviceConfig.setProperty(NAMESPACE_BLOBSTORE,
-                                key, previousValue, false /* makeDefault */)).isTrue();
-                        Log.i(TAG, key + " value restored: " + previousValue);
-                    }
-                });
-            });
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        previousValues.forEach(
+                                (key, previousValue) -> {
+                                    final String currentValue =
+                                            DeviceConfig.getProperty(NAMESPACE_BLOBSTORE, key);
+                                    if (!Objects.equals(previousValue, currentValue)) {
+                                        assertThat(
+                                                        DeviceConfig.setProperty(
+                                                                NAMESPACE_BLOBSTORE,
+                                                                key,
+                                                                previousValue,
+                                                                false /* makeDefault */))
+                                                .isTrue();
+                                        Log.i(TAG, key + " value restored: " + previousValue);
+                                    }
+                                });
+                        mBlobStoreManager.waitForIdle(TIMEOUT_WAIT_FOR_IDLE_MS);
+                    });
         }
     }
 
