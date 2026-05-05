@@ -37,10 +37,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** CTS tests for ManagedEsimOutgoingTransferPolicy. */
+/** CTS tests for ManagedEsimOutgoingTransfer. */
 @RunWith(BedsteadJUnit4.class)
 @RequireFlagsEnabled({Flags.FLAG_MANAGED_ESIM_OUTGOING_TRANSFER_POLICY})
-public final class ManagedEsimOutgoingTransferPolicyTest {
+public final class ManagedEsimOutgoingTransferTest {
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
@@ -49,9 +49,9 @@ public final class ManagedEsimOutgoingTransferPolicyTest {
      * retrieved.
      */
     @Test
-    @CanSetPolicyTest(policy = ManagedEsimOutgoingTransferPolicyPolicyScopeDevice.class)
+    @CanSetPolicyTest(policy = ManagedEsimOutgoingTransferPolicyScopeDevice.class)
     @Postsubmit(reason = "new test")
-    public void setAndGetManagedEsimOutgoingTransferPolicy_allowed_returnsAllowed() {
+    public void setAndGetManagedEsimOutgoingTransfer_allowed_returnsAllowed() {
         try {
             setManagedEsimOutgoingTransferPolicy(
                     PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_ALLOWED);
@@ -68,9 +68,9 @@ public final class ManagedEsimOutgoingTransferPolicyTest {
      * retrieved.
      */
     @Test
-    @CanSetPolicyTest(policy = ManagedEsimOutgoingTransferPolicyPolicyScopeDevice.class)
+    @CanSetPolicyTest(policy = ManagedEsimOutgoingTransferPolicyScopeDevice.class)
     @Postsubmit(reason = "new test")
-    public void setAndGetManagedEsimOutgoingTransferPolicy_disallowed_returnsDisallowed() {
+    public void setAndGetManagedEsimOutgoingTransfer_disallowed_returnsDisallowed() {
         try {
             setManagedEsimOutgoingTransferPolicy(
                     PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED);
@@ -84,7 +84,7 @@ public final class ManagedEsimOutgoingTransferPolicyTest {
     }
 
     @Test
-    @CanSetPolicyTest(policy = ManagedEsimOutgoingTransferPolicyPolicyScopeDevice.class)
+    @CanSetPolicyTest(policy = ManagedEsimOutgoingTransferPolicyScopeDevice.class)
     @Postsubmit(reason = "new test")
     public void isOutgoingTransferAllowedForSubscription_unmanagedSubscription_returnsTrue() {
         try {
@@ -107,7 +107,7 @@ public final class ManagedEsimOutgoingTransferPolicyTest {
         dpc(sDeviceState)
                 .devicePolicyManager()
                 .setPolicy_integer(
-                        PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_POLICY,
+                        PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER,
                         POLICY_SCOPE_DEVICE,
                         policyValue);
     }
@@ -116,7 +116,6 @@ public final class ManagedEsimOutgoingTransferPolicyTest {
         return dpc(sDeviceState)
                 .devicePolicyManager()
                 .getPolicy_integer(
-                        PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_POLICY,
-                        POLICY_SCOPE_DEVICE);
+                        PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER, POLICY_SCOPE_DEVICE);
     }
 }
