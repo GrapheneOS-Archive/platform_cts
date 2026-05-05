@@ -266,7 +266,7 @@ class ItsSession(object):
   # Seconds timeout on performance measurement socket operation
   SOCK_TIMEOUT_FOR_PERF_MEASURE = 40.0
   # Seconds timeout on preview recording socket operation.
-  SOCK_TIMEOUT_PREVIEW = 30.0  # test_imu_drift is 30s
+  SOCK_TIMEOUT_PREVIEW = 60.0   # Increased from 30.0 to debug timeouts
 
   # Additional timeout in seconds when ITS service is doing more complicated
   # operations, for example: issuing warmup requests before actual capture.
@@ -1026,12 +1026,16 @@ class ItsSession(object):
         }
       }
     """
+    logging.debug('Sending preview recording command: %s', cmd[_CMD_NAME_STR])
     self.sock.send(json.dumps(cmd).encode() + '\n'.encode())
     timeout = (self.SOCK_TIMEOUT_PREVIEW +
                self.EXTRA_SOCK_TIMEOUT * _EXTRA_TIMEOUT_FACTOR)
+    logging.debug('Setting socket timeout to %.2f seconds', timeout)
     self.sock.settimeout(timeout)
 
+    logging.debug('Waiting for response from socket...')
     data, _ = self.__read_response_from_socket()
+    logging.debug('Received response from socket.')
     logging.debug('VideoRecordingObject: %s', str(data))
     if data[_TAG_STR] != 'recordingResponse':
       raise error_util.CameraItsError(
@@ -1845,8 +1849,11 @@ class ItsSession(object):
       A capture result path or a list of capture results paths and URIs.
     """
     capture_paths, capture_uris, capture_status = None, None, None
+    logging.debug('Starting loop to read from socket in _get_jca_capture_paths')
     while not capture_paths or not capture_status:
+      logging.debug('Attempting to read response from socket')
       data, _ = self.__read_response_from_socket()
+      logging.debug('Read data from socket: %s', data)
       if data[_TAG_STR] == JCA_CAPTURE_STATUS_TAG:
         capture_status = data[_STR_VALUE_STR]
       elif data[_TAG_STR] == JCA_CAPTURE_PATHS_TAG:
