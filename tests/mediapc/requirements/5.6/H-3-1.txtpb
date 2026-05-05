@@ -17,14 +17,15 @@
 id: "5.6/H-3-1"
 group: GROUP_MEDIA
 name: "Audio CPU Workload"
+abbreviated_spec: "Switch 1 to {{.alternate_num_voices}} voices; 0 underruns"
+specification:
+  "MUST be able to handle switching from playing 1 sine wave to {{.alternate_num_voices}} sine "
+  "waves with no underrun of audio buffers."
 description: "Test the ability to switch audio loads without glitching."
 specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST be able to handle switching from playing 1 sine wave to 20 sine "
-      "waves with no underrun of audio buffers."
     required_values {
       key: "alternate_num_voices"
       value {
