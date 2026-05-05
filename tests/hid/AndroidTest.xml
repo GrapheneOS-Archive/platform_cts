@@ -24,6 +24,11 @@
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="CtsHidTestCases.apk" />
     </target_preparer>
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="test-user-token" value="%TEST_USER%" />
+        <option name="run-command" value="appops set --user %TEST_USER% android.hid.cts android:access_hid allow" />
+        <option name="teardown-command" value="appops set --user %TEST_USER% android.hid.cts android:access_hid default" />
+    </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.hid.cts" />
     </test>
