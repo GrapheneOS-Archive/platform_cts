@@ -96,6 +96,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -361,6 +362,8 @@ public class VehiclePropertyVerifier<T> {
     private final ImmutableSet<String> mReadPermissions;
     private final ImmutableList<ImmutableSet<String>> mWritePermissions;
     private final Optional<SupportedValuesGenerator<T>> mSupportedValuesGenerator;
+    private final Optional<Predicate<VerifierContext>> mPropertyImplementedIf;
+    private final String mPropertyImplementedIfMessage;
     private final VerifierContext mVerifierContext;
     private final List<Integer> mStoredProperties = new ArrayList<>();
 
@@ -397,7 +400,9 @@ public class VehiclePropertyVerifier<T> {
             int powerPropagationDelayMs,
             ImmutableSet<String> readPermissions,
             ImmutableList<ImmutableSet<String>> writePermissions,
-            Optional<SupportedValuesGenerator<T>> supportedValuesGenerator) {
+            Optional<SupportedValuesGenerator<T>> supportedValuesGenerator,
+            Optional<Predicate<VerifierContext>> propertyImplementedIf,
+            String propertyImplementedIfMessage) {
         assertWithMessage("Must set car property manager").that(carPropertyManager).isNotNull();
         mCarPropertyManager = carPropertyManager;
         mPropertyId = propertyId;
@@ -431,6 +436,8 @@ public class VehiclePropertyVerifier<T> {
         mReadPermissions = readPermissions;
         mWritePermissions = writePermissions;
         mSupportedValuesGenerator = supportedValuesGenerator;
+        mPropertyImplementedIf = propertyImplementedIf;
+        mPropertyImplementedIfMessage = propertyImplementedIfMessage;
         mPropertyToAreaIdValues = new SparseArray<>();
         mVerifierContext = new VerifierContext(carPropertyManager);
     }
@@ -796,6 +803,13 @@ public class VehiclePropertyVerifier<T> {
                         if (allAllowedAccessCanWrite) {
                             verifySetPropertyWhenConfigIsNull(allPermissions);
                         }
+                    }
+
+                    if (mPropertyImplementedIf.isPresent()
+                            && !mPropertyImplementedIf.get().test(mVerifierContext)) {
+                        assertWithMessage(mPropertyImplementedIfMessage)
+                                .that(isSupported())
+                                .isFalse();
                     }
 
                     if (mRequiredProperty) {
@@ -3278,6 +3292,8 @@ public class VehiclePropertyVerifier<T> {
         private final ImmutableList.Builder<ImmutableSet<String>> mWritePermissionsBuilder =
                 ImmutableList.builder();
         private Optional<SupportedValuesGenerator<T>> mSupportedValuesGenerator = Optional.empty();
+        private Optional<Predicate<VerifierContext>> mPropertyImplementedIf = Optional.empty();
+        private String mPropertyImplementedIfMessage = "";
 
         private Builder(
                 int propertyId,
@@ -3318,6 +3334,14 @@ public class VehiclePropertyVerifier<T> {
          */
         public Builder<T> requireProperty(boolean condition) {
             mRequiredProperty = condition;
+            return this;
+        }
+
+        /** Requires the property to only be implemented if the condition is met. */
+        public Builder<T> setPropertyImplementedIf(
+                Predicate<VerifierContext> condition, String message) {
+            mPropertyImplementedIf = Optional.of(condition);
+            mPropertyImplementedIfMessage = message;
             return this;
         }
 
@@ -3557,7 +3581,9 @@ public class VehiclePropertyVerifier<T> {
                     mPowerPropagationDelayMs,
                     mReadPermissionsBuilder.build(),
                     mWritePermissionsBuilder.build(),
-                    mSupportedValuesGenerator);
+                    mSupportedValuesGenerator,
+                    mPropertyImplementedIf,
+                    mPropertyImplementedIfMessage);
         }
     }
 
