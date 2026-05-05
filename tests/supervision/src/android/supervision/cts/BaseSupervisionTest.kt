@@ -82,9 +82,11 @@ open class BaseSupervisionTest {
         hasPin: Boolean = true,
         action: () -> Unit = {},
     ) {
-        setSupervisionEnabled(supervisionEnabled)
-
+        // Supervising user has to be created before enabling supervision as enabling supervision
+        // will add the DISALLOW_ADD_USER restriction, which prevents users from being created.
         val userHandle = userManager.createSupervisingUser()
+
+        setSupervisionEnabled(supervisionEnabled)
         try {
             if (hasPin) {
                 val pin = "1234"
