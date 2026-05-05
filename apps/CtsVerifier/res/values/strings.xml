@@ -5424,6 +5424,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_general_prev">Prev</string>
     <string name="audio_general_next">Next</string>
     <string name="audio_general_stop">Stop</string>
+    <string name="audio_general_auto">Auto</string>
     <string name="audio_general_done">Done</string>
     <string name="audio_general_close">Close</string>
     <string name="audio_general_status">Status</string>
@@ -5482,6 +5483,7 @@ You should be prompted to select credentials; choose the ones you just installed
         &#8226;Click \"Start\" to play a sine wave on the selected channel of the selected output device.
         &#8226;Use the volume control on the DUT and/or external peripheral to set an appropriate signal level.
         &#8226;Repeat the process for other channels. Note: You must stop the audio before selecting a different channel.
+        &#8226;Or, click "Auto" to auto-calibrate the DUT volume (peripheral volume may still need manual adjustment).
     </string>
 
     <!-- Audio Data Paths Test-->
