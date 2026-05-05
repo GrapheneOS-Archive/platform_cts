@@ -26,6 +26,7 @@ import android.app.admin.DevicePolicyManager
 import android.app.supervision.flags.Flags.FLAG_ENABLE_REMOVE_DEVICE_ADMIN_CHECKS_FOR_RESET_PASSWORD_TOKEN
 import android.app.supervision.flags.Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS
 import android.content.Context
+import android.os.UserManager
 import android.permission.flags.Flags.FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
@@ -80,6 +81,7 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
         INTERACT_ACROSS_USERS_FULL,
     )
     fun resetPasswordWithToken_noPassword_deviceIsNotSecure() {
+        assumeTrue("Device does not support multiple users", UserManager.supportsMultipleUsers())
         withTestAppForUser { user, app ->
             withSystemSupervisionRoleHeldForUser(user.userHandle(), app.packageName()) {
                 assumeTrue(app.devicePolicyManager().setResetPasswordToken(null, TOKEN))
@@ -107,6 +109,7 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
         INTERACT_ACROSS_USERS_FULL,
     )
     fun resetPasswordWithToken_validPassword_deviceIsSecure() {
+        assumeTrue("Device does not support multiple users", UserManager.supportsMultipleUsers())
         withTestAppForUser { user, app ->
             withSystemSupervisionRoleHeldForUser(user.userHandle(), app.packageName()) {
                 assumeTrue(app.devicePolicyManager().setResetPasswordToken(null, TOKEN))
@@ -135,6 +138,7 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
         INTERACT_ACROSS_USERS_FULL,
     )
     fun resetPasswordWithToken_badToken_failsToReset() {
+        assumeTrue("Device does not support multiple users", UserManager.supportsMultipleUsers())
         withTestAppForUser { user, app ->
             withSystemSupervisionRoleHeldForUser(user.userHandle(), app.packageName()) {
                 assumeTrue(app.devicePolicyManager().setResetPasswordToken(null, TOKEN))
@@ -164,6 +168,7 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
         INTERACT_ACROSS_USERS_FULL,
     )
     fun resetPasswordWithToken_withoutToken_failsToReset() {
+        assumeTrue("Device does not support multiple users", UserManager.supportsMultipleUsers())
         withTestAppForUser { user, app ->
             withSystemSupervisionRoleHeldForUser(user.userHandle(), app.packageName()) {
                 assertThat(app.devicePolicyManager().setResetPasswordToken(null, TOKEN)).isTrue()
