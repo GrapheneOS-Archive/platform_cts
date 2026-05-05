@@ -163,15 +163,25 @@ public class RemoteSubmixTest {
         ByteBuffer buffer = ByteBuffer.allocateDirect(bufferSize);
         int retry = RETRY_RECORD_READ;
         boolean silence = true;
-        while (silence && buffer.hasRemaining()) {
+        while (buffer.hasRemaining()) {
             assertNotSame(buffer.remaining() + "/" + bufferSize + " remaining", 0, retry--);
             int written = audioRecord.read(buffer, buffer.remaining());
             assertThat("audioRecord did not read frames", written, greaterThan(0));
-            for (int i = 0; i < written; i++) {
-                if (buffer.get() != 0) {
-                    silence = false;
-                    break;
+            if (silence) {
+                for (int i = 0; i < written; i++) {
+                    if (buffer.get() != 0) {
+                        silence = false;
+                        buffer.position(i);
+                        buffer.limit(written);
+                        buffer.compact();
+                        break;
+                    }
                 }
+                if (silence) {
+                    buffer.clear();
+                }
+            } else {
+                buffer.position(buffer.position() + written);
             }
         }
         buffer.rewind();
