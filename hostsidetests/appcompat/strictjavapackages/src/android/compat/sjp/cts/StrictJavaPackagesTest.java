@@ -869,9 +869,12 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
             burndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
         }
         Multimap<String, String> duplicates = getDuplicateClasses(sBootclasspathJars);
+        ImmutableSet<String> burndownSet = burndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !burndownList.build().contains(duplicate));
-        assertThat(filtered).isEmpty();
+                duplicate -> !burndownSet.contains(duplicate));
+        assertWithMessage(prettyPrint(filtered))
+                .that(filtered)
+                .isEmpty();
     }
 
     /**
@@ -888,8 +891,9 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
             overlapBurndownList.addAll(WEAR_HIDL_OVERLAP_BURNDOWN_LIST);
         }
         Multimap<String, String> duplicates = getDuplicateClasses(sSystemserverclasspathJars);
+        ImmutableSet<String> burndownSet = overlapBurndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !overlapBurndownList.build().contains(duplicate));
+                duplicate -> !burndownSet.contains(duplicate));
 
         assertWithMessage(prettyPrint(filtered))
                 .that(filtered)
@@ -920,8 +924,9 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
             overlapBurndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
         }
         Multimap<String, String> duplicates = getDuplicateClasses(jars.build());
+        ImmutableSet<String> burndownSet = overlapBurndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !overlapBurndownList.build().contains(duplicate)
+                duplicate -> !burndownSet.contains(duplicate)
                         && !jarsInSameApex(duplicates.get(duplicate)));
 
         assertWithMessage(prettyPrint(filtered))
@@ -938,10 +943,11 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
             burndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
         }
         Multimap<String, String> duplicates = getDuplicateClasses(sBootclasspathJars);
+        ImmutableSet<String> burndownSet = burndownList.build();
         Multimap<String, String> filtered =
                 Multimaps.filterKeys(
                         duplicates,
-                        (className) -> !burndownList.build().contains(className));
+                        (className) -> !burndownSet.contains(className));
         filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
 
         assertWithMessage(prettyPrint(filtered))
@@ -983,8 +989,9 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
         }
 
         Multimap<String, String> duplicates = getDuplicateClasses(jars.build());
+        ImmutableSet<String> burndownSet = overlapBurndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !overlapBurndownList.build().contains(duplicate));
+                duplicate -> !burndownSet.contains(duplicate));
         filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
 
         assertWithMessage(prettyPrint(filtered))
