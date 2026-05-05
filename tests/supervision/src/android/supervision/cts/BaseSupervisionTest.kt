@@ -105,16 +105,13 @@ open class BaseSupervisionTest {
     /**
      * Installs and sets up the specified [count] of supervision apps to execute the given [action].
      *
-     * Once the [action] completes (or fails), all installed apps are automatically uninstalled
-     * to ensure a clean test environment.
+     * Once the [action] completes (or fails), all installed apps are automatically uninstalled to
+     * ensure a clean test environment.
      *
      * @param count The number of supervision apps to install.
      * @param action The block of code to execute, receiving the list of [TestAppInstance]s.
      */
-    fun withSupervisionApps(
-        count: Int = 1,
-        action: (List<TestAppInstance>) -> Unit
-    ) {
+    fun withSupervisionApps(count: Int = 1, action: (List<TestAppInstance>) -> Unit) {
         val testAppProvider = TestAppProvider()
         val apps = installSupervisionApps(testAppProvider, "SupervisionApp", count)
         val packageNames = apps.map { it.packageName() }
@@ -124,42 +121,32 @@ open class BaseSupervisionTest {
                 BYPASS_ROLE_QUALIFICATION,
                 MANAGE_ROLE_HOLDERS,
                 QUERY_USERS,
-                OBSERVE_ROLE_HOLDERS
+                OBSERVE_ROLE_HOLDERS,
             ) {
-                withSupervisionRoleHeld(packageNames) {
-                    action(apps)
-                }
+                withSupervisionRoleHeld(packageNames) { action(apps) }
             }
         } finally {
-            runBlocking {
-                apps.forEachParallel { uninstallAndWaitForBroadcast(it) }
-            }
+            runBlocking { apps.forEachParallel { uninstallAndWaitForBroadcast(it) } }
             setSupervisionEnabled(false)
         }
     }
 
     suspend fun <T> Iterable<T>.forEachParallel(action: suspend (T) -> Unit) = coroutineScope {
-        map { item ->
-            launch(Dispatchers.IO) {
-                action(item)
-            }
-        }.joinAll()
+        map { item -> launch(Dispatchers.IO) { action(item) } }.joinAll()
     }
 
-    fun installSupervisionApps(testAppProvider: TestAppProvider, appLabel: String, count: Int):
-            List<TestAppInstance> {
+    fun installSupervisionApps(
+        testAppProvider: TestAppProvider,
+        appLabel: String,
+        count: Int,
+    ): List<TestAppInstance> {
         val testApps = testAppProvider.query().whereLabel().isEqualTo(appLabel).all.take(count)
-        check(testApps.size == count) {
-            "Could not find ${count} app(s) with label ${appLabel}"
-        }
+        check(testApps.size == count) { "Could not find $count app(s) with label $appLabel" }
 
-        runBlocking {
-            testApps.forEachParallel { installAndWaitForBroadcast(it) }
-        }
+        runBlocking { testApps.forEachParallel { installAndWaitForBroadcast(it) } }
 
         return testApps.map { it.instance(TestApis.users().instrumented()) }
     }
-
 
     class TestBroadcastReceiver(
         val targetPackageName: String,
@@ -181,7 +168,7 @@ open class BaseSupervisionTest {
         }
     }
 
-    fun uninstallAndWaitForBroadcast (appInstance: TestAppInstance) {
+    fun uninstallAndWaitForBroadcast(appInstance: TestAppInstance) {
         waitForBroadcast(appInstance.packageName(), Intent.ACTION_PACKAGE_FULLY_REMOVED) {
             waitForBroadcast(appInstance.packageName(), Intent.ACTION_PACKAGE_REMOVED) {
                 appInstance.uninstall()
@@ -189,7 +176,7 @@ open class BaseSupervisionTest {
         }
     }
 
-    fun waitForBroadcast (packageName: String, type: String, action: () -> Unit) {
+    fun waitForBroadcast(packageName: String, type: String, action: () -> Unit) {
         val latch = CountDownLatch(1)
         val broadcastReceiver = TestBroadcastReceiver(packageName, latch)
         val filter = IntentFilter(type)
