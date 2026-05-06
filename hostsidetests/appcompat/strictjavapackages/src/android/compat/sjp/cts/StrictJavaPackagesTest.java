@@ -948,7 +948,7 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                 Multimaps.filterKeys(
                         duplicates,
                         (className) -> !burndownSet.contains(className));
-        filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
+        filtered = retainDuplicatesWithApexJars(filtered);
 
         assertWithMessage(prettyPrint(filtered))
                 .that(filtered)
@@ -965,7 +965,8 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                 Multimaps.filterKeys(
                         duplicates,
                         (className) -> !SYSTEMSERVER_DUPLICATE_BURNDOWN_LIST.contains(className));
-        filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
+        filtered = retainDuplicatesWithApexJars(filtered);
+
         assertWithMessage(prettyPrint(filtered)).that(filtered).isEmpty();
     }
 
@@ -992,7 +993,7 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
         ImmutableSet<String> burndownSet = overlapBurndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
                 duplicate -> !burndownSet.contains(duplicate));
-        filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
+        filtered = retainDuplicatesWithApexJars(filtered);
 
         assertWithMessage(prettyPrint(filtered))
                 .that(filtered)
@@ -1423,6 +1424,27 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                 throw new RuntimeException(e);
             }
         }
+    }
+
+    /**
+     * Keeps only the duplicates that include at least one apex jar.
+     *
+     * E.g.:
+     * - if a class is present in /apex/a.jar and /system/b.jar, then we
+     * want to keep it. The resulting map will have the class mapped to both jars.
+     * - If a class is present in /system/a.jar and /system/b.jar,
+     * then we want to discard it. The resulting map will not contain the class.
+     *
+     * @param duplicates a multimap with the class name as a key and the jar files as a value.
+     * @return a multimap of duplicated classes with the class name as a key and the jar
+     *         files as values, where at least one occurrence of any duplicated class is part
+     *         of an apex jar.
+     */
+    private Multimap<String, String> retainDuplicatesWithApexJars(
+            Multimap<String, String> duplicates) {
+        return Multimaps.filterKeys(duplicates,
+                className -> duplicates.get(className).stream()
+                        .anyMatch(jar -> jar.startsWith("/apex/")));
     }
 
     /**
