@@ -17,15 +17,22 @@
 id: "5.1/H-1-9"
 group: GROUP_MEDIA
 name: "Secure Video Decoder Sessions"
+abbreviated_spec:
+  "{{.instance_count}} instances @1080p{{.fps}}{{if .is_hdr}} for SDR & "
+  "HDR{{end}}{{if .frame_drops_per_sec}}; ≤{{.frame_drops_per_sec}} dropped "
+  "frame/s{{end}}"
 description: "Secure hardware decoders"
+specification:
+  "MUST support {{.instance_count}} instances of secure hardware video decoder "
+  "sessions (AVC, HEVC, VP9, AV1, or later) in any codec combination running "
+  "concurrently at 1080p resolution@{{.fps}} fps{{if .is_hdr}} for both 8-bit "
+  "(SDR) and 10-bit HDR content{{end}}.{{if .frame_drops_per_sec}} For all "
+  "sessions, there MUST NOT be more than {{.frame_drops_per_sec}} frame "
+  "dropped per second.{{end}}"
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST support 2 instances of secure hardware video decoder sessions "
-      "(AVC, HEVC, VP9, AV1 or later) in any codec combination running "
-      "concurrently at 1080p resolution@30 fps."
     required_values {
       key: "concurrent_fps"
       value {
@@ -38,17 +45,24 @@ specs {
         bool_value: false
       }
     }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
   }
 }
 specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST support 2 instances of secure hardware video decoder sessions "
-      "(AVC, HEVC, VP9, AV1, or later) in any codec combination running "
-      "concurrently at 1080p resolution@30 fps for both 8-bit (SDR) and 10-bit "
-      "HDR content."
     required_values {
       key: "concurrent_fps"
       value {
@@ -59,6 +73,18 @@ specs {
       key: "is_hdr"
       value {
         bool_value: true
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
       }
     }
     test_config_id: "HDR"
@@ -68,12 +94,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support 2 instances of secure hardware video decoder sessions "
-      "(AVC, HEVC, VP9, AV1, or later) in any codec combination running "
-      "concurrently at 1080p resolution@30 fps for both 8-bit (SDR) and 10-bit "
-      "HDR content. For all sessions, there MUST NOT be more than 1 frame "
-      "dropped per second."
     required_values {
       key: "concurrent_fps"
       value {
@@ -90,6 +110,18 @@ specs {
       key: "is_hdr"
       value {
         bool_value: true
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
       }
     }
     test_config_id: "HDR"
@@ -99,12 +131,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support 2 instances of secure hardware video decoder sessions "
-      "(AVC, HEVC, VP9, AV1, or later) in any codec combination running "
-      "concurrently at 1080p resolution@30 fps for both 8-bit (SDR) and 10-bit "
-      "HDR content. For all sessions, there MUST NOT be more than 1 frame "
-      "dropped per second."
     required_values {
       key: "concurrent_fps"
       value {
@@ -121,6 +147,18 @@ specs {
       key: "is_hdr"
       value {
         bool_value: true
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
       }
     }
     test_config_id: "HDR"
