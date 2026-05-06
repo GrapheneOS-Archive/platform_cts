@@ -17,7 +17,13 @@ package android.devicepolicy.cts
 
 import android.Manifest
 import android.accounts.Account
-import android.app.admin.*
+import android.app.admin.DeviceAdminReceiver
+import android.app.admin.DevicePolicyManager
+import android.app.admin.FullyManagedDeviceProvisioningParams
+import android.app.admin.ManagedProfileProvisioningParams
+import android.app.admin.MultiuserManagedDeviceProvisioningParams
+import android.app.admin.MultiuserManagedUserProvisioningParams
+import android.app.admin.ProvisioningException
 import android.app.admin.flags.Flags
 import android.content.ComponentName
 import android.content.Intent
@@ -25,7 +31,11 @@ import android.content.IntentFilter
 import android.nfc.NdefMessage
 import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
-import android.os.*
+import android.os.BaseBundle
+import android.os.Bundle
+import android.os.Parcelable
+import android.os.PersistableBundle
+import android.os.UserHandle
 import android.provider.Settings
 import com.android.bedstead.accounts.account
 import com.android.bedstead.accounts.accounts
@@ -94,10 +104,16 @@ import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.lang.AutoCloseable
-import java.util.*
+import java.util.HashMap
+import java.util.Properties
 import java.util.stream.Collectors
-import org.junit.*
+
 import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.ClassRule
+import org.junit.Ignore
+import org.junit.Rule
+import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
@@ -412,7 +428,8 @@ class ProvisioningTest {
     @Test
     @RequireHeadlessSystemUserMode(reason = "Testing headless-specific functionality")
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
-    fun provisionFullyManagedDevice_headless_dpcDoesNotDeclareHeadlessCompatibility_throwsException() {
+    fun provisionFullyManagedDevice_headless_dpcDoesNotDeclareHeadlessCompatibility_throwsException(
+    ) {
         sNoHeadlessSupportTestApp.install().use { testApp ->
             val params = FullyManagedDeviceProvisioningParams.Builder(
                 ComponentName(
@@ -705,7 +722,8 @@ class ProvisioningTest {
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     @Ignore("b/430674175 - Causes order-dependent failures in DreamManagerServiceTests")
-    fun provisionFullyManagedDevice_withProvisionDemoDevicePermissionForDemoDevice_doesNotThrowException() {
+    fun provisionFullyManagedDevice_withDemoDevicePermission_doesNotThrowException(
+    ) {
         SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
             DeviceOwnerResource().use {
                 try {
@@ -730,7 +748,8 @@ class ProvisioningTest {
     )
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
-    fun provisionFullyManagedDevice_withoutRequiredPermissionsForDemoDevice_throwsSecurityException() {
+    fun provisionFullyManagedDevice_withoutRequiredPermissionsForDemoDevice_throwsSecurityException(
+    ) {
         val params = createDefaultManagedDeviceProvisioningParamsBuilder()
             .setDemoDevice(true)
             .build()
@@ -781,7 +800,8 @@ class ProvisioningTest {
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
-    fun provisionMultiuserManagedUser_doesNotHaveManageProfileAndDeviceOwnersPermission_throwsException() {
+    fun provisionMultiuserManagedUser_noManageProfileAndDeviceOwnersPermission_throwsException(
+    ) {
         assertThrows(SecurityException::class.java) {
             val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
 
@@ -1111,7 +1131,8 @@ class ProvisioningTest {
     @EnsureHasDevicePolicyManagerRoleHolder
     @RequireRunOnInitialUser
     @Test
-    fun checkProvisioningPrecondition_nonTestOnlyDmrh_nonDefaultDmrhExists_returnsNonDefaultDmrhExists() {
+    fun checkProvisioningPrecondition_nonTestOnlyDmrh_nonDefaultExists_returnsNonDefaultExists(
+    ) {
         val dmrh = deviceState.testApps().query().whereTestOnly().isTrue.get()
         SetupCompleteResource(setupComplete = false).use {
             assertThat(
@@ -1119,8 +1140,10 @@ class ProvisioningTest {
                     DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
                     dmrh.packageName()
                 )
-            ).isEqualTo(DevicePolicyManager
-                .STATUS_NON_DEFAULT_DEVICE_POLICY_MANAGEMENT_ROLE_HOLDER_EXISTS)
+            ).isEqualTo(
+                DevicePolicyManager
+                .STATUS_NON_DEFAULT_DEVICE_POLICY_MANAGEMENT_ROLE_HOLDER_EXISTS
+            )
         }
     }
 
@@ -1294,7 +1317,8 @@ class ProvisioningTest {
     @RequireDoesNotHaveFeature(CommonPackages.FEATURE_MANAGED_USERS)
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
-    fun checkProvisioningPreCondition_actionPO_withoutManagedUserFeature_returnsManagedUsersNotSupported() {
+    fun checkProvisioningPreCondition_actionPO_noManagedUserFeature_returnsNotSupported(
+    ) {
         assertThat(
             localDevicePolicyManager.checkProvisioningPrecondition(
                 DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE,
@@ -1653,7 +1677,8 @@ class ProvisioningTest {
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_MANAGED_USERS)
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserSetupIncomplete_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_setupIncomplete_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_SETUP_INCOMPLETE,
@@ -1667,7 +1692,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserSetupComplete_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_stateUserSetupComplete_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_SETUP_COMPLETE,
@@ -1681,7 +1707,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserSetupFinalized_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_setupFinalized_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_SETUP_FINALIZED,
@@ -1695,7 +1722,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserProfileComplete_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_profileComplete_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_PROFILE_COMPLETE,
@@ -1709,7 +1737,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserProfileFinalized_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_profileFinalized_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_PROFILE_FINALIZED,
@@ -1888,7 +1917,7 @@ class ProvisioningTest {
     fun finalizeWorkProfileProvisioning_withoutPermission_throwsException() {
         assertThrows(SecurityException::class.java) {
             localDevicePolicyManager.finalizeWorkProfileProvisioning(
-                deviceState.workProfile().userHandle(), /* migratedAccount= */
+                deviceState.workProfile().userHandle(), // migratedAccount=
                 null
             )
         }
@@ -1899,8 +1928,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     fun finalizeWorkProfileProvisioning_nonExistingManagedProfileUser_throwsException() {
         assertThrows(IllegalStateException::class.java) {
-            localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                TestApis.users().nonExisting().userHandle(), /* migratedAccount= */
+            localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                TestApis.users().nonExisting().userHandle(), // migratedAccount=
                 null
             )
         }
@@ -1917,8 +1946,8 @@ class ProvisioningTest {
         val dpc = RemoteDpc.setAsProfileOwner(deviceState.secondaryUser())
         try {
             assertThrows(IllegalStateException::class.java) {
-                localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                    deviceState.secondaryUser().userHandle(), /* migratedAccount= */
+                localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                    deviceState.secondaryUser().userHandle(), // migratedAccount=
                     null
                 )
             }
@@ -1936,8 +1965,8 @@ class ProvisioningTest {
         try {
             dpc.remove()
             assertThrows(IllegalStateException::class.java) {
-                localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                    deviceState.workProfile().userHandle(), /* migratedAccount= */
+                localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                    deviceState.workProfile().userHandle(), // migratedAccount=
                     null
                 )
             }
@@ -1963,8 +1992,8 @@ class ProvisioningTest {
             personalInstance.registerReceiver(
                 IntentFilter(DevicePolicyManager.ACTION_MANAGED_PROFILE_PROVISIONED)
             )
-            localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                deviceState.workProfile().userHandle(), /* migratedAccount= */
+            localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                deviceState.workProfile().userHandle(), // migratedAccount=
                 null
             )
             val event = personalInstance.events().broadcastReceived()
@@ -1995,8 +2024,8 @@ class ProvisioningTest {
             personalInstance.registerReceiver(
                 IntentFilter(DevicePolicyManager.ACTION_MANAGED_PROFILE_PROVISIONED)
             )
-            localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                deviceState.workProfile().userHandle(), /* migratedAccount= */
+            localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                deviceState.workProfile().userHandle(), // migratedAccount=
                 ACCOUNT_WITH_EXISTING_TYPE
             )
             val event = personalInstance.events().broadcastReceived()
@@ -2126,7 +2155,8 @@ class ProvisioningTest {
         return NdefMessage(arrayOf(record))
     }
 
-    private fun createDefaultManagedDeviceProvisioningParamsBuilder(): FullyManagedDeviceProvisioningParams.Builder {
+    private fun createDefaultManagedDeviceProvisioningParamsBuilder():
+        FullyManagedDeviceProvisioningParams.Builder {
         return FullyManagedDeviceProvisioningParams.Builder(
             DEVICE_ADMIN_COMPONENT_NAME,
             DEVICE_OWNER_NAME
@@ -2217,7 +2247,8 @@ class ProvisioningTest {
             .isEqualTo("com.android.bedstead.testapp.NotEmptyTestApp")
             .get()
 
-        private fun createManagedProfileProvisioningParamsBuilder(): ManagedProfileProvisioningParams.Builder {
+        private fun createManagedProfileProvisioningParamsBuilder():
+            ManagedProfileProvisioningParams.Builder {
             return ManagedProfileProvisioningParams.Builder(
                 DEVICE_ADMIN_COMPONENT_NAME,
                 PROFILE_OWNER_NAME
