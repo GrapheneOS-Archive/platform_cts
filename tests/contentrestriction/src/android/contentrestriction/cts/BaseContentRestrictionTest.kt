@@ -109,8 +109,7 @@ open class BaseContentRestrictionTest {
                                 .where()
                                 .actions()
                                 .contains(
-                                    ContentRestrictionAppService
-                                        .ACTION_CONTENT_SAFETY_APP_SERVICE
+                                    ContentRestrictionAppService.ACTION_CONTENT_SAFETY_APP_SERVICE
                                 )
                         )
                 )

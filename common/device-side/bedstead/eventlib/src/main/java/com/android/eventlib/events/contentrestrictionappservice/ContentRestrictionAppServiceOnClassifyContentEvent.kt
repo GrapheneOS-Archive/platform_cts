@@ -52,7 +52,9 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
     companion object {
         /** Begins a query for [ContentRestrictionAppServiceOnClassifyContentEvent] events. */
         @JvmStatic
-        fun queryPackage(packageName: String): ContentRestrictionAppServiceOnClassifyContentEventQuery {
+        fun queryPackage(
+            packageName: String
+        ): ContentRestrictionAppServiceOnClassifyContentEventQuery {
             return ContentRestrictionAppServiceOnClassifyContentEventQuery(packageName)
         }
 
@@ -61,9 +63,13 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
         fun logger(
             service: Service,
             serviceName: String,
-            classifiableContent: ClassifiableContent
+            classifiableContent: ClassifiableContent,
         ): ContentRestrictionAppServiceOnClassifyContentEventLogger {
-            return ContentRestrictionAppServiceOnClassifyContentEventLogger(service, serviceName, classifiableContent)
+            return ContentRestrictionAppServiceOnClassifyContentEventLogger(
+                service,
+                serviceName,
+                classifiableContent,
+            )
         }
     }
 
@@ -92,7 +98,10 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
         }
 
         override fun describeQuery(fieldName: String): String {
-            return toStringBuilder(ContentRestrictionAppServiceOnClassifyContentEvent::class.java, this)
+            return toStringBuilder(
+                    ContentRestrictionAppServiceOnClassifyContentEvent::class.java,
+                    this,
+                )
                 .field("service", mService)
                 .toString()
         }
@@ -102,7 +111,7 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
     class ContentRestrictionAppServiceOnClassifyContentEventLogger(
         service: Service,
         serviceName: String,
-        classifiableContent: ClassifiableContent
+        classifiableContent: ClassifiableContent,
     ) :
         EventLogger<ContentRestrictionAppServiceOnClassifyContentEvent>(
             service,
@@ -116,13 +125,17 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
 
         /** Sets the [Service] which received this event. */
         @CanIgnoreReturnValue
-        fun setService(serviceName: String): ContentRestrictionAppServiceOnClassifyContentEventLogger {
+        fun setService(
+            serviceName: String
+        ): ContentRestrictionAppServiceOnClassifyContentEventLogger {
             mEvent.mService = ServiceInfo.builder().serviceClass(serviceName).build()
             return this
         }
 
         @CanIgnoreReturnValue
-        fun setClassifiableContent(classifiableContent: ClassifiableContent): ContentRestrictionAppServiceOnClassifyContentEventLogger {
+        fun setClassifiableContent(
+            classifiableContent: ClassifiableContent
+        ): ContentRestrictionAppServiceOnClassifyContentEventLogger {
             mEvent.classifiableContent = classifiableContent
             return this
         }
