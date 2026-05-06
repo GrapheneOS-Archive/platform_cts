@@ -95,6 +95,7 @@ android_test {
         "android.media.audio-aconfig-java",
         "com.android.media.audio-aconfig-java",
         "com.android.media.audioserver-aconfig-java",
+        "com_android_systemui_shared_flags_lib",
         "CtsVirtualDeviceCommonLib",
         "androidx.test.ext.junit",
         "compatibility-device-util-axt",

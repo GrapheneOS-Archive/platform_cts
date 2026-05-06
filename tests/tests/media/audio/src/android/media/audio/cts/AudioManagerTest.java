@@ -53,6 +53,7 @@ import static android.provider.Settings.System.SOUND_EFFECTS_ENABLED;
 
 import static com.android.media.mediatestutils.TestUtils.getFutureForIntent;
 import static com.android.media.mediatestutils.TestUtils.getFutureForListener;
+import static com.android.systemui.shared.Flags.notificationSoundEnabledPreference;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -166,6 +167,8 @@ import java.util.stream.IntStream;
 @RunWith(AndroidJUnit4.class)
 public class AudioManagerTest {
     private static final String TAG = "AudioManagerTest";
+    private static final String CONFIG_SHOW_NOTIFICATION_SOUND_PREFERENCE =
+            "config_showNotificationSoundPreference";
 
     private static final int MP3_TO_PLAY = R.raw.testmp3; // ~ 5 second mp3
     private static final long POLL_TIME_PLAY_MUSIC = 2000;
@@ -272,6 +275,7 @@ public class AudioManagerTest {
                         && packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH);
         mIsSingleVolume = mContext.getResources().getBoolean(
                 Resources.getSystem().getIdentifier("config_single_volume", "bool", "android"));
+
         mSkipRingerTests = mUseFixedVolume || mIsTelevision || mIsSingleVolume;
         if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {
             // setRingerMode is a no-op
@@ -768,16 +772,27 @@ public class AudioManagerTest {
         assertEquals(RINGER_MODE_NORMAL, mAudioManager.getRingerMode());
 
         mAudioManager.setRingerMode(RINGER_MODE_SILENT);
-        // AudioService#setRingerMode() has:
-        // if (isTelevision) return;
-        if (mSkipRingerTests) {
+
+        int showNotificationSoundPrefResId =
+                Resources.getSystem()
+                        .getIdentifier(
+                                CONFIG_SHOW_NOTIFICATION_SOUND_PREFERENCE, "bool", "android");
+        boolean showNotificationSoundPreferenceOverlay =
+                showNotificationSoundPrefResId > 0
+                        && mContext.getResources().getBoolean(showNotificationSoundPrefResId);
+        boolean showNotificationSoundPreference =
+                notificationSoundEnabledPreference() && showNotificationSoundPreferenceOverlay;
+
+        boolean bypassSkip = mIsSingleVolume && showNotificationSoundPreference;
+
+        if (mSkipRingerTests && !bypassSkip) {
             assertEquals(RINGER_MODE_NORMAL, mAudioManager.getRingerMode());
         } else {
             assertEquals(RINGER_MODE_SILENT, mAudioManager.getRingerMode());
         }
 
         mAudioManager.setRingerMode(RINGER_MODE_VIBRATE);
-        if (mSkipRingerTests) {
+        if (mSkipRingerTests && !bypassSkip) {
             assertEquals(RINGER_MODE_NORMAL, mAudioManager.getRingerMode());
         } else {
             assertEquals(mHasVibrator ? RINGER_MODE_VIBRATE : RINGER_MODE_SILENT,
