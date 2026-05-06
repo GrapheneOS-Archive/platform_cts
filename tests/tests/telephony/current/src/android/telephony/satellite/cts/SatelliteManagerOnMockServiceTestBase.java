@@ -90,6 +90,7 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
     protected static void beforeAllSatelliteManagerTestsOnMockService(
             int[] mSupportedRadioTechnologies) throws Exception {
         logd("beforeAllTests");
+        sInitError = null;
 
         sActiveSubscriptionRequired = false;
         if (!shouldTestSatelliteWithMockService()) return;
