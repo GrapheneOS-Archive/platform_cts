@@ -3056,6 +3056,14 @@ public class StaticMetadata {
         return sharedSessionConfiguration;
     }
 
+    public boolean isLensFacingExternal() {
+        Integer lensFacing = mCharacteristics.get(CameraCharacteristics.LENS_FACING);
+        if (lensFacing != null) {
+            return lensFacing == CameraCharacteristics.LENS_FACING_EXTERNAL;
+        }
+        return false;
+    }
+
     /**
      * Get the value in index for a fixed-size array from a given key.
      *
