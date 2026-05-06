@@ -221,7 +221,11 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
         } else if (mServiceState.isRoamingCellExisted() && mServiceState.getIsRoamingCamping()) {
             // Update to Roaming state
             mServiceState.updateServiceState(RegState.REG_ROAMING, domainBitmask);
+        } else if (mServiceState.getRegFailCause() == 2000) {
+            // Update to Emergency state
+            mServiceState.updateServiceState(RegState.REG_DENIED_EM, domainBitmask);
         } else if (mServiceState.getRegFailCause() != 0) {
+            // Update to Denied state
             mServiceState.updateServiceState(RegState.REG_DENIED, domainBitmask);
         } else {
             // Update to Searching state
@@ -294,7 +298,17 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
             // TODO: compare carrierId and sim to decide home or roming
             mServiceState.setRegFailCause(regFailCause);
             mServiceState.setServiceStatus(false, registration);
-            updateNetworkStatus(domainBitmask);
+            mServiceState.setHomeCarrierId(carrierId);
+            if (!registration && regFailCause == 2000) {
+                mServiceState.updateServiceState(
+                        RegState.REG_DENIED_EM,
+                        android.hardware.radio.network.Domain.CS
+                                | android.hardware.radio.network.Domain.PS);
+                unsolNetworkStateChanged();
+                unsolCellInfoList();
+            } else {
+                updateNetworkStatus(domainBitmask);
+            }
         }
 
         return true;
@@ -480,12 +494,15 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
             dataRegResponse.regState =
                     mServiceState.getRegistration(android.hardware.radio.network.Domain.PS);
             dataRegResponse.rat = mServiceState.getRegistrationRat();
-            if (mServiceState.isInService()) {
+            if (mServiceState.isInService() || dataRegResponse.regState == RegState.REG_DENIED_EM) {
                 dataRegResponse.registeredPlmn =
                         mServiceState.getPrimaryCellOperatorInfo().operatorNumeric;
+                dataRegResponse.cellIdentity = mServiceState.getPrimaryCellIdentity();
+            } else {
+                dataRegResponse.registeredPlmn = "";
+                dataRegResponse.cellIdentity = new android.hardware.radio.network.CellIdentity();
+                dataRegResponse.cellIdentity.noinit(true);
             }
-
-            dataRegResponse.cellIdentity = mServiceState.getPrimaryCellIdentity();
         }
 
         // TODO: support accessTechnologySpecificInfo
@@ -494,12 +511,11 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
 
         try {
             Log.d(TAG, "getDataRegistrationState: mSatelliteTech=" + mSatelliteTech);
-            if (mSatelliteTech != SatelliteTechnology.SAT_TECH_NONE) {
+            if ((mServiceState.isInService() || dataRegResponse.regState == RegState.REG_DENIED_EM)
+                    && mSatelliteTech != SatelliteTechnology.SAT_TECH_NONE) {
                 dataRegResponse.accessTechnologySpecificInfo =
                         getAccessTechnologySpecificInfoForSatellite(
                                 dataRegResponse.rat, mSatelliteTech);
-            } else {
-                Log.d(mTag, "mSatelliteTech is SatelliteTechnology.SAT_TECH_NONE");
             }
         } catch (NoClassDefFoundError | NoSuchFieldError | NoSuchMethodError e) {
             Log.e(mTag, "Failed to set satelliteTechnology" + e);
@@ -547,13 +563,11 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
         String numeric = "";
 
         synchronized (mCacheUpdateMutex) {
-            if (mServiceState.isInService()) {
-                android.hardware.radio.network.OperatorInfo operatorInfo =
-                        mServiceState.getPrimaryCellOperatorInfo();
-                longName = operatorInfo.alphaLong;
-                shortName = operatorInfo.alphaShort;
-                numeric = operatorInfo.operatorNumeric;
-            }
+            android.hardware.radio.network.OperatorInfo operatorInfo =
+                    mServiceState.getPrimaryCellOperatorInfo();
+            longName = operatorInfo.alphaLong;
+            shortName = operatorInfo.alphaShort;
+            numeric = operatorInfo.operatorNumeric;
         }
         RadioResponseInfo rsp = mService.makeSolRsp(serial);
         try {
@@ -571,8 +585,7 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
                 new android.hardware.radio.network.SignalStrength();
 
         synchronized (mCacheUpdateMutex) {
-            if (mServiceState.getIsHomeCamping()
-                    && mRadioState == MockModemConfigInterface.RADIO_STATE_ON) {
+            if (mRadioState == MockModemConfigInterface.RADIO_STATE_ON) {
                 signalStrength = mServiceState.getSignalStrength();
             }
         }
@@ -630,17 +643,32 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
             voiceRegResponse.regState =
                     mServiceState.getRegistration(android.hardware.radio.network.Domain.CS);
             voiceRegResponse.rat = mServiceState.getRegistrationRat();
-            if (mServiceState.isInService()) {
+            if (mServiceState.isInService()
+                    || voiceRegResponse.regState == RegState.REG_DENIED_EM) {
                 voiceRegResponse.registeredPlmn =
                         mServiceState.getPrimaryCellOperatorInfo().operatorNumeric;
+                voiceRegResponse.cellIdentity = mServiceState.getPrimaryCellIdentity();
+            } else {
+                voiceRegResponse.registeredPlmn = "";
+                voiceRegResponse.cellIdentity = new android.hardware.radio.network.CellIdentity();
+                voiceRegResponse.cellIdentity.noinit(true);
             }
-
-            voiceRegResponse.cellIdentity = mServiceState.getPrimaryCellIdentity();
         }
 
         // TODO: support accessTechnologySpecificInfo
         voiceRegResponse.accessTechnologySpecificInfo =
                 android.hardware.radio.network.AccessTechnologySpecificInfo.noinit(true);
+
+        try {
+            if ((mServiceState.isInService() || voiceRegResponse.regState == RegState.REG_DENIED_EM)
+                    && mSatelliteTech != SatelliteTechnology.SAT_TECH_NONE) {
+                voiceRegResponse.accessTechnologySpecificInfo =
+                        getAccessTechnologySpecificInfoForSatellite(
+                                voiceRegResponse.rat, mSatelliteTech);
+            }
+        } catch (NoClassDefFoundError | NoSuchFieldError | NoSuchMethodError e) {
+            Log.e(mTag, "Failed to set satelliteTechnology" + e);
+        }
 
         RadioResponseInfo rsp = mService.makeSolRsp(serial);
         try {
