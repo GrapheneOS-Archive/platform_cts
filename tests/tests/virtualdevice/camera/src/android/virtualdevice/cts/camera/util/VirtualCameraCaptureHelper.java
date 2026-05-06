@@ -298,6 +298,7 @@ public class VirtualCameraCaptureHelper {
     public List<Image> captureImages(CaptureConfiguration config) {
         mCaptureCallback = new TestCaptureCallback();
         mCaptureCallback.mFailOnFailedCapture = config.mFailOnCaptureError;
+        mCaptureCallback.mCodecName = config.mCodecName;
 
         try {
             List<ImageReader> readers = createOutputReaders(config);
@@ -602,6 +603,7 @@ public class VirtualCameraCaptureHelper {
         private Duration mCapturePeriod = null;
         private boolean mPerFrameCameraMetadataEnabled = false;
         private boolean mAccumulateImages = false;
+        private String mCodecName = null;
 
         /**
          * Set the number of image to capture
@@ -610,6 +612,12 @@ public class VirtualCameraCaptureHelper {
          */
         public CaptureConfiguration setImageCount(int imageCount) {
             mImageCount = imageCount;
+            return this;
+        }
+
+        /** Set the name of the codec used for this capture. */
+        public CaptureConfiguration setCodecName(String codecName) {
+            mCodecName = codecName;
             return this;
         }
 
@@ -716,6 +724,7 @@ public class VirtualCameraCaptureHelper {
         private CountDownLatch mCaptureAndErrorLatch = new CountDownLatch(0);
         private CountDownLatch mImageReaderLatch = null;
         private boolean mFailOnFailedCapture = true;
+        private String mCodecName = null;
 
         void setImageReaderLatch(CountDownLatch latch) {
             mImageReaderLatch = latch;
@@ -739,12 +748,18 @@ public class VirtualCameraCaptureHelper {
             }
             synchronized (mCaptureResults) {
                 Assert.fail(
-                        ("Unexpected capture failure for request %s. Failure frame: %d , reason "
-                                + "%s, imageCaptured: %s. Before this error we received %d "
-                                + "successful frames")
-                                .formatted(request, failure.getFrameNumber(),
+                        ("Unexpected capture failure for request %s. Failure frame: %d , reason %s,"
+                             + " imageCaptured: %s. Before this error we received %d successful"
+                             + " frames.\n"
+                             + "Please check for missing SEPolicy rules for codec: %s (see"
+                             + " mediacodec accessing app memfds for virtual camera).")
+                                .formatted(
+                                        request,
+                                        failure.getFrameNumber(),
                                         failureToString(failure),
-                                        failure.wasImageCaptured(), mCaptureResults.size()));
+                                        failure.wasImageCaptured(),
+                                        mCaptureResults.size(),
+                                        mCodecName != null ? mCodecName : "N/A"));
             }
         }
 

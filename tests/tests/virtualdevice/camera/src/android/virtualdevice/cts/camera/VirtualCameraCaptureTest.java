@@ -683,6 +683,7 @@ public class VirtualCameraCaptureTest {
         mCaptureHelper.createVirtualCamera(width, height, YUV_420_888, fps);
         try (SteadyTimestampCodec steadyTimestampCodec =
                      new SteadyTimestampCodec(width, height, fps)) {
+            captureConfiguration.setCodecName(steadyTimestampCodec.getCodecName());
             captureConfiguration.setInputSurfaceConsumer(steadyTimestampCodec::setSurfaceAndStart);
             Image image = mCaptureHelper.captureImage(captureConfiguration);
             Range<Long> timestampRange = Range.closed(renderTimestamp,
