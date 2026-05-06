@@ -29,6 +29,7 @@ specification:
   "(SDR) and 10-bit HDR content{{end}}.{{if .frame_drops_per_sec}} For all "
   "sessions, there MUST NOT be more than {{.frame_drops_per_sec}} frame "
   "dropped per second.{{end}}"
+comment: "frame_drops_per_sec is only required for MPC 35 and higher."
 specs {
   key: 33
   value {
