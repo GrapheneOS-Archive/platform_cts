@@ -1,0 +1,12 @@
+{
+  "presubmit": [
+    {
+      "name": "CtsPeopleTestCases"
+    }
+  ],
+  "postsubmit": [
+    {
+      "name": "CtsPeopleTestCases"
+    }
+  ]
+}
