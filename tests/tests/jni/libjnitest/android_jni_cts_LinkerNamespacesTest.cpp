@@ -58,7 +58,9 @@ static const std::vector<std::string> kApexLibraryPaths = {
   "/apex/com.android.art/" LIB_DIR,
   "/apex/com.android.i18n/" LIB_DIR,
   "/apex/com.android.neuralnetworks/" LIB_DIR,
+#ifndef RELEASE_DEPRECATE_RUNTIME_APEX
   "/apex/com.android.runtime/" LIB_DIR,
+#endif
 };
 
 static const std::vector<std::regex> kSystemPathRegexes = {
