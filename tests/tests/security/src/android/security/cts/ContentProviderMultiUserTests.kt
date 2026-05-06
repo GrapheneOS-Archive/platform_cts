@@ -100,6 +100,24 @@ class ContentProviderMultiUserTests: StsExtraBusinessLogicTestCase() {
     }
 
     @AsbSecurityTest(cveBugId = [350456241])
+    @Test
+    fun testResolveForNonExistentUser() {
+        val ctx = inst.context
+        val pm = ctx.packageManager
+
+        // The system should return null because the userID '999' is invalid, even if the name is
+        // valid.
+        val pInfo =
+          pm.resolveContentProvider(
+            "999@android.packageinstaller.multiusercontentprovider" /* name */,
+            0 /* flags */
+          )
+
+        // Assert null here because invalid userId should not resolve provider.
+        assertNull("Should not resolve provider for a user ID that does not exist", pInfo);
+    }
+
+    @AsbSecurityTest(cveBugId = [350456241])
     @RequireRunOnSecondaryUser
     @Test
     fun testAccessFromSecondaryUser() {
