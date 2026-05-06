@@ -49,6 +49,8 @@ class EvdevInputEventCodes {
         const val KEY_LEFTSHIFT = 42
         const val KEY_LEFTALT = 56
         const val KEY_CAPSLOCK = 58
+        const val KEY_F1 = 59
+        const val KEY_F2 = 60
         const val KEY_LEFT = 105
         const val KEY_LEFTMETA = 125
 
