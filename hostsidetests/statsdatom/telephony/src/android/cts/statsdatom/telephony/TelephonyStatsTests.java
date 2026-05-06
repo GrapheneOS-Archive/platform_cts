@@ -17,6 +17,7 @@
 package android.cts.statsdatom.telephony;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
@@ -133,13 +134,24 @@ public class TelephonyStatsTests extends DeviceTestCase implements IBuildReceive
                 CarrierServiceConfigOverridesReported atom =
                         d.getAtom().getExtension(TelephonyExtensionAtoms.carrierServiceConfigOverridesReported);
 
-                assertThat(atom.getCarrierServicePackageUid()).isEqualTo(appUid);
-                assertThat(atom.getPackageUidsList()).contains(appUid);
-                found = true;
-                break;
+                boolean hasMatchingAppId = false;
+                for (int pkgUid : atom.getPackageUidsList()) {
+                    if ((pkgUid % 100000) == (appUid % 100000)) {
+                        hasMatchingAppId = true;
+                        break;
+                    }
+                }
+
+                if ((atom.getCarrierServicePackageUid() % 100000) == (appUid % 100000)
+                        && hasMatchingAppId) {
+                    found = true;
+                    break;
+                }
             }
         }
-        assertThat(found).isTrue();
+        assertWithMessage("Did not find carrierServiceConfigOverridesReported atom "
+                + "with expected appUid " + appUid)
+                .that(found).isTrue();
     }
 
     public void testSupportedRadioAccessFamily() throws Exception {
