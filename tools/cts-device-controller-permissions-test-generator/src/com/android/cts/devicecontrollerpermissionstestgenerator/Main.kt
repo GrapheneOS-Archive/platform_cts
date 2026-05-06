@@ -37,22 +37,12 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
 
-    if (ANDROID_BUILD_TOP == null || BUILD_OUTPUT_DIR == null || TEST_OUTPUT_DIR == null) {
+    if (TEST_OUTPUT_DIR == null || KTFMT_COMMAND == null) {
         System.err.println("Error: 'lunch' is required before running this tool.")
         exitProcess(2)
     }
 
-    val path = findPoliciesTextProtoFile(BUILD_OUTPUT_DIR)
-    if (path == null) {
-        System.err.println(
-            "Error: policies.textproto not found. " +
-                "Try compiling the framework-minus-apex target."
-        )
-        exitProcess(3)
-    }
-
-    println("Found policies text proto file: $path")
-    val textProto = path.toFile().readText()
+    val textProto = readTextProto()
     val allPolicies = parsePolicies(textProto)
 
     val generator = Generator(allPolicies)
@@ -67,7 +57,7 @@ fun main(args: Array<String>) {
         outputFile.writeText(output)
         println("Wrote CTS tests to ${outputFile.absolutePath}")
 
-        if (arguments.format && KTFMT_COMMAND != null) {
+        if (arguments.format) {
             val process =
                 ProcessBuilder(*KTFMT_COMMAND, outputFile.absolutePath)
                     .redirectOutput(ProcessBuilder.Redirect.INHERIT)
@@ -80,4 +70,13 @@ fun main(args: Array<String>) {
 
 private fun parsePolicies(textproto: String): PolicyMetadataList {
     return TextFormat.parse(textproto, PolicyMetadataList::class.java)
+}
+
+private fun readTextProto(): String {
+    val stream = object {}.javaClass.getResourceAsStream("/policies.textproto")
+    if (stream == null) {
+        System.err.println("Error: policies.textproto not found. This should not happen.")
+        exitProcess(3)
+    }
+    return stream.bufferedReader().use { it.readText() }
 }

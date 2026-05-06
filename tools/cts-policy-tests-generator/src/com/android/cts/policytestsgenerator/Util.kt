@@ -19,10 +19,6 @@ package com.android.cts.policytestsgenerator
 import android.processor.devicepolicy.protos.FullyQualifiedClassName
 import android.processor.devicepolicy.protos.FullyQualifiedFieldName
 import com.google.common.base.CaseFormat
-import java.nio.file.Path
-import kotlin.io.path.Path
-import kotlin.io.path.exists
-import kotlin.io.path.listDirectoryEntries
 
 val SCRIPT_NAME = "cts-policy-tests-generator"
 
@@ -78,31 +74,4 @@ fun String.replacePrefixes(vararg prefixes: Pair<String, String>): String {
         }
     }
     return this
-}
-
-// We don't know exactly where the text proto is thanks to sharding.
-fun findPoliciesTextProtoFile(outDir: String): Path? {
-    val common_directory =
-        Path(
-            "$outDir/soong/.intermediates/frameworks/base/framework-minus-apex/android_common/javac/"
-        )
-    if (!common_directory.exists()) {
-        // The caller needs to compile!
-        return null
-    }
-    val shard_directories = common_directory.listDirectoryEntries("shard*")
-    val possible_files =
-        shard_directories.map {
-            it.resolve("anno/android/processor/devicepolicy/policies.textproto")
-        }
-    val actual_files = possible_files.filter { it.exists() }
-
-    if (actual_files.isEmpty()) {
-        // The caller needs to compile!
-        return null
-    }
-    require(actual_files.size == 1) {
-        "SHOULD NOT HAPPEN - Multiple policies.textproto entries found? \n    ${actual_files.joinToString("\n    ")}"
-    }
-    return actual_files.get(0).normalize()
 }

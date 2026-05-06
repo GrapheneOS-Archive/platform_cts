@@ -21,13 +21,9 @@ import android.processor.devicepolicy.protos.PolicyMetadataList
 import com.google.protobuf.TextFormat
 import kotlin.io.path.Path
 import kotlin.io.path.exists
+import kotlin.system.exitProcess
 
 val ANDROID_BUILD_TOP = System.getenv("ANDROID_BUILD_TOP")
-val ANDROID_HOST_OUT = System.getenv("ANDROID_HOST_OUT")
-
-// Lunch doesn't provide a variable that points to the out directory itself,
-// only a bunch that point to other subdirectories in there than the one we need. :/
-val BUILD_OUTPUT_DIR = "$ANDROID_HOST_OUT/../../"
 val TEST_OUTPUT_DIR =
     "$ANDROID_BUILD_TOP/cts/tests/devicepolicy/src/android/devicepolicy/cts/generated"
 
@@ -43,30 +39,22 @@ fun main(args: Array<String>) {
             System.err.println("Error: ${e}")
             System.err.println("")
             System.out.println(ArgumentParser.help())
-            System.exit(1)
+            exitProcess(1)
             return
         }
 
     if (arguments.help) {
         System.out.println(ArgumentParser.help())
-        System.exit(0)
+        exitProcess(0)
     }
 
-    if (ANDROID_BUILD_TOP == null || ANDROID_HOST_OUT == null) {
+    if (ANDROID_BUILD_TOP == null) {
         System.err.println("Error: 'lunch' is required before running this tool.")
-        System.exit(2)
+        exitProcess(2)
     }
 
-    val textProto = readTextProto(BUILD_OUTPUT_DIR)
-    if (textProto == null) {
-        System.err.println(
-            "Error: policies.textproto not found. " +
-                "Try compiling the framework-minus-apex target."
-        )
-        System.exit(3)
-    }
-
-    val policies = parsePolicies(textProto!!)
+    val textProto = readTextProto()
+    val policies = parsePolicies(textProto)
 
     val printer =
         if (arguments.stdout) {
@@ -83,7 +71,7 @@ fun main(args: Array<String>) {
         if (arguments.policies.size != 0) {
             System.err.println("Error: Cannot both specify a policy name and '-a'")
             System.out.println(ArgumentParser.help())
-            System.exit(4)
+            exitProcess(4)
         }
 
         policies.keys.forEach { p -> generateTestsForPolicy(p, policies, printer) }
@@ -91,14 +79,14 @@ fun main(args: Array<String>) {
         if (arguments.policies.size != 1) {
             System.err.println("Error: Must specify exactly one policy name")
             System.out.println(ArgumentParser.help())
-            System.exit(5)
+            exitProcess(5)
         }
 
         val policyName = arguments.policies.get(0)!!
         generateTestsForPolicy(policyName, policies, printer)
     }
 
-    System.exit(0)
+    exitProcess(0)
 }
 
 private fun generateTestsForPolicy(
@@ -108,11 +96,9 @@ private fun generateTestsForPolicy(
 ) {
     if (!policies.containsKey(policyName)) {
         System.err.println("Policy not found: \"$policyName\"")
-        System.err.println(
-            "Try compiling the framework-minus-apex target if you recently added the policy."
-        )
+        System.err.println("Recompile this script if you recently added the policy.")
         System.err.println("Available policies:\n    ${policies.keys.joinToString(", \n    ")}")
-        System.exit(6)
+        exitProcess(6)
     }
 
     val metadata = policies[policyName]!!
@@ -121,13 +107,13 @@ private fun generateTestsForPolicy(
     printer.print(policyName, output)
 }
 
-private fun readTextProto(outDir: String): String? {
-    val path = findPoliciesTextProtoFile(outDir)
-    if (path == null) {
-        return null
+private fun readTextProto(): String {
+    val stream = object {}.javaClass.getResourceAsStream("/policies.textproto")
+    if (stream == null) {
+        System.err.println("Error: policies.textproto not found. This should not happen.")
+        exitProcess(3)
     }
-    System.out.println("Found policies text proto file: ${path}")
-    return path.toFile().readText()
+    return stream.bufferedReader().use { it.readText() }
 }
 
 private fun parsePolicies(textproto: String): Map<String, PolicyMetadata> {
@@ -157,7 +143,7 @@ sealed interface Printer {
                     "Error: Output file ${output_file_path} exists. " +
                         "Use '--override' if you want to override it."
                 )
-                System.exit(7)
+                exitProcess(7)
             }
 
             output_file_path.toFile().writeText(content)
