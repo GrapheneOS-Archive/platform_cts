@@ -20,6 +20,7 @@ java_binary_host {
     name: "cts-device-controller-permissions-test-generator",
     main_class: "com.android.cts.devicecontrollerpermissionstestgenerator.MainKt",
     static_libs: ["CtsDeviceControllerPermissionsTestGeneratorLibrary"],
+    java_resources: [":export_policies_textproto"],
 }
 
 java_library_host {
