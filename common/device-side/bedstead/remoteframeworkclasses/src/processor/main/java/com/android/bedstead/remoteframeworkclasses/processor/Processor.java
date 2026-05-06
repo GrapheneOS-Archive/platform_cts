@@ -19,19 +19,21 @@ package com.android.bedstead.remoteframeworkclasses.processor;
 import com.android.bedstead.remoteframeworkclasses.processor.annotations.RemoteFrameworkClasses;
 import com.android.bedstead.testapis.parser.TestApisParser;
 import com.android.bedstead.testapis.parser.signatures.ClassSignature;
+
 import com.google.android.enterprise.connectedapps.annotations.CrossUser;
 import com.google.auto.service.AutoService;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.io.Resources;
 import com.squareup.javapoet.AnnotationSpec;
 import com.squareup.javapoet.ClassName;
-import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.JavaFile;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
-import com.squareup.javapoet.TypeSpec;
+import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
+import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
+
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -39,7 +41,6 @@ import java.io.PrintWriter;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -50,6 +51,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Generated;
 import javax.annotation.processing.ProcessingEnvironment;
@@ -61,8 +63,6 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.type.DeclaredType;
-import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.tools.JavaFileObject;
@@ -240,6 +240,13 @@ public final class Processor extends AbstractProcessor {
     private static final ClassName PARCELABLE_PACKAGE_IDENTIFIER =
             ClassName.get(
                     "com.android.bedstead.remoteframeworkclasses", "ParcelablePackageIdentifier");
+    private static final ClassName PARCELABLE_ATTESTED_KEY_PAIR_CLASSNAME =
+            ClassName.get(
+                    "com.android.bedstead.remoteframeworkclasses", "ParcelableAttestedKeyPair");
+    private static final ClassName PARCELABLE_KEY_GEN_PARAMETER_SPEC_WRAPPER_CLASSNAME =
+            ClassName.get(
+                    "com.android.bedstead.remoteframeworkclasses",
+                    "ParcelableKeyGenParameterSpecWrapper");
 
     private static final ClassName COMPONENT_NAME_CLASSNAME =
             ClassName.get("android.content", "ComponentName");
@@ -284,6 +291,8 @@ public final class Processor extends AbstractProcessor {
         generateWrapper(NULL_HANDLER_CALLBACK_CLASSNAME);
         generateWrapper(PARCELABLE_POLICY_IDENTIFIER);
         generateWrapper(PARCELABLE_PACKAGE_IDENTIFIER);
+        generateWrapper(PARCELABLE_ATTESTED_KEY_PAIR_CLASSNAME);
+        generateWrapper(PARCELABLE_KEY_GEN_PARAMETER_SPEC_WRAPPER_CLASSNAME);
     }
 
     private void generateWrapper(ClassName className) {
@@ -440,7 +449,7 @@ public final class Processor extends AbstractProcessor {
                                 .addMember(
                                         "parcelableWrappers",
                                         "{$T.class, $T.class, $T.class, $T.class, $T.class,"
-                                                + " $T.class, $T.class, $T.class}",
+                                            + " $T.class, $T.class, $T.class, $T.class, $T.class}",
                                         NULL_PARCELABLE_REMOTE_DEVICE_POLICY_MANAGER_CLASSNAME,
                                         NULL_PARCELABLE_REMOTE_CONTENT_RESOLVER_CLASSNAME,
                                         NULL_PARCELABLE_REMOTE_BLUETOOTH_ADAPTER_CLASSNAME,
@@ -448,7 +457,9 @@ public final class Processor extends AbstractProcessor {
                                         NULL_PARCELABLE_ACCOUNT_MANAGER_CALLBACK_CLASSNAME,
                                         NULL_HANDLER_CALLBACK_CLASSNAME,
                                         PARCELABLE_POLICY_IDENTIFIER,
-                                        PARCELABLE_PACKAGE_IDENTIFIER)
+                                        PARCELABLE_PACKAGE_IDENTIFIER,
+                                        PARCELABLE_ATTESTED_KEY_PAIR_CLASSNAME,
+                                        PARCELABLE_KEY_GEN_PARAMETER_SPEC_WRAPPER_CLASSNAME)
                                 .addMember(
                                         "futureWrappers",
                                         "$T.class",
@@ -502,7 +513,7 @@ public final class Processor extends AbstractProcessor {
                         .addMember(
                                 "parcelableWrappers",
                                 "{$T.class, $T.class, $T.class, $T.class, $T.class, $T.class,"
-                                        + " $T.class, $T.class}",
+                                        + " $T.class, $T.class, $T.class, $T.class}",
                                 NULL_PARCELABLE_REMOTE_DEVICE_POLICY_MANAGER_CLASSNAME,
                                 NULL_PARCELABLE_REMOTE_CONTENT_RESOLVER_CLASSNAME,
                                 NULL_PARCELABLE_REMOTE_BLUETOOTH_ADAPTER_CLASSNAME,
@@ -510,7 +521,9 @@ public final class Processor extends AbstractProcessor {
                                 NULL_PARCELABLE_ACCOUNT_MANAGER_CALLBACK_CLASSNAME,
                                 NULL_HANDLER_CALLBACK_CLASSNAME,
                                 PARCELABLE_POLICY_IDENTIFIER,
-                                PARCELABLE_PACKAGE_IDENTIFIER)
+                                PARCELABLE_PACKAGE_IDENTIFIER,
+                                PARCELABLE_ATTESTED_KEY_PAIR_CLASSNAME,
+                                PARCELABLE_KEY_GEN_PARAMETER_SPEC_WRAPPER_CLASSNAME)
                         .build());
 
         classBuilder.addField(

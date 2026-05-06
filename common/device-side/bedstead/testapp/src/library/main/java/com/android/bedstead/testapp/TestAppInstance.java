@@ -546,6 +546,23 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
         }
     }
 
+    /**
+     * Signs data using the private key associated with the given alias.
+     *
+     * @param alias the alias of the key pair to use.
+     * @param signatureAlgorithm the signature algorithm to use.
+     * @param data the data to sign.
+     * @return the signature bytes.
+     * @throws IllegalStateException when profile is not available.
+     */
+    public byte[] signData(String alias, String signatureAlgorithm, byte[] data) {
+        try (ProfileConnectionHolder ignored = mConnector.connect()) {
+            return mTestAppController.other().signData(alias, signatureAlgorithm, data);
+        } catch (UnavailableProfileException e) {
+            throw new IllegalStateException("Could not connect to test app", e);
+        }
+    }
+
     @Override
     public String toString() {
         return "TestAppInstance{"
