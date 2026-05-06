@@ -39,6 +39,13 @@ object AppFunctionsComponent {
             .associateBy { it.key }
     }
 
+    private val cachedDeviceStateItems: Map<String, DeviceStateItem> by lazy {
+        val annotation = DeviceStateItemsParameter()
+        allPerScreenDeviceStates(annotation.functionIdentifiers, annotation.packageName).flatMap {
+            it.deviceStateItems
+        }.associateBy { it.key }
+    }
+
     /**
      * Finds [ItemizationType] for [possibleValues] in getDeviceStateMetadata document.
      */
@@ -68,6 +75,13 @@ object AppFunctionsComponent {
      */
     fun findItemMetadata(key: String): DeviceStateItemMetadata? {
         return deviceStateItemsMetadataMap[key]
+    }
+
+    /**
+     * Finds [DeviceStateItem] for [key] in cached get*DeviceState documents.
+     */
+    fun findCachedDeviceStateItem(key: String): DeviceStateItem? {
+        return cachedDeviceStateItems[key]
     }
 
     /**
