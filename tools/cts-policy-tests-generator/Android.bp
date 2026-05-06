@@ -19,6 +19,7 @@ java_binary_host {
     name: "cts-policy-tests-generator",
     main_class: "com.android.cts.policytestsgenerator.MainKt",
     static_libs: ["CtsPolicyTestsGeneratorLibrary"],
+    java_resources: [":export_policies_textproto"],
 }
 
 java_library_host {
