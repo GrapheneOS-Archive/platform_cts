@@ -116,7 +116,6 @@ import com.android.bedstead.testapps.annotations.EnsureTestAppHasPermission;
 import com.android.queryable.annotations.Query;
 
 import com.google.auto.value.AutoAnnotation;
-import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 
@@ -281,8 +280,6 @@ public final class Policy {
                     | APPLIED_BY_DPM_ROLE_HOLDER
                     | APPLIED_BY_USER_CONTROLLER
                     | APPLIED_BY_DEVICE_CONTROLLER;
-    private static final Map<Function<EnterprisePolicy, Set<Annotation>>, Set<Integer>>
-            ANNOTATIONS_MAP = calculateAnnotationsMap(STATE_ANNOTATIONS);
 
     // The following is a set of permissions grantable by the SystemSupervsion role.
     private static final Set<String> SYSTEM_SUPERVISION_ROLE_PERMISSIONS = ImmutableSet.of(
@@ -450,22 +447,6 @@ public final class Policy {
         };
     }
 
-    private static Map<Function<EnterprisePolicy, Set<Annotation>>, Set<Integer>> calculateAnnotationsMap(
-            Map<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotations) {
-        Map<Function<EnterprisePolicy, Set<Annotation>>, Set<Integer>> b = new HashMap<>();
-
-        for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> i :
-                annotations.entrySet()) {
-            if (!b.containsKey(i.getValue())) {
-                b.put(i.getValue(), new HashSet<>());
-            }
-
-            b.get(i.getValue()).add(i.getKey());
-        }
-
-        return b;
-    }
-
     private static BiFunction<EnterprisePolicy, Boolean, Set<Annotation>> addGeneratedStates(
             ImmutableMap.Entry<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>> entry) {
         return (policy, canSet) -> {
@@ -497,10 +478,10 @@ public final class Policy {
                     enterprisePolicyWrapper.delegatedScopes());
             Set<Annotation> annotations = new HashSet<>();
 
-            for (Map.Entry<Function<EnterprisePolicy, Set<Annotation>>, Set<Integer>> annotation :
-                    ANNOTATIONS_MAP.entrySet()) {
-                if (policyWillApply(enterprisePolicyAnnotation.dpc(), annotation.getValue())) {
-                    annotations.addAll(annotation.getKey().apply(enterprisePolicyAnnotation));
+            for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
+                    STATE_ANNOTATIONS.entrySet()) {
+                if (policyWillApply(enterprisePolicyAnnotation.dpc(), annotation.getKey())) {
+                    annotations.addAll(annotation.getValue().apply(enterprisePolicyAnnotation));
                 }
             }
 
@@ -560,10 +541,10 @@ public final class Policy {
     public static List<Annotation> policyAppliesStates(EnterprisePolicy enterprisePolicy) {
         Set<Annotation> annotations = new HashSet<>();
 
-        for (Map.Entry<Function<EnterprisePolicy, Set<Annotation>>, Set<Integer>> annotation :
-                ANNOTATIONS_MAP.entrySet()) {
-            if (policyWillApply(enterprisePolicy.dpc(), annotation.getValue())) {
-                annotations.addAll(annotation.getKey().apply(enterprisePolicy));
+        for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
+                STATE_ANNOTATIONS.entrySet()) {
+            if (policyWillApply(enterprisePolicy.dpc(), annotation.getKey())) {
+                annotations.addAll(annotation.getValue().apply(enterprisePolicy));
             }
         }
 
@@ -595,31 +576,22 @@ public final class Policy {
         return new ArrayList<>(annotations);
     }
 
-    private static boolean policyWillApply(int[] policyFlags, Set<Integer> annotationFlags) {
-        for (int annotationFlag : annotationFlags) {
-            if (hasFlag(policyFlags, annotationFlag)) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean policyWillApply(int[] policyFlags, Integer annotationFlags) {
+        return hasFlag(policyFlags, annotationFlags);
     }
 
-    private static boolean policyWillNotApply(int[] policyFlags, Set<Integer> annotationFlags) {
-        for (int annotationFlag : annotationFlags) {
-            if (hasFlag(annotationFlag,
-                    DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS, /* nonMatchingFlag= */ NO)) {
-                return false; // We don't support using this annotation for PolicyDoesNotApply tests
-            }
-
-            int appliedByFlag = APPLIED_BY_FLAGS & annotationFlag;
-            int otherFlags = annotationFlag ^ appliedByFlag; // remove the appliedByFlag
-            if (hasFlag(policyFlags, /* matchingFlag= */ appliedByFlag, /* nonMatchingFlag= */
-                    otherFlags)) {
-                return true;
-            }
+    private static boolean policyWillNotApply(int[] policyFlags, Integer annotationFlag) {
+        if (hasFlag(
+                annotationFlag,
+                DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS,
+                /* nonMatchingFlag= */ NO)) {
+            return false; // We don't support using this annotation for PolicyDoesNotApply tests
         }
 
-        return false;
+        int appliedByFlag = APPLIED_BY_FLAGS & annotationFlag;
+        int otherFlags = annotationFlag ^ appliedByFlag; // remove the appliedByFlag
+        return hasFlag(
+                policyFlags, /* matchingFlag= */ appliedByFlag, /* nonMatchingFlag= */ otherFlags);
     }
 
     /**
@@ -630,10 +602,10 @@ public final class Policy {
     public static List<Annotation> policyDoesNotApplyStates(EnterprisePolicy enterprisePolicy) {
         Set<Annotation> annotations = new HashSet<>();
 
-        for (Map.Entry<Function<EnterprisePolicy, Set<Annotation>>, Set<Integer>> annotation :
-                ANNOTATIONS_MAP.entrySet()) {
-            if (policyWillNotApply(enterprisePolicy.dpc(), annotation.getValue())) {
-                annotations.addAll(annotation.getKey().apply(enterprisePolicy));
+        for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
+                STATE_ANNOTATIONS.entrySet()) {
+            if (policyWillNotApply(enterprisePolicy.dpc(), annotation.getKey())) {
+                annotations.addAll(annotation.getValue().apply(enterprisePolicy));
             }
         }
 
