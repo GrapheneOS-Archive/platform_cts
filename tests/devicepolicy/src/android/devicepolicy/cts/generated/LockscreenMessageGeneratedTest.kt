@@ -81,7 +81,10 @@ class LockscreenMessageGeneratedTest : CommonPolicyTests<String>() {
     override val validValues = listOf("a-value")
 
     override val invalidValueTestCases =
-        listOf(InvalidValueTestCase("", expectedError = "Empty string is not allowed"))
+        listOf(
+            InvalidValueTestCase("", expectedError = "Empty string is not allowed"),
+            InvalidValueTestCase("   ", expectedError = "Pure whitespace is not allowed"),
+        )
 
     override fun getDeviceState() = deviceState
 

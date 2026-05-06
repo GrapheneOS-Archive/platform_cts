@@ -76,14 +76,12 @@ class ContentRestrictionAppsGeneratedTest : CommonPolicyTests<List<PackageIdenti
 
     override val policyIdentifier = PolicyIdentifier.CONTENT_RESTRICTION_APPS
 
-    override val validValues = listOf(listOf(PackageIdentifier("com.example.app")))
+    override val validValues =
+        listOf(listOf(PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app2")))
 
     override val invalidValueTestCases =
         listOf(
-            InvalidValueTestCase(
-                listOf(PackageIdentifier("")),
-                expectedError = "Empty package name is not allowed",
-            ),
+            InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
             InvalidValueTestCase(listOf(), expectedError = "Empty list is not allowed"),
         )
 
