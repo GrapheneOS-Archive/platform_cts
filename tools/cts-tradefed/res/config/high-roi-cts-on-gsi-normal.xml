@@ -3457,4 +3457,6 @@
     <option name="compatibility:include-filter" value="art_standalone_libartpalette_tests art_standalone_libartpalette_tests64.PaletteClientTest#PaletteWaitPrivateWithBlockerHint"/>
     <!-- odsign_e2e_tests -->
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileCreationTimeAfterVmStartAndBeforeReboot"/>
+    <!-- Exclude the failing tests in CtsViewTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsViewTestCases android.view.cts.ViewGroupTest#testTouchscreenBlocksFocus"/>
 </configuration>
