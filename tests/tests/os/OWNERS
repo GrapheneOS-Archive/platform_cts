@@ -14,6 +14,7 @@ per-file *HeadroomTest* = file:/platform/frameworks/base:/ADPF_OWNERS
 per-file *minijail* = file:platform/external/minijail:/OWNERS
 
 # UnsafeIntentLaunchViolation StrictMode tests
+per-file StrictModeTest.java = mpgroover@google.com
 per-file IntentLaunchActivity.java = mpgroover@google.com
 
 # Bug component: 25692
