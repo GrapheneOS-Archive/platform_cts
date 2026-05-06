@@ -235,7 +235,11 @@ public class PackageSignatureTest extends AndroidTestCase {
             // Test package for Intrusion Detection API. Since it is in the same package as this
             // CTS test, the trade fed uninstallation happens after this test is run,
             // causing this test to fail. See b/395140628 for more details.
-            "com.android.coretests.apps.testapp"
+            "com.android.coretests.apps.testapp",
+
+            // Test package for app ops test. The tradefed uninstallation happens after this test
+            // is run, causing this test to fail. Similar issue as b/395140628.
+            "com.android.suspendapps.suspendtestapp"
 
             ));
 
