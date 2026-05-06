@@ -730,6 +730,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                                 && windowInfo.bounds.height() == bigEdgeLength);
         waitUntilEmbeddedViewDrawn();
 
+        // wait for input to get the updated touch regions
+        mInstrumentation.getUiAutomation().syncInputTransactions(true);
+
         // But after the click should hit.
         globalTapOnViewCenter(mSurfaceView);
         ((ClickableButton) mEmbeddedView).assertClicked();
