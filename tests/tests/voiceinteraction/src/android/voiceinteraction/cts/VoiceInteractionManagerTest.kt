@@ -24,6 +24,7 @@ import android.app.voiceinteraction.VoiceInteractionManager.ACTION_REQUEST_READ_
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.permission.flags.Flags.FLAG_ASSIST_SETTINGS_PRIVACY_IMPROVEMENTS_ENABLED
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -42,6 +43,8 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.properties.Delegates
 import org.junit.After
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -145,6 +148,8 @@ class VoiceInteractionManagerTest {
     )
     @Test
     fun testGetReadScreenContextRequestState() {
+        assumeTrue(isSupportedFormFactor())
+
         Helper.addAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
         waitUntilAssistantSettingsSynced(true)
 
@@ -173,6 +178,8 @@ class VoiceInteractionManagerTest {
     )
     @Test
     fun testGetReadScreenContextRequestState_nonRoldHolder() {
+        assumeTrue(isSupportedFormFactor())
+
         assertThat(Helper.getAssistRoleHolders(roleManager))
             .doesNotContain(ASSISTANT_ROLE_HOLDER_PACKAGE)
 
@@ -191,6 +198,8 @@ class VoiceInteractionManagerTest {
     )
     @Test
     fun testGetReadScreenContextRequestStateForUid() {
+        assumeTrue(isSupportedFormFactor())
+
         Helper.addAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
         waitUntilAssistantSettingsSynced(true)
 
@@ -231,6 +240,8 @@ class VoiceInteractionManagerTest {
     )
     @Test
     fun testGetReadScreenContextRequestStateForUid_nonRoldHolder() {
+        assumeTrue(isSupportedFormFactor())
+
         assertThat(Helper.getAssistRoleHolders(roleManager))
             .doesNotContain(ASSISTANT_ROLE_HOLDER_PACKAGE)
 
@@ -240,6 +251,46 @@ class VoiceInteractionManagerTest {
             "Expected state to be" +
                 " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE} when" +
                 " not role holder"
+        )
+            .that(getReadScreenContextRequestState())
+            .isEqualTo(VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE)
+    }
+
+    @ApiTest(
+        apis = [
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#getReadScreenContextRequestState"
+        ]
+    )
+    @Test
+    fun testGetReadScreenContextRequestState_unsupportedFormFactor() {
+        assumeFalse(isSupportedFormFactor())
+
+        Helper.addAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
+        waitUntilAssistantSettingsSynced(true)
+
+        assertReadScreenContextRequestState(
+            VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE
+        )
+    }
+
+    @ApiTest(
+        apis = [
+            "android.app.voiceinteraction.VoiceInteractionManager" +
+                "#getReadScreenContextRequestState"
+        ]
+    )
+    @Test
+    fun testGetReadScreenContextRequestStateForUid_unsupportedFormFactor() {
+        assumeFalse(isSupportedFormFactor())
+
+        Helper.addAssistRoleHolder(ASSISTANT_ROLE_HOLDER_PACKAGE, context, roleManager)
+        waitUntilAssistantSettingsSynced(true)
+
+        assertWithMessage(
+            "Expected state to be" +
+                " ${VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE} when" +
+                " unsupported form factor"
         )
             .that(getReadScreenContextRequestState())
             .isEqualTo(VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_UNREQUESTABLE)
@@ -357,6 +408,15 @@ class VoiceInteractionManagerTest {
         clearReadScreenContextRequestDeniedCount()
         assertThat(getReadScreenContextRequestDeniedCount())
             .isEqualTo(0)
+    }
+
+    // TODO(b/483764744): Update this check once Wear support is added
+    // TODO(b/483765004): Update this check once Auto support is added
+    private fun isSupportedFormFactor(): Boolean {
+        val pm = context.packageManager
+        return !pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) &&
+            !pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
+            !pm.hasSystemFeature(PackageManager.FEATURE_WATCH)
     }
 
     private fun getAppOpMode(): Int =
