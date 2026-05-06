@@ -359,6 +359,12 @@ public class SteadyTimestampCodec implements AutoCloseable {
         return mLastWrittenTimestampNs;
     }
 
+    /** Returns the name of the codec used by the encoder. */
+    String getCodecName() {
+        MediaCodec encoder = mEncoderRef.get();
+        return encoder != null ? encoder.getName() : "unknown";
+    }
+
     /**
      * Set the output surface onto which the decoded data should be written and start the codec.
      */
