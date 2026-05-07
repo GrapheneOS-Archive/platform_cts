@@ -209,6 +209,8 @@ java_genrule {
         "resources/headless_single_user_device_admin.xml",
         "resources/no_headless_device_owner_device_admin.xml",
         "resources/test_xml.xml",
+        "resources/authenticator.xml",
+        "resources/remote_account_authenticator.xml",
     ],
     cmd: "mkdir -p $(genDir)/resources" +
         " && cp $(in) $(genDir)/resources",

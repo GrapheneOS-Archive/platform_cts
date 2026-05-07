@@ -37,6 +37,7 @@ public final class ServiceQueryHelper<E extends Queryable> implements ServiceQue
     private final ClassQueryHelper<E> mServiceClassQueryHelper;
     private final SetQueryHelper<E, IntentFilter>
             mIntentFiltersQueryHelper;
+    private final MetadataQueryHelper<E> mMetadataQueryHelper;
 
     public static final class ServiceQueryBase extends
             QueryableBaseWithMatch<ServiceInfo, ServiceQueryHelper<ServiceQueryBase>> {
@@ -65,12 +66,14 @@ public final class ServiceQueryHelper<E extends Queryable> implements ServiceQue
         mQuery = query;
         mServiceClassQueryHelper = new ClassQueryHelper<>(query);
         mIntentFiltersQueryHelper = new SetQueryHelper<>(query);
+        mMetadataQueryHelper = new MetadataQueryHelper<>(query);
     }
 
     private ServiceQueryHelper(Parcel in) {
         mQuery = null;
         mServiceClassQueryHelper = in.readParcelable(ServiceQueryHelper.class.getClassLoader());
         mIntentFiltersQueryHelper = in.readParcelable(ServiceQueryHelper.class.getClassLoader());
+        mMetadataQueryHelper = in.readParcelable(ServiceQueryHelper.class.getClassLoader());
     }
 
     @Override
@@ -84,22 +87,30 @@ public final class ServiceQueryHelper<E extends Queryable> implements ServiceQue
     }
 
     @Override
+    public MetadataQuery<E> metadata() {
+        return mMetadataQueryHelper;
+    }
+
+    @Override
     public boolean isEmptyQuery() {
         return Queryable.isEmptyQuery(mServiceClassQueryHelper)
-                && Queryable.isEmptyQuery(mIntentFiltersQueryHelper);
+                && Queryable.isEmptyQuery(mIntentFiltersQueryHelper)
+                && Queryable.isEmptyQuery(mMetadataQueryHelper);
     }
 
     @Override
     public boolean matches(ServiceInfo value) {
         return mServiceClassQueryHelper.matches(value)
-                && mIntentFiltersQueryHelper.matches(value.intentFilters());
+                && mIntentFiltersQueryHelper.matches(value.intentFilters())
+                && mMetadataQueryHelper.matches(value.metadata());
     }
 
     @Override
     public String describeQuery(String fieldName) {
         return Queryable.joinQueryStrings(
                 mServiceClassQueryHelper.describeQuery(fieldName + ".service"),
-                mIntentFiltersQueryHelper.describeQuery(fieldName + ".intentFilters")
+                mIntentFiltersQueryHelper.describeQuery(fieldName + ".intentFilters"),
+                mMetadataQueryHelper.describeQuery(fieldName + ".metadata")
         );
     }
 
@@ -120,6 +131,7 @@ public final class ServiceQueryHelper<E extends Queryable> implements ServiceQue
     public void writeToParcel(Parcel out, int flags) {
         out.writeParcelable(mServiceClassQueryHelper, flags);
         out.writeParcelable(mIntentFiltersQueryHelper, flags);
+        out.writeParcelable(mMetadataQueryHelper, flags);
     }
 
     public static final Parcelable.Creator<ServiceQueryHelper> CREATOR =
@@ -139,11 +151,12 @@ public final class ServiceQueryHelper<E extends Queryable> implements ServiceQue
         if (!(o instanceof ServiceQueryHelper)) return false;
         ServiceQueryHelper<?> that = (ServiceQueryHelper<?>) o;
         return Objects.equals(mServiceClassQueryHelper, that.mServiceClassQueryHelper)
-                && Objects.equals(mIntentFiltersQueryHelper, that.mIntentFiltersQueryHelper);
+                && Objects.equals(mIntentFiltersQueryHelper, that.mIntentFiltersQueryHelper)
+                && Objects.equals(mMetadataQueryHelper, that.mMetadataQueryHelper);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mServiceClassQueryHelper, mIntentFiltersQueryHelper);
+        return Objects.hash(mServiceClassQueryHelper, mIntentFiltersQueryHelper, mMetadataQueryHelper);
     }
 }

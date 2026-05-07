@@ -39,4 +39,7 @@ public interface ServiceQuery<E extends Queryable> extends Query<ServiceInfo>  {
 
     /** Query the intent-filters on an activity. */
     SetQuery<E, IntentFilter> intentFilters();
+
+    /** Used to query the service metadata. */
+    MetadataQuery<E> metadata();
 }

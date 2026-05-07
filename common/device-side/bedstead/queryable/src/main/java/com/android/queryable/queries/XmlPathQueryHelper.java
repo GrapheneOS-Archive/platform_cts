@@ -120,8 +120,12 @@ public final class XmlPathQueryHelper<E extends Queryable> implements XmlPathQue
     public String describeQuery(String fieldName) {
         List<String> queryStrings = new ArrayList<>();
 
-        if (mExpectsToExist != null) {
+        if (mExpectsToExist == true) {
             queryStrings.add(fieldName + " exists");
+        }
+
+        if (mExpectsToExist == false) {
+            queryStrings.add(fieldName + " does not exist");
         }
 
         if (mTextValueQuery != null) {
@@ -171,6 +175,11 @@ public final class XmlPathQueryHelper<E extends Queryable> implements XmlPathQue
         if (StringUtils.isNullOrEmpty(mPath)) {
             throw new IllegalStateException("Cannot call matches() for an XML query without "
                     + "specifying the path through path() first.");
+        }
+
+        if (resource == null) {
+            // Can't match if the resource is null
+            return false;
         }
 
         try {

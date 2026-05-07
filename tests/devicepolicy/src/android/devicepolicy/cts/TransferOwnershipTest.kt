@@ -36,8 +36,8 @@ import com.android.bedstead.nene.TestApis
 import com.android.bedstead.testapps.testApps
 import com.android.compatibility.common.util.ApiTest
 import com.android.eventlib.truth.EventLogsSubject.assertThat
-import com.android.queryable.queries.BundleQuery
 import com.android.queryable.queries.ReceiverQuery
+import com.android.queryable.queries.ReceiverQuery.receiver
 import com.google.common.truth.Truth.assertThat
 import org.junit.ClassRule
 import org.junit.Rule
@@ -294,24 +294,21 @@ class TransferOwnershipTest {
         @ClassRule
         @Rule
         val deviceState = DeviceState()
-        private val transferOwnershipMetadataQuery = BundleQuery.bundle().where().key(
-            "supports-transfer-ownership"
-        ).stringValue().isEqualTo("true")
         private val targetDeviceAdminTestAppSupportsTransferOwnership =
             deviceState.testApps().query()
                 .whereIsDeviceAdmin().isTrue()
                 .whereReceivers().contains(
-                    ReceiverQuery.receiver().where().metadata().contains(
-                        transferOwnershipMetadataQuery
-                    )
+                    receiver().where().metadata().key(
+                        "supports-transfer-ownership"
+                    ).stringValue().isEqualTo("true")
                 ).get()
         private val targetDeviceAdminTestAppDoesNotSupportTransferOwnership =
             deviceState.testApps().query()
                 .whereIsDeviceAdmin().isTrue()
                 .whereReceivers().contains(
-                    ReceiverQuery.receiver().where().metadata().doesNotContain(
-                        transferOwnershipMetadataQuery
-                    )
+                    receiver().where().metadata().key(
+                        "supports-transfer-ownership"
+                    ).doesNotExist()
                 ).get()
         private const val KEY = "VALUE"
         private const val ACTION_DEVICE_OWNER_CHANGED = "android.app.action.DEVICE_OWNER_CHANGED"
