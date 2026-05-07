@@ -83,6 +83,35 @@ private fun withRoleHeld(
     }
 }
 
+fun RoleManager.waitForSupervisionRoleHolderRemoved(packageName: String) {
+    val context = InstrumentationRegistry.getInstrumentation().getTargetContext()
+    val user = context.getUser()
+
+    if (!getRoleHoldersAsUser(ROLE_SUPERVISION, user).contains(packageName)) {
+        return
+    }
+
+    val listenerLatch = CountDownLatch(1)
+    val listener = OnRoleHoldersChangedListener { changedRoleName, _ ->
+        if (ROLE_SUPERVISION == changedRoleName) {
+            if (!getRoleHoldersAsUser(ROLE_SUPERVISION, user).contains(packageName)) {
+                listenerLatch.countDown()
+            }
+        }
+    }
+    addOnRoleHoldersChangedListenerAsUser(context.getMainExecutor(), listener, user)
+
+    try {
+        val listenerCalled = listenerLatch.await(TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
+        if (!listenerCalled) {
+            throw AssertionError("Timed out waiting to remove ROLE_SUPERVISION from $packageName")
+        }
+        assertThat(getRoleHoldersAsUser(ROLE_SUPERVISION, user)).doesNotContain(packageName)
+    } finally {
+        removeOnRoleHoldersChangedListenerAsUser(listener, user)
+    }
+}
+
 private val TIMEOUT = 5.seconds
 
 /**
