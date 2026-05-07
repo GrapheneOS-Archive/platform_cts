@@ -519,6 +519,15 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         }
         PollingCheck.check("Wifi not enabled", TEST_WAIT_DURATION_MS,
                 () -> sWifiManager.isWifiEnabled());
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> {
+                    for (WifiConfiguration network : sWifiManager.getConfiguredNetworks()) {
+                        if (network.getNetworkSelectionStatus().getNetworkSelectionDisableReason()
+                                != WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE) {
+                            sWifiManager.enableNetwork(network.networkId, false);
+                        }
+                    }
+                });
         ShellIdentityUtils.invokeWithShellPermissions(() -> sWifiManager.reconnect());
         waitForConnection();
     }
