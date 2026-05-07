@@ -23,6 +23,7 @@ import android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER
 import com.android.bedstead.enterprise.Policy.includeRunOnAffiliatedProfileOwnerAdditionalUser
 import com.android.bedstead.enterprise.Policy.includeRunOnOrganizationOwnedProfileOwner
 import com.android.bedstead.enterprise.Policy.includeRunOnParentOfOrganizationOwnedProfileOwner
+import com.android.bedstead.enterprise.Policy.includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance
 import com.android.bedstead.enterprise.Policy.includeRunOnProfileOwnerPrimaryUser
 import com.android.bedstead.enterprise.Policy.includeRunOnProfileOwnerProfileWithNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
@@ -33,6 +34,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_P
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SYSTEM_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED
 import com.android.bedstead.enterprise.annotations.canSetPolicyTest
 import com.android.bedstead.enterprise.annotations.cannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUser
@@ -49,6 +51,7 @@ import com.android.bedstead.enterprise.annotations.policyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.usesEnterprisePolicies
 import com.android.bedstead.harrier.BedsteadAnnotationGenerator
 import com.android.bedstead.harrier.DynamicParameterizedAnnotation
+import com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_CERT_INSTALL
 import com.android.bedstead.nene.utils.Assert.assertThrows
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -87,9 +90,25 @@ class ProfileOwnerWithDelegatedScope1
 )
 class DeviceOwnerWithDelegatedScope2
 
+@EnterprisePolicy(
+    dpc = [APPLIED_BY_DEVICE_OWNER or APPLIES_TO_OWN_USER or CAN_BE_DELEGATED],
+    delegatedScopes = [DELEGATION_CERT_INSTALL],
+)
+class DelegationCertInstallPolicy
+
+@EnterprisePolicy(
+    // Only one of the states can be delegated
+    dpc =
+        [
+            APPLIED_BY_DEVICE_OWNER or APPLIES_TO_OWN_USER or CAN_BE_DELEGATED,
+            APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER,
+        ],
+    delegatedScopes = [DELEGATION_CERT_INSTALL],
+)
+class MixedDelegationPolicy
+
 @RunWith(JUnit4::class)
 class BedsteadJUnit4AnnotationTest {
-
     val annotationGenerator = BedsteadAnnotationGenerator(isHeadlessSystemUserMode = false)
 
     @Test
@@ -599,5 +618,111 @@ class BedsteadJUnit4AnnotationTest {
             }
 
         assertThat(exception).hasMessageThat().contains("Exactly 1 of policy/scope must be set")
+    }
+
+    @Test
+    fun canSetPolicyTest_withDelegation() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    canSetPolicyTest(policy = arrayOf(DelegationCertInstallPolicy::class.java))
+                ),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(
+                parameterizedAnnotations
+                    .filterIsInstance<DynamicParameterizedAnnotation>()
+                    .map(DynamicParameterizedAnnotation::name)
+            )
+            .containsExactly(
+                delegateTestCaseName(includeRunOnSystemDeviceOwnerUser(), DELEGATION_CERT_INSTALL),
+                delegateTestCaseName(includeRunOnSingleDeviceOwnerUser(), DELEGATION_CERT_INSTALL),
+            )
+
+        assertThat(parameterizedAnnotations.filter { it !is DynamicParameterizedAnnotation })
+            .containsExactly(
+                includeRunOnSystemDeviceOwnerUser(),
+                includeRunOnSingleDeviceOwnerUser(),
+            )
+    }
+
+    @Test
+    fun canSetPolicyTest_withMixedDelegation() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(canSetPolicyTest(policy = arrayOf(MixedDelegationPolicy::class.java))),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(
+                parameterizedAnnotations
+                    .filterIsInstance<DynamicParameterizedAnnotation>()
+                    .map(DynamicParameterizedAnnotation::name)
+            )
+            .containsExactly(
+                delegateTestCaseName(includeRunOnSystemDeviceOwnerUser(), DELEGATION_CERT_INSTALL),
+                delegateTestCaseName(includeRunOnSingleDeviceOwnerUser(), DELEGATION_CERT_INSTALL),
+            )
+
+        assertThat(parameterizedAnnotations.filter { it !is DynamicParameterizedAnnotation })
+            .containsExactly(
+                includeRunOnSystemDeviceOwnerUser(),
+                includeRunOnSingleDeviceOwnerUser(),
+                includeRunOnOrganizationOwnedProfileOwner(),
+            )
+    }
+
+    @Test
+    fun cannotSetPolicyTest_withDelegation_onlyAdminStates() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    cannotSetPolicyTest(
+                        policy = arrayOf(DelegationCertInstallPolicy::class.java),
+                        includeDeviceAdminStates = true,
+                        includeNonDeviceAdminStates = false,
+                    )
+                ),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(parameterizedAnnotations)
+            .containsExactly(
+                includeRunOnAffiliatedProfileOwnerAdditionalUser(),
+                includeRunOnProfileOwnerAdditionalUser(),
+                includeRunOnProfileOwnerPrimaryUser(),
+                includeRunOnOrganizationOwnedProfileOwner(),
+                includeRunOnFinancedDeviceOwnerUser(),
+                includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance(),
+            )
+    }
+
+    @Test
+    fun cannotSetPolicyTest_withDelegation_nonAdminStates() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    cannotSetPolicyTest(
+                        policy = arrayOf(DelegationCertInstallPolicy::class.java),
+                        includeDeviceAdminStates = false,
+                        includeNonDeviceAdminStates = true,
+                    )
+                ),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(parameterizedAnnotations).hasSize(1)
+        assertThat(
+                parameterizedAnnotations
+                    .filterIsInstance<DynamicParameterizedAnnotation>()
+                    .map(DynamicParameterizedAnnotation::name)
+            )
+            .containsExactly("DelegateWithoutValidScope")
+    }
+
+    companion object {
+        fun delegateTestCaseName(testCase: Annotation, scope: String) =
+            testCase.annotationClass.simpleName + "Delegate_" + scope
     }
 }
