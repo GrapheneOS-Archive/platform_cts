@@ -34,7 +34,6 @@ import android.car.VehicleIgnitionState;
 import android.car.VehiclePropertyIds;
 import android.car.VehicleSeatOccupancyState;
 import android.car.VehicleUnit;
-import android.car.feature.Flags;
 import android.car.hardware.CarHvacFanDirection;
 import android.car.hardware.CarPropertyConfig;
 import android.car.hardware.CarPropertyValue;
@@ -3282,7 +3281,7 @@ public class VehiclePropertyVerifiers {
                                 })
                         .setReadPermission(ImmutableSet.of(Car.PERMISSION_PRIVILEGED_CAR_INFO));
 
-        if (VehiclePropertyVerifier.isAtLeastB() && Flags.vehicleProperty25q23pPermissions()) {
+        if (VehiclePropertyVerifier.isAtLeastB()) {
             verifierBuilder.addReadPermission(Car.PERMISSION_CAR_INFO);
         }
         return verifierBuilder;
@@ -3300,7 +3299,7 @@ public class VehiclePropertyVerifiers {
                         .setAllPossibleEnumValues(VEHICLE_AUTONOMOUS_STATES)
                         .setReadPermission(ImmutableSet.of(Car.PERMISSION_CAR_DRIVING_STATE));
 
-        if (VehiclePropertyVerifier.isAtLeastB() && Flags.vehicleProperty25q23pPermissions()) {
+        if (VehiclePropertyVerifier.isAtLeastB()) {
             verifierBuilder.addReadPermission(Car.PERMISSION_CAR_DRIVING_STATE_3P);
         }
         return verifierBuilder;
@@ -3324,7 +3323,7 @@ public class VehiclePropertyVerifiers {
                                                 .isAtLeast(0))
                         .setReadPermission(ImmutableSet.of(Car.PERMISSION_CAR_ENGINE_DETAILED));
 
-        if (VehiclePropertyVerifier.isAtLeastB() && Flags.vehicleProperty25q23pPermissions()) {
+        if (VehiclePropertyVerifier.isAtLeastB()) {
             verifierBuilder.addReadPermission(Car.PERMISSION_CAR_ENGINE_DETAILED_3P);
         }
         return verifierBuilder;
@@ -3339,7 +3338,7 @@ public class VehiclePropertyVerifiers {
                         .setAllPossibleEnumValues(WINDSHIELD_WIPERS_STATES)
                         .setReadPermission(ImmutableSet.of(Car.PERMISSION_READ_WINDSHIELD_WIPERS));
 
-        if (VehiclePropertyVerifier.isAtLeastB() && Flags.vehicleProperty25q23pPermissions()) {
+        if (VehiclePropertyVerifier.isAtLeastB()) {
             verifierBuilder.addReadPermission(Car.PERMISSION_READ_WINDSHIELD_WIPERS_3P);
         }
         return verifierBuilder;
@@ -3418,9 +3417,10 @@ public class VehiclePropertyVerifiers {
                                                 .isAtLeast(0))
                         .setReadPermission(ImmutableSet.of(Car.PERMISSION_MILEAGE));
 
-        return Flags.androidBVehicleProperties()
-                ? verifierBuilder.addReadPermission(Car.PERMISSION_MILEAGE_3P)
-                : verifierBuilder;
+        if (VehiclePropertyVerifier.isAtLeastB()) {
+            verifierBuilder.addReadPermission(Car.PERMISSION_MILEAGE_3P);
+        }
+        return verifierBuilder;
     }
 
     /** Gets the verifier builder for {@link VehiclePropertyIds#TIRE_PRESSURE}. */
@@ -3446,9 +3446,7 @@ public class VehiclePropertyVerifiers {
 
         if (VehiclePropertyVerifier.isAtLeastB()) {
             verifierBuilder.requireMinMaxValues();
-            if (Flags.vehicleProperty25q23pPermissions()) {
-                verifierBuilder.addReadPermission(Car.PERMISSION_TIRES_3P);
-            }
+            verifierBuilder.addReadPermission(Car.PERMISSION_TIRES_3P);
         }
         return verifierBuilder;
     }
@@ -3461,7 +3459,7 @@ public class VehiclePropertyVerifiers {
                         .setAllPossibleEnumValues(VEHICLE_SEAT_OCCUPANCY_STATES)
                         .setReadPermission(ImmutableSet.of(Car.PERMISSION_CONTROL_CAR_SEATS));
 
-        if (VehiclePropertyVerifier.isAtLeastB() && Flags.vehicleProperty25q23pPermissions()) {
+        if (VehiclePropertyVerifier.isAtLeastB()) {
             verifierBuilder.addReadPermission(Car.PERMISSION_READ_CAR_SEATS);
         }
         return verifierBuilder;
@@ -3474,7 +3472,7 @@ public class VehiclePropertyVerifiers {
                                 VehiclePropertyIds.PERF_STEERING_ANGLE)
                         .setReadPermission(ImmutableSet.of(Car.PERMISSION_READ_STEERING_STATE));
 
-        if (VehiclePropertyVerifier.isAtLeastB() && Flags.vehicleProperty25q23pPermissions()) {
+        if (VehiclePropertyVerifier.isAtLeastB()) {
             verifierBuilder.addReadPermission(Car.PERMISSION_READ_STEERING_STATE_3P);
         }
         return verifierBuilder;
@@ -3601,7 +3599,7 @@ public class VehiclePropertyVerifiers {
                         (verifierContext, carPropertyConfig) -> {
                             // HVAC_TEMPERATURE_VALUE_SUGGESTION's access must be read+write.
                             assertThat(
-                                            (Flags.areaIdConfigAccess()
+                                            (VehiclePropertyVerifier.isAtLeastV()
                                                     ? carPropertyConfig
                                                             .getAreaIdConfig(0)
                                                             .getAccess()
