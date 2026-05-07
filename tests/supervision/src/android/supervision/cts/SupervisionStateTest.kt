@@ -68,9 +68,7 @@ class SupervisionStateTest : BaseSupervisionTest() {
     @ApiTest(apis = ["android.app.supervision.SupervisionManager#isSupervisionEnabled"])
     @EnsureDoesNotHavePermission(MANAGE_USERS, QUERY_USERS)
     fun isSupervisionEnabled_noPermission_throwsException() {
-        assertFailsWith<SecurityException> {
-            supervisionManager.isSupervisionEnabled()
-        }
+        assertFailsWith<SecurityException> { supervisionManager.isSupervisionEnabled() }
     }
 
     @Test

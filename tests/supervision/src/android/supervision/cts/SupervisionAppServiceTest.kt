@@ -64,7 +64,6 @@ class SupervisionAppServiceTest : BaseSupervisionTest() {
     )
     fun testSupervisionAppService_witMultipleSupervisionApps() {
         withSupervisionApps(count = 2) { apps ->
-
             setSupervisionEnabled(true)
             runBlocking {
                 apps.forEachParallel {
