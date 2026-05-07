@@ -332,6 +332,8 @@ public class Constants {
             PKG_BASE + "cts.action.ACCOUNT_MANAGER_GET_AUTHENTICATOR_TYPES";
     public static final String ACTION_MEDIA_SESSION_MANAGER_IS_TRUSTED_FOR_MEDIA_CONTROL =
             PKG_BASE + "cts.action.MEDIA_SESSION_MANAGER_IS_TRUSTED_FOR_MEDIA_CONTROL";
+    public static final String ACTION_START_WITH_URI_GRANT =
+            PKG_BASE + "cts.action.START_WITH_URI_GRANT";
 
     public static final String ACCOUNT_NAME = "CtsAppEnumerationTests";
     public static final String ACCOUNT_TYPE = "android.appenumeration.account.type";
@@ -349,6 +351,9 @@ public class Constants {
     public static final String EXTRA_ID = "id";
     public static final String EXTRA_PENDING_INTENT = "pendingIntent";
     public static final String EXTRA_INPUT_METHOD_INFO = "inputmethodinfo";
+    public static final String EXTRA_URI = "uri";
+    public static final String EXTRA_TYPE = "type";
+    public static final String EXTRA_ACTION = "action";
     /** A key that indicates segmented transfer AppWidgetProviderInfo. */
     public static final String EXTRA_SEGMENT_RESULT = "segmentResult";
     /** A key that indicates the size of segmented transfer AppWidgetProviderInfo. */
