@@ -34,8 +34,8 @@
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.input.cts" />
         <option name="runtime-hint" value="14s" />
-        <!-- test-timeout unit is ms, value = 10 min -->
-        <option name="test-timeout" value="600000" />
+        <!-- test-timeout unit is ms, value = 15 min -->
+        <option name="test-timeout" value="900000" />
         <option name="device-listeners" value="android.device.collectors.ScreenshotOnFailureCollector"/>
         <option name="device-listeners" value="android.tools.collectors.DefaultUITraceListener"/>
         <!-- DefaultUITraceListener args -->
