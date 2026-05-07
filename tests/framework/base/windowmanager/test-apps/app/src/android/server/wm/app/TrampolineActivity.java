@@ -26,7 +26,8 @@ import android.os.SystemClock;
 /**
  * This activity has an alias {@link Components#ENTRY_POINT_ALIAS_ACTIVITY} in AndroidManifest.xml
  */
-public class TrampolineActivity extends AbstractLifecycleLogActivity {
+public class TrampolineActivity extends AbstractLifecycleLogActivity
+        implements UnresponsiveActivityInterface {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
