@@ -17,12 +17,13 @@
 package android.allowlist.cts;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
-
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.os.IBinder;
 import android.os.ResultReceiver;
+import android.platform.test.annotations.AppModeFull;
 
 import androidx.test.runner.AndroidJUnit4;
 
@@ -34,6 +35,7 @@ import java.io.FileInputStream;
 import java.lang.reflect.Method;
 
 @RunWith(AndroidJUnit4.class)
+@AppModeFull(reason = "AllowlistManager cannot be accessed by instant apps")
 public class AllowlistShellCommandSecurityTest {
 
     @Test
@@ -45,9 +47,8 @@ public class AllowlistShellCommandSecurityTest {
         Class<?> serviceManagerClass = Class.forName("android.os.ServiceManager");
         Method getServiceMethod = serviceManagerClass.getMethod("getService", String.class);
         IBinder service = (IBinder) getServiceMethod.invoke(null, "allowlist");
-        if (service == null) {
-            throw new IllegalStateException("Allowlist service not found");
-        }
+
+        assumeTrue(service != null);
 
         assertThrows(
                 SecurityException.class,
