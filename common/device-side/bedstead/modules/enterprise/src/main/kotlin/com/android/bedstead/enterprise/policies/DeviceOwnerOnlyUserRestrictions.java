@@ -18,7 +18,7 @@ package com.android.bedstead.enterprise.policies;
 
 
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
@@ -29,6 +29,6 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
  * TODO(b/260311936): Remove once individual restrictions have tests
  */
 @EnterprisePolicy(dpc = {
-        APPLIED_BY_DEVICE_OWNER | APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO | APPLIES_TO_OWN_USER})
+        APPLIED_BY_DEVICE_OWNER | APPLIED_BY_PROFILE_OWNER_ON_USER0 | APPLIES_TO_OWN_USER})
 public final class DeviceOwnerOnlyUserRestrictions {
 }

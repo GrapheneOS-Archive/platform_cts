@@ -23,7 +23,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_A
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
@@ -46,7 +46,7 @@ import org.junit.runner.RunWith
             APPLIED_BY_DEVICE_OWNER or APPLIES_TO_OWN_USER,
             APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_TO_OWN_USER,
             APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER,
-            APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO or APPLIES_TO_OWN_USER,
+            APPLIED_BY_PROFILE_OWNER_ON_USER0 or APPLIES_TO_OWN_USER,
             APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER,
             APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO or APPLIES_TO_OWN_USER,
         ],
