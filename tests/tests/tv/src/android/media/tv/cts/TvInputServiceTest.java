@@ -756,6 +756,20 @@ public class TvInputServiceTest {
     }
 
     @Test
+    public void verifyCommandTimeShiftStop() {
+        final CountingSession session = tune(CHANNEL_0);
+
+        onTvView(
+                tvView -> {
+                    tvView.timeShiftStop();
+                });
+        mInstrumentation.waitForIdleSync();
+        PollingCheck.waitFor(TIME_OUT, () -> session.mTimeShiftStopCount > 0);
+
+        assertThat(session.mTimeShiftStopCount).isEqualTo(1);
+    }
+
+    @Test
     public void verifyCommandTimeShiftSeekTo() {
         final CountingSession session = tune(CHANNEL_0);
         resetPassedValues();
@@ -1481,6 +1495,7 @@ public class TvInputServiceTest {
             public volatile int mOverlayViewSizeChangedCount;
             public volatile int mTimeShiftPauseCount;
             public volatile int mTimeShiftResumeCount;
+            public volatile int mTimeShiftStopCount;
             public volatile int mTimeShiftSeekToCount;
             public volatile int mTimeShiftSetPlaybackParamsCount;
             public volatile int mTimeShiftPlayCount;
@@ -1555,6 +1570,7 @@ public class TvInputServiceTest {
                 mOverlayViewSizeChangedCount = 0;
                 mTimeShiftPauseCount = 0;
                 mTimeShiftResumeCount = 0;
+                mTimeShiftStopCount = 0;
                 mTimeShiftSeekToCount = 0;
                 mTimeShiftSetPlaybackParamsCount = 0;
                 mTimeShiftPlayCount = 0;
@@ -1729,6 +1745,11 @@ public class TvInputServiceTest {
             @Override
             public void onTimeShiftResume() {
                 mTimeShiftResumeCount++;
+            }
+
+            @Override
+            public void onTimeShiftStop() {
+                mTimeShiftStopCount++;
             }
 
             @Override
