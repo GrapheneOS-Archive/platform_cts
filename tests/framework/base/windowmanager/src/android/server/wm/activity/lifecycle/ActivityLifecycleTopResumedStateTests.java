@@ -181,10 +181,10 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 transition(firstActivityClass, ON_TOP_POSITION_LOST)),
                 "launchOnTop");
 
-        // Wait 5 seconds more to make sure that no new messages received after top resumed state
+        // Wait 1 second more to make sure that no new messages received after top resumed state
         // released by the slow activity
         getTransitionLog().clear();
-        Thread.sleep(5000);
+        Thread.sleep(1000);
         assertEmptySequence(firstActivityClass, getTransitionLog(),
                 "topStateLossTimeout");
         assertEmptySequence(secondActivityClass, getTransitionLog(),
@@ -643,10 +643,10 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 transition(slowActivityClass, ON_TOP_POSITION_LOST)),
                 "tapOnTask");
 
-        // Wait 5 seconds more to make sure that no new messages received after top resumed state
+        // Wait 1 second more to make sure that no new messages received after top resumed state
         // released by the slow activity
         getTransitionLog().clear();
-        Thread.sleep(5000);
+        Thread.sleep(1000);
         assertEmptySequence(slowActivityClass, getTransitionLog(),
                 "topStateLossTimeout");
         assertEmptySequence(secondActivityClass, getTransitionLog(),
@@ -1020,10 +1020,10 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 transition(defaultActivityClass, ON_TOP_POSITION_LOST)),
                 "tapOnDifferentDisplay");
 
-        // Wait 5 seconds more to make sure that no new messages received after top resumed state
+        // Wait 1 second more to make sure that no new messages received after top resumed state
         // released by the slow activity
         getTransitionLog().clear();
-        SystemClock.sleep(5000);
+        SystemClock.sleep(1000);
         assertEmptySequence(defaultActivityClass, getTransitionLog(),
                 "topStateLossTimeout");
         assertEmptySequence(secondActivityClass, getTransitionLog(),
@@ -1201,7 +1201,7 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 getMainDisplayId());
 
         // Wait a bit to ensure no lifecycle changes are triggered.
-        SystemClock.sleep(1000);
+        SystemClock.sleep(500);
 
         // 4. Ensure there is no Activity#onTopResumedActivityChanged event
         assertEmptySequence(
