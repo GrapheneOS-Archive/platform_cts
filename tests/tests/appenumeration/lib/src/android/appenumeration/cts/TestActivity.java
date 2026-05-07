@@ -220,6 +220,30 @@ public class TestActivity extends Activity {
                     sendError(remoteCallback, e);
                 }
                 finish();
+            } else if (Constants.ACTION_START_WITH_URI_GRANT.equals(action)) {
+                final String targetPackage = intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME);
+                final Bundle data = intent.getBundleExtra(EXTRA_DATA);
+                final int flags = data != null ? data.getInt(EXTRA_FLAGS, 0) : 0;
+                final String uriString = data != null ? data.getString(Constants.EXTRA_URI) : null;
+                final String type = data != null ? data.getString(Constants.EXTRA_TYPE) : null;
+                final String targetAction = data != null ? data.getString(Constants.EXTRA_ACTION) : null;
+
+                final Intent newIntent = new Intent(targetAction != null ? targetAction : ACTION_JUST_FINISH);
+                newIntent.setComponent(new ComponentName(targetPackage, TestActivity.class.getName()));
+                if (type != null) {
+                    newIntent.setDataAndType(Uri.parse(uriString), type);
+                } else {
+                    newIntent.setData(Uri.parse(uriString));
+                }
+                newIntent.addFlags(flags);
+
+                try {
+                    startActivity(newIntent);
+                    remoteCallback.sendResult(new Bundle());
+                } catch (ActivityNotFoundException e) {
+                    sendError(remoteCallback, e);
+                }
+                finish();
             } else if (ACTION_JUST_FINISH.equals(action)) {
                 finish();
             } else if (ACTION_GET_INSTALLED_PACKAGES.equals(action)) {

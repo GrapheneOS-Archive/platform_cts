@@ -339,16 +339,14 @@ public class AppEnumerationTests extends AppEnumerationTestsBase {
         assertNotVisible(QUERIES_NOTHING_RECEIVES_URI, QUERIES_NOTHING_PERM);
 
         // send with uri but no grant flags; shouldn't be visible
-        startExplicitActivityWithIntent(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_URI,
-                new Intent(ACTION_JUST_FINISH)
-                        .setData(Uri.parse("content://" + QUERIES_NOTHING_PERM + "/test")));
+        startExplicitActivityWithUriGrant(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_URI,
+                "content://" + QUERIES_NOTHING_PERM + "/test", null, ACTION_JUST_FINISH, 0);
         assertNotVisible(QUERIES_NOTHING_RECEIVES_URI, QUERIES_NOTHING_PERM);
 
         // send again with uri bug grant flags now set; should be visible
-        startExplicitActivityWithIntent(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_URI,
-                new Intent(ACTION_JUST_FINISH)
-                        .setData(Uri.parse("content://" + QUERIES_NOTHING_PERM + "/test"))
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        startExplicitActivityWithUriGrant(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_URI,
+                "content://" + QUERIES_NOTHING_PERM + "/test", null, ACTION_JUST_FINISH,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
         assertVisible(QUERIES_NOTHING_RECEIVES_URI, QUERIES_NOTHING_PERM);
     }
 
@@ -361,21 +359,15 @@ public class AppEnumerationTests extends AppEnumerationTestsBase {
 
         // send with uri but no grant flags; shouldn't be visible
         // Setting a dummy type to mitigate test failure. Bug: b/273465805
-        startExplicitActivityWithIntent(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_PERM_URI,
-                new Intent(ACTION_JUST_FINISH)
-                        .setDataAndType(
-                                Uri.parse("content://" + QUERIES_NOTHING_PERM + "2/test"),
-                                "null"));
+        startExplicitActivityWithUriGrant(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_PERM_URI,
+                "content://" + QUERIES_NOTHING_PERM + "2/test", "null", ACTION_JUST_FINISH, 0);
 
         assertNotVisible(QUERIES_NOTHING_RECEIVES_PERM_URI, QUERIES_NOTHING_PERM);
 
         // send again with uri bug grant flags now set; should be visible
-        startExplicitActivityWithIntent(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_PERM_URI,
-                new Intent(ACTION_JUST_FINISH)
-                        .setDataAndType(
-                                Uri.parse("content://" + QUERIES_NOTHING_PERM + "2/test"),
-                                "null")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        startExplicitActivityWithUriGrant(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_PERM_URI,
+                "content://" + QUERIES_NOTHING_PERM + "2/test", "null", ACTION_JUST_FINISH,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
         assertVisible(QUERIES_NOTHING_RECEIVES_PERM_URI, QUERIES_NOTHING_PERM);
     }
 
@@ -385,13 +377,9 @@ public class AppEnumerationTests extends AppEnumerationTestsBase {
 
         // send with uri grant flags; should be visible
         // Setting a dummy type to mitigate test failure. Bug: b/273465805
-        startExplicitActivityWithIntent(QUERIES_NOTHING_PERM,
-                QUERIES_NOTHING_RECEIVES_NON_PERSISTABLE_URI,
-                new Intent(ACTION_JUST_FINISH)
-                        .setDataAndType(
-                                Uri.parse("content://" + QUERIES_NOTHING_PERM + "3/test"),
-                                "null")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        startExplicitActivityWithUriGrant(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_NON_PERSISTABLE_URI,
+                "content://" + QUERIES_NOTHING_PERM + "3/test", "null", ACTION_JUST_FINISH,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
         assertVisible(QUERIES_NOTHING_RECEIVES_NON_PERSISTABLE_URI, QUERIES_NOTHING_PERM);
 
         // update the package; shouldn't be visible
@@ -410,14 +398,10 @@ public class AppEnumerationTests extends AppEnumerationTestsBase {
 
         // send with persistable uri grant flags; should be visible
         // Setting a dummy type to mitigate test failure. Bug: b/273465805
-        startExplicitActivityWithIntent(QUERIES_NOTHING_PERM,
-                QUERIES_NOTHING_RECEIVES_PERSISTABLE_URI,
-                new Intent(ACTION_TAKE_PERSISTABLE_URI_PERMISSION)
-                        .setDataAndType(
-                                Uri.parse("content://" + QUERIES_NOTHING_PERM + "3/test"),
-                                "null")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION));
+        startExplicitActivityWithUriGrant(QUERIES_NOTHING_PERM, QUERIES_NOTHING_RECEIVES_PERSISTABLE_URI,
+                "content://" + QUERIES_NOTHING_PERM + "3/test", "null",
+                ACTION_TAKE_PERSISTABLE_URI_PERMISSION,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         assertVisible(QUERIES_NOTHING_RECEIVES_PERSISTABLE_URI, QUERIES_NOTHING_PERM);
 
         // update the package; should be still visible
@@ -432,6 +416,21 @@ public class AppEnumerationTests extends AppEnumerationTestsBase {
         sendCommandBlocking(sourcePackageName, targetPackageName,
                 intent.setClassName(targetPackageName, ACTIVITY_CLASS_TEST),
                 ACTION_START_DIRECTLY);
+    }
+
+    private void startExplicitActivityWithUriGrant(
+            String sourcePackageName, String targetPackageName, String uri, String type, String action, int flags) throws Exception {
+        Bundle extraData = new Bundle();
+        extraData.putString(Constants.EXTRA_URI, uri);
+        if (type != null) {
+            extraData.putString(Constants.EXTRA_TYPE, type);
+        }
+        if (action != null) {
+            extraData.putString(Constants.EXTRA_ACTION, action);
+        }
+        extraData.putInt(EXTRA_FLAGS, flags);
+        sendCommandBlocking(sourcePackageName, targetPackageName, extraData,
+                Constants.ACTION_START_WITH_URI_GRANT);
     }
 
     @Test
