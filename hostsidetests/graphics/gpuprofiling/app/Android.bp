@@ -17,26 +17,6 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-cc_library_static {
-    name: "libvulkan_renderer_common",
-    srcs: ["jni/vulkan_renderer.cpp"],
-    header_libs: ["jni_headers"],
-    shared_libs: [
-        "libandroid",
-        "libjnigraphics",
-        "libvulkan",
-        "liblog",
-    ],
-    cflags: [
-        "-DVK_USE_PLATFORM_ANDROID_KHR",
-        "-Wno-implicit-fallthrough",
-        "-Wno-unused-parameter",
-    ],
-    export_include_dirs: ["jni"],
-    sdk_version: "current",
-    stl: "c++_shared",
-}
-
 cc_test_library {
     name: "libctsgraphicsgpuprofiling_jni",
     gtest: false,
@@ -57,7 +37,7 @@ cc_test_library {
     ],
     static_libs: [
         "android_native_app_glue",
-        "libvulkan_renderer_common",
+        "libvulkan_workload_common",
     ],
     ldflags: [
         "-uANativeActivity_onCreate",

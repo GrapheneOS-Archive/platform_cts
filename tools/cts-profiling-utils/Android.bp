@@ -93,3 +93,26 @@ java_test_host {
     ],
     test_config: "GpuProfilingUtilsTestCases.xml",
 }
+
+cc_library_static {
+    name: "libvulkan_workload_common",
+    srcs: [
+        "jni/vulkan_renderer.cpp",
+        "jni/workload.cpp",
+    ],
+    header_libs: ["jni_headers"],
+    shared_libs: [
+        "libandroid",
+        "libjnigraphics",
+        "libvulkan",
+        "liblog",
+    ],
+    cflags: [
+        "-DVK_USE_PLATFORM_ANDROID_KHR",
+        "-Wno-implicit-fallthrough",
+        "-Wno-unused-parameter",
+    ],
+    export_include_dirs: ["jni"],
+    sdk_version: "current",
+    stl: "c++_shared",
+}
