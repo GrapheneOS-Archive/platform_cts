@@ -16,6 +16,7 @@
 
 package android.app.appsearch.testutil;
 
+import android.os.Build;
 import android.util.Log;
 
 import org.jspecify.annotations.NonNull;
@@ -67,6 +68,9 @@ public final class FrameworkFlagUtils {
      */
     public static boolean isFlagEnabled(@NonNull String flagName) {
         try {
+            if (Build.VERSION.SDK_INT > Build.VERSION_CODES.CUR_DEVELOPMENT) {
+                return false;
+            }
             int lastDot = flagName.lastIndexOf('.');
             if (lastDot == -1) {
                 return false;

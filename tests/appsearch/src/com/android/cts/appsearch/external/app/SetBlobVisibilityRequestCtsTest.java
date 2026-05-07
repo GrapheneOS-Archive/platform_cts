@@ -23,9 +23,6 @@ import android.app.appsearch.SchemaVisibilityConfig;
 import android.app.appsearch.SetBlobVisibilityRequest;
 import android.app.appsearch.SetSchemaRequest;
 import android.app.appsearch.testutil.AppSearchTestUtils;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-
-import com.android.appsearch.flags.Flags;
 
 import com.google.common.collect.ImmutableSet;
 
@@ -38,7 +35,6 @@ public class SetBlobVisibilityRequestCtsTest {
     @Rule public final RuleChain mRuleChain = AppSearchTestUtils.createCommonTestRules();
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testBuildAndGet() {
         PackageIdentifier packageIdentifier1 =
                 new PackageIdentifier("com.package.foo", new byte[] {100});
@@ -73,7 +69,6 @@ public class SetBlobVisibilityRequestCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testRebuild() {
         PackageIdentifier packageIdentifier1 =
                 new PackageIdentifier("com.package.foo", new byte[] {100});
@@ -122,7 +117,6 @@ public class SetBlobVisibilityRequestCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testClearNamespaceVisibleToConfigs() {
         PackageIdentifier packageIdentifier1 =
                 new PackageIdentifier("com.package.foo", new byte[] {100});
