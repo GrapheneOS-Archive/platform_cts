@@ -25,6 +25,7 @@ import static org.junit.Assert.fail;
 
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -55,8 +56,9 @@ import com.android.compatibility.common.util.WidgetTestUtils;
 import com.android.compatibility.common.util.WindowUtil;
 import com.android.graphics.hwui.flags.Flags;
 
-import junitparams.JUnitParamsRunner;
-import junitparams.Parameters;
+import com.google.testing.junit.testparameterinjector.TestParameter;
+import com.google.testing.junit.testparameterinjector.TestParameterInjector;
+import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -68,9 +70,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.BiFunction;
 
-@RunWith(JUnitParamsRunner.class)
+@RunWith(TestParameterInjector.class)
 public class AnimatedImageDrawableTest {
     private ImageView mImageView;
 
@@ -394,8 +398,8 @@ public class AnimatedImageDrawableTest {
 
     @Test
     @FlakyTest (bugId = 72737527)
-    @Parameters({ "3", "5", "7", "16" })
-    public void testRepeatCounts(int repeatCount) throws Throwable {
+    public void testRepeatCounts(
+            @TestParameter({"3", "5", "7", "16"}) int repeatCount) throws Throwable {
         setupActivity();
         AnimatedImageDrawable drawable = createFromImageDecoder(RES_ID);
         assertEquals(AnimatedImageDrawable.REPEAT_INFINITE, drawable.getRepeatCount());
@@ -476,9 +480,16 @@ public class AnimatedImageDrawableTest {
         };
     }
 
+    private static class RepeatImageProvider extends TestParameterValuesProvider {
+        @Override
+        public List<RepeatImage> provideValues(Context context) {
+            return Arrays.asList(getAnimatedRepeatImages());
+        }
+    }
+
     @Test
-    @Parameters(method = "getAnimatedRepeatImages")
-    public void testEncodedRepeats(RepeatImage image) {
+    public void testEncodedRepeats(
+            @TestParameter(valuesProvider = RepeatImageProvider.class) RepeatImage image) {
         AnimatedImageDrawable drawable = createFromImageDecoder(image.resId);
         assertEquals(image.repeatCount, drawable.getRepeatCount());
     }
