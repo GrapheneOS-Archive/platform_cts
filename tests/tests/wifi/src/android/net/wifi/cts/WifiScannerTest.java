@@ -928,6 +928,7 @@ public class WifiScannerTest extends WifiJUnit4TestBase {
 
     // Start and stop one shot scan. Blocks until scan results are obtained.
     private void oneShotScanSuccess(WifiScanListener listener, WorkSource ws) {
+        boolean onResultsCalled = false;
         boolean success = false;
         for (int i = 0; i < ONE_SHOT_SCAN_RETRY_TIMES && !success; ++i) {
             listener.reset(); // reset state for each scan retry.
@@ -938,19 +939,21 @@ public class WifiScannerTest extends WifiJUnit4TestBase {
                 ShellIdentityUtils.invokeWithShellPermissions(
                         () -> sWifiScanner.startScan(mScanSettings, listener));
             }
-            success = listener.await(ONE_SHOT_SCAN_TIMEOUT_TIME_MILLIS);
-            if (success) {
+            boolean awaited = listener.await(ONE_SHOT_SCAN_TIMEOUT_TIME_MILLIS);
+            if (awaited) {
+                onResultsCalled = true;
                 ScanData[] scanData = listener.getScanData();
-                if (scanData == null || scanData.length == 0
-                        || scanData[0].getResults().length == 0) {
-                    success = false;
+                if (scanData != null && scanData.length > 0
+                        && scanData[0].getResults().length > 0) {
+                    success = true;
                 }
             }
             ShellIdentityUtils.invokeWithShellPermissions(() -> sWifiScanner.stopScan(listener));
         }
         // Wait for the failure callback if any
         sleep(1000);
-        assertTrue("WifiScanListener.onResults never called", success);
+        assertTrue("WifiScanListener.onResults never called", onResultsCalled);
+        assertTrue("WifiScanListener.onResults triggered but got empty list", success);
         assertFalse("wifi scanner scans failed", listener.onFailureCalled);
         assertTrue("wifi scanner scans failed", listener.onSuccessCalled);
 
