@@ -54,6 +54,7 @@
     <!-- This shouldn't do anything. It's to verify that the CTS can't use the signature permission
          defined in packages/services/Telecomm -->
     <uses-permission android:name="android.permission.HANDLE_CALL_INTENT" />
+    <uses-permission android:name="android.permission.CAPTURE_AUDIO_OUTPUT" />
 
     <application>
         <uses-library android:name="android.test.runner"/>

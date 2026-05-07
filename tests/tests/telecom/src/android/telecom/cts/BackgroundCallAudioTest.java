@@ -92,25 +92,30 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
 
-        setupIncomingCallWithCallScreening();
+        setupEnterBackgroundAudioProcessingPermissions();
+        try {
+            setupIncomingCallWithCallScreening();
 
-        final MockConnection connection = verifyConnectionForIncomingCall();
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        if (!mInCallCallbacks.lock.tryAcquire(TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S,
-                TimeUnit.SECONDS)) {
-            fail("No call added to InCallService.");
+            if (!mInCallCallbacks.lock.tryAcquire(
+                    TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S, TimeUnit.SECONDS)) {
+                fail("No call added to InCallService.");
+            }
+
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            verifySimulateRingAndUserPickup(call, connection);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-
-        verifySimulateRingAndUserPickup(call, connection);
     }
 
     public void testHoldAfterAudioProcessingFromCallScreening() throws Exception {
@@ -118,30 +123,35 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
 
-        setupIncomingCallWithCallScreening();
+        setupEnterBackgroundAudioProcessingPermissions();
+        try {
+            setupIncomingCallWithCallScreening();
 
-        final MockConnection connection = verifyConnectionForIncomingCall();
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        if (!mInCallCallbacks.lock.tryAcquire(TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S,
-                TimeUnit.SECONDS)) {
-            fail("No call added to InCallService.");
+            if (!mInCallCallbacks.lock.tryAcquire(
+                    TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S, TimeUnit.SECONDS)) {
+                fail("No call added to InCallService.");
+            }
+
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            verifySimulateRingAndUserPickup(call, connection);
+
+            call.hold();
+            assertCallState(call, Call.STATE_HOLDING);
+            call.unhold();
+            assertCallState(call, Call.STATE_ACTIVE);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-
-        verifySimulateRingAndUserPickup(call, connection);
-
-        call.hold();
-        assertCallState(call, Call.STATE_HOLDING);
-        call.unhold();
-        assertCallState(call, Call.STATE_ACTIVE);
     }
 
     public void testAudioProcessingFromCallScreeningDisallow() throws Exception {
@@ -149,27 +159,33 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
 
-        setupIncomingCallWithCallScreening();
+        setupEnterBackgroundAudioProcessingPermissions();
+        try {
+            setupIncomingCallWithCallScreening();
 
-        final MockConnection connection = verifyConnectionForIncomingCall();
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        if (!mInCallCallbacks.lock.tryAcquire(TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S,
-                TimeUnit.SECONDS)) {
-            fail("No call added to InCallService.");
+            if (!mInCallCallbacks.lock.tryAcquire(
+                    TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S, TimeUnit.SECONDS)) {
+                fail("No call added to InCallService.");
+            }
+
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            call.disconnect();
+            assertCallState(call, Call.STATE_DISCONNECTED);
+            assertEquals(
+                    DisconnectCause.REJECTED, call.getDetails().getDisconnectCause().getCode());
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-
-        call.disconnect();
-        assertCallState(call, Call.STATE_DISCONNECTED);
-        assertEquals(DisconnectCause.REJECTED, call.getDetails().getDisconnectCause().getCode());
     }
 
     public void testAudioProcessingFromCallScreeningMissed() throws Exception {
@@ -177,25 +193,30 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
 
-        setupIncomingCallWithCallScreening();
+        setupEnterBackgroundAudioProcessingPermissions();
+        try {
+            setupIncomingCallWithCallScreening();
 
-        final MockConnection connection = verifyConnectionForIncomingCall();
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        if (!mInCallCallbacks.lock.tryAcquire(TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S,
-                TimeUnit.SECONDS)) {
-            fail("No call added to InCallService.");
+            if (!mInCallCallbacks.lock.tryAcquire(
+                    TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S, TimeUnit.SECONDS)) {
+                fail("No call added to InCallService.");
+            }
+
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            verifySimulateRingAndUserMissed(call, connection);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-
-        verifySimulateRingAndUserMissed(call, connection);
     }
 
     public void testAudioProcessingFromCallScreeningRemoteHangupDuringRing() throws Exception {
@@ -203,83 +224,95 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
 
-        setupIncomingCallWithCallScreening();
+        setupEnterBackgroundAudioProcessingPermissions();
+        try {
+            setupIncomingCallWithCallScreening();
 
-        final MockConnection connection = verifyConnectionForIncomingCall();
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        if (!mInCallCallbacks.lock.tryAcquire(TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S,
-                TimeUnit.SECONDS)) {
-            fail("No call added to InCallService.");
+            if (!mInCallCallbacks.lock.tryAcquire(
+                    TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S, TimeUnit.SECONDS)) {
+                fail("No call added to InCallService.");
+            }
+
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            call.exitBackgroundAudioProcessing(true);
+            assertCallState(call, Call.STATE_SIMULATED_RINGING);
+
+            waitOnAllHandlers(getInstrumentation());
+            // We expect the audio mode to stay in CALL_SCREENING when going into simulated ringing.
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            connection.setDisconnected(new DisconnectCause(DisconnectCause.REMOTE));
+            assertCallState(call, Call.STATE_DISCONNECTED);
+            assertEquals(DisconnectCause.MISSED, call.getDetails().getDisconnectCause().getCode());
+            connection.destroy();
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-
-        call.exitBackgroundAudioProcessing(true);
-        assertCallState(call, Call.STATE_SIMULATED_RINGING);
-
-        waitOnAllHandlers(getInstrumentation());
-        // We expect the audio mode to stay in CALL_SCREENING when going into simulated ringing.
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        connection.setDisconnected(new DisconnectCause(DisconnectCause.REMOTE));
-        assertCallState(call, Call.STATE_DISCONNECTED);
-        assertEquals(DisconnectCause.MISSED, call.getDetails().getDisconnectCause().getCode());
-        connection.destroy();
     }
 
     public void testAudioProcessingFromCallScreeningAllowPlaceEmergencyCall() throws Exception {
         if (shouldSkipTest()) {
             return;
         }
-        setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
-        setupIncomingCallWithCallScreening();
+        setupEnterBackgroundAudioProcessingPermissions();
+        try {
+            setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
+            setupIncomingCallWithCallScreening();
 
-        final MockConnection connection = verifyConnectionForIncomingCall();
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        if (!mInCallCallbacks.lock.tryAcquire(TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S,
-                TimeUnit.SECONDS)) {
-            fail("No call added to InCallService.");
+            if (!mInCallCallbacks.lock.tryAcquire(
+                    TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S, TimeUnit.SECONDS)) {
+                fail("No call added to InCallService.");
+            }
+
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            call.exitBackgroundAudioProcessing(true);
+            assertCallState(call, Call.STATE_SIMULATED_RINGING);
+            waitOnAllHandlers(getInstrumentation());
+            // We expect the audio mode to stay in CALL_SCREENING when going into simulated ringing.
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            placeAndVerifyEmergencyCall(false /*supportsHold*/);
+            waitOnAllHandlers(getInstrumentation());
+            Call eCall = getInCallService().getLastCall();
+            assertCallState(eCall, Call.STATE_DIALING);
+            // Even though the connection was technically active, it is "simulated ringing", so
+            // disconnect as you would a normal ringing call in favor of an emergency call.
+            assertCallState(call, Call.STATE_DISCONNECTED);
+            assertConnectionState(connection, Connection.STATE_DISCONNECTED);
+            // Notify as missed instead of rejected, since the user did not explicitly reject.
+            verifyCallLogging(
+                    connection.getAddress(),
+                    CallLog.Calls.MISSED_TYPE,
+                    TestUtils.TEST_PHONE_ACCOUNT_HANDLE);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-
-        call.exitBackgroundAudioProcessing(true);
-        assertCallState(call, Call.STATE_SIMULATED_RINGING);
-        waitOnAllHandlers(getInstrumentation());
-        // We expect the audio mode to stay in CALL_SCREENING when going into simulated ringing.
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        placeAndVerifyEmergencyCall(false /*supportsHold*/);
-        waitOnAllHandlers(getInstrumentation());
-        Call eCall = getInCallService().getLastCall();
-        assertCallState(eCall, Call.STATE_DIALING);
-        // Even though the connection was technically active, it is "simulated ringing", so
-        // disconnect as you would a normal ringing call in favor of an emergency call.
-        assertCallState(call, Call.STATE_DISCONNECTED);
-        assertConnectionState(connection, Connection.STATE_DISCONNECTED);
-        // Notify as missed instead of rejected, since the user did not explicitly reject.
-        verifyCallLogging(connection.getAddress(), CallLog.Calls.MISSED_TYPE,
-                TestUtils.TEST_PHONE_ACCOUNT_HANDLE);
     }
 
     public void testAudioProcessingFromIncomingActivePlaceEmergencyCall() throws Exception {
@@ -287,43 +320,48 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
         setupEnterBackgroundAudioProcessingPermissions();
-        setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
-        setupIncomingCallWithCallScreening();
+        try {
+            setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
+            setupIncomingCallWithCallScreening();
 
-        final MockConnection connection = verifyConnectionForIncomingCall();
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        if (!mInCallCallbacks.lock.tryAcquire(TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S,
-                TimeUnit.SECONDS)) {
-            fail("No call added to InCallService.");
+            if (!mInCallCallbacks.lock.tryAcquire(
+                    TestUtils.WAIT_FOR_CALL_ADDED_TIMEOUT_S, TimeUnit.SECONDS)) {
+                fail("No call added to InCallService.");
+            }
+
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            verifySimulateRingAndUserPickup(call, connection);
+            // Go back into audio processing for hold case
+            call.enterBackgroundAudioProcessing();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            waitOnAllHandlers(getInstrumentation());
+
+            placeAndVerifyEmergencyCall(false /*supportsHold*/);
+            waitOnAllHandlers(getInstrumentation());
+            Call eCall = getInCallService().getLastCall();
+            assertCallState(eCall, Call.STATE_DIALING);
+            // Even though the connection was technically active, it is "simulated ringing", so
+            // disconnect as you would a normal ringing call in favor of an emergency call.
+            assertCallState(call, Call.STATE_DISCONNECTED);
+            assertConnectionState(connection, Connection.STATE_DISCONNECTED);
+            // Notify as incoming, since the user has already answered the call.
+            verifyCallLogging(
+                    connection.getAddress(),
+                    CallLog.Calls.INCOMING_TYPE,
+                    TestUtils.TEST_PHONE_ACCOUNT_HANDLE);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
-        }
-
-        verifySimulateRingAndUserPickup(call, connection);
-        // Go back into audio processing for hold case
-        call.enterBackgroundAudioProcessing();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        waitOnAllHandlers(getInstrumentation());
-
-        placeAndVerifyEmergencyCall(false /*supportsHold*/);
-        waitOnAllHandlers(getInstrumentation());
-        Call eCall = getInCallService().getLastCall();
-        assertCallState(eCall, Call.STATE_DIALING);
-        // Even though the connection was technically active, it is "simulated ringing", so
-        // disconnect as you would a normal ringing call in favor of an emergency call.
-        assertCallState(call, Call.STATE_DISCONNECTED);
-        assertConnectionState(connection, Connection.STATE_DISCONNECTED);
-        // Notify as incoming, since the user has already answered the call.
-        verifyCallLogging(connection.getAddress(), CallLog.Calls.INCOMING_TYPE,
-                TestUtils.TEST_PHONE_ACCOUNT_HANDLE);
-        tearDownEnterBackgroundAudioProcessingPermissions();
     }
 
     public void testAudioProcessActiveCall() {
@@ -331,21 +369,24 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
         setupEnterBackgroundAudioProcessingPermissions();
-        Connection connection = placeActiveOutgoingCall();
-        Call call = mInCallCallbacks.getService().getLastCall();
+        try {
+            Connection connection = placeActiveOutgoingCall();
+            Call call = mInCallCallbacks.getService().getLastCall();
 
-        call.enterBackgroundAudioProcessing();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            call.enterBackgroundAudioProcessing();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
 
-        waitOnAllHandlers(getInstrumentation());
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            waitOnAllHandlers(getInstrumentation());
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
+
+            verifySimulateRingAndUserPickup(call, connection);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
-
-        verifySimulateRingAndUserPickup(call, connection);
-        tearDownEnterBackgroundAudioProcessingPermissions();
     }
 
     public void testAudioProcessActiveCallMissed() throws Exception {
@@ -353,22 +394,24 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
         setupEnterBackgroundAudioProcessingPermissions();
+        try {
+            Connection connection = placeActiveOutgoingCall();
+            Call call = mInCallCallbacks.getService().getLastCall();
 
-        Connection connection = placeActiveOutgoingCall();
-        Call call = mInCallCallbacks.getService().getLastCall();
+            call.enterBackgroundAudioProcessing();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
 
-        call.enterBackgroundAudioProcessing();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
+            waitOnAllHandlers(getInstrumentation());
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
 
-        waitOnAllHandlers(getInstrumentation());
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            verifySimulateRingAndUserMissed(call, connection);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        verifySimulateRingAndUserMissed(call, connection);
-        tearDownEnterBackgroundAudioProcessingPermissions();
     }
 
     public void testAudioProcessActiveCallRemoteHangup() {
@@ -376,25 +419,26 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
         setupEnterBackgroundAudioProcessingPermissions();
+        try {
+            Connection connection = placeActiveOutgoingCall();
+            Call call = mInCallCallbacks.getService().getLastCall();
+            call.enterBackgroundAudioProcessing();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
 
-        Connection connection = placeActiveOutgoingCall();
-        Call call = mInCallCallbacks.getService().getLastCall();
-        call.enterBackgroundAudioProcessing();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
+            waitOnAllHandlers(getInstrumentation());
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
 
-        waitOnAllHandlers(getInstrumentation());
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            connection.setDisconnected(new DisconnectCause(DisconnectCause.REMOTE));
+            assertCallState(call, Call.STATE_DISCONNECTED);
+            assertEquals(DisconnectCause.REMOTE, call.getDetails().getDisconnectCause().getCode());
+            connection.destroy();
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        connection.setDisconnected(new DisconnectCause(DisconnectCause.REMOTE));
-        assertCallState(call, Call.STATE_DISCONNECTED);
-        assertEquals(DisconnectCause.REMOTE, call.getDetails().getDisconnectCause().getCode());
-        connection.destroy();
-
-        tearDownEnterBackgroundAudioProcessingPermissions();
     }
 
     public void testAudioProcessOutgoingActiveEmergencyCallPlaced() throws Exception {
@@ -402,34 +446,39 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
         setupEnterBackgroundAudioProcessingPermissions();
-        setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
+        try {
+            setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
 
-        Connection connection = placeActiveOutgoingCall();
-        Call call = mInCallCallbacks.getService().getLastCall();
+            Connection connection = placeActiveOutgoingCall();
+            Call call = mInCallCallbacks.getService().getLastCall();
 
-        call.enterBackgroundAudioProcessing();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
+            call.enterBackgroundAudioProcessing();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
 
-        waitOnAllHandlers(getInstrumentation());
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            waitOnAllHandlers(getInstrumentation());
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            placeAndVerifyEmergencyCall(false /*supportsHold*/);
+            waitOnAllHandlers(getInstrumentation());
+            Call eCall = getInCallService().getLastCall();
+            // emergency call should be dialing
+            assertCallState(eCall, Call.STATE_DIALING);
+            // audio processing call should be disconnected
+            assertConnectionState(connection, Connection.STATE_DISCONNECTED);
+            assertCallState(call, Call.STATE_DISCONNECTED);
+            // If we went to AUDIO_PROCESSING from an active outgoing call, Make sure the call is
+            // marked outgoing, not missed.
+            verifyCallLogging(
+                    connection.getAddress(),
+                    CallLog.Calls.OUTGOING_TYPE,
+                    TestUtils.TEST_PHONE_ACCOUNT_HANDLE);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        placeAndVerifyEmergencyCall(false /*supportsHold*/);
-        waitOnAllHandlers(getInstrumentation());
-        Call eCall = getInCallService().getLastCall();
-        // emergency call should be dialing
-        assertCallState(eCall, Call.STATE_DIALING);
-        // audio processing call should be disconnected
-        assertConnectionState(connection, Connection.STATE_DISCONNECTED);
-        assertCallState(call, Call.STATE_DISCONNECTED);
-        // If we went to AUDIO_PROCESSING from an active outgoing call, Make sure the call is
-        // marked outgoing, not missed.
-        verifyCallLogging(connection.getAddress(), CallLog.Calls.OUTGOING_TYPE,
-                TestUtils.TEST_PHONE_ACCOUNT_HANDLE);
-        tearDownEnterBackgroundAudioProcessingPermissions();
     }
 
     public void testManualAudioCallScreenAccept() {
@@ -437,27 +486,30 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
         setupEnterBackgroundAudioProcessingPermissions();
-        addAndVerifyNewIncomingCall(createTestNumber(), null);
-        final MockConnection connection = verifyConnectionForIncomingCall();
+        try {
+            addAndVerifyNewIncomingCall(createTestNumber(), null);
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_RINGING);
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_RINGING);
 
-        call.enterBackgroundAudioProcessing();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
+            call.enterBackgroundAudioProcessing();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
 
-        waitOnAllHandlers(getInstrumentation());
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            waitOnAllHandlers(getInstrumentation());
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            call.exitBackgroundAudioProcessing(false);
+            assertCallState(call, Call.STATE_ACTIVE);
+            waitOnAllHandlers(getInstrumentation());
+            assertAudioMode(audioManager, AudioManager.MODE_IN_CALL);
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        call.exitBackgroundAudioProcessing(false);
-        assertCallState(call, Call.STATE_ACTIVE);
-        waitOnAllHandlers(getInstrumentation());
-        assertAudioMode(audioManager, AudioManager.MODE_IN_CALL);
-        tearDownEnterBackgroundAudioProcessingPermissions();
     }
 
     public void testManualAudioCallScreenReject() {
@@ -465,26 +517,30 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
         setupEnterBackgroundAudioProcessingPermissions();
-        addAndVerifyNewIncomingCall(createTestNumber(), null);
-        final MockConnection connection = verifyConnectionForIncomingCall();
+        try {
+            addAndVerifyNewIncomingCall(createTestNumber(), null);
+            final MockConnection connection = verifyConnectionForIncomingCall();
 
-        Call call = mInCallCallbacks.getService().getLastCall();
-        assertCallState(call, Call.STATE_RINGING);
+            Call call = mInCallCallbacks.getService().getLastCall();
+            assertCallState(call, Call.STATE_RINGING);
 
-        call.enterBackgroundAudioProcessing();
-        assertCallState(call, Call.STATE_AUDIO_PROCESSING);
-        assertConnectionState(connection, Connection.STATE_ACTIVE);
+            call.enterBackgroundAudioProcessing();
+            assertCallState(call, Call.STATE_AUDIO_PROCESSING);
+            assertConnectionState(connection, Connection.STATE_ACTIVE);
 
-        waitOnAllHandlers(getInstrumentation());
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        if (doesAudioManagerSupportCallScreening) {
-            assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            waitOnAllHandlers(getInstrumentation());
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            if (doesAudioManagerSupportCallScreening) {
+                assertAudioMode(audioManager, MODE_CALL_SCREENING);
+            }
+
+            call.disconnect();
+            assertCallState(call, Call.STATE_DISCONNECTED);
+            assertEquals(
+                    DisconnectCause.REJECTED, call.getDetails().getDisconnectCause().getCode());
+        } finally {
+            tearDownEnterBackgroundAudioProcessingPermissions();
         }
-
-        call.disconnect();
-        assertCallState(call, Call.STATE_DISCONNECTED);
-        assertEquals(DisconnectCause.REJECTED, call.getDetails().getDisconnectCause().getCode());
-        tearDownEnterBackgroundAudioProcessingPermissions();
     }
 
     public void testEnterAudioProcessingWithoutPermission() {
@@ -519,8 +575,12 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
             return;
         }
 
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity("android.permission.CONTROL_INCALL_EXPERIENCE");
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        "android.permission.CONTROL_INCALL_EXPERIENCE",
+                        "android.permission.MODIFY_AUDIO_ROUTING",
+                        "android.permission.CAPTURE_AUDIO_OUTPUT");
         try {
             ICtsApi29InCallServiceControl controlInterface = setUpControl();
 
@@ -566,8 +626,12 @@ public class BackgroundCallAudioTest extends BaseTelecomTestWithMockServices {
         if (shouldSkipTest()) {
             return;
         }
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity("android.permission.CONTROL_INCALL_EXPERIENCE");
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        "android.permission.CONTROL_INCALL_EXPERIENCE",
+                        "android.permission.MODIFY_AUDIO_ROUTING",
+                        "android.permission.CAPTURE_AUDIO_OUTPUT");
         try {
             ICtsApi29InCallServiceControl controlInterface = setUpControl();
 
