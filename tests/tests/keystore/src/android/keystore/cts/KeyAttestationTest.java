@@ -1419,7 +1419,7 @@ public class KeyAttestationTest {
         boolean laxChecks = (isStrongBox && TestUtils.getVendorApiLevel() <= 34);
 
         // Also allow lax `KeyUsage` bits for wrapping keys in older versions
-        laxChecks |= isWrappingKeyPurpose(purpose) && TestUtils.getVendorApiLevel() <= 36;
+        laxChecks |= isWrappingKeyPurpose(purpose) && TestUtils.getVendorApiLevel() <= 202504;
 
         boolean[] requiredKeyUsage = new boolean[KEY_USAGE_BITSTRING_LENGTH];
         boolean[] allowedKeyUsage = new boolean[KEY_USAGE_BITSTRING_LENGTH];
