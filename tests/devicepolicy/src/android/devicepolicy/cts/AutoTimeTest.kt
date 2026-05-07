@@ -18,9 +18,9 @@ package android.devicepolicy.cts
 
 import android.app.admin.DevicePolicyManager
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
-import android.app.admin.PolicyIdentifier
 import android.app.admin.RemoteDevicePolicyManager
 import android.app.admin.flags.Flags
+import android.app.admin.policy.DateTime
 import android.provider.Settings
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
@@ -41,10 +41,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(
-    Flags.FLAG_POLICY_STREAMLINING,
-    Flags.FLAG_POLICY_STREAMLINING_AUTO_TIME,
-)
+@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_AUTO_TIME)
 @UsesEnterprisePolicies(
     scopeUser = AutoTimePolicyScopeUser::class,
     scopeDevice = AutoTimePolicyScopeDevice::class,
@@ -53,12 +50,12 @@ import org.junit.runner.RunWith
 @ApiTest(
     apis =
         [
-            "android.app.admin.PolicyIdentifier#AUTO_TIME",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_DISABLED",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_DISABLED_UNENFORCED",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_ENABLED",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_ENABLED_UNENFORCED",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_USER_CHOICE",
+            "android.app.admin.DateTime#AUTO_TIME",
+            "android.app.admin.DateTime#AUTO_TIME_DISABLED",
+            "android.app.admin.DateTime#AUTO_TIME_DISABLED_UNENFORCED",
+            "android.app.admin.DateTime#AUTO_TIME_ENABLED",
+            "android.app.admin.DateTime#AUTO_TIME_ENABLED_UNENFORCED",
+            "android.app.admin.DateTime#AUTO_TIME_USER_CHOICE",
         ]
 )
 class AutoTimeTest {
@@ -75,19 +72,13 @@ class AutoTimeTest {
         TestApis.settings().global().putInt(Settings.Global.AUTO_TIME, originalSetting)
     }
 
-    private val policyIdentifier = PolicyIdentifier.AUTO_TIME
+    private val policyIdentifier = DateTime.AUTO_TIME
 
-    @IntTestParameter(
-        PolicyIdentifier.AUTO_TIME_ENABLED_UNENFORCED,
-        PolicyIdentifier.AUTO_TIME_ENABLED,
-    )
+    @IntTestParameter(DateTime.AUTO_TIME_ENABLED_UNENFORCED, DateTime.AUTO_TIME_ENABLED)
     @Retention(AnnotationRetention.RUNTIME)
     annotation class AutoTimePolicyEnabled
 
-    @IntTestParameter(
-        PolicyIdentifier.AUTO_TIME_DISABLED_UNENFORCED,
-        PolicyIdentifier.AUTO_TIME_DISABLED,
-    )
+    @IntTestParameter(DateTime.AUTO_TIME_DISABLED_UNENFORCED, DateTime.AUTO_TIME_DISABLED)
     @Retention(AnnotationRetention.RUNTIME)
     annotation class AutoTimePolicyDisabled
 
@@ -123,7 +114,7 @@ class AutoTimeTest {
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE)
     fun scopeDevice_setPolicy_userChoice_shouldNotChangeGlobalSetting() {
-        setPolicy(POLICY_SCOPE_DEVICE, PolicyIdentifier.AUTO_TIME_USER_CHOICE)
+        setPolicy(POLICY_SCOPE_DEVICE, DateTime.AUTO_TIME_USER_CHOICE)
 
         assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0))
             .isEqualTo(originalSetting)

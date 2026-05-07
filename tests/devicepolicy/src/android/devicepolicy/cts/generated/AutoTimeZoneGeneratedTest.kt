@@ -16,8 +16,8 @@
 
 package android.devicepolicy.cts
 
-import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
+import android.app.admin.policy.DateTime
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
@@ -72,25 +72,25 @@ public final class AutoTimeZonePolicyScopeDevice
 @ApiTest(
     apis =
         [
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_ZONE",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_ZONE_DISABLED",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_ZONE_DISABLED_UNENFORCED",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_ZONE_ENABLED",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_ZONE_ENABLED_UNENFORCED",
-            "android.app.admin.PolicyIdentifier#AUTO_TIME_ZONE_USER_CHOICE",
+            "android.app.admin.policy.DateTime#AUTO_TIME_ZONE",
+            "android.app.admin.policy.DateTime#AUTO_TIME_ZONE_DISABLED",
+            "android.app.admin.policy.DateTime#AUTO_TIME_ZONE_DISABLED_UNENFORCED",
+            "android.app.admin.policy.DateTime#AUTO_TIME_ZONE_ENABLED",
+            "android.app.admin.policy.DateTime#AUTO_TIME_ZONE_ENABLED_UNENFORCED",
+            "android.app.admin.policy.DateTime#AUTO_TIME_ZONE_USER_CHOICE",
         ]
 )
 class AutoTimeZoneGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.AUTO_TIME_ZONE
+    override val policyIdentifier = DateTime.AUTO_TIME_ZONE
 
     override val validValues =
         listOf(
-            PolicyIdentifier.AUTO_TIME_ZONE_USER_CHOICE,
-            PolicyIdentifier.AUTO_TIME_ZONE_DISABLED_UNENFORCED,
-            PolicyIdentifier.AUTO_TIME_ZONE_ENABLED_UNENFORCED,
-            PolicyIdentifier.AUTO_TIME_ZONE_DISABLED,
-            PolicyIdentifier.AUTO_TIME_ZONE_ENABLED,
+            DateTime.AUTO_TIME_ZONE_USER_CHOICE,
+            DateTime.AUTO_TIME_ZONE_DISABLED_UNENFORCED,
+            DateTime.AUTO_TIME_ZONE_ENABLED_UNENFORCED,
+            DateTime.AUTO_TIME_ZONE_DISABLED,
+            DateTime.AUTO_TIME_ZONE_ENABLED,
         )
 
     override val invalidValueTestCases =
