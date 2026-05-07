@@ -32,6 +32,7 @@ import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
@@ -201,6 +202,27 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                 // Re-add the supervision role, which was lost when supervision was disabled.
                 withSupervisionRoleHeld(listOf(supervisionApp.packageName())) {
                     assertThat(supervisionApp.supervisionManager().getPolicies()).isEmpty()
+                }
+            }
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.supervision.SupervisionManager#setPolicy"])
+    fun setPolicy_supervisionDisabled_throwsIllegalStateException() {
+        withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
+            withSupervisionApps(count = 1) { (supervisionApp) ->
+                assertThat(supervisionManager.isSupervisionEnabled()).isFalse()
+
+                val policy =
+                    PackageUsagePolicy.Builder(
+                            testApp.packageName(),
+                            PackageUsagePolicy.TYPE_BLOCKED,
+                        )
+                        .build()
+
+                assertFailsWith<IllegalStateException> {
+                    supervisionApp.supervisionManager().setPolicy(policy)
                 }
             }
         }
