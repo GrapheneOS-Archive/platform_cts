@@ -152,6 +152,7 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
     protected static final String VIEW_ID_PIN_PAD = "cred_pin_pad";
     protected static final String KEY_ENTER = "key_enter";
     protected static final String WEAR_KEYPAD_ID_PREFIX = "key_";
+    protected static final String WEAR_KEYPAD_LEGACY_ID_PREFIX = "button_";
     protected static final int VIEW_WAIT_TIME_MS = 10000;
 
     @NonNull
@@ -409,8 +410,15 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
             Log.d(TAG, "Entering pin digits");
             for (int i = 0; i < LOCK_CREDENTIAL.length(); i++) {
                 char c = LOCK_CREDENTIAL.charAt(i);
-                final String keyId = WEAR_KEYPAD_ID_PREFIX + c;
-                final UiObject2 key = findView(keyId);
+                String keyId = WEAR_KEYPAD_ID_PREFIX + c;
+                UiObject2 key = findView(keyId);
+
+                // Fallback to legacy XML layout ID prefix
+                if (key == null) {
+                    keyId = WEAR_KEYPAD_LEGACY_ID_PREFIX + c;
+                    key = findView(keyId);
+                }
+
                 assertNotNull("Could not find PIN pad key: " + keyId, key);
                 key.click();
             }
