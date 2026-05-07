@@ -33,7 +33,9 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
+import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.policies.Delegation;
+import com.android.bedstead.enterprise.policies.KeyManagement;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
@@ -52,6 +54,9 @@ import java.util.Collections;
 
 @RunWith(BedsteadJUnit4.class)
 public final class ScopedKeyManagementTest {
+    // TODO(b/512102118): Switch @CanSetPolicyTest annotations to KeyManagement.class
+    // once Bedstead fully supports modular DPM Role Holder configurations and permission callers.
+
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String RSA = "RSA";
@@ -97,7 +102,6 @@ public final class ScopedKeyManagementTest {
     }
 
     @Test
-    @Ignore("Blocked by b/496457252: Needs scope-aware removeKeyPair API")
     @Postsubmit(reason = "new test")
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     @CanSetPolicyTest(policy = Delegation.class)
@@ -141,9 +145,7 @@ public final class ScopedKeyManagementTest {
 
             assertThat(generated).isNotNull();
         } finally {
-            if (dpc(sDeviceState).devicePolicyManager().hasKeyPair(alias)) {
-                sDevicePolicyManager.removeKeyPair(null, alias);
-            }
+            sDevicePolicyManager.removeKeyPair(alias, keyPairScope);
         }
     }
 
@@ -206,5 +208,166 @@ public final class ScopedKeyManagementTest {
         assertThrows(
                 SecurityException.class,
                 () -> sDevicePolicyManager.generateKeyPair(RSA, spec, 0, KEYPAIR_SCOPE_DEVICE));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = Delegation.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void removeKeyPair_success(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue("Device-scoped key operations require affiliation", isAffiliated());
+        }
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setDelegatedScopes(
+                        dpc(sDeviceState).componentName(),
+                        sContext.getPackageName(),
+                        Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
+
+        String alias =
+                "remove-test-" + scopeName(keyPairScope) + "-" + System.currentTimeMillis();
+        KeyGenParameterSpec spec =
+                new KeyGenParameterSpec.Builder(
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                        .setDigests(KeyProperties.DIGEST_SHA256)
+                        .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                        .build();
+
+        // Generate Key
+        AttestedKeyPair generated =
+                sDevicePolicyManager.generateKeyPair(RSA, spec, 0, keyPairScope);
+        assertThat(generated).isNotNull();
+
+        // Verify removeKeyPair returns true upon successful deletion
+        assertThat(sDevicePolicyManager.removeKeyPair(alias, keyPairScope)).isTrue();
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = Delegation.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void removeKeyPair_nonExistentAlias_returnsFalse(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope) {
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue("Device-scoped key operations require affiliation", isAffiliated());
+        }
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setDelegatedScopes(
+                        dpc(sDeviceState).componentName(),
+                        sContext.getPackageName(),
+                        Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
+
+        String nonExistentAlias = "nonexistent-" + System.currentTimeMillis();
+
+        // Verify removeKeyPair returns false for non-existent keys without throwing exceptions
+        assertThat(sDevicePolicyManager.removeKeyPair(nonExistentAlias, keyPairScope)).isFalse();
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = Delegation.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void removeKeyPair_invalidScope_throwsException() {
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setDelegatedScopes(
+                        dpc(sDeviceState).componentName(),
+                        sContext.getPackageName(),
+                        Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
+
+        String alias = "scope-err-" + System.currentTimeMillis();
+        int invalidScope = 9999;
+
+        // Verify removeKeyPair throws IllegalArgumentException when an invalid scope is passed
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> sDevicePolicyManager.removeKeyPair(alias, invalidScope));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CannotSetPolicyTest(policy = Delegation.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void removeKeyPair_callerNotAuthorized_throwsException(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope) {
+
+        String alias = "scoped-" + scopeName(keyPairScope) + "-unauth-"
+                + System.currentTimeMillis();
+
+        assertThrows(
+                SecurityException.class,
+                () -> sDevicePolicyManager.removeKeyPair(alias, keyPairScope));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = Delegation.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void removeKeyPair_userScope_deviceKeyInstalled_returnsFalse() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", isAffiliated());
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setDelegatedScopes(
+                        dpc(sDeviceState).componentName(),
+                        sContext.getPackageName(),
+                        Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
+
+        String alias = "cross-scope-dev-" + System.currentTimeMillis();
+        KeyGenParameterSpec spec =
+                new KeyGenParameterSpec.Builder(
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                        .setDigests(KeyProperties.DIGEST_SHA256)
+                        .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                        .build();
+
+        // Generate Key in DEVICE scope
+        AttestedKeyPair generated =
+                sDevicePolicyManager.generateKeyPair(RSA, spec, 0, KEYPAIR_SCOPE_DEVICE);
+        assertThat(generated).isNotNull();
+
+        try {
+            // Attempt to remove with USER scope
+            assertThat(sDevicePolicyManager.removeKeyPair(alias, KEYPAIR_SCOPE_USER)).isFalse();
+        } finally {
+            sDevicePolicyManager.removeKeyPair(alias, KEYPAIR_SCOPE_DEVICE);
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = Delegation.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void removeKeyPair_deviceScope_userKeyInstalled_returnsFalse() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", isAffiliated());
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setDelegatedScopes(
+                        dpc(sDeviceState).componentName(),
+                        sContext.getPackageName(),
+                        Collections.singletonList(DevicePolicyManager.DELEGATION_CERT_INSTALL));
+
+        String alias = "cross-scope-usr-" + System.currentTimeMillis();
+        KeyGenParameterSpec spec =
+                new KeyGenParameterSpec.Builder(
+                                alias, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                        .setDigests(KeyProperties.DIGEST_SHA256)
+                        .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                        .build();
+
+        // Generate Key in USER scope
+        AttestedKeyPair generated =
+                sDevicePolicyManager.generateKeyPair(RSA, spec, 0, KEYPAIR_SCOPE_USER);
+        assertThat(generated).isNotNull();
+
+        try {
+            // Attempt to remove with DEVICE scope
+            assertThat(sDevicePolicyManager.removeKeyPair(alias, KEYPAIR_SCOPE_DEVICE)).isFalse();
+        } finally {
+            sDevicePolicyManager.removeKeyPair(alias, KEYPAIR_SCOPE_USER);
+        }
     }
 }
