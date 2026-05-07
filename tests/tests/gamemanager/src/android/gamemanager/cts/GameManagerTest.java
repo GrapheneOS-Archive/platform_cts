@@ -21,7 +21,6 @@ import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentat
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
@@ -202,21 +201,34 @@ public class GameManagerTest {
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mGameManager,
                 (gameManager) -> gameManager.setGameMode(packageName,
                         GameManager.GAME_MODE_BATTERY), "android.permission.MANAGE_GAME_MODE");
-        assertTrue(
-                ShellIdentityUtils.invokeMethodWithShellPermissions(
-                        mGameManager,
-                        gameManager -> gameManager.isAngleEnabled(packageName),
-                        "android.permission.MANAGE_GAME_MODE"));
+
+        // Poll until isAngleEnabled returns true.
+        PollingCheck.waitFor(
+                5000,
+                () ->
+                        ShellIdentityUtils.invokeMethodWithShellPermissions(
+                                mGameManager,
+                                (gameManager) -> gameManager.isAngleEnabled(packageName),
+                                "android.permission.MANAGE_GAME_MODE"),
+                "Timed out waiting for ANGLE to be enabled");
+
+        // Check default status of Angle mode for PERFORMANCE (disabled).
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                 mGameManager,
-                gameManager ->
+                (gameManager) ->
                         gameManager.setGameMode(packageName, GameManager.GAME_MODE_PERFORMANCE),
                 "android.permission.MANAGE_GAME_MODE");
-        assertFalse(
-                ShellIdentityUtils.invokeMethodWithShellPermissions(
-                        mGameManager,
-                        gameManager -> gameManager.isAngleEnabled(packageName),
-                        "android.permission.MANAGE_GAME_MODE"));
+
+        // A poll is used because there can be a delay in a game status being available after a
+        // package is installed.
+        PollingCheck.waitFor(
+                5000,
+                () ->
+                        ShellIdentityUtils.invokeMethodWithShellPermissions(
+                                mGameManager,
+                                (gameManager) -> !gameManager.isAngleEnabled(packageName),
+                                "android.permission.MANAGE_GAME_MODE"),
+                "Timed out waiting for ANGLE to be disabled");
 
         TestUtil.uninstallPackage(packageName);
     }
