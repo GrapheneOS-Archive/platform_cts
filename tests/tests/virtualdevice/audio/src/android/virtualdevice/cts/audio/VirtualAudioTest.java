@@ -212,7 +212,9 @@ public class VirtualAudioTest {
 
             android.companion.virtual.VirtualDevice deviceTwo = mVirtualDeviceRule.getVirtualDevice(
                     secondDevice.getDeviceId());
-            assertThat(deviceTwo.hasCustomAudioInputSupport()).isTrue();
+            // Since the audio policy is DEVICE_POLICY_DEFAULT, the AudioMixes fallback
+            // to default ownership so the device shouldn't report having custom audio input
+            assertThat(deviceTwo.hasCustomAudioInputSupport()).isFalse();
         } finally {
             audioManager.unregisterAudioPolicy(audioPolicy);
         }
