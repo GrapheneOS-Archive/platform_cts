@@ -383,8 +383,7 @@ class PeripheralCustomizationTest {
         delayMillis: Long = 100
     ) {
         var lastError: Throwable? = null
-        var triesLeft = numRetries
-        while (triesLeft > 0) {
+        for (i in 0 until numRetries) {
             try {
                 verifyKeyPress(keyboard, linuxKeyCode, expectedAndroidKeyCode)
                 return
@@ -392,7 +391,6 @@ class PeripheralCustomizationTest {
                 lastError = e
                 SystemClock.sleep(delayMillis)
             }
-            --triesLeft
         }
 
         throw AssertionError(
