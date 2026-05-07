@@ -93,7 +93,7 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
     }
 
     public void testGetDefaultDialerPackage() throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         assertEquals(mSystemDialer, mTelecomManager.getDefaultDialerPackage());
@@ -106,7 +106,8 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
 
     /** Default dialer should be the default package handling ACTION_DIAL. */
     public void testActionDialHandling() throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasTelephonyFeature(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasTelephonyFeature(mContext)
+                || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         Intent intent = new Intent(Intent.ACTION_DIAL);
@@ -117,7 +118,7 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
 
     /** The package handling Intent ACTION_DIAL should be the same package showing the UI. */
     public void testDialerUI() throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         // Find which package handling the intent
@@ -131,7 +132,7 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
 
     /** The package handling Intent emergency dail should be the same package showing the UI. */
     public void testEmergencyDialerUI() throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         // Find which package handling the intent
@@ -147,7 +148,7 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
     }
 
     public void testVoicemailReadWritePermissions() throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         try {
@@ -181,7 +182,7 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
     }
 
     public void testSilenceRingerPermissions() throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         try {
@@ -198,7 +199,7 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
 
     public void testCancelMissedCallsNotificationPermissions()
             throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         try {
@@ -215,7 +216,8 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
 
     public void testHandlePinMmPermissions()
             throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasTelephonyFeature(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasTelephonyFeature(mContext)
+                || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         try {
@@ -237,7 +239,8 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
     }
 
     public void testGetAdnForPhoneAccountPermissions() throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext) || mPhoneAccountHandle == null) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasDialerRole(mContext)
+                || mPhoneAccountHandle == null) {
             return;
         }
         try {
@@ -295,7 +298,7 @@ public class DefaultDialerOperationsTest extends InstrumentationTestCase {
      * package name for the preloaded system dialer app.
      */
     public void testGetSystemDialer() throws Exception {
-        if (!TestUtils.shouldTestTelecom(mContext)) {
+        if (!TestUtils.shouldTestTelecom(mContext) || !TestUtils.hasDialerRole(mContext)) {
             return;
         }
         String reportedDialer = mTelecomManager.getSystemDialerPackage();
