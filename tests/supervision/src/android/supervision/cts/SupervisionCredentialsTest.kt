@@ -40,8 +40,7 @@ import org.junit.runner.RunWith
 @RequireNotWatch(reason = "Supervision credentials are only supported on phones and tablets")
 @RequireNotTv(reason = "Supervision credentials are only supported on phones and tablets")
 @ApiTest(
-    apis =
-        ["android.app.supervision.SupervisionManager#createConfirmSupervisionCredentialsIntent"]
+    apis = ["android.app.supervision.SupervisionManager#createConfirmSupervisionCredentialsIntent"]
 )
 class SupervisionCredentialsTest : BaseSupervisionTest() {
 
@@ -49,17 +48,13 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
     @EnsureHasPermission(MANAGE_USERS)
     @RequireRootInstrumentation(reason = "Use of MANAGE_USERS")
     fun createConfirmSupervisionCredentialsIntent_hasManageUsersPermission_returnsValidIntent() {
-        withSupervisingUser {
-            verifyCreateConfirmSupervisionCredentialsIntentIsValid()
-        }
+        withSupervisingUser { verifyCreateConfirmSupervisionCredentialsIntentIsValid() }
     }
 
     @Test
     @EnsureHasPermission(QUERY_USERS)
     fun createConfirmSupervisionCredentialsIntent_hasQueryUsersPermission_returnsValidIntent() {
-        withSupervisingUser {
-            verifyCreateConfirmSupervisionCredentialsIntentIsValid()
-        }
+        withSupervisingUser { verifyCreateConfirmSupervisionCredentialsIntentIsValid() }
     }
 
     @Test

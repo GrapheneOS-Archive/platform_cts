@@ -39,9 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(
-    Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
-)
+@RequireFlagsEnabled(Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS)
 class SupervisionPolicyTest : BaseSupervisionTest() {
 
     @Before
@@ -121,7 +119,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
 
                     setAndVerifyPackageUsagePolicy(policy1, supervisionApp)
                     setAndVerifyPackageUsagePolicy(policy2, supervisionApp)
-
                 }
             }
         }
@@ -137,14 +134,19 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                         assertThat(it.events().supervisionEnabled()).eventOccurred()
                     }
                 }
-                val policy1 = PackageUsagePolicy.Builder(
-                    testApp.packageName(),
-                    PackageUsagePolicy.TYPE_ALLOWED
-                ).build()
-                val policy2 = PackageUsagePolicy.Builder(
-                    testApp.packageName(),
-                    PackageUsagePolicy.TYPE_ALLOWED
-                ).setVersion(1).build()
+                val policy1 =
+                    PackageUsagePolicy.Builder(
+                            testApp.packageName(),
+                            PackageUsagePolicy.TYPE_ALLOWED,
+                        )
+                        .build()
+                val policy2 =
+                    PackageUsagePolicy.Builder(
+                            testApp.packageName(),
+                            PackageUsagePolicy.TYPE_ALLOWED,
+                        )
+                        .setVersion(1)
+                        .build()
 
                 val (app1, app2) = apps
                 setAndVerifyPackageUsagePolicy(policy1, app1)
@@ -157,7 +159,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     fun setPolicy_multipleSupervisionApps_oneSetsAllNotified() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 3) { apps ->
-
                 setSupervisionEnabled(true)
                 runBlocking {
                     apps.forEachParallel {
@@ -165,14 +166,18 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                     }
                 }
 
-                apps[0].supervisionManager().setPolicy(
-                    PackageUsagePolicy.Builder(testApp.packageName(),
-                        PackageUsagePolicy.TYPE_BLOCKED).build())
+                apps[0]
+                    .supervisionManager()
+                    .setPolicy(
+                        PackageUsagePolicy.Builder(
+                                testApp.packageName(),
+                                PackageUsagePolicy.TYPE_BLOCKED,
+                            )
+                            .build()
+                    )
 
                 runBlocking {
-                    apps.forEachParallel {
-                        assertThat(it.events().policyChanged()).eventOccurred()
-                    }
+                    apps.forEachParallel { assertThat(it.events().policyChanged()).eventOccurred() }
                 }
             }
         }
