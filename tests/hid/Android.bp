@@ -28,6 +28,7 @@ android_test {
     },
     static_libs: [
         "androidx.test.rules",
+        "androidx.test.uiautomator_uiautomator",
         "com.android.hardware.input-aconfig-java",
         "compatibility-device-util-axt",
         "cts-input-lib",
