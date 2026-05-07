@@ -113,12 +113,13 @@ public class AppSearchTestService extends Service {
                 String packageName, String databaseName, String namespace, String id) {
             try {
                 AppSearchBatchResult<String, GenericDocument> getResult =
-                        mGlobalSearchSessionShim.getByDocumentIdAsync(
-                                packageName,
-                                databaseName,
-                                new GetByDocumentIdRequest.Builder(namespace)
-                                        .addIds(id)
-                                        .build())
+                        mGlobalSearchSessionShim
+                                .getByDocumentIdAsync(
+                                        packageName,
+                                        databaseName,
+                                        new GetByDocumentIdRequest.Builder(namespace)
+                                                .addIds(id)
+                                                .build())
                                 .get();
 
                 List<String> resultStrings = new ArrayList<>();
@@ -157,9 +158,10 @@ public class AppSearchTestService extends Service {
             try {
                 AppSearchSessionShim db =
                         AppSearchSessionShimImpl.createSearchSessionAsync(
-                                AppSearchTestService.this,
-                                new AppSearchManager.SearchContext.Builder(databaseName).build(),
-                                Executors.newCachedThreadPool())
+                                        AppSearchTestService.this,
+                                        new AppSearchManager.SearchContext.Builder(databaseName)
+                                                .build(),
+                                        Executors.newCachedThreadPool())
                                 .get();
 
                 // By default, schemas/documents are globally searchable. We don't purposely set
@@ -171,8 +173,8 @@ public class AppSearchTestService extends Service {
                 for (int i = 0; i < permissionBundles.size(); i++) {
                     setSchemaRequestBuilder.addRequiredPermissionsForSchemaTypeVisibility(
                             AppSearchEmail.SCHEMA_TYPE,
-                            new ArraySet<>(permissionBundles.get(i)
-                                    .getIntegerArrayList("permission")));
+                            new ArraySet<>(
+                                    permissionBundles.get(i).getIntegerArrayList("permission")));
                 }
                 db.setSchemaAsync(setSchemaRequestBuilder.build()).get();
 
@@ -196,27 +198,33 @@ public class AppSearchTestService extends Service {
         }
 
         /**
-         * Set A schema and index a document with specific visible to config setting to the
-         * given database.
+         * Set A schema and index a document with specific visible to config setting to the given
+         * database.
          *
-         * @param databaseName       The name of database to set the schema.
-         * @param namespace          The namespace of the indexed document
-         * @param id                 The id of the indexed document
-         * @param packageBundles     The VisibleToPackage settings in VisibleToConfig
-         * @param permissionBundles  The VisibleToPermission settings in VisibleToConfig
-         * @param publicAclPackage   The target public acl settings in VisibleToConfig
+         * @param databaseName The name of database to set the schema.
+         * @param namespace The namespace of the indexed document
+         * @param id The id of the indexed document
+         * @param packageBundles The VisibleToPackage settings in VisibleToConfig
+         * @param permissionBundles The VisibleToPermission settings in VisibleToConfig
+         * @param publicAclPackage The target public acl settings in VisibleToConfig
          * @return whether this operation is successful.
          */
         @Override
         public boolean indexGloballySearchableDocumentVisibleToConfig(
-                String databaseName, String namespace, String id, List<Bundle> packageBundles,
-                List<Bundle> permissionBundles, Bundle publicAclPackage) {
+                String databaseName,
+                String namespace,
+                String id,
+                List<Bundle> packageBundles,
+                List<Bundle> permissionBundles,
+                Bundle publicAclPackage) {
             try {
-                AppSearchSessionShim db = AppSearchSessionShimImpl.createSearchSessionAsync(
-                        AppSearchTestService.this,
-                                new AppSearchManager.SearchContext.Builder(databaseName).build(),
-                                Executors.newCachedThreadPool())
-                        .get();
+                AppSearchSessionShim db =
+                        AppSearchSessionShimImpl.createSearchSessionAsync(
+                                        AppSearchTestService.this,
+                                        new AppSearchManager.SearchContext.Builder(databaseName)
+                                                .build(),
+                                        Executors.newCachedThreadPool())
+                                .get();
 
                 // By default, schemas/documents are globally searchable. We don't purposely set
                 // setSchemaTypeDisplayedBySystem(false) for this schema
@@ -229,8 +237,8 @@ public class AppSearchTestService extends Service {
                 }
                 for (int i = 0; i < permissionBundles.size(); i++) {
                     configBuilder.addRequiredPermissions(
-                            new ArraySet<>(permissionBundles.get(i)
-                                    .getIntegerArrayList("permission")));
+                            new ArraySet<>(
+                                    permissionBundles.get(i).getIntegerArrayList("permission")));
                 }
                 if (publicAclPackage != null) {
                     configBuilder.setPubliclyVisibleTargetPackage(
@@ -238,12 +246,14 @@ public class AppSearchTestService extends Service {
                                     publicAclPackage.getString("packageName"),
                                     publicAclPackage.getByteArray("sha256Cert")));
                 }
-                db.setSchemaAsync(new SetSchemaRequest.Builder()
-                        .setForceOverride(true)
-                        .addSchemas(AppSearchEmail.SCHEMA)
-                        .addSchemaTypeVisibleToConfig(AppSearchEmail.SCHEMA_TYPE,
-                                configBuilder.build())
-                        .build()).get();
+                db.setSchemaAsync(
+                                new SetSchemaRequest.Builder()
+                                        .setForceOverride(true)
+                                        .addSchemas(AppSearchEmail.SCHEMA)
+                                        .addSchemaTypeVisibleToConfig(
+                                                AppSearchEmail.SCHEMA_TYPE, configBuilder.build())
+                                        .build())
+                        .get();
 
                 AppSearchEmail emailDocument =
                         new AppSearchEmail.Builder(namespace, id)
@@ -267,25 +277,32 @@ public class AppSearchTestService extends Service {
         /**
          * Write a blob and set it is visible to the given visibility configs.
          *
-         * @param packageName        The name of opackage to store the blob.
-         * @param databaseName       The name of database to store the blob.
-         * @param namespace          The namespace of the blob
-         * @param data               The actual blob data
-         * @param packageBundles     The VisibleToPackage settings in VisibleToConfig
-         * @param permissionBundles  The VisibleToPermission settings in VisibleToConfig
-         * @param publicAclPackage   The target public acl settings in VisibleToConfig
+         * @param packageName The name of opackage to store the blob.
+         * @param databaseName The name of database to store the blob.
+         * @param namespace The namespace of the blob
+         * @param data The actual blob data
+         * @param packageBundles The VisibleToPackage settings in VisibleToConfig
+         * @param permissionBundles The VisibleToPermission settings in VisibleToConfig
+         * @param publicAclPackage The target public acl settings in VisibleToConfig
          * @return whether this operation is successful.
          */
         @Override
-        public boolean writeGloballySearchableBlobVisibleToConfig(String packageName,
-                String databaseName, String namespace, byte[] data, List<Bundle> packageBundles,
-                List<Bundle> permissionBundles, Bundle publicAclPackage) {
+        public boolean writeGloballySearchableBlobVisibleToConfig(
+                String packageName,
+                String databaseName,
+                String namespace,
+                byte[] data,
+                List<Bundle> packageBundles,
+                List<Bundle> permissionBundles,
+                Bundle publicAclPackage) {
             try {
-                AppSearchSessionShim db = AppSearchSessionShimImpl.createSearchSessionAsync(
-                                AppSearchTestService.this,
-                                new AppSearchManager.SearchContext.Builder(databaseName).build(),
-                                Executors.newCachedThreadPool())
-                        .get();
+                AppSearchSessionShim db =
+                        AppSearchSessionShimImpl.createSearchSessionAsync(
+                                        AppSearchTestService.this,
+                                        new AppSearchManager.SearchContext.Builder(databaseName)
+                                                .build(),
+                                        Executors.newCachedThreadPool())
+                                .get();
 
                 SchemaVisibilityConfig.Builder configBuilder = new SchemaVisibilityConfig.Builder();
                 for (int i = 0; i < packageBundles.size(); i++) {
@@ -296,8 +313,8 @@ public class AppSearchTestService extends Service {
                 }
                 for (int i = 0; i < permissionBundles.size(); i++) {
                     configBuilder.addRequiredPermissions(
-                            new ArraySet<>(permissionBundles.get(i)
-                                    .getIntegerArrayList("permission")));
+                            new ArraySet<>(
+                                    permissionBundles.get(i).getIntegerArrayList("permission")));
                 }
                 if (publicAclPackage != null) {
                     configBuilder.setPubliclyVisibleTargetPackage(
@@ -305,77 +322,84 @@ public class AppSearchTestService extends Service {
                                     publicAclPackage.getString("packageName"),
                                     publicAclPackage.getByteArray("sha256Cert")));
                 }
-                db.setBlobVisibilityAsync(new SetBlobVisibilityRequest.Builder()
-                        .addNamespaceVisibleToConfig(namespace, configBuilder.build())
-                        .build()).get();
+                db.setBlobVisibilityAsync(
+                                new SetBlobVisibilityRequest.Builder()
+                                        .addNamespaceVisibleToConfig(
+                                                namespace, configBuilder.build())
+                                        .build())
+                        .get();
 
                 byte[] digest = calculateDigest(data);
-                AppSearchBlobHandle handle = AppSearchBlobHandle.createWithSha256(
-                        digest, packageName, databaseName, namespace);
+                AppSearchBlobHandle handle =
+                        AppSearchBlobHandle.createWithSha256(
+                                digest, packageName, databaseName, namespace);
 
                 try (OpenBlobForWriteResponse writeResponse =
-                             db.openBlobForWriteAsync(ImmutableSet.of(handle)).get()) {
+                        db.openBlobForWriteAsync(ImmutableSet.of(handle)).get()) {
                     AppSearchBatchResult<AppSearchBlobHandle, ParcelFileDescriptor> writeResult =
                             writeResponse.getResult();
 
                     ParcelFileDescriptor writePfd = writeResult.getSuccesses().get(handle);
                     try (OutputStream outputStream =
-                                 new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
+                            new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
                         outputStream.write(data);
                         outputStream.flush();
                     }
                 }
-                return db.commitBlobAsync(ImmutableSet.of(handle)).get().getResult()
-                        .isSuccess();
+                return db.commitBlobAsync(ImmutableSet.of(handle)).get().getResult().isSuccess();
             } catch (Exception e) {
                 Log.e(TAG, "Failed to write globally not searchable blob.", e);
             }
             return false;
         }
 
-
         /**
          * Write a blob and set it is not visible to anything.
          *
-         * @param packageName        The name of opackage to store the blob.
-         * @param databaseName       The name of database to store the blob.
-         * @param namespace          The namespace of the blob
-         * @param data               The actual blob data
+         * @param packageName The name of opackage to store the blob.
+         * @param databaseName The name of database to store the blob.
+         * @param namespace The namespace of the blob
+         * @param data The actual blob data
          * @return whether this operation is successful.
          */
         @Override
-        public boolean writeGloballyNotSearchableBlob(String packageName, String databaseName,
-                                                      String namespace, byte[] data) {
+        public boolean writeGloballyNotSearchableBlob(
+                String packageName, String databaseName, String namespace, byte[] data) {
             try {
-                AppSearchSessionShim db = AppSearchSessionShimImpl.createSearchSessionAsync(
-                                AppSearchTestService.this,
-                                new AppSearchManager.SearchContext.Builder(databaseName).build(),
-                                Executors.newCachedThreadPool())
-                        .get();
+                AppSearchSessionShim db =
+                        AppSearchSessionShimImpl.createSearchSessionAsync(
+                                        AppSearchTestService.this,
+                                        new AppSearchManager.SearchContext.Builder(databaseName)
+                                                .build(),
+                                        Executors.newCachedThreadPool())
+                                .get();
 
                 // Set the blob is not visible to blobal reader
-                db.setBlobVisibilityAsync(new SetBlobVisibilityRequest.Builder()
-                        .setNamespaceDisplayedBySystem(namespace, /* displayed= */ false)
-                        .build()).get();
+                db.setBlobVisibilityAsync(
+                                new SetBlobVisibilityRequest.Builder()
+                                        .setNamespaceDisplayedBySystem(
+                                                namespace, /* displayed= */ false)
+                                        .build())
+                        .get();
 
                 byte[] digest = calculateDigest(data);
-                AppSearchBlobHandle handle = AppSearchBlobHandle.createWithSha256(
-                        digest, packageName, databaseName, namespace);
+                AppSearchBlobHandle handle =
+                        AppSearchBlobHandle.createWithSha256(
+                                digest, packageName, databaseName, namespace);
 
                 try (OpenBlobForWriteResponse writeResponse =
-                             db.openBlobForWriteAsync(ImmutableSet.of(handle)).get()) {
+                        db.openBlobForWriteAsync(ImmutableSet.of(handle)).get()) {
                     AppSearchBatchResult<AppSearchBlobHandle, ParcelFileDescriptor> writeResult =
                             writeResponse.getResult();
 
                     ParcelFileDescriptor writePfd = writeResult.getSuccesses().get(handle);
                     try (OutputStream outputStream =
-                                 new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
+                            new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
                         outputStream.write(data);
                         outputStream.flush();
                     }
                 }
-                return db.commitBlobAsync(ImmutableSet.of(handle)).get().getResult()
-                        .isSuccess();
+                return db.commitBlobAsync(ImmutableSet.of(handle)).get().getResult().isSuccess();
             } catch (Exception e) {
                 Log.e(TAG, "Failed to write globally searchable blob.", e);
             }
@@ -385,25 +409,28 @@ public class AppSearchTestService extends Service {
         /**
          * Remove a blob from database.
          *
-         * @param packageName        The name of opackage to store the blob.
-         * @param databaseName       The name of database to store the blob.
-         * @param namespace          The namespace of the blob
-         * @param data               The actual blob data
+         * @param packageName The name of opackage to store the blob.
+         * @param databaseName The name of database to store the blob.
+         * @param namespace The namespace of the blob
+         * @param data The actual blob data
          * @return whether this operation is successful.
          */
         @Override
-        public boolean removeBlob(String packageName, String databaseName, String namespace,
-                                  byte[] data) {
+        public boolean removeBlob(
+                String packageName, String databaseName, String namespace, byte[] data) {
             try {
-                AppSearchSessionShim db = AppSearchSessionShimImpl.createSearchSessionAsync(
-                                AppSearchTestService.this,
-                                new AppSearchManager.SearchContext.Builder(databaseName).build(),
-                                Executors.newCachedThreadPool())
-                        .get();
+                AppSearchSessionShim db =
+                        AppSearchSessionShimImpl.createSearchSessionAsync(
+                                        AppSearchTestService.this,
+                                        new AppSearchManager.SearchContext.Builder(databaseName)
+                                                .build(),
+                                        Executors.newCachedThreadPool())
+                                .get();
 
                 byte[] digest = calculateDigest(data);
-                AppSearchBlobHandle handle = AppSearchBlobHandle.createWithSha256(
-                        digest, packageName, databaseName, namespace);
+                AppSearchBlobHandle handle =
+                        AppSearchBlobHandle.createWithSha256(
+                                digest, packageName, databaseName, namespace);
 
                 return db.removeBlobAsync(ImmutableSet.of(handle)).get().getResult().isSuccess();
             } catch (Exception e) {
@@ -418,18 +445,19 @@ public class AppSearchTestService extends Service {
             try {
                 AppSearchSessionShim db =
                         AppSearchSessionShimImpl.createSearchSessionAsync(
-                                AppSearchTestService.this,
-                                new AppSearchManager.SearchContext.Builder(databaseName).build(),
-                                Executors.newCachedThreadPool())
+                                        AppSearchTestService.this,
+                                        new AppSearchManager.SearchContext.Builder(databaseName)
+                                                .build(),
+                                        Executors.newCachedThreadPool())
                                 .get();
 
                 db.setSchemaAsync(
-                        new SetSchemaRequest.Builder()
-                                .addSchemas(AppSearchEmail.SCHEMA)
-                                .setForceOverride(true)
-                                .setSchemaTypeDisplayedBySystem(
-                                        AppSearchEmail.SCHEMA_TYPE, /*displayed=*/ false)
-                                .build())
+                                new SetSchemaRequest.Builder()
+                                        .addSchemas(AppSearchEmail.SCHEMA)
+                                        .setForceOverride(true)
+                                        .setSchemaTypeDisplayedBySystem(
+                                                AppSearchEmail.SCHEMA_TYPE, /* displayed= */ false)
+                                        .build())
                         .get();
 
                 AppSearchEmail emailDocument =
@@ -453,7 +481,10 @@ public class AppSearchTestService extends Service {
 
         @Override
         public boolean indexAction(
-                String databaseName, String namespace, String id, String entityId,
+                String databaseName,
+                String namespace,
+                String id,
+                String entityId,
                 boolean globallySearchable) {
             try {
                 AppSearchSessionShim db =
@@ -469,8 +500,9 @@ public class AppSearchTestService extends Service {
                                 .addProperty(
                                         new StringPropertyConfig.Builder("songId")
                                                 .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
-                                                .setJoinableValueType(StringPropertyConfig
-                                                        .JOINABLE_VALUE_TYPE_QUALIFIED_ID)
+                                                .setJoinableValueType(
+                                                        StringPropertyConfig
+                                                                .JOINABLE_VALUE_TYPE_QUALIFIED_ID)
                                                 .build())
                                 .build();
 
@@ -482,10 +514,9 @@ public class AppSearchTestService extends Service {
                                 .addSchemas(AppSearchEmail.SCHEMA, actionSchema);
 
                 if (!globallySearchable) {
-                    setSchemaRequest.setSchemaTypeDisplayedBySystem(
-                                    AppSearchEmail.SCHEMA_TYPE, false)
-                            .setSchemaTypeDisplayedBySystem(
-                                    actionSchema.getSchemaType(), false);
+                    setSchemaRequest
+                            .setSchemaTypeDisplayedBySystem(AppSearchEmail.SCHEMA_TYPE, false)
+                            .setSchemaTypeDisplayedBySystem(actionSchema.getSchemaType(), false);
                 }
 
                 db.setSchemaAsync(setSchemaRequest.build()).get();
@@ -503,64 +534,94 @@ public class AppSearchTestService extends Service {
 
                 return true;
             } catch (Exception e) {
-                Log.e(TAG, "Failed to index " + (globallySearchable ? "" : "non-")
-                        + "globally searchable action document.", e);
+                Log.e(
+                        TAG,
+                        "Failed to index "
+                                + (globallySearchable ? "" : "non-")
+                                + "globally searchable action document.",
+                        e);
             }
             return false;
         }
 
         @Override
-        public boolean setUpPubliclyVisibleDocuments(String targetPackageNameA,
-                byte[] targetPackageCertA, String targetPackageNameB, byte[] targetPackageCertB) {
+        public boolean setUpPubliclyVisibleDocuments(
+                String targetPackageNameA,
+                byte[] targetPackageCertA,
+                String targetPackageNameB,
+                byte[] targetPackageCertB) {
             // We need two schemas, with two different target packages. This way we can test public
             // visibility.
 
             try {
-                AppSearchSessionShim db = AppSearchSessionShimImpl.createSearchSessionAsync(
-                                AppSearchTestService.this,
-                                new AppSearchManager.SearchContext.Builder("database").build(),
-                                Executors.newCachedThreadPool())
-                        .get();
+                AppSearchSessionShim db =
+                        AppSearchSessionShimImpl.createSearchSessionAsync(
+                                        AppSearchTestService.this,
+                                        new AppSearchManager.SearchContext.Builder("database")
+                                                .build(),
+                                        Executors.newCachedThreadPool())
+                                .get();
 
                 String schemaNameA = targetPackageNameA + "Schema";
                 String schemaNameB = targetPackageNameB + "Schema";
 
-                AppSearchSchema schemaA = new AppSearchSchema.Builder(schemaNameA)
-                        .addProperty(new StringPropertyConfig.Builder("searchable")
-                                .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
-                                .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
-                                .setIndexingType(StringPropertyConfig.INDEXING_TYPE_PREFIXES)
-                                .build()).build();
+                AppSearchSchema schemaA =
+                        new AppSearchSchema.Builder(schemaNameA)
+                                .addProperty(
+                                        new StringPropertyConfig.Builder("searchable")
+                                                .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
+                                                .setTokenizerType(
+                                                        StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
+                                                .setIndexingType(
+                                                        StringPropertyConfig.INDEXING_TYPE_PREFIXES)
+                                                .build())
+                                .build();
 
-                AppSearchSchema schemaB = new AppSearchSchema.Builder(schemaNameB)
-                        .addProperty(new StringPropertyConfig.Builder("searchable")
-                                .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
-                                .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
-                                .setIndexingType(StringPropertyConfig.INDEXING_TYPE_PREFIXES)
-                                .build()).build();
+                AppSearchSchema schemaB =
+                        new AppSearchSchema.Builder(schemaNameB)
+                                .addProperty(
+                                        new StringPropertyConfig.Builder("searchable")
+                                                .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
+                                                .setTokenizerType(
+                                                        StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
+                                                .setIndexingType(
+                                                        StringPropertyConfig.INDEXING_TYPE_PREFIXES)
+                                                .build())
+                                .build();
 
                 // Index schemas in the cts package
-                db.setSchemaAsync(new SetSchemaRequest.Builder()
-                        .addSchemas(schemaA, schemaB)
-                        .setForceOverride(true)
-                        .setPubliclyVisibleSchema(schemaNameA,
-                                new PackageIdentifier(targetPackageNameA, targetPackageCertA))
-                        .setPubliclyVisibleSchema(schemaNameB,
-                                new PackageIdentifier(targetPackageNameB, targetPackageCertB))
-                        .build()).get();
+                db.setSchemaAsync(
+                                new SetSchemaRequest.Builder()
+                                        .addSchemas(schemaA, schemaB)
+                                        .setForceOverride(true)
+                                        .setPubliclyVisibleSchema(
+                                                schemaNameA,
+                                                new PackageIdentifier(
+                                                        targetPackageNameA, targetPackageCertA))
+                                        .setPubliclyVisibleSchema(
+                                                schemaNameB,
+                                                new PackageIdentifier(
+                                                        targetPackageNameB, targetPackageCertB))
+                                        .build())
+                        .get();
 
                 GenericDocument docA =
                         new GenericDocument.Builder<>("namespace", "id1", schemaNameA)
                                 .setCreationTimestampMillis(0L)
-                                .setPropertyString("searchable",
-                                        "pineapple from " + targetPackageNameA).build();
+                                .setPropertyString(
+                                        "searchable", "pineapple from " + targetPackageNameA)
+                                .build();
                 GenericDocument docB =
                         new GenericDocument.Builder<>("namespace", "id2", schemaNameB)
                                 .setCreationTimestampMillis(0L)
-                                .setPropertyString("searchable",
-                                        "pineapple from " + targetPackageNameB).build();
-                checkIsBatchResultSuccess(db.putAsync(new PutDocumentsRequest.Builder()
-                        .addGenericDocuments(docA, docB).build()));
+                                .setPropertyString(
+                                        "searchable", "pineapple from " + targetPackageNameB)
+                                .build();
+                checkIsBatchResultSuccess(
+                        db.putAsync(
+                                new PutDocumentsRequest.Builder()
+                                        .addGenericDocuments(docA, docB)
+                                        .build()));
                 return true;
             } catch (Exception e) {
                 Log.e(TAG, "Failed to index publicly searchable document.", e);
@@ -574,13 +635,14 @@ public class AppSearchTestService extends Service {
                 // documents.
                 AppSearchSessionShim db =
                         AppSearchSessionShimImpl.createSearchSessionAsync(
-                                AppSearchTestService.this,
-                                new AppSearchManager.SearchContext.Builder(databaseName).build(),
-                                Executors.newCachedThreadPool())
+                                        AppSearchTestService.this,
+                                        new AppSearchManager.SearchContext.Builder(databaseName)
+                                                .build(),
+                                        Executors.newCachedThreadPool())
                                 .get();
 
-                db.setSchemaAsync(
-                        new SetSchemaRequest.Builder().setForceOverride(true).build()).get();
+                db.setSchemaAsync(new SetSchemaRequest.Builder().setForceOverride(true).build())
+                        .get();
 
                 return true;
             } catch (Exception e) {
