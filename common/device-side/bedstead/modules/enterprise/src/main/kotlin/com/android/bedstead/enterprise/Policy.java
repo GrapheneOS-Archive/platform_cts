@@ -42,7 +42,6 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_B
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.NO;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAdditionalUserWithDeviceControllerKt.includeRunOnAdditionalUserWithDeviceController;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAdditionalUserWithInitialUserControllerKt.includeRunOnAdditionalUserWithInitialUserController;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedDeviceOwnerSecondaryUserKt.includeRunOnAffiliatedDeviceOwnerSecondaryUser;
@@ -232,11 +231,11 @@ public final class Policy {
     private static final ImmutableMap<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>
             DPC_STATE_ANNOTATIONS_BASE =
             ImmutableMap.<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>builder()
-                    .put(APPLIED_BY_SYSTEM_DEVICE_OWNER, (flags, canSet) -> hasFlag(flags.dpc(), APPLIED_BY_SYSTEM_DEVICE_OWNER | APPLIES_IN_BACKGROUND) ? singleAnnotation(includeRunOnBackgroundDeviceOwnerUser()).apply(flags) : singleAnnotation(
-                            includeRunOnSystemDeviceOwnerUser()).apply(flags))
-                    .put(APPLIED_BY_SINGLE_DEVICE_OWNER, (flags, canSet) -> hasFlag(flags.dpc(), APPLIED_BY_SINGLE_DEVICE_OWNER
-                            | APPLIES_IN_BACKGROUND) ? singleAnnotation(includeRunOnBackgroundDeviceOwnerUser()).apply(flags) : singleAnnotation(
-                            includeRunOnSingleDeviceOwnerUser()).apply(flags))
+                    .put(APPLIED_BY_SYSTEM_DEVICE_OWNER, (policy, canSet) -> hasDpcWithFlag(policy, APPLIED_BY_SYSTEM_DEVICE_OWNER | APPLIES_IN_BACKGROUND) ? singleAnnotation(includeRunOnBackgroundDeviceOwnerUser()).apply(policy) : singleAnnotation(
+                            includeRunOnSystemDeviceOwnerUser()).apply(policy))
+                    .put(APPLIED_BY_SINGLE_DEVICE_OWNER, (policy, canSet) -> hasDpcWithFlag(policy, APPLIED_BY_SINGLE_DEVICE_OWNER
+                            | APPLIES_IN_BACKGROUND) ? singleAnnotation(includeRunOnBackgroundDeviceOwnerUser()).apply(policy) : singleAnnotation(
+                            includeRunOnSingleDeviceOwnerUser()).apply(policy))
                     .put(APPLIED_BY_AFFILIATED_PROFILE_OWNER, (flags, canSet) -> singleAnnotation(includeRunOnAffiliatedProfileOwnerAdditionalUser()).apply(flags))
                     .put(APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER, (flags, canSet) -> singleAnnotation(includeRunOnProfileOwnerPrimaryUser()).apply(flags))
                     .put(APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO, (flags, canSet) -> singleAnnotation(includeRunOnProfileOwnerPrimaryUser()).apply(flags))
@@ -450,7 +449,7 @@ public final class Policy {
     private static BiFunction<EnterprisePolicy, Boolean, Set<Annotation>> addGeneratedStates(
             ImmutableMap.Entry<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>> entry) {
         return (policy, canSet) -> {
-            if (hasFlag(policy.dpc(), entry.getKey() | CAN_BE_DELEGATED)) {
+            if (hasDpcWithFlag(policy, entry.getKey() | CAN_BE_DELEGATED)) {
                 Set<Annotation> results = new HashSet<>(entry.getValue().apply(policy, canSet));
                 results.addAll(results.stream().flatMap(
                         t -> generateDelegateAnnotation(t, /* isPrimary= */ true).apply(
@@ -480,7 +479,7 @@ public final class Policy {
 
             for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
                     STATE_ANNOTATIONS.entrySet()) {
-                if (policyWillApply(enterprisePolicyAnnotation.dpc(), annotation.getKey())) {
+                if (policyWillApply(enterprisePolicyAnnotation, annotation.getKey())) {
                     annotations.addAll(annotation.getValue().apply(enterprisePolicyAnnotation));
                 }
             }
@@ -543,7 +542,7 @@ public final class Policy {
 
         for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
                 STATE_ANNOTATIONS.entrySet()) {
-            if (policyWillApply(enterprisePolicy.dpc(), annotation.getKey())) {
+            if (policyWillApply(enterprisePolicy, annotation.getKey())) {
                 annotations.addAll(annotation.getValue().apply(enterprisePolicy));
             }
         }
@@ -576,22 +575,19 @@ public final class Policy {
         return new ArrayList<>(annotations);
     }
 
-    private static boolean policyWillApply(int[] policyFlags, Integer annotationFlags) {
-        return hasFlag(policyFlags, annotationFlags);
+    private static boolean policyWillApply(EnterprisePolicy policy, Integer annotationFlags) {
+        return hasDpcWithFlag(policy, annotationFlags);
     }
 
-    private static boolean policyWillNotApply(int[] policyFlags, Integer annotationFlag) {
-        if (hasFlag(
-                annotationFlag,
-                DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS,
-                /* nonMatchingFlag= */ NO)) {
+    private static boolean policyWillNotApply(EnterprisePolicy policy, Integer annotationFlag) {
+        if (hasFlag(annotationFlag, DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS)) {
             return false; // We don't support using this annotation for PolicyDoesNotApply tests
         }
 
         int appliedByFlag = APPLIED_BY_FLAGS & annotationFlag;
         int otherFlags = annotationFlag ^ appliedByFlag; // remove the appliedByFlag
-        return hasFlag(
-                policyFlags, /* matchingFlag= */ appliedByFlag, /* nonMatchingFlag= */ otherFlags);
+        return Arrays.stream(policy.dpc()).anyMatch(it ->
+            hasFlag(it, appliedByFlag) && !hasFlag(it, otherFlags));
     }
 
     /**
@@ -604,7 +600,7 @@ public final class Policy {
 
         for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
                 STATE_ANNOTATIONS.entrySet()) {
-            if (policyWillNotApply(enterprisePolicy.dpc(), annotation.getKey())) {
+            if (policyWillNotApply(enterprisePolicy, annotation.getKey())) {
                 annotations.addAll(annotation.getValue().apply(enterprisePolicy));
             }
         }
@@ -644,8 +640,7 @@ public final class Policy {
                     }
                 }
 
-                if (hasFlag(appliedByFlag.getKey(),
-                        DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS, /* nonMatchingFlag= */ NO)) {
+                if (hasFlag(appliedByFlag.getKey(), DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS)) {
                     continue;
                 }
 
@@ -814,29 +809,12 @@ public final class Policy {
         }
     }
 
-    private static boolean hasFlag(int[] values, int matchingFlag) {
-        return hasFlag(values, matchingFlag, /* nonMatchingFlag= */ NO);
+    private static boolean hasDpcWithFlag(EnterprisePolicy policy, int matchingFlag) {
+        return Arrays.stream(policy.dpc()).anyMatch(it-> hasFlag(it, matchingFlag));
     }
 
-    private static boolean hasFlag(int[] values, int matchingFlag, int nonMatchingFlag) {
-        for (int value : values) {
-            if (hasFlag(value, matchingFlag, nonMatchingFlag)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean hasFlag(int value, int matchingFlag, int nonMatchingFlag) {
-        if (!((value & matchingFlag) == matchingFlag)) {
-            return false;
-        }
-
-        if (nonMatchingFlag != NO) {
-            return (value & nonMatchingFlag) != nonMatchingFlag;
-        }
-
-        return true;
+    private static boolean hasFlag(int value, int matchingFlag) {
+        return (value & matchingFlag) == matchingFlag;
     }
 
     private static final Map<Class<? extends Annotation>, Set<Class<? extends Annotation>>>
