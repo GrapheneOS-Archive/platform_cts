@@ -29,6 +29,8 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.server.wm.ActivityManagerTestBase
 import android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER
 import android.server.wm.CtsWindowInfoUtils
+import android.view.InputEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -40,7 +42,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.PollingCheck
 import com.android.compatibility.common.util.SystemUtil
+import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.UinputTouchScreen
+import com.android.cts.input.inputeventmatchers.withMotionAction
 import com.android.cts.mockime.ImeEventStream
 import com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher
 import com.android.cts.mockime.ImeEventStreamTestUtils.expectCommand
@@ -50,6 +54,7 @@ import com.android.cts.mockime.ImeSettings
 import com.android.cts.mockime.MockImeSession
 import com.android.window.flags.Flags
 import java.time.Duration
+import java.util.concurrent.LinkedBlockingQueue
 import org.junit.After
 import org.junit.Assert
 import org.junit.Before
@@ -147,7 +152,15 @@ class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
                 instrumentation.waitForIdleSync()
                 setInitialTouchModeStateDisabledWithActivityScenario(activityScenario)
 
+                lateinit var activity: Activity
                 activityScenario.onActivity {
+                    activity = it
+                }
+
+                assertViewIsStableAndFocused(activity.window.decorView)
+
+                activityScenario.onActivity {
+                    activity = it
                     Assert.assertFalse(
                         "Activity should be in non-touch mode",
                         it.window.decorView.isInTouchMode
@@ -158,10 +171,12 @@ class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
                     it.window.attributes = layoutParams
                     // Should return true since the window type is not INPUT_METHOD.
                     Assert.assertTrue(it.window.attributes.canChangeGlobalTouchMode())
-                    touchActivityCenterOfDisplay(it)
                 }
 
-                // Wait for the activity to update and verify its touch mode state after touching it.
+                touchActivityAndVerifyTouchReceived(activity)
+
+                // Wait for the activity to update and verify its touch mode state after
+                // touching it.
                 PollingCheck.waitFor {
                     var result = false
                     activityScenario.onActivity {
@@ -181,7 +196,15 @@ class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
                 instrumentation.waitForIdleSync()
                 setInitialTouchModeStateDisabledWithActivityScenario(activityScenario)
 
+                lateinit var activity: Activity
                 activityScenario.onActivity {
+                   activity = it
+                }
+
+                assertViewIsStableAndFocused(activity.window.decorView)
+
+                activityScenario.onActivity {
+                    activity = it
                     Assert.assertFalse(
                         "Activity should be in non-touch mode",
                         it.window.decorView.isInTouchMode
@@ -192,10 +215,12 @@ class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
                     it.window.attributes = layoutParams
                     // Should return true since the window type is not INPUT_METHOD.
                     Assert.assertTrue(it.window.attributes.canChangeGlobalTouchMode())
-                    touchActivityCenterOfDisplay(it)
                 }
 
-                // Wait for the activity to update and verify its touch mode state after touching it.
+                touchActivityAndVerifyTouchReceived(activity)
+
+                // Wait for the activity to update and verify its touch mode state after
+                // touching it.
                 PollingCheck.waitFor {
                     var result = false
                     activityScenario.onActivity {
@@ -208,16 +233,29 @@ class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
     }
 
     // The MockIme used is configured with FullscreenModePolicy.FORCE_FULLSCREEN and therefore
-    // touching the center of the activity will also touch the MockIme if opened.
-    private fun touchActivityCenterOfDisplay(
-        activity: Activity
-    ) {
+    // touching anywhere within the activity should also touch the MockIme if opened.
+    private fun touchActivityCenterOfDisplay(activity: Activity) {
         val bounds = activity.windowManager.currentWindowMetrics.bounds
         val x = bounds.centerX()
         val y = bounds.centerY()
 
         val pointer = touchScreen.touchDown(x, y)
+        pointer.lift()
         pointer.close()
+    }
+
+    private fun touchActivityAndVerifyTouchReceived(activity: Activity) {
+        val eventsInView = LinkedBlockingQueue<InputEvent>()
+        val view = activity.window.decorView
+        view.setOnTouchListener { _, event ->
+            eventsInView.add(MotionEvent.obtain(event))
+        }
+        val verifier = BlockingQueueEventVerifier(eventsInView)
+
+        touchActivityCenterOfDisplay(activity)
+
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_DOWN))
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_UP))
     }
 
     private fun launchActivityWithMockImeChangingGlobalTouchMode(
@@ -240,12 +278,8 @@ class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
                     mainDisplayId
                 )
                 val activity = activitySession.activity as ImeTestActivity
-                Assert.assertTrue(
-                    CtsWindowInfoUtils.waitForStableWindowGeometry(TIMEOUT)
-                )
-                Assert.assertTrue(
-                    CtsWindowInfoUtils.waitForWindowVisible(activity.getWindow().decorView)
-                )
+
+                assertViewIsStableAndFocused(activity.window.decorView)
 
                 val stream = imeSession.openEventStream()
                 expectEvent(
@@ -340,7 +374,7 @@ class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
     // The activity may be launched with either TouchMode enabled or disabled by default, so this
     // handles the case when the tests initially sets the TouchMode state to be disabled.
     private fun setInitialTouchModeStateDisabledWithActivityScenario(
-        scenario: ActivityScenario<Activity>
+        scenario: ActivityScenario<out Activity>
     ) {
         var prevIsInTouchMode = false
         scenario.onActivity {
@@ -425,5 +459,14 @@ class ImeWindowChangeGlobalTouchModeTests : ActivityManagerTestBase() {
         private val context: Context = instrumentation.targetContext
         private val TIMEOUT = Duration.ofSeconds(5L * HW_TIMEOUT_MULTIPLIER)
         private val TIME_SLICE = Duration.ofMillis(50)
+
+        private fun assertViewIsStableAndFocused(view: View) {
+            Assert.assertTrue(CtsWindowInfoUtils.waitForStableWindowGeometry(TIMEOUT))
+            // Waiting for the window to be focused is a good enough proxy to determine if the
+            // window is ready for input injection. Waiting for stable window geometry before
+            // this check is necessary to ensure that no other window transitions occur before
+            // waiting for the focus.
+            PollingCheck.waitFor({ view.hasWindowFocus() }, "Activity should have window focus")
+        }
     }
 }
