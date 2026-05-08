@@ -35,7 +35,7 @@ class ComputerControlSetupTest {
     fun testComputerControl_isSetupCorrectly() {
         val packageManager = context.packageManager
 
-        assumeTrue(packageManager.hasSystemFeature("com.android.extensions.computercontrol"))
+        ComputerControlRule.assumeComputerControlIsAvailable(context)
 
         assertThat(context.getSystemService(VirtualDeviceManager::class.java)).isNotNull()
         assertThat(
