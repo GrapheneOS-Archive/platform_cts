@@ -175,7 +175,9 @@ public class SELinuxHostTest extends BaseHostJUnit4Test {
 
     @After
     public void cleanUp() throws Exception {
-        mSepolicyAnalyze.delete();
+        if (mSepolicyAnalyze != null) {
+            mSepolicyAnalyze.delete();
+        }
     }
 
     private void assumeSecurityModelCompat() throws Exception {
