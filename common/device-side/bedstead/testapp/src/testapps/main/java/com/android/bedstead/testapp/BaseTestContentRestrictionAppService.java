@@ -22,12 +22,12 @@ import com.android.eventlib.premade.EventLibContentRestrictionAppService;
 public class BaseTestContentRestrictionAppService extends EventLibContentRestrictionAppService {
 
     @Override
-    public void onContentRestrictionEnabled() {
-        super.onContentRestrictionEnabled();
+    public void onContentSafetyEnabled() {
+        super.onContentSafetyEnabled();
     }
 
     @Override
-    public void onContentRestrictionDisabled() {
-        super.onContentRestrictionDisabled();
+    public void onContentSafetyDisabled() {
+        super.onContentSafetyDisabled();
     }
 }

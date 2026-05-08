@@ -15,9 +15,9 @@
  */
 package com.android.eventlib.premade
 
-import android.app.contentrestriction.ClassifiableContent
-import android.app.contentrestriction.ContentClassificationResult
-import android.app.contentrestriction.ContentRestrictionAppService
+import android.app.contentsafety.ClassifiableContent
+import android.app.contentsafety.ContentClassificationResult
+import android.app.contentsafety.ContentSafetyAppService
 import android.content.Intent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnClassifyContentEvent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionDisabledEvent
@@ -33,8 +33,8 @@ import com.android.eventlib.events.services.ServiceUnboundEvent
 import java.io.FileDescriptor
 import java.io.PrintWriter
 
-/** Implementation of [ContentRestrictionAppService] which logs events in response to callbacks. */
-open class EventLibContentRestrictionAppService : ContentRestrictionAppService() {
+/** Implementation of [ContentSafetyAppService] which logs events in response to callbacks. */
+open class EventLibContentRestrictionAppService : ContentSafetyAppService() {
     private var mOverrideContentRestrictionAppServiceClassName: String? = null
 
     fun setOverrideContentRestrictionAppServiceClassName(overrideClassName: String) {
@@ -42,23 +42,23 @@ open class EventLibContentRestrictionAppService : ContentRestrictionAppService()
     }
 
     /**
-     * Get the class name for this [ContentRestrictionAppService]. This is useful for overriding the
+     * Get the class name for this [ContentSafetyAppService]. This is useful for overriding the
      * class name in premade test apps.
      */
     fun getClassName(): String =
         mOverrideContentRestrictionAppServiceClassName
             ?: EventLibContentRestrictionAppService::class.java.name
 
-    override fun onContentRestrictionEnabled() {
+    override fun onContentSafetyEnabled() {
         ContentRestrictionAppServiceOnContentRestrictionEnabledEvent.logger(this, getClassName())
             .log()
-        super.onContentRestrictionEnabled()
+        super.onContentSafetyEnabled()
     }
 
-    override fun onContentRestrictionDisabled() {
+    override fun onContentSafetyDisabled() {
         ContentRestrictionAppServiceOnContentRestrictionDisabledEvent.logger(this, getClassName())
             .log()
-        super.onContentRestrictionDisabled()
+        super.onContentSafetyDisabled()
     }
 
     override fun onClassifyContent(content: ClassifiableContent): ContentClassificationResult? {

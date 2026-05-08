@@ -19,8 +19,8 @@ package android.contentrestriction.cts
 import android.app.admin.DevicePolicyManager
 import android.app.admin.PackageIdentifier
 import android.app.admin.PolicyIdentifier
-import android.app.contentrestriction.ContentRestrictionAppService
-import android.app.contentrestriction.ContentRestrictionManager
+import android.app.contentsafety.ContentSafetyAppService
+import android.app.contentsafety.ContentSafetyManager
 import android.content.Context
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.testapp.TestAppInstance
@@ -70,11 +70,11 @@ open class BaseContentRestrictionTest {
 
         // Ensure we are in a clean state before starting.
         setDevicePolicyContentRestrictionApps(emptyList())
-        assertThat(contentRestrictionManager.isContentRestrictionEnabled).isFalse()
+        assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
 
         try {
             setDevicePolicyContentRestrictionApps(packageNames)
-            assertThat(contentRestrictionManager.isContentRestrictionEnabled).isTrue()
+            assertThat(contentSafetyManager.isContentSafetyEnabled).isTrue()
 
             for (app in apps) {
                 assertThat(app.events().serviceBound()).eventOccurred()
@@ -83,7 +83,7 @@ open class BaseContentRestrictionTest {
             action(apps)
         } finally {
             setDevicePolicyContentRestrictionApps(emptyList())
-            assertThat(contentRestrictionManager.isContentRestrictionEnabled).isFalse()
+            assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
             runBlocking { apps.forEachParallel { it.uninstall() } }
         }
     }
@@ -108,16 +108,14 @@ open class BaseContentRestrictionTest {
                             intentFilter()
                                 .where()
                                 .actions()
-                                .contains(
-                                    ContentRestrictionAppService.ACTION_CONTENT_SAFETY_APP_SERVICE
-                                )
+                                .contains(ContentSafetyAppService.ACTION_CONTENT_SAFETY_APP_SERVICE)
                         )
                 )
                 .all
                 .take(count)
         check(testApps.size == count) {
             "Could not find ${count} app(s) with service action " +
-                ContentRestrictionAppService.ACTION_CONTENT_SAFETY_APP_SERVICE
+                ContentSafetyAppService.ACTION_CONTENT_SAFETY_APP_SERVICE
         }
 
         runBlocking {
@@ -134,13 +132,12 @@ open class BaseContentRestrictionTest {
     @Before
     fun setUpBase() {
         devicePolicyManager = context.getSystemService(DevicePolicyManager::class.java)!!
-        contentRestrictionManager =
-            context.getSystemService(ContentRestrictionManager::class.java)!!
+        contentSafetyManager = context.getSystemService(ContentSafetyManager::class.java)!!
     }
 
     companion object {
         val context: Context = TestApis.context().instrumentedContext()
         lateinit var devicePolicyManager: DevicePolicyManager
-        lateinit var contentRestrictionManager: ContentRestrictionManager
+        lateinit var contentSafetyManager: ContentSafetyManager
     }
 }
