@@ -167,8 +167,9 @@ public class MediaQualityTest {
             PersistableBundle fetchedParams = fetched.getParameters();
             Assert.assertEquals(
                     "Brightness value mismatch",
-                    75,
-                    fetchedParams.getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+                    75.0,
+                    fetchedParams.getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
+                    0.001);
             Assert.assertEquals(
                     "Saturation value mismatch",
                     60,
@@ -235,7 +236,7 @@ public class MediaQualityTest {
         PictureProfile toUpdate =
                 new PictureProfile.Builder(profile).setParameters(newParams).build();
         mManager.updatePictureProfile(profile.getProfileId(), toUpdate);
-        final int newBrightness = newParams.getInt(PictureQuality.PARAMETER_BRIGHTNESS);
+        final double newBrightness = newParams.getDouble(PictureQuality.PARAMETER_BRIGHTNESS);
         boolean updated =
                 waitForCondition(
                         () -> {
@@ -245,8 +246,10 @@ public class MediaQualityTest {
                                             toUpdate.getName(),
                                             includeParams(true));
                             return p != null
-                                    && p.getParameters().getInt(PictureQuality.PARAMETER_BRIGHTNESS)
-                                            == newBrightness;
+                                    && Math.abs(
+                                            p.getParameters().getDouble(
+                                                    PictureQuality.PARAMETER_BRIGHTNESS)
+                                            - newBrightness) < 0.001;
                         });
         Assert.assertTrue("Profile was not updated within the timeout.", updated);
 
@@ -257,14 +260,85 @@ public class MediaQualityTest {
         PersistableBundle createdParams = toCreate.getParameters();
         PersistableBundle updatedParams = profile2.getParameters();
         Assert.assertNotEquals(
-                createdParams.getInt(PictureQuality.PARAMETER_BRIGHTNESS),
-                updatedParams.getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+                createdParams.getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
+                updatedParams.getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
+                0.001);
         Assert.assertNotEquals(
                 createdParams.getInt(PictureQuality.PARAMETER_SATURATION),
                 updatedParams.getInt(PictureQuality.PARAMETER_SATURATION));
         Assert.assertNotEquals(
                 createdParams.getInt(PictureQuality.PARAMETER_CONTRAST),
                 updatedParams.getInt(PictureQuality.PARAMETER_CONTRAST));
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW_D)
+    @Test
+    public void testUpdatePictureProfileVariantForDefaultProfile() throws InterruptedException {
+        PictureProfile originalDefault = mManager.getDefaultPictureProfile();
+        String originalDefaultId = originalDefault != null ? originalDefault.getProfileId() : null;
+
+        String profileName = "testUpdateVariantDefault";
+        PictureProfile toCreate = getTestPictureProfile(profileName);
+        mManager.createPictureProfile(toCreate);
+
+        boolean created =
+                waitForCondition(
+                        () ->
+                                mManager.getPictureProfile(
+                                                toCreate.getProfileType(),
+                                                toCreate.getName(),
+                                                includeParams(true))
+                                        != null);
+        Assert.assertTrue("Profile was not created within the timeout.", created);
+
+        PictureProfile profile =
+                mManager.getPictureProfile(
+                        toCreate.getProfileType(), toCreate.getName(), includeParams(true));
+        Assert.assertNotNull(profile);
+
+        try {
+            mManager.setDefaultPictureProfile(profile.getProfileId());
+            boolean defaultSet =
+                    waitForCondition(
+                            () -> {
+                                PictureProfile defaultProfile = mManager.getDefaultPictureProfile();
+                                return defaultProfile != null
+                                        && toCreate.getName().equals(defaultProfile.getName());
+                            });
+            Assert.assertTrue(
+                    "Default picture profile was not set within the timeout.", defaultSet);
+
+            // Update the variant while it is the default profile
+            // This triggers the mHalNotifier.notifyHalOnPictureProfileVariantChange code path
+            PersistableBundle variantParams = new PersistableBundle();
+            variantParams.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 100.0);
+            String streamStatus = PictureProfile.STATUS_HDR10;
+
+            mManager.updatePictureProfileVariant(
+                    profile.getProfileId(), streamStatus, variantParams);
+
+            boolean updated =
+                    waitForCondition(
+                            () -> {
+                                PictureProfile p =
+                                        mManager.getPictureProfile(
+                                                toCreate.getProfileType(),
+                                                toCreate.getName(),
+                                                includeParams(true));
+                                if (p == null) return false;
+                                java.util.Map<String, PersistableBundle> variants =
+                                        p.getStreamStatusVariants();
+                                if (variants == null || !variants.containsKey(streamStatus)) {
+                                    return false;
+                                }
+                                return Math.abs(variants.get(streamStatus).getDouble(
+                                        PictureQuality.PARAMETER_BRIGHTNESS) - 100.0) < 0.001;
+                            });
+            Assert.assertTrue("Variant was not updated within the timeout.", updated);
+
+        } finally {
+            mManager.setDefaultPictureProfile(originalDefaultId);
+        }
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
@@ -330,8 +404,9 @@ public class MediaQualityTest {
         PersistableBundle expected = toCreate.getParameters();
         PersistableBundle actual = profile.getParameters();
         Assert.assertEquals(
-                actual.getString(PictureQuality.PARAMETER_BRIGHTNESS),
-                expected.getString(PictureQuality.PARAMETER_BRIGHTNESS));
+                actual.getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
+                expected.getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
+                0.001);
         Assert.assertEquals(
                 actual.getString(PictureQuality.PARAMETER_SATURATION),
                 expected.getString(PictureQuality.PARAMETER_SATURATION));
@@ -819,7 +894,7 @@ public class MediaQualityTest {
         Assert.assertNotNull(profileAfterUpdate1);
 
         PersistableBundle params2 = new PersistableBundle(profileAfterUpdate1.getParameters());
-        params2.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 20);
+        params2.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 20.0);
         PictureProfile toUpdate2 =
                 new PictureProfile.Builder(profileAfterUpdate1).setParameters(params2).build();
         mManager.updatePictureProfile(profileAfterUpdate1.getProfileId(), toUpdate2);
@@ -835,9 +910,9 @@ public class MediaQualityTest {
                 10,
                 immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_CONTRAST));
         Assert.assertEquals(
-                "Immediate read-back should reflect the new brightness change",
-                20,
-                immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+                20.0,
+                immediateProfile.getParameters().getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
+                0.001);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
@@ -864,7 +939,7 @@ public class MediaQualityTest {
 
         // Update the profile to trigger the 1000ms debounce task
         PersistableBundle newParams = new PersistableBundle();
-        newParams.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 88);
+        newParams.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 88.0);
         PictureProfile toUpdate =
                 new PictureProfile.Builder(profile).setParameters(newParams).build();
         mManager.updatePictureProfile(profile.getProfileId(), toUpdate);
@@ -1173,7 +1248,7 @@ public class MediaQualityTest {
         Assert.assertNotNull(profileAfterUpdate1);
 
         PersistableBundle params2 = new PersistableBundle(profileAfterUpdate1.getParameters());
-        params2.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 20);
+        params2.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 20.0);
         PictureProfile toUpdate2 =
                 new PictureProfile.Builder(profileAfterUpdate1).setParameters(params2).build();
         mManager.updatePictureProfile(profileAfterUpdate1.getProfileId(), toUpdate2);
@@ -1187,9 +1262,9 @@ public class MediaQualityTest {
                 10,
                 immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_CONTRAST));
         Assert.assertEquals(
-                "Immediate read-back should reflect the new brightness change",
-                20,
-                immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+                20.0,
+                immediateProfile.getParameters().getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
+                0.001);
 
         // Cleanup
         mManager.removePictureProfile(profile.getProfileId());
@@ -1452,7 +1527,7 @@ public class MediaQualityTest {
 
     private PictureProfile getTestPictureProfile(String methodName) {
         PersistableBundle bundle = new PersistableBundle();
-        bundle.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 56);
+        bundle.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 56.0);
         bundle.putInt(PictureQuality.PARAMETER_SATURATION, 23);
         bundle.putInt(PictureQuality.PARAMETER_CONTRAST, 87);
 
@@ -1670,7 +1745,7 @@ public class MediaQualityTest {
      */
     private PersistableBundle getPictureTestParams(int b, int s, int c) {
         PersistableBundle bundle = new PersistableBundle();
-        bundle.putInt(PictureQuality.PARAMETER_BRIGHTNESS, b);
+        bundle.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, b);
         bundle.putInt(PictureQuality.PARAMETER_SATURATION, s);
         bundle.putInt(PictureQuality.PARAMETER_CONTRAST, c);
         return bundle;
