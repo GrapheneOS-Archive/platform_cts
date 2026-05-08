@@ -8008,6 +8008,33 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         sWifiManager.disallowCurrentSuggestedNetwork(option);
     }
 
+    /** Verify {@link WifiManager#setScanMacRandomizationEnabled(boolean)}. */
+    @ApiTest(apis = {"android.net.wifi.WifiManager#setScanMacRandomizationEnabled"})
+    @RequiresFlagsEnabled(Flags.FLAG_SCAN_MAC_RANDOMIZATION_SETTING)
+    @Test
+    public void testSetScanMacRandomizationEnabled() {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        try {
+            uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.NETWORK_SETTINGS);
+            sWifiManager.setScanMacRandomizationEnabled(false);
+            sWifiManager.setScanMacRandomizationEnabled(true);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Verify {@link WifiManager#setScanMacRandomizationEnabled(boolean)} throws SecurityException
+     * without NETWORK_SETTINGS permission.
+     */
+    @ApiTest(apis = {"android.net.wifi.WifiManager#setScanMacRandomizationEnabled"})
+    @RequiresFlagsEnabled(Flags.FLAG_SCAN_MAC_RANDOMIZATION_SETTING)
+    @Test
+    public void testSetScanMacRandomizationEnabledWithoutPermission() {
+        assertThrows(
+                SecurityException.class, () -> sWifiManager.setScanMacRandomizationEnabled(true));
+    }
+
     /**
      * Verify the invalid and valid usages of {@code WifiManager#queryPrivilegedConfiguredNetworks}.
      */
