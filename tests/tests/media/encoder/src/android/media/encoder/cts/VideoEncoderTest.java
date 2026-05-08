@@ -1270,7 +1270,16 @@ public class VideoEncoderTest extends MediaTestBase {
         return encoder;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{2}x{3}_{4}_{5}")
+    /**
+     * Parameter Map:
+     * 0: encoderName
+     * 1: mime
+     * 2: width
+     * 3: height
+     * 4: flexYuv
+     * 5: mode
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}x{3}_{4}_{5}")
     public static Collection<Object[]> input() {
         final String[] mediaTypesList = new String[] {
                 MediaFormat.MIMETYPE_VIDEO_AVC,

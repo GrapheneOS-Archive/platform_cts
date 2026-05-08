@@ -50,7 +50,16 @@ public class VideoEncoderCapabilitiesTest {
     final private int mBitRate;
     final private boolean mOptional;
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}x{2}_{3}_{4}_{5}")
+    /**
+     * Parameter Map:
+     * 0: mediaType
+     * 1: width
+     * 2: height
+     * 3: frameRate
+     * 4: bitRate
+     * 5: optional
+     */
+    @Parameterized.Parameters(name = "{0}_{1}x{2}_{3}_{4}_{5}")
     public static Collection<Object[]> input() {
         boolean isHTTA = MediaUtils.isHandheld() || MediaUtils.isTablet() || MediaUtils.isTv()
                 || MediaUtils.isAutomotive();

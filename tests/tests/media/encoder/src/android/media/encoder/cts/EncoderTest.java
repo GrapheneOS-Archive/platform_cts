@@ -154,7 +154,16 @@ public class EncoderTest {
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{2}_{3}_{4}_{5}")
+    /**
+     * Parameter Map:
+     * 0: encodername
+     * 1: mime
+     * 2: profile
+     * 3: bitrate
+     * 4: samplerate
+     * 5: channelcount
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}_{3}_{4}_{5}")
     public static Collection<Object[]> input() {
         final List<Object[]> exhaustiveArgsList = Arrays.asList(new Object[][]{
                 // Audio - CodecMime, arrays of profiles, bit-rates, sample rates, channel counts
