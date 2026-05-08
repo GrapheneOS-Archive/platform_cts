@@ -16,8 +16,6 @@
 
 package com.android.queryable.queries;
 
-import android.os.Bundle;
-
 import com.android.queryable.Queryable;
 import com.android.queryable.info.ReceiverInfo;
 
@@ -37,6 +35,6 @@ public interface ReceiverQuery<E extends Queryable> extends Query<ReceiverInfo> 
     ClassQuery<E> name();
 
     /** Used to query the receiver metadata. */
-    SetQueryHelper<E, Bundle> metadata();
+    MetadataQuery<E> metadata();
 
 }

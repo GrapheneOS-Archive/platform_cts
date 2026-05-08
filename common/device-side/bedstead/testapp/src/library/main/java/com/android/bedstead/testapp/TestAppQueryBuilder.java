@@ -420,6 +420,7 @@ public final class TestAppQueryBuilder implements Queryable {
                 mActivities.describeQuery("activities"),
                 mActivityAliases.describeQuery("activityAliases"),
                 mServices.describeQuery("services"),
+                mReceivers.describeQuery("receivers"),
                 mPermissions.describeQuery("permissions"),
                 mSharedUserId.describeQuery("sharedUserId"),
                 mTestOnly.describeQuery("testOnly"),

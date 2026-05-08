@@ -16,7 +16,6 @@
 
 package com.android.queryable.queries;
 
-import android.os.Bundle;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -39,7 +38,7 @@ public class ReceiverQueryHelper<E extends Queryable> implements ReceiverQuery<E
 
     private final ClassQueryHelper<E> mNameQueryHelper;
 
-    private final SetQueryHelper<E, Bundle> mMetadataQueryHelper;
+    private final MetadataQueryHelper<E> mMetadataQueryHelper;
 
     public static final class ReceiverQueryBase extends
             QueryableBaseWithMatch<ReceiverInfo, ReceiverQueryHelper<ReceiverQueryBase>> {
@@ -67,7 +66,7 @@ public class ReceiverQueryHelper<E extends Queryable> implements ReceiverQuery<E
     public ReceiverQueryHelper(E query) {
         mQuery = query;
         mNameQueryHelper = new ClassQueryHelper<>(query);
-        mMetadataQueryHelper = new SetQueryHelper<>(query);
+        mMetadataQueryHelper = new MetadataQueryHelper<>(query);
     }
 
     private ReceiverQueryHelper(Parcel in) {
@@ -82,7 +81,7 @@ public class ReceiverQueryHelper<E extends Queryable> implements ReceiverQuery<E
     }
 
     @Override
-    public SetQueryHelper<E, Bundle> metadata() {
+    public MetadataQuery<E> metadata() {
         return mMetadataQueryHelper;
     }
 
