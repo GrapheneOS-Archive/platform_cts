@@ -20,6 +20,7 @@ import pathlib
 import subprocess
 import sys
 import time
+import types
 
 from mobly import asserts
 from mobly import test_runner
@@ -35,6 +36,8 @@ _ACTION_SECURE_PLAYBACK_RESULT = (
 _APP_SIDE_SERVER_PORT = 8000
 _APP_START_WAIT_TIME_SEC = 3
 _CTS_VERIFIER_ACTIVITY = 'com.android.cts.verifier/.CtsVerifierActivity'
+_DUMPSYS_DECODER_KEYWORD = 'decoder'
+_DUMPSYS_SECURE_KEYWORD = 'secure'
 _EXPECTED_NUMBER_OF_CODES = 256
 _HOST_SIDE_SERVER_PORT = 51501  # Arbitrary port number
 _HTTP_SERVER_STR = 'http.server'
@@ -58,13 +61,25 @@ _VIDEO_HEIGHT = 1600
 _VIDEO_WIDTH = 2080
 _WAIT_FOR_NETWORK_SEC = 10
 
+_CODEC_SYNONYMS = types.MappingProxyType({
+    'avc': ('avc', 'h264', 'h.264'),
+    'hevc': ('hevc', 'h265', 'h.265'),
+    'vp9': ('vp9',),
+    'av1': ('av1',),
+})
+
 
 def _check_decoder_support(codec_name, dumpsys_output):
   """Checks if the decoder for the given codec is supported on the device."""
+  synonyms = _CODEC_SYNONYMS.get(codec_name, [codec_name])
   max_width, max_height = 0, 0
   in_target_decoder = False
   for line in dumpsys_output.splitlines():
-    if 'Decoder' in line and codec_name in line and 'secure' in line:
+    if (
+        _DUMPSYS_DECODER_KEYWORD in line.lower()
+        and any(synonym in line for synonym in synonyms)
+        and _DUMPSYS_SECURE_KEYWORD in line
+    ):
       in_target_decoder = True
       continue
     elif in_target_decoder and 'size-range' in line:
@@ -80,7 +95,8 @@ def _check_decoder_support(codec_name, dumpsys_output):
       break
   if not max_width or not max_height:
     asserts.skip(
-        f'Failed to find decoder for codec {codec_name} in dumpsys'
+        f'Failed to find decoder for codec {codec_name} '
+        f'(synonyms: {", ".join(synonyms)}) in dumpsys'
     )
   logging.info(
       'Max size supported by %s: %dx%d',
@@ -90,7 +106,8 @@ def _check_decoder_support(codec_name, dumpsys_output):
   )
   if max_width < _VIDEO_WIDTH or max_height < _VIDEO_HEIGHT:
     asserts.skip(
-        f'Codec {codec_name} max size {max_width}x{max_height} '
+        f'Codec {codec_name} (synonyms: {", ".join(synonyms)}) '
+        f'max size {max_width}x{max_height} '
         f'does not support video size {_VIDEO_WIDTH}x{_VIDEO_HEIGHT}'
     )
 
