@@ -779,18 +779,14 @@ public class SimultaneousCallingRestrictionsTest {
     }
 
     private static int getActiveSubId(int phoneId) {
-        int[] allSubs;
         try {
             sUiAutomation.adoptShellPermissionIdentity(
                     "android.permission.READ_PRIVILEGED_PHONE_STATE");
-            allSubs = getContext().getSystemService(SubscriptionManager.class)
-                    .getActiveSubscriptionIdList();
+            return getContext().getSystemService(SubscriptionManager.class)
+                    .getSubscriptionId(phoneId);
         } finally {
             sUiAutomation.dropShellPermissionIdentity();
         }
-        assertNotNull("Couldn't resolve subIds", allSubs);
-        int subsLength = allSubs.length;
-        return (phoneId < subsLength) ? allSubs[phoneId] : -1;
     }
 
     private void setSimultaneousCallingEnabledLogicalSlots(int[] enabledLogicalSlots)
