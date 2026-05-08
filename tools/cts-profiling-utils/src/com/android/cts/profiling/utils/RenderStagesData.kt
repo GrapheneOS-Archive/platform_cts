@@ -27,7 +27,7 @@ data class QueueSubmitEvent(
     val timestamp: Long,
     val submissionId: Int,
     val pid: Int,
-    val durationNs: Long
+    val durationNs: Long,
 )
 
 data class AppQueueSubmitEvent(val timestampBefore: Long, val timestampAfter: Long)
@@ -52,7 +52,7 @@ class RenderStagesData(trace: Trace) {
                 mutableRenderStages.add(
                     RenderStageEvent(
                         packet.getTimestampNs(clockSnapshots),
-                        packet.gpuRenderStageEvent
+                        packet.gpuRenderStageEvent,
                     )
                 )
             }
@@ -63,7 +63,7 @@ class RenderStagesData(trace: Trace) {
                         packet.getTimestampNs(clockSnapshots),
                         packet.vulkanApiEvent.vkQueueSubmit.submissionId,
                         packet.vulkanApiEvent.vkQueueSubmit.pid,
-                        packet.vulkanApiEvent.vkQueueSubmit.durationNs
+                        packet.vulkanApiEvent.vkQueueSubmit.durationNs,
                     )
                 )
             }
@@ -88,24 +88,33 @@ class RenderStagesData(trace: Trace) {
                 }
             }
         }
-        queueSubmitsWithAppPid = mutableQueueSubmits.filter {
-            it.timestamp > allDataSourcesStartedNs && it.pid == appPid}
-            .sortedBy { it.timestamp }.toList()
+        queueSubmitsWithAppPid =
+            mutableQueueSubmits
+                .filter { it.timestamp > allDataSourcesStartedNs && it.pid == appPid }
+                .sortedBy { it.timestamp }
+                .toList()
         val appSubmissionIds = queueSubmitsWithAppPid.map { it.submissionId }.toSet()
-        renderStagesForApp = mutableRenderStages.filter {
-            it.timestamp > allDataSourcesStartedNs && it.value.submissionId in appSubmissionIds}
-            .sortedBy { it.timestamp }.toList()
-        appQueueSubmits = mutableAppQueueSubmitStarts.keys.intersect(mutableAppQueueSubmitEnds.keys)
-            .mapNotNull { id ->
-                val start = mutableAppQueueSubmitStarts[id]
-                val end = mutableAppQueueSubmitEnds[id]
-                if (start != null && end != null) {
-                    AppQueueSubmitEvent(start, end)
-                } else {
-                    null
+        renderStagesForApp =
+            mutableRenderStages
+                .filter {
+                    it.timestamp > allDataSourcesStartedNs &&
+                        it.value.submissionId in appSubmissionIds
                 }
-            }
-            .filter { it.timestampBefore > allDataSourcesStartedNs }
-            .sortedBy { it.timestampBefore }
+                .sortedBy { it.timestamp }
+                .toList()
+        appQueueSubmits =
+            mutableAppQueueSubmitStarts.keys
+                .intersect(mutableAppQueueSubmitEnds.keys)
+                .mapNotNull { id ->
+                    val start = mutableAppQueueSubmitStarts[id]
+                    val end = mutableAppQueueSubmitEnds[id]
+                    if (start != null && end != null) {
+                        AppQueueSubmitEvent(start, end)
+                    } else {
+                        null
+                    }
+                }
+                .filter { it.timestampBefore > allDataSourcesStartedNs }
+                .sortedBy { it.timestampBefore }
     }
 }
