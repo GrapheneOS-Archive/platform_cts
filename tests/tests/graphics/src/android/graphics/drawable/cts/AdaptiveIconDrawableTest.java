@@ -385,24 +385,19 @@ public class AdaptiveIconDrawableTest {
         int[] aPix = new int[w * h];
         int[] bPix = new int[w * h];
 
+        a.getPixels(aPix, 0, w, 0, 0, w, h);
+        b.getPixels(bPix, 0, w, 0, 0, w, h);
+
         if (region != null) {
             for (int i = 0; i < w; i++) {
                 for (int j = 0; j < h; j++) {
-                    int ra = (a.getPixel(i, j) >> 16) & 0xff;
-                    int ga = (a.getPixel(i, j) >> 8) & 0xff;
-                    int ba = a.getPixel(i, j) & 0xff;
-                    int rb = (b.getPixel(i, j) >> 16) & 0xff;
-                    int gb = (b.getPixel(i, j) >> 8) & 0xff;
-                    int bb = b.getPixel(i, j) & 0xff;
-                    if (region.contains(i, j) && a.getPixel(i, j) != b.getPixel(i, j) ) {
+                    if (region.contains(i, j) && aPix[i + j * w] != bPix[i + j * w] ) {
                         return false;
                     }
                 }
             }
             return true;
         } else {
-            a.getPixels(aPix, 0, w, 0, 0, w, h);
-            b.getPixels(bPix, 0, w, 0, 0, w, h);
             return Arrays.equals(aPix, bPix);
         }
     }
