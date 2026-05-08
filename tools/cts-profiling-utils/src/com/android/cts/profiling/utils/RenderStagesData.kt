@@ -46,8 +46,24 @@ class RenderStagesData(trace: Trace) {
         val mutableQueueSubmits: MutableList<QueueSubmitEvent> = mutableListOf()
         val mutableAppQueueSubmitStarts: MutableMap<Int, Long> = mutableMapOf()
         val mutableAppQueueSubmitEnds: MutableMap<Int, Long> = mutableMapOf()
+        // Each gpu_render_stage_event carries a 'context' iid that
+        // identifies the producer-side graphics context (a VkDevice for
+        // Vulkan). The producer also emits an InternedGraphicsContext{ iid,
+        // pid, api } packet that maps that iid to the owning process. Build
+        // the iid -> pid map here so render stages can later be filtered
+        // down to the app's process, even when submission_id
+        // values collide between processes (e.g. app vs SurfaceFlinger).
+        val contextIidToPid: MutableMap<Long, Int> = mutableMapOf()
 
         for (packet in trace.packetList) {
+            if (packet.hasInternedData()) {
+                for (ctx in packet.internedData.graphicsContextsList) {
+                    if (ctx.hasIid() && ctx.hasPid()) {
+                        contextIidToPid[ctx.iid] = ctx.pid
+                    }
+                }
+            }
+
             if (packet.hasGpuRenderStageEvent()) {
                 mutableRenderStages.add(
                     RenderStageEvent(
@@ -94,11 +110,19 @@ class RenderStagesData(trace: Trace) {
                 .sortedBy { it.timestamp }
                 .toList()
         val appSubmissionIds = queueSubmitsWithAppPid.map { it.submissionId }.toSet()
+        // submission_id is allocated per-VkDevice and can collide across processes.
+        // Use the gpu_render_stage_event 'context' iid (mapped to its owning pid via
+        // InternedGraphicsContext) to keep only render stages that belong
+        // to the app. Fall back to filtering based on submission_id only when the
+        // producer didn't populate the necessary fields.
         renderStagesForApp =
             mutableRenderStages
                 .filter {
-                    it.timestamp > allDataSourcesStartedNs &&
-                        it.value.submissionId in appSubmissionIds
+                    if (it.timestamp <= allDataSourcesStartedNs) return@filter false
+                    if (it.value.submissionId !in appSubmissionIds) return@filter false
+                    if (!it.value.hasContext()) return@filter true
+                    val pid = contextIidToPid[it.value.context] ?: return@filter true
+                    pid == appPid
                 }
                 .sortedBy { it.timestamp }
                 .toList()
