@@ -88,7 +88,12 @@ public class CodecDecoderDrmTest extends CodecDecoderDrmTestBase {
         super(decoder, mediaType, MEDIA_DIR + testFile, allTestParams);
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}")
+    /**
+     * Parameter Map:
+     * 0: decoder
+     * 1: mediaType
+     */
+    @Parameterized.Parameters(name = "{0}_{1}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = false;
         final boolean needAudio = true;
