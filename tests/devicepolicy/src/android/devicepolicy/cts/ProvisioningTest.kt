@@ -763,7 +763,10 @@ class ProvisioningTest {
     @Postsubmit(reason = "New test")
     @EnsureHasNoDpc
     @EnsureHasDevicePolicyManagerRoleHolder(onUser = SYSTEM_USER)
-    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        Manifest.permission.MANAGE_MULTIUSER_DEVICE_PROVISIONING_STATE
+    )
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
     @RequireHeadlessSystemUserMode(
         reason = "Multi-user device provisioning requires interactive HSUM",
