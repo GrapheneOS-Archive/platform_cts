@@ -165,6 +165,22 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_COMPUTER_CONTROL_SUPPORT_V5,
+        Flags.FLAG_COMPUTER_CONTROL_REQUIRE_V5,
+    )
+    fun testRequestSession_belowMinimumVersion_failWithPermissionDenied() {
+        val extensions = ComputerControlExtensions.getInstance(context, 4)!!
+        val params =
+            computerControlRule
+                .createParamsBuilder(context)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME, "invalid.package.name"))
+                .build()
+        val errorCode = computerControlRule.requestSessionAndAwaitError(params, extensions)
+        assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_UNKNOWN)
+    }
+
+    @Test
     fun testRequestSession_failWithSessionLimitReached() {
         val params1 =
             computerControlRule
