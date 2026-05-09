@@ -44,8 +44,12 @@
 
         <!-- Set log tags for debuggability -->
         <option name="run-command" value="setprop log.tag.HibernationPolicy VERBOSE" />
+        <option name="run-command" value="setprop log.tag.GetUnusedAppsUseCase VERBOSE" />
+        <option name="run-command" value="setprop log.tag.PermissionAutoRevokeController VERBOSE" />
         <!-- Doesn't seem to be a way to reset the command to set to highest level -->
         <option name="teardown-command" value="setprop log.tag.HibernationPolicy ASSERT" />
+        <option name="teardown-command" value="setprop log.tag.GetUnusedAppsUseCase ASSERT" />
+        <option name="teardown-command" value="setprop log.tag.PermissionAutoRevokeController ASSERT" />
     </target_preparer>
     <!-- Load additional APKs onto device -->
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
