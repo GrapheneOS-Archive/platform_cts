@@ -21,7 +21,7 @@ android_test {
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
         "truth",
-        "android.app.contentrestriction.flags-aconfig-java",
+        "android.app.contentsafety-aconfig-java",
         "bedstead-flags",
         "bedstead-root",
         "TestApp",

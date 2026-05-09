@@ -17,7 +17,7 @@
 package com.android.eventlib.events.contentrestrictionappservice
 
 import android.app.Service
-import android.app.contentrestriction.ClassifiableContent
+import android.app.contentsafety.ClassifiableContent
 import androidx.annotation.CheckResult
 import com.android.eventlib.Event
 import com.android.eventlib.EventLogger

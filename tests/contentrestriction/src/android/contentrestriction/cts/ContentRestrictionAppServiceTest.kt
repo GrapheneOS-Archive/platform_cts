@@ -16,8 +16,8 @@
 
 package android.contentrestriction.cts
 
-import android.app.contentrestriction.ClassifiableContent
-import android.app.contentrestriction.flags.Flags
+import android.app.contentsafety.ClassifiableContent
+import android.app.contentsafety.flags.Flags
 import android.content.LocusId
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
@@ -43,9 +43,9 @@ class ContentRestrictionAppServiceTest : BaseContentRestrictionTest() {
     @ApiTest(
         apis =
             [
-                "android.app.contentrestriction.ContentRestrictionAppService#onContentRestrictionEnabled",
-                "android.app.contentrestriction.ContentRestrictionAppService#onContentRestrictionDisabled",
-                "android.app.contentrestriction.ContentRestrictionAppService#onBind",
+                "android.app.contentsafety.ContentSafetyAppService#onContentSafetyEnabled",
+                "android.app.contentsafety.ContentSafetyAppService#onContentSafetyDisabled",
+                "android.app.contentsafety.ContentSafetyAppService#onBind",
             ]
     )
     fun testContentRestrictionAppService_withContentRestrictionApp() {
@@ -59,9 +59,7 @@ class ContentRestrictionAppServiceTest : BaseContentRestrictionTest() {
     }
 
     @Test
-    @ApiTest(
-        apis = ["android.app.contentrestriction.ContentRestrictionAppService#onClassifyContent"]
-    )
+    @ApiTest(apis = ["android.app.contentsafety.ContentSafetyAppService#onClassifyContent"])
     fun testOnClassifyContent_isCalled() {
         withContentRestrictionApps(count = 1) { (app) ->
             EventLogsSubject.assertThat(app.events().contentRestrictionEnabled()).eventOccurred()
@@ -69,7 +67,7 @@ class ContentRestrictionAppServiceTest : BaseContentRestrictionTest() {
             val locusId = LocusId("test_locus")
             val content = ClassifiableContent.Builder(locusId, "text/plain").build()
 
-            contentRestrictionManager.requestClassification(
+            contentSafetyManager.requestClassification(
                 content,
                 Executors.newSingleThreadExecutor(),
             ) { _ ->

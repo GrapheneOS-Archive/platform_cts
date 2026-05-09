@@ -16,9 +16,9 @@
 
 package android.contentrestriction.cts
 
-import android.app.contentrestriction.ClassifiableContent
-import android.app.contentrestriction.ContentRestrictionManager
-import android.app.contentrestriction.flags.Flags
+import android.app.contentsafety.ClassifiableContent
+import android.app.contentsafety.ContentSafetyManager
+import android.app.contentsafety.flags.Flags
 import android.content.LocusId
 import android.os.OutcomeReceiver
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
@@ -38,25 +38,20 @@ class ContentRestrictionManagerTest : BaseContentRestrictionTest() {
 
     @Test
     @ApiTest(
-        apis =
-            [
-                "android.app.contentrestriction.ContentRestrictionManager#createContentRestrictedIntent"
-            ]
+        apis = ["android.app.contentsafety.ContentSafetyManager#createContentRestrictedIntent"]
     )
     fun testCreateContentRestrictedIntent() {
         val locusId = LocusId("test_locus")
-        val intent = contentRestrictionManager.createContentRestrictedIntent(locusId)
+        val intent = contentSafetyManager.createContentRestrictedIntent(locusId)
 
         assertThat(intent).isNotNull()
-        assertThat(intent.action)
-            .isEqualTo(ContentRestrictionManager.ACTION_SHOW_RESTRICTED_CONTENT_DETAILS)
-        assertThat(intent.hasExtra(ContentRestrictionManager.EXTRA_CONTENT_LOCUS_ID)).isTrue()
+        assertThat(intent!!.action)
+            .isEqualTo(ContentSafetyManager.ACTION_SHOW_RESTRICTED_CONTENT_DETAILS)
+        assertThat(intent!!.hasExtra(ContentSafetyManager.EXTRA_CONTENT_LOCUS_ID)).isTrue()
     }
 
     @Test
-    @ApiTest(
-        apis = ["android.app.contentrestriction.ContentRestrictionManager#requestClassification"]
-    )
+    @ApiTest(apis = ["android.app.contentsafety.ContentSafetyManager#requestClassification"])
     fun testRequestClassification() {
         // Run with Content Restriction disabled. requestClassification should instantly return
         // true.
@@ -66,7 +61,7 @@ class ContentRestrictionManagerTest : BaseContentRestrictionTest() {
         val latch = CountDownLatch(1)
         val classificationResult = AtomicBoolean()
 
-        contentRestrictionManager.requestClassification(
+        contentSafetyManager.requestClassification(
             content,
             Executors.newSingleThreadExecutor(),
             object : OutcomeReceiver<Boolean, Exception> {
