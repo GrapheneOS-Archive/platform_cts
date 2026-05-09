@@ -50,6 +50,7 @@ import android.media.cts.TestUtils;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.util.Log;
 import android.util.Pair;
@@ -208,6 +209,7 @@ public abstract class CodecTestBase {
     public static final boolean ENABLE_LOGS = false;
     public static final int PER_TEST_TIMEOUT_LARGE_TEST_MS = 300000;
     public static final int PER_TEST_TIMEOUT_SMALL_TEST_MS = 90000;
+    private static final long WALLPAPER_SETTLE_TIME_MS = 5000;
     public static final int UNSPECIFIED = 0;
     // Maintain Timeouts in sync with their counterpart in NativeMediaCommon.h
     // block at most 5ms while looking for io buffers
@@ -1029,6 +1031,7 @@ public abstract class CodecTestBase {
             try {
                 int flags = WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK;
                 WM.setBitmap(bitmap, null, true, flags);
+                SystemClock.sleep(WALLPAPER_SETTLE_TIME_MS);
             } catch (IOException e) {
                 Log.e(LOG_TAG, "Failed to set solid color", e);
             }
@@ -1039,6 +1042,7 @@ public abstract class CodecTestBase {
         if (WM != null && WM.isWallpaperSupported()) {
             try {
                 WM.clear(WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK);
+                SystemClock.sleep(WALLPAPER_SETTLE_TIME_MS);
             } catch (IOException e) {
                 Log.e(LOG_TAG, "Failed to set wallpaper to system default ", e);
             }
