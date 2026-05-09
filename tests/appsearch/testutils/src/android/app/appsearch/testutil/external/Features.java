@@ -152,6 +152,13 @@ public interface Features {
     String SCHEMA_EMBEDDING_QUANTIZATION = "SCHEMA_EMBEDDING_QUANTIZATION";
 
     /**
+     * Feature for {@link #isFeatureSupported(String)}. This feature covers supporting ANN indexing
+     * type in {@link AppSearchSchema.EmbeddingPropertyConfig}.
+     */
+    String SCHEMA_EMBEDDING_APPROXIMATE_NEAREST_NEIGHBOR =
+            "SCHEMA_EMBEDDING_APPROXIMATE_NEAREST_NEIGHBOR";
+
+    /**
      * Feature for {@link #isFeatureSupported(String)}. This feature covers {@link
      * SearchSpec#GROUPING_TYPE_PER_SCHEMA}
      */
