@@ -1062,11 +1062,16 @@ public class StagedInstallTest {
     }
 
     /**
-     * Should fail to verify apex targeting older dev sdk
+     * Should fail to verify apex targeting older dev sdk on pre-release platforms, but should
+     * succeed on release platforms (b/493868910).
      */
     @Test
     public void testApexTargetingOldDevSdkFailsVerification() throws Exception {
-        stageSingleApk(Apex2SdkTargetP).assertFailure();
+        if (android.os.Build.VERSION.CODENAME.equals("REL")) {
+            stageSingleApk(Apex2SdkTargetP).assertSuccessful();
+        } else {
+            stageSingleApk(Apex2SdkTargetP).assertFailure();
+        }
     }
 
     /**
@@ -1349,14 +1354,24 @@ public class StagedInstallTest {
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
     }
 
+    /**
+     * Should fail to update rebootless apex targeting older dev sdk on pre-release platforms due to
+     * SDK check, and on release platforms due to restriction on APEX with apps inside
+     * (b/493868910).
+     */
     @Test
     public void testRebootlessUpdate_targetsOlderSdk_fails() throws Exception {
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
 
-        InstallUtils.commitExpectingFailure(
-                AssertionError.class,
-                "Requires development platform P",
-                Install.single(Apex2SdkTargetP));
+        if (android.os.Build.VERSION.CODENAME.equals("REL")) {
+            InstallUtils.commitExpectingFailure(
+                    AssertionError.class, "contains app inside", Install.single(Apex2SdkTargetP));
+        } else {
+            InstallUtils.commitExpectingFailure(
+                    AssertionError.class,
+                    "Requires development platform P",
+                    Install.single(Apex2SdkTargetP));
+        }
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
     }
 
