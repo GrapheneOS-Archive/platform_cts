@@ -45,6 +45,7 @@ import org.junit.runner.RunWith
  * atest CtsHidTestCases
  */
 @RunWith(AndroidJUnit4::class)
+@RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_HID_API)
 class HidApiTest {
     @get:Rule val createCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()!!
 
@@ -60,7 +61,6 @@ class HidApiTest {
 
     @ApiTest(apis = ["android.hardware.hid.HidManager#getDevices"])
     @Test
-    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_HID_API)
     fun test_getDevices() {
         val hidDevices = mHidManager!!.getDevices()
 
@@ -97,7 +97,6 @@ class HidApiTest {
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#open"])
     @Test
-    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_HID_API)
     fun test_open() {
         for (device in getHidDevices()) {
             assertWithMessage("Device ${device.name} failed to open")
@@ -108,7 +107,6 @@ class HidApiTest {
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#close"])
     @Test
-    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_HID_API)
     fun test_close() {
         for (device in getHidDevices()) {
             assumeTrue("Setup failed: could not open device", openDeviceBlocking(device))
@@ -120,7 +118,6 @@ class HidApiTest {
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#open"])
     @Test
-    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_HID_API)
     fun test_stateTransition_ConcurrentOpen() {
         val device = getHidDevices()[0]
         val latch = CountDownLatch(2)
@@ -147,7 +144,6 @@ class HidApiTest {
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#open", "android.hardware.hid.HidDevice#close"])
     @Test
-    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_HID_API)
     fun test_stateTransition_SequentialOpenClose() {
         val device = getHidDevices()[0]
         val latch = CountDownLatch(1)
