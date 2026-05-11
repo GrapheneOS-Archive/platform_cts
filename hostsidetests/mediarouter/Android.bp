@@ -60,6 +60,8 @@ java_test_host {
         ":CtsMediaRouterHostSideTestPerAppDiscoveryPrefsConsumer1",
         ":CtsMediaRouterHostSideTestPerAppDiscoveryPrefsConsumer2",
         ":CtsMediaRouterHostSideTestProviderPerApp",
+        ":CtsMediaRouterHostSideTestPrivilegedRoutingApp",
+        ":CtsMediaRouterHostSideTestNonPrivilegedRoutingApp",
         ":CtsMediaSessionCreatorApp",
         ":CtsMediaSessionOwnerApp",
     ],
