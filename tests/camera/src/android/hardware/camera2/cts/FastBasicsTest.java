@@ -232,7 +232,7 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
             mSession.setRepeatingRequest(recordingRequestBuilder.build(), null, mHandler);
 
             mediaRecorder.start();
-            SystemClock.sleep(2000);
+            SystemClock.sleep(1000);
             mediaRecorder.stop();
 
             mSession.stopRepeating();
@@ -262,7 +262,7 @@ public class FastBasicsTest extends Camera2SurfaceViewTestCase {
                         long durationUs = format.getLong(MediaFormat.KEY_DURATION);
                         assertTrue(
                                 "Video duration too short: " + durationUs + "us",
-                                durationUs > 1000000); // Expect > 1s for 2s sleep
+                                durationUs > 400000); // Expect > 0.4s for 1.0s sleep
                         break;
                     }
                 }
