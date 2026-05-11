@@ -56,10 +56,6 @@ public final class PackageVisibilityTest extends EndToEndImeTestBase {
 
     @Test
     public void testTargetPackageIsVisibleFromImeFull() throws Exception {
-        testTargetPackageIsVisibleFromIme(false /* instant */);
-    }
-
-    private void testTargetPackageIsVisibleFromIme(boolean instant) throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
                 InstrumentationRegistry.getInstrumentation().getContext(),
                 InstrumentationRegistry.getInstrumentation().getUiAutomation(),
@@ -67,8 +63,10 @@ public final class PackageVisibilityTest extends EndToEndImeTestBase {
             final ImeEventStream stream = imeSession.openEventStream();
 
             final String marker = getTestMarker();
-            try (AutoCloseable closeable = MockTestActivityUtil.launchSync(instant,
-                    TIMEOUT, Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker))) {
+            try (AutoCloseable closeable =
+                    MockTestActivityUtil.launchSync(
+                            TIMEOUT,
+                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker))) {
                 expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
 
                 final ImeCommand command = imeSession.callGetApplicationInfo(

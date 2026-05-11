@@ -25,7 +25,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -55,13 +54,6 @@ public final class MainActivity extends Activity {
 
     @Nullable
     private String getStringIntentExtra(@NonNull String key) {
-        if (getPackageManager().isInstantApp()) {
-            final Uri uri = getIntent().getData();
-            if (uri == null || !uri.isHierarchical()) {
-                return null;
-            }
-            return uri.getQueryParameter(key);
-        }
         return getIntent().getStringExtra(key);
     }
 
@@ -75,13 +67,6 @@ public final class MainActivity extends Activity {
     }
 
     private boolean getBooleanIntentExtra(@NonNull String key) {
-        if (getPackageManager().isInstantApp()) {
-            final Uri uri = getIntent().getData();
-            if (uri == null || !uri.isHierarchical()) {
-                return false;
-            }
-            return uri.getBooleanQueryParameter(key, false);
-        }
         return getIntent().getBooleanExtra(key, false) || "true".equals(
                 getIntent().getStringExtra(key));
     }

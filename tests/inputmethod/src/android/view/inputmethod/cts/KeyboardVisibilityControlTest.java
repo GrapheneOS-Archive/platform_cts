@@ -456,9 +456,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             expectImeVisible(TIMEOUT);
 
             final var marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-            try (var ignored = MockTestActivityUtil.launchSync(
-                    context.getPackageManager().isInstantApp(), TIMEOUT,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2))) {
+            try (var ignored =
+                    MockTestActivityUtil.launchSync(
+                            TIMEOUT,
+                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2))) {
                 expectEvent(stream, eventMatcher("onFinishInput"), TIMEOUT);
                 expectEvent(stream, editorMatcher("onStartInput", marker2), START_INPUT_TIMEOUT);
                 expectEvent(stream, editorMatcher("onStartInputView", marker2), TIMEOUT);
@@ -1407,13 +1408,130 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
     }
 
     @Test
-    public void testImeVisibilityWhenImeTransitionBetweenActivities_Full() throws Exception {
-        runImeVisibilityWhenImeTransitionBetweenActivities(false /* instant */);
+    public void testImeVisibilityWhenImeTransitionBetweenActivities() throws Exception {
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        mInstrumentation.getContext(),
+                        mInstrumentation.getUiAutomation(),
+                        new ImeSettings.Builder()
+                                .setInputViewHeight(NEW_KEYBOARD_HEIGHT)
+                                .setDrawsBehindNavBar(true))) {
+            final ImeEventStream stream = imeSession.openEventStream();
+            final String marker = getTestMarker();
+
+            AtomicReference<EditText> editTextRef = new AtomicReference<>();
+            // Launch test activity with focusing editor
+            final TestActivity testActivity =
+                    TestActivity.startSync(
+                            activity -> {
+                                final LinearLayout layout = new LinearLayout(activity);
+                                layout.setOrientation(LinearLayout.VERTICAL);
+                                layout.setGravity(Gravity.BOTTOM);
+                                final EditText editText = new EditText(activity);
+                                editTextRef.set(editText);
+                                editText.setHint("focused editText");
+                                editText.setPrivateImeOptions(marker);
+                                editText.requestFocus();
+                                layout.addView(editText);
+                                final View decorView = activity.getWindow().getDecorView();
+                                decorView.setFitsSystemWindows(true);
+                                decorView.getWindowInsetsController().show(ime());
+                                return layout;
+                            });
+            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
+            expectImeVisible(TIMEOUT);
+            // Wait for layout being stable in case insets visibility might not align with the
+            // input view visibility.
+            waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
+
+            WindowInsets initialRootWindowInsets =
+                    testActivity.getWindow().getDecorView().getRootWindowInsets();
+
+            // Launch another test activity from another process with popup dialog.
+            MockTestActivityUtil.launchSync(
+                    TIMEOUT, Map.of(MockTestActivityUtil.EXTRA_KEY_SHOW_DIALOG, "true"));
+            BySelector dialogSelector = By.clazz(AlertDialog.class).depth(0);
+            UiDevice uiDevice = UiDevice.getInstance(mInstrumentation);
+            assertNotNull(uiDevice.wait(Until.hasObject(dialogSelector), TIMEOUT));
+
+            // Dismiss dialog and back to original test activity
+            MockTestActivityUtil.sendBroadcastAction(
+                    MockTestActivityUtil.EXTRA_DISMISS_DIALOG, mUserHelper.getUserId());
+
+            // Verify keyboard visibility should aligned with IME insets visibility.
+            TestUtils.waitOnMainUntil(
+                    () ->
+                            testActivity.getWindow().getDecorView().getVisibility() == VISIBLE
+                                    && testActivity.getWindow().getDecorView().hasWindowFocus(),
+                    TIMEOUT);
+            // Wait for layout being stable in case insets visibility might not align with the
+            // input view visibility.
+            waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
+
+            if (initialRootWindowInsets.isVisible(WindowInsets.Type.ime())) {
+                expectImeVisible(TIMEOUT);
+            } else {
+                expectImeInvisible(TIMEOUT);
+            }
+            assertEquals(
+                    initialRootWindowInsets.getInsets(WindowInsets.Type.ime()),
+                    testActivity
+                            .getWindow()
+                            .getDecorView()
+                            .getRootWindowInsets()
+                            .getInsets(WindowInsets.Type.ime()));
+        }
     }
 
     @Test
-    public void testImeInvisibleWhenForceStopPkgProcess_Full() throws Exception {
-        runImeVisibilityTestWhenForceStopPackage(false /* instant */);
+    public void testImeInvisibleWhenForceStopPkgProcess() throws Exception {
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        mInstrumentation.getContext(),
+                        mInstrumentation.getUiAutomation(),
+                        new ImeSettings.Builder())) {
+            final ImeEventStream stream = imeSession.openEventStream();
+            final String marker = getTestMarker();
+
+            // Make sure that MockIme isn't shown in the initial state.
+            final ImeLayoutInfo lastLayout =
+                    waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
+            assertNull(lastLayout);
+            expectImeInvisible(TIMEOUT);
+            // Flush all the events happened before launching the test Activity.
+            stream.skipAll();
+
+            // Launch test activity with focusing an editor from remote process and expect the
+            // IME is visible.
+            try (AutoCloseable closable =
+                    MockTestActivityUtil.launchSync(
+                            TIMEOUT,
+                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker))) {
+                expectEvent(stream, eventMatcher("bindInput"), TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInput", marker), START_INPUT_TIMEOUT);
+                expectImeInvisible(TIMEOUT);
+
+                // Request showSoftInput, expect the request is valid and soft-keyboard visible.
+                MockTestActivityUtil.sendBroadcastAction(
+                        MockTestActivityUtil.EXTRA_SHOW_SOFT_INPUT, mUserHelper.getUserId());
+                expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+                expectEventWithKeyValue(
+                        stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
+                expectImeVisible(TIMEOUT);
+
+                // Force stop test app package, and then expect IME should be invisible after the
+                // remote process stopped by forceStopPackage.
+                MockTestActivityUtil.forceStopPackage();
+                expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
+                expectEvent(stream, eventMatcher("unbindInput"), TIMEOUT);
+                expectImeInvisible(TIMEOUT);
+            }
+        }
     }
 
     private void verifyBackEventsBypassImeWithBackDisposition(
@@ -1729,123 +1847,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             if (expectImeVisible) {
                 expectImeVisible(TIMEOUT);
             } else {
-                expectImeInvisible(TIMEOUT);
-            }
-        }
-    }
-
-    private void runImeVisibilityWhenImeTransitionBetweenActivities(boolean instant)
-            throws Exception {
-        try (MockImeSession imeSession = MockImeSession.create(
-                mInstrumentation.getContext(),
-                mInstrumentation.getUiAutomation(),
-                new ImeSettings.Builder()
-                        .setInputViewHeight(NEW_KEYBOARD_HEIGHT)
-                        .setDrawsBehindNavBar(true))) {
-            final ImeEventStream stream = imeSession.openEventStream();
-            final String marker = getTestMarker();
-
-            AtomicReference<EditText> editTextRef = new AtomicReference<>();
-            // Launch test activity with focusing editor
-            final TestActivity testActivity =
-                    TestActivity.startSync(
-                            activity -> {
-                                final LinearLayout layout = new LinearLayout(activity);
-                                layout.setOrientation(LinearLayout.VERTICAL);
-                                layout.setGravity(Gravity.BOTTOM);
-                                final EditText editText = new EditText(activity);
-                                editTextRef.set(editText);
-                                editText.setHint("focused editText");
-                                editText.setPrivateImeOptions(marker);
-                                editText.requestFocus();
-                                layout.addView(editText);
-                                final View decorView = activity.getWindow().getDecorView();
-                                decorView.setFitsSystemWindows(true);
-                                decorView.getWindowInsetsController().show(ime());
-                                return layout;
-                            });
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
-            // Wait for layout being stable in case insets visibility might not align with the
-            // input view visibility.
-            waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
-
-            WindowInsets initialRootWindowInsets =
-                    testActivity.getWindow().getDecorView().getRootWindowInsets();
-
-            // Launch another test activity from another process with popup dialog.
-            MockTestActivityUtil.launchSync(instant, TIMEOUT,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_SHOW_DIALOG, "true"));
-            BySelector dialogSelector = By.clazz(AlertDialog.class).depth(0);
-            UiDevice uiDevice = UiDevice.getInstance(mInstrumentation);
-            assertNotNull(uiDevice.wait(Until.hasObject(dialogSelector), TIMEOUT));
-
-            // Dismiss dialog and back to original test activity
-            MockTestActivityUtil.sendBroadcastAction(MockTestActivityUtil.EXTRA_DISMISS_DIALOG,
-                    mUserHelper.getUserId());
-
-            // Verify keyboard visibility should aligned with IME insets visibility.
-            TestUtils.waitOnMainUntil(
-                    () -> testActivity.getWindow().getDecorView().getVisibility() == VISIBLE
-                            && testActivity.getWindow().getDecorView().hasWindowFocus(), TIMEOUT);
-            // Wait for layout being stable in case insets visibility might not align with the
-            // input view visibility.
-            waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
-
-            if (initialRootWindowInsets.isVisible(WindowInsets.Type.ime())) {
-                expectImeVisible(TIMEOUT);
-            } else {
-                expectImeInvisible(TIMEOUT);
-            }
-            assertEquals(initialRootWindowInsets.getInsets(WindowInsets.Type.ime()),
-                    testActivity.getWindow().getDecorView().getRootWindowInsets().getInsets(
-                            WindowInsets.Type.ime()));
-        }
-    }
-
-    private void runImeVisibilityTestWhenForceStopPackage(boolean instant) throws Exception {
-        try (MockImeSession imeSession = MockImeSession.create(
-                mInstrumentation.getContext(),
-                mInstrumentation.getUiAutomation(),
-                new ImeSettings.Builder())) {
-            final ImeEventStream stream = imeSession.openEventStream();
-            final String marker = getTestMarker();
-
-            // Make sure that MockIme isn't shown in the initial state.
-            final ImeLayoutInfo lastLayout =
-                    waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
-            assertNull(lastLayout);
-            expectImeInvisible(TIMEOUT);
-            // Flush all the events happened before launching the test Activity.
-            stream.skipAll();
-
-            // Launch test activity with focusing an editor from remote process and expect the
-            // IME is visible.
-            try (AutoCloseable closable = MockTestActivityUtil.launchSync(
-                    instant, TIMEOUT,
-                    Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker))) {
-                expectEvent(stream, eventMatcher("bindInput"), TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInput", marker), START_INPUT_TIMEOUT);
-                expectImeInvisible(TIMEOUT);
-
-                // Request showSoftInput, expect the request is valid and soft-keyboard visible.
-                MockTestActivityUtil.sendBroadcastAction(
-                        MockTestActivityUtil.EXTRA_SHOW_SOFT_INPUT, mUserHelper.getUserId());
-                expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-                expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                        View.VISIBLE, TIMEOUT);
-                expectImeVisible(TIMEOUT);
-
-                // Force stop test app package, and then expect IME should be invisible after the
-                // remote process stopped by forceStopPackage.
-                MockTestActivityUtil.forceStopPackage();
-                expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-                expectEvent(stream, eventMatcher("unbindInput"), TIMEOUT);
                 expectImeInvisible(TIMEOUT);
             }
         }

@@ -52,7 +52,6 @@ class InputMethodManagerTest : EndToEndImeTestBase() {
         MockImeSession.create(context, uiAutomation, ImeSettings.Builder()).use { session ->
             val stream = session.openEventStream()
             MockTestActivityUtil.launchSync(
-                context.getPackageManager().isInstantApp(),
                 TIMEOUT,
                 mapOf(EXTRA_KEY_PRIVATE_IME_OPTIONS to marker)
             )
