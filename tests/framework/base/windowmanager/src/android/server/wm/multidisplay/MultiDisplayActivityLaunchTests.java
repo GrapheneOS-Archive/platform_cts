@@ -59,6 +59,8 @@ import static android.server.wm.second.Components.SECOND_LAUNCH_BROADCAST_RECEIV
 import static android.server.wm.third.Components.THIRD_ACTIVITY;
 import static android.view.WindowManager.DISPLAY_IME_POLICY_LOCAL;
 
+import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -1154,6 +1156,7 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
     /**
      * Tests that an activity cannot be launched on a display that cannot host tasks.
      */
+    @RequiresFlagsEnabled(FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT)
     @ApiTest(apis = {
             "android.app.ActivityOptions#setLaunchDisplayId",
             "android.app.ActivityManager#isActivityStartAllowedOnDisplay"
