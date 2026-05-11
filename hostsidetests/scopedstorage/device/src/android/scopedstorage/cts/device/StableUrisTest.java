@@ -88,7 +88,7 @@ public final class StableUrisTest extends ScopedStorageBaseDeviceTest {
             permissionToOp(Manifest.permission.MANAGE_EXTERNAL_STORAGE);
 
     private static final int MAX_MEDIA_FILES_COUNT_THRESHOLD = 1000;
-    private static final int MEDIAPROVIDER_PROCESS_START_TIMEOUT_MILLIS = 20000;
+    private static final int MEDIAPROVIDER_PROCESS_START_TIMEOUT_MILLIS = 40000;
     private static final int MEDIAPROVIDER_PROCESS_START_POLL_TIME_MILLIS = 200;
 
     private Context mContext;
@@ -165,8 +165,6 @@ public final class StableUrisTest extends ScopedStorageBaseDeviceTest {
     }
 
     @Test
-    @FlakyTest(bugId = 481968315)
-    @Ignore
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_NEXT_GENERATION_NUMBER)
     public void testGenerationModifiedIsMonotonicallyIncreasing() throws Exception {
         assumeTrue(Flags.enableNextGenerationNumber());
