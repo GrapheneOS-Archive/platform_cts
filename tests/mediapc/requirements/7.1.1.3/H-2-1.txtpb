@@ -18,11 +18,12 @@ id: "7.1.1.3/H-2-1"
 group: GROUP_HARDWARE
 name: "Screen Density"
 description: "Screen density"
+abbreviated_spec: "≥{{.display_density_dpi}}dpi"
+specification: "MUST have screen density of at least {{.display_density_dpi}} dpi."
 specs {
   key: 1
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_1
-    specification: "MUST have screen density of at least 100 dpi."
     required_values {
       key: "display_density_dpi"
       value {
@@ -35,7 +36,6 @@ specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification: "MUST have screen density of at least 240 dpi."
     required_values {
       key: "display_density_dpi"
       value {
@@ -48,7 +48,6 @@ specs {
   key: 20
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
-    specification: "MUST have screen density of at least 400 dpi."
     required_values {
       key: "display_density_dpi"
       value {
@@ -61,7 +60,6 @@ specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification: "MUST have screen density of at least 400 dpi."
     required_values {
       key: "display_density_dpi"
       value {
@@ -74,7 +72,6 @@ specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification: "MUST have screen density of at least 400 dpi."
     required_values {
       key: "display_density_dpi"
       value {
@@ -87,7 +84,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification: "MUST have screen density of at least 400 dpi."
     required_values {
       key: "display_density_dpi"
       value {
@@ -101,8 +97,8 @@ specs {
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
     specification:
-      "MUST have screen density of at least 400&nbsp;dpi if the device\'s "
-      "screen width is < 600 dp."
+      "MUST have screen density of at least {{.display_density_dpi}}&nbsp;dpi "
+      "if the device\'s screen width is < 600 dp."
     required_values {
       key: "display_density_dpi"
       value {
@@ -116,8 +112,8 @@ specs {
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
     specification:
-      "MUST have screen density of at least 400&nbsp;dpi if the device\'s "
-      "screen width is < 600 dp."
+      "MUST have screen density of at least {{.display_density_dpi}}&nbsp;dpi "
+      "if the device\'s screen width is < 600 dp."
     required_values {
       key: "display_density_dpi"
       value {
