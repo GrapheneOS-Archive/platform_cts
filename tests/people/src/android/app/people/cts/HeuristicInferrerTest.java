@@ -46,36 +46,39 @@ public class HeuristicInferrerTest {
     @Test
     public void testHeuristicInferrer_nullFilter() {
         assertThrows(
-                NullPointerException.class, () -> new HeuristicInferrer.Builder().addFilter(null));
+                NullPointerException.class, () -> new HeuristicInferrer.Builder().addFilters(null));
     }
 
     @Test
     public void testHeuristicInferrer_nullScorer() {
         assertThrows(
-                NullPointerException.class, () -> new HeuristicInferrer.Builder().addScorer(null));
+                NullPointerException.class, () -> new HeuristicInferrer.Builder().addScorers(null));
     }
 
     @Test
     public void testHeuristicInferrer_valid() {
         Expression filter1 =
-                new Expression.Builder(Operator.PRESENT)
-                        .setOperands(Arrays.asList(Operand.key("foo")))
+                new Expression.Builder(Operand.key("foo"))
+                        .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
                         .build();
         Expression filter2 =
-                new Expression.Builder(Operator.EQ)
-                        .setOperands(Arrays.asList(Operand.key("foo"), Operand.key("bar")))
+                new Expression.Builder(Operand.key("foo"))
+                        .addBinaryOperation(
+                                new Operator.Builder(Operator.EQ).build(), Operand.key("bar"))
                         .build();
         Expression scorer1 =
-                new Expression.Builder(Operator.SUM)
-                        .setOperands(Arrays.asList(Operand.key("foo"), Operand.key("baz")))
-                        .setReduce(true)
+                new Expression.Builder(Operand.key("foo"))
+                        .addListOperation(
+                                new Operator.Builder(Operator.SUM).setReduce(true).build(),
+                                Operand.key("bar"),
+                                Operand.key("baz"))
                         .build();
 
         HeuristicInferrer inferrer =
                 new HeuristicInferrer.Builder()
-                        .addFilter(filter1)
-                        .addFilter(filter2)
-                        .addScorer(scorer1)
+                        .addFilters(filter1)
+                        .addFilters(filter2)
+                        .addScorers(scorer1)
                         .build();
         Parcel parcel = Parcel.obtain();
         inferrer.writeToParcel(parcel, 0);

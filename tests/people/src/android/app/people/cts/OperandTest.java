@@ -150,8 +150,9 @@ public class OperandTest {
     @Test
     public void testOperand_expression() {
         Expression expression =
-                new Expression.Builder(Operator.EQ)
-                        .setOperands(Arrays.asList(Operand.key("foo"), Operand.key("bar")))
+                new Expression.Builder(Operand.key("foo"))
+                        .addBinaryOperation(
+                                new Operator.Builder(Operator.EQ).build(), Operand.key("bar"))
                         .build();
 
         Operand operand = Operand.expression(expression);
