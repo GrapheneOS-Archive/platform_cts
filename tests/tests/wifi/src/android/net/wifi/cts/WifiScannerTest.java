@@ -339,7 +339,7 @@ public class WifiScannerTest extends WifiJUnit4TestBase {
      * batch scans.
      */
     public static class WifiScanListener implements WifiScanner.ScanListener {
-        private final CountDownLatch mCountDownLatch = new CountDownLatch(1);
+        private CountDownLatch mCountDownLatch = new CountDownLatch(1);
         private ScanData[] mScanData;
         public boolean onFailureCalled = false;
         public boolean onSuccessCalled = false;
@@ -386,6 +386,7 @@ public class WifiScannerTest extends WifiJUnit4TestBase {
         public void reset() {
             onSuccessCalled = false;
             onFailureCalled = false;
+            mCountDownLatch = new CountDownLatch(1);
         }
 
         public ScanData[] getScanData() {
