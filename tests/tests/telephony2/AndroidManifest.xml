@@ -18,6 +18,7 @@
     package="android.telephony2.cts">
 
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
+    <uses-feature android:name="android.hardware.telephony" />
 
     <application android:debuggable="true">
         <uses-library android:name="android.test.runner" />
