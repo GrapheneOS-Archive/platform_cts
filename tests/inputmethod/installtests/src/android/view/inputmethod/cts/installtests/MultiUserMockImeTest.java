@@ -279,10 +279,16 @@ public final class MultiUserMockImeTest {
                 ShellCommandUtils.installExisting(
                         MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), additionalUserId));
 
-        try (var session1 = MockImeSession.create(context, uiAutomation,
-                new ImeSettings.Builder());
-                var session2 = MockImeSession.create(context, uiAutomation,
-                     new ImeSettings.Builder().setTargetUser(additionalUser.userHandle()))) {
+        try (var session1 =
+                        MockImeSession.create(context, uiAutomation, new ImeSettings.Builder());
+                var session2 =
+                        MockImeSession.create(
+                                context,
+                                uiAutomation,
+                                new ImeSettings.Builder()
+                                        .setTargetUser(additionalUser.userHandle()));
+                var orientationLockForCurrentUser = lockOrientationForUser(currentUserId);
+                var orientationLockForAdditionalUser = lockOrientationForUser(additionalUserId)) {
             var stream1 = session1.openEventStream();
             var stream2 = session2.openEventStream();
 
@@ -385,12 +391,21 @@ public final class MultiUserMockImeTest {
                 ShellCommandUtils.installExisting(
                         MockTestActivityUtil.TEST_ACTIVITY.getPackageName(), additionalUserId));
 
-        try (var session1 = MockImeSession.create(context, uiAutomation,
-                new ImeSettings.Builder());
-                var session2 = MockImeSession.create(context, uiAutomation,
-                     new ImeSettings.Builder().setTargetUser(workUser.userHandle()));
-                var session3 = MockImeSession.create(context, uiAutomation,
-                     new ImeSettings.Builder().setTargetUser(additionalUser.userHandle()))) {
+        try (var session1 =
+                        MockImeSession.create(context, uiAutomation, new ImeSettings.Builder());
+                var session2 =
+                        MockImeSession.create(
+                                context,
+                                uiAutomation,
+                                new ImeSettings.Builder().setTargetUser(workUser.userHandle()));
+                var session3 =
+                        MockImeSession.create(
+                                context,
+                                uiAutomation,
+                                new ImeSettings.Builder()
+                                        .setTargetUser(additionalUser.userHandle()));
+                var orientationLockForCurrentUser = lockOrientationForUser(currentUserId);
+                var orientationLockForAdditionalUser = lockOrientationForUser(additionalUserId)) {
             var stream1 = session1.openEventStream();
             var stream2 = session2.openEventStream();
             var stream3 = session3.openEventStream();
@@ -1228,5 +1243,47 @@ public final class MultiUserMockImeTest {
                                 })
                         .setRetryIntervalMs(1000)
                         .setRetryLimit((int) timeout.getSeconds() + 1));
+    }
+
+    // TODO(510249030): remove this when it's included in upstream logic for creating new users
+    private AutoCloseable lockOrientationForUser(int userId) {
+        final String originalAccelerometerRotation =
+                runShellCommandOrThrow(
+                                String.format(
+                                        "settings --user %d get system accelerometer_rotation",
+                                        userId))
+                        .trim();
+        final String originalUserRotation =
+                runShellCommandOrThrow(
+                                String.format(
+                                        "settings --user %d get system user_rotation", userId))
+                        .trim();
+
+        runShellCommandOrThrow(
+                String.format("settings --user %d put system accelerometer_rotation 0", userId));
+        runShellCommandOrThrow(
+                String.format("settings --user %d put system user_rotation 0", userId));
+
+        return () -> {
+            if ("null".equals(originalAccelerometerRotation)) {
+                runShellCommandOrThrow(
+                        String.format(
+                                "settings --user %d delete system accelerometer_rotation", userId));
+            } else {
+                runShellCommandOrThrow(
+                        String.format(
+                                "settings --user %d put system accelerometer_rotation %s",
+                                userId, originalAccelerometerRotation));
+            }
+            if ("null".equals(originalUserRotation)) {
+                runShellCommandOrThrow(
+                        String.format("settings --user %d delete system user_rotation", userId));
+            } else {
+                runShellCommandOrThrow(
+                        String.format(
+                                "settings --user %d put system user_rotation %s",
+                                userId, originalUserRotation));
+            }
+        };
     }
 }

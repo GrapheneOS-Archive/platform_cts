@@ -119,7 +119,7 @@ public class MultiUserTest {
      */
     @Test
     @EnsureHasAdditionalUser
-    public void testAdditionalUser() {
+    public void testAdditionalUser() throws Exception {
         final UserReference currentUser = sDeviceState.initialUser();
         final UserReference additionalUser = additionalUser(sDeviceState);
         additionalUser.setSetupComplete(true);
@@ -130,27 +130,51 @@ public class MultiUserTest {
         assertTrue(additionalUser.isRunning());
         assertNotEquals(currentUserId, additionalUserId);
 
-        assertImeNotExistInApiResult(Ime1Constants.IME_ID, additionalUserId);
-        assertIme1ImplicitlyEnabledSubtypeNotExist(currentUserId);
-        assertIme1ImplicitlyEnabledSubtypeNotExist(additionalUserId);
+        try (var orientationLockForCurrentUser = lockOrientationForUser(currentUserId);
+                var orientationLockForAdditionalUser = lockOrientationForUser(additionalUserId)) {
+            assertImeNotExistInApiResult(Ime1Constants.IME_ID, additionalUserId);
+            assertIme1ImplicitlyEnabledSubtypeNotExist(currentUserId);
+            assertIme1ImplicitlyEnabledSubtypeNotExist(additionalUserId);
 
-        TestApis.packages().install(additionalUser, new File(Ime1Constants.APK_PATH));
+            TestApis.packages().install(additionalUser, new File(Ime1Constants.APK_PATH));
 
-        assertImeNotExistInApiResult(Ime1Constants.IME_ID, currentUserId);
-        assertImeExistsInApiResult(Ime1Constants.IME_ID, additionalUserId);
-        assertIme1ImplicitlyEnabledSubtypeNotExist(currentUserId);
-        assertIme1ImplicitlyEnabledSubtypeExists(additionalUserId);
-        // check getCurrentInputMethodInfoAsUser(userId)
-        runShellCommandOrThrow(ShellCommandUtils.enableIme(Ime1Constants.IME_ID, additionalUserId));
-        runShellCommandOrThrow(
-                ShellCommandUtils.setCurrentImeSync(Ime1Constants.IME_ID, additionalUserId));
-        assertImeInCurrentInputMethodInfo(Ime1Constants.IME_ID, additionalUserId);
-        assertImeNotCurrentInputMethodInfo(Ime1Constants.IME_ID, currentUserId);
-        assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, currentUserId);
-        assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, additionalUserId);
+            assertImeNotExistInApiResult(Ime1Constants.IME_ID, currentUserId);
+            assertImeExistsInApiResult(Ime1Constants.IME_ID, additionalUserId);
+            assertIme1ImplicitlyEnabledSubtypeNotExist(currentUserId);
+            assertIme1ImplicitlyEnabledSubtypeExists(additionalUserId);
+            // check getCurrentInputMethodInfoAsUser(userId)
+            runShellCommandOrThrow(
+                    ShellCommandUtils.enableIme(Ime1Constants.IME_ID, additionalUserId));
+            runShellCommandOrThrow(
+                    ShellCommandUtils.setCurrentImeSync(Ime1Constants.IME_ID, additionalUserId));
+            assertImeInCurrentInputMethodInfo(Ime1Constants.IME_ID, additionalUserId);
+            assertImeNotCurrentInputMethodInfo(Ime1Constants.IME_ID, currentUserId);
+            assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, currentUserId);
+            assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, additionalUserId);
 
-        try {
-            additionalUser.switchTo();
+            try {
+                additionalUser.switchTo();
+
+                assertImeNotExistInApiResult(Ime1Constants.IME_ID, currentUserId);
+                assertImeExistsInApiResult(Ime1Constants.IME_ID, additionalUserId);
+                assertIme1ImplicitlyEnabledSubtypeNotExist(currentUserId);
+                assertIme1ImplicitlyEnabledSubtypeExists(additionalUserId);
+                // check getCurrentInputMethodInfoAsUser(userId)
+                assertImeInCurrentInputMethodInfo(Ime1Constants.IME_ID, additionalUserId);
+                assertImeNotCurrentInputMethodInfo(Ime1Constants.IME_ID, currentUserId);
+                assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, currentUserId);
+                assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, additionalUserId);
+            } finally {
+                currentUser.switchTo();
+            }
+
+            // For devices that have config_multiuserDelayUserDataLocking set to true, the
+            // additionalUserId will be stopped after switching to the currentUserId. This means
+            // that
+            // the InputMethodManager can no longer query for the Input Method Services since they
+            // have
+            // all been stopped.
+            additionalUser.start();
 
             assertImeNotExistInApiResult(Ime1Constants.IME_ID, currentUserId);
             assertImeExistsInApiResult(Ime1Constants.IME_ID, additionalUserId);
@@ -161,25 +185,7 @@ public class MultiUserTest {
             assertImeNotCurrentInputMethodInfo(Ime1Constants.IME_ID, currentUserId);
             assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, currentUserId);
             assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, additionalUserId);
-        } finally {
-            currentUser.switchTo();
         }
-
-        // For devices that have config_multiuserDelayUserDataLocking set to true, the
-        // additionalUserId will be stopped after switching to the currentUserId. This means that
-        // the InputMethodManager can no longer query for the Input Method Services since they have
-        // all been stopped.
-        additionalUser.start();
-
-        assertImeNotExistInApiResult(Ime1Constants.IME_ID, currentUserId);
-        assertImeExistsInApiResult(Ime1Constants.IME_ID, additionalUserId);
-        assertIme1ImplicitlyEnabledSubtypeNotExist(currentUserId);
-        assertIme1ImplicitlyEnabledSubtypeExists(additionalUserId);
-        // check getCurrentInputMethodInfoAsUser(userId)
-        assertImeInCurrentInputMethodInfo(Ime1Constants.IME_ID, additionalUserId);
-        assertImeNotCurrentInputMethodInfo(Ime1Constants.IME_ID, currentUserId);
-        assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, currentUserId);
-        assertImeNotCurrentInputMethodInfo(Ime2Constants.IME_ID, additionalUserId);
     }
 
     /**
@@ -428,5 +434,47 @@ public class MultiUserTest {
         Log.v(TAG, "Installing existing package: " + packageName + " for user " + userId);
         runShellCommandOrThrow(ShellCommandUtils.installExistingPackageAsUser(packageName, userId));
         runShellCommandOrThrow(ShellCommandUtils.waitForBroadcastBarrier());
+    }
+
+    // TODO(510249030): remove this when it's included in upstream logic for creating new users
+    private AutoCloseable lockOrientationForUser(int userId) {
+        final String originalAccelerometerRotation =
+                runShellCommandOrThrow(
+                                String.format(
+                                        "settings --user %d get system accelerometer_rotation",
+                                        userId))
+                        .trim();
+        final String originalUserRotation =
+                runShellCommandOrThrow(
+                                String.format(
+                                        "settings --user %d get system user_rotation", userId))
+                        .trim();
+
+        runShellCommandOrThrow(
+                String.format("settings --user %d put system accelerometer_rotation 0", userId));
+        runShellCommandOrThrow(
+                String.format("settings --user %d put system user_rotation 0", userId));
+
+        return () -> {
+            if ("null".equals(originalAccelerometerRotation)) {
+                runShellCommandOrThrow(
+                        String.format(
+                                "settings --user %d delete system accelerometer_rotation", userId));
+            } else {
+                runShellCommandOrThrow(
+                        String.format(
+                                "settings --user %d put system accelerometer_rotation %s",
+                                userId, originalAccelerometerRotation));
+            }
+            if ("null".equals(originalUserRotation)) {
+                runShellCommandOrThrow(
+                        String.format("settings --user %d delete system user_rotation", userId));
+            } else {
+                runShellCommandOrThrow(
+                        String.format(
+                                "settings --user %d put system user_rotation %s",
+                                userId, originalUserRotation));
+            }
+        };
     }
 }
