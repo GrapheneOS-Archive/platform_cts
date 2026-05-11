@@ -20,6 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.app.people.Expression;
+import android.app.people.Feature;
 import android.app.people.FeatureSpec;
 import android.app.people.HeuristicInferrer;
 import android.app.people.Operand;
@@ -55,8 +56,9 @@ public class RankingSpecTest {
         String featureKey = null;
         FeatureSpec featureSpec =
                 new FeatureSpec.Builder(
-                                new Expression.Builder(Operator.IDENTITY)
-                                        .setOperands(Arrays.asList(Operand.key("foo")))
+                                new Expression.Builder(Operand.key("foo"))
+                                        .addUnaryOperation(
+                                                new Operator.Builder(Operator.IDENTITY).build())
                                         .build())
                         .build();
         List<HeuristicInferrer> heuristicInferrers = Collections.emptyList();
@@ -98,48 +100,53 @@ public class RankingSpecTest {
         Operand feature2 = Operand.key("feature2");
         FeatureSpec featureSpec1 =
                 new FeatureSpec.Builder(
-                                new Expression.Builder(Operator.SGN)
-                                        .setOperands(Arrays.asList(feature1))
+                                new Expression.Builder(feature1)
+                                        .addUnaryOperation(
+                                                new Operator.Builder(Operator.SGN).build())
                                         .build())
                         .build();
         FeatureSpec featureSpec2 =
                 new FeatureSpec.Builder(
-                                new Expression.Builder(Operator.SIGMOID)
-                                        .setOperands(Arrays.asList(feature2))
+                                new Expression.Builder(feature2)
+                                        .addUnaryOperation(
+                                                new Operator.Builder(Operator.SIGMOID).build())
                                         .build())
                         .build();
         Map<String, FeatureSpec> features = new HashMap<>();
         features.put("feature1", featureSpec1);
         features.put("feature2", featureSpec2);
         Expression filter1 =
-                new Expression.Builder(Operator.PRESENT)
-                        .setOperands(Arrays.asList(feature1))
+                new Expression.Builder(feature1)
+                        .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
                         .build();
         Expression filter2 =
-                new Expression.Builder(Operator.GT)
-                        .setOperands(Arrays.asList(feature1, feature2))
+                new Expression.Builder(feature1)
+                        .addBinaryOperation(new Operator.Builder(Operator.GT).build(), feature2)
                         .build();
         Expression scorer1 =
-                new Expression.Builder(Operator.SUB)
-                        .setOperands(Arrays.asList(feature1, feature2))
+                new Expression.Builder(feature1)
+                        .addBinaryOperation(new Operator.Builder(Operator.SUB).build(), feature2)
                         .build();
         Expression scorer2 =
-                new Expression.Builder(Operator.PRODUCT)
-                        .setOperands(Arrays.asList(Operand.key("previous_score"), feature2))
+                new Expression.Builder(Operand.key("previous_score"))
+                        .addListOperation(
+                                new Operator.Builder(Operator.PRODUCT).setReduce(true).build(),
+                                feature1,
+                                feature2)
                         .build();
 
         android.app.people.HeuristicInferrer inferrer =
                 new android.app.people.HeuristicInferrer.Builder()
-                        .addFilter(filter1)
-                        .addFilter(filter2)
-                        .addScorer(scorer1)
-                        .addScorer(scorer2)
+                        .addFilters(filter1)
+                        .addFilters(filter2)
+                        .addScorers(scorer1)
+                        .addScorers(scorer2)
                         .build();
 
         RankingSpec rankingSpec =
                 new RankingSpec.Builder()
                         .setFeatures(features)
-                        .addHeuristicInferrer(inferrer)
+                        .addHeuristicInferrers(inferrer)
                         .build();
         Parcel parcel = Parcel.obtain();
         rankingSpec.writeToParcel(parcel, 0);
@@ -155,8 +162,10 @@ public class RankingSpecTest {
 
     @Test
     public void testRankingSpec_invalid_addNullHeuristicInferrer() {
+        HeuristicInferrer inferrer = null;
+
         assertThrows(
                 NullPointerException.class,
-                () -> new RankingSpec.Builder().addHeuristicInferrer(null).build());
+                () -> new RankingSpec.Builder().addHeuristicInferrers(inferrer).build());
     }
 }

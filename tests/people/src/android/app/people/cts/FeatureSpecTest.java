@@ -66,8 +66,9 @@ public class FeatureSpecTest {
     @Test
     public void testFeatureSpec_valid() {
         Expression formula =
-                new Expression.Builder(Operator.EQ)
-                        .setOperands(Arrays.asList(Operand.key("foo"), Operand.key("bar")))
+                new Expression.Builder(Operand.key("foo"))
+                        .addBinaryOperation(
+                                new Operator.Builder(Operator.EQ).build(), Operand.key("bar"))
                         .build();
 
         FeatureSpec spec = new FeatureSpec.Builder(formula).setDefaultValue(null).build();
