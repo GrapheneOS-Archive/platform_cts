@@ -490,7 +490,48 @@ public class PathTest {
         assertFalse(fillType.equals(defaultFillType));
 
         path.setFillType(fillType);
+
+        // Reset empty path.
         path.reset();
+        assertEquals(path.getFillType(), fillType);
+
+        // Reset after mutation (builder state).
+        path.addRect(10, 20, 30, 40, Path.Direction.CW);
+        path.reset();
+        assertEquals(path.getFillType(), fillType);
+
+        // Reset after const op (path snapshot state).
+        path.addRect(10, 20, 30, 40, Path.Direction.CW);
+        assertFalse(path.isEmpty()); // isEmpty() triggers a path snapshot
+        path.reset();
+        assertEquals(path.getFillType(), fillType);
+    }
+
+    @Test
+    public void testRewindPreservesFillType() {
+        Path path = new Path();
+
+        final Path.FillType defaultFillType = path.getFillType();
+        final Path.FillType fillType = Path.FillType.INVERSE_EVEN_ODD;
+
+        // This test is only meaningful if it changes from the default.
+        assertFalse(fillType.equals(defaultFillType));
+
+        path.setFillType(fillType);
+
+        // Rewind empty path.
+        path.rewind();
+        assertEquals(path.getFillType(), fillType);
+
+        // Rewind after mutation (builder state).
+        path.addRect(10, 20, 30, 40, Path.Direction.CW);
+        path.rewind();
+        assertEquals(path.getFillType(), fillType);
+
+        // Rewind after const op (path snapshot state).
+        path.addRect(10, 20, 30, 40, Path.Direction.CW);
+        assertFalse(path.isEmpty()); // isEmpty() triggers a path snapshot
+        path.rewind();
         assertEquals(path.getFillType(), fillType);
     }
 
