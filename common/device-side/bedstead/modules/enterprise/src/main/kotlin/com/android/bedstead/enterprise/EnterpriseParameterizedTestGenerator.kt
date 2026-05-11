@@ -93,10 +93,10 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         // workaround until Policy.java is updated to properly support them.
         val effectiveSingleTestOnly =
             if (
-                (enterprisePolicy.dpc().isEmpty() ||
-                    enterprisePolicy.dpc().contentEquals(intArrayOf(EnterprisePolicy.NO))) &&
-                    (enterprisePolicy.permissions().isNotEmpty() ||
-                        enterprisePolicy.appOps().isNotEmpty())
+                (enterprisePolicy.dpc.isEmpty() ||
+                    enterprisePolicy.dpc.contentEquals(intArrayOf(EnterprisePolicy.NO))) &&
+                    (enterprisePolicy.permissions.isNotEmpty() ||
+                        enterprisePolicy.appOps.isNotEmpty())
             ) {
                 false
             } else {
@@ -143,10 +143,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         check(policies.isNotEmpty()) { "Cannot union 0 policies" }
         if (policies.size == 1) {
             // Nothing to merge, just return the only one
-            return EnterprisePolicyWrapper(
-                policies[0].name,
-                policies[0].getAnnotation(EnterprisePolicy::class.java)!!,
-            )
+            return EnterprisePolicyWrapper.fromPolicyClass(policies[0])
         }
 
         val dpc: MutableSet<Int> = mutableSetOf()
@@ -155,15 +152,14 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         var delegatedScopes: Set<String?> = mutableSetOf()
 
         for (policy in policies) {
-            val enterprisePolicy = policy.getAnnotation(EnterprisePolicy::class.java)!!
-            Policy.validateFlags(policy.name, enterprisePolicy.dpc)
+            val wrapper = EnterprisePolicyWrapper.fromPolicyClass(policy)
 
-            dpc.addAll(enterprisePolicy.dpc.toTypedArray())
-            permissions.addAll(enterprisePolicy.permissions)
-            appOps.addAll(enterprisePolicy.appOps)
+            dpc.addAll(wrapper.dpc.toTypedArray())
+            permissions.addAll(wrapper.permissions)
+            appOps.addAll(wrapper.appOps)
 
-            if (enterprisePolicy.delegatedScopes.isNotEmpty()) {
-                val newDelegatedScopes = ImmutableSet.copyOf(enterprisePolicy.delegatedScopes)
+            if (wrapper.delegatedScopes.isNotEmpty()) {
+                val newDelegatedScopes = ImmutableSet.copyOf(wrapper.delegatedScopes)
                 check(
                     delegatedScopes.isEmpty() || delegatedScopes.containsAll(newDelegatedScopes)
                 ) {
@@ -203,10 +199,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         check(policies.isNotEmpty()) { "Cannot intersect 0 policies" }
         if (policies.size == 1) {
             // Nothing to intersect, just return the only one
-            return EnterprisePolicyWrapper(
-                policies[0].name,
-                policies[0].getAnnotation(EnterprisePolicy::class.java)!!,
-            )
+            return EnterprisePolicyWrapper.fromPolicyClass(policies[0])
         }
 
         val permissions: MutableSet<EnterprisePolicy.Permission> = HashSet()
@@ -216,21 +209,20 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         var intersectDpc = 0.inv()
 
         for (policy in policies) {
-            val enterprisePolicy = policy.getAnnotation(EnterprisePolicy::class.java)!!
-            Policy.validateFlags(policy.name, enterprisePolicy.dpc)
+            val wrapper = EnterprisePolicyWrapper.fromPolicyClass(policy)
 
-            for (dpcPolicy in enterprisePolicy.dpc) {
+            for (dpcPolicy in wrapper.dpc) {
                 intersectDpc = intersectDpc and dpcPolicy
             }
 
             // TODO: (b/331606832) support permissions intersection
-            permissions.addAll(enterprisePolicy.permissions)
+            permissions.addAll(wrapper.permissions)
 
             // TODO: (b/341401594) support appOps intersection
-            appOps.addAll(enterprisePolicy.appOps)
+            appOps.addAll(wrapper.appOps)
 
-            if (enterprisePolicy.delegatedScopes.isNotEmpty()) {
-                val newDelegatedScopes = ImmutableSet.copyOf(enterprisePolicy.delegatedScopes)
+            if (wrapper.delegatedScopes.isNotEmpty()) {
+                val newDelegatedScopes = ImmutableSet.copyOf(wrapper.delegatedScopes)
                 check(
                     delegatedScopes.isEmpty() || delegatedScopes.containsAll(newDelegatedScopes)
                 ) {
@@ -277,9 +269,6 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
                             "Must be one of POLICY_SCOPE_USER, POLICY_SCOPE_DEVICE, POLICY_SCOPE_PARENT_USER"
                     )
             }
-        return EnterprisePolicyWrapper(
-            policyClass.java.name,
-            policyClass.java.getAnnotation(EnterprisePolicy::class.java)!!,
-        )
+        return EnterprisePolicyWrapper.fromPolicyClass(policyClass.java)
     }
 }

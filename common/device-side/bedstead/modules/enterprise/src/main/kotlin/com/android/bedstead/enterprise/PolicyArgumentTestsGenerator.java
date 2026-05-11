@@ -72,8 +72,7 @@ public final class PolicyArgumentTestsGenerator {
 
             Map<String, Set<Annotation>> policyClassToAnnotationsMap =
                     Policy.getAnnotationsForPolicies(
-                            EnterprisePolicyWrapper.getEnterprisePolicyWithCallingClass(
-                                    policyClasses));
+                            EnterprisePolicyWrapper.fromPolicyClasses(policyClasses));
 
             Set<FrameworkMethod> tempExpandedFrameworkMethodSet = new HashSet<>();
             for (Class<?> policyClass : policyClasses) {
