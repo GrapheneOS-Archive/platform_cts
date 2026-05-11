@@ -677,7 +677,10 @@ public class CtsContentCaptureService extends ContentCaptureService {
                 sw.mWhitelist = mWhitelist;
             }
 
-            mService.setContentCaptureVersions(mPackagesVersion, mActivitiesVersion);
+            // only call the Flag guarded API when the test environment has it enabled
+            if (android.view.contentcapture.flags.Flags.ccapiNextEnabled()) {
+                mService.setContentCaptureVersions(mPackagesVersion, mActivitiesVersion);
+            }
 
             return mService;
         }
