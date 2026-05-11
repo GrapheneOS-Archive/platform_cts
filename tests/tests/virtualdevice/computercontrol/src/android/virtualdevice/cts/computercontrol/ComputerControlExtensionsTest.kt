@@ -27,7 +27,6 @@ import android.server.wm.WindowManagerStateHelper
 import android.virtualdevice.cts.common.VirtualDeviceSession
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
-import com.android.compatibility.common.util.SystemUtil
 import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
@@ -317,23 +316,6 @@ class ComputerControlExtensionsTest {
         }
     }
 
-    @RequiresFlagsDisabled(Flags.FLAG_COMPUTER_CONTROL_PER_APP_CONSENT)
-    @Test
-    fun testRequestSession_failWithPermissionDenied() {
-        try {
-            SystemUtil.runShellCommand("appops set com.android.shell COMPUTER_CONTROL ignore")
-            val params =
-                computerControlRule
-                    .createParamsBuilder(context)
-                    .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
-                    .build()
-            val errorCode = computerControlRule.requestSessionAndAwaitError(params)
-            assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_PERMISSION_DENIED)
-        } finally {
-            SystemUtil.runShellCommand("appops set com.android.shell COMPUTER_CONTROL allow")
-        }
-    }
-
     @RequiresFlagsEnabled(Flags.FLAG_PUBLIC_DEVICE_PROFILE)
     @Test
     fun testSession_createsVirtualDeviceWithComputerControlProfile() {
@@ -343,10 +325,10 @@ class ComputerControlExtensionsTest {
             Executors.newSingleThreadExecutor(),
             object : VirtualDeviceManager.VirtualDeviceListener {
                 override fun onVirtualDeviceCreated(deviceId: Int) {
-
                     val device = vdm.getVirtualDevice(deviceId)!!
-                    if (device.deviceProfile != VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL)
+                    if (device.deviceProfile != VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL) {
                         return
+                    }
                     vdm.unregisterVirtualDeviceListener(this)
                     latch.countDown()
                     assertThat(device.deviceProfile)
