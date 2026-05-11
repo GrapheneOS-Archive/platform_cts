@@ -176,7 +176,10 @@ class CameraOpener(
                 Log.e(
                     TAG,
                     "openCamera2Async/onDisconnected: Received exception: ${e.exceptionString}")
-                result.putException(keys, e)
+                // TODO:b/510465922 create a syncronized  wrapper class for the Intents being used
+                //      and modified asynchronously in this file.
+                continuation.resumeIfActive(result.apply { putException(keys, e) },
+                      hasResumed)
               }
 
               continuation.resumeIfActive(result.apply { putExtra(keys.error, error) },
