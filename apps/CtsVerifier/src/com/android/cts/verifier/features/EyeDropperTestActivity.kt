@@ -17,6 +17,7 @@
 package com.android.cts.verifier.features
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -32,6 +33,9 @@ class EyeDropperTestActivity : PassFailButtons.Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
+
         setContentView(R.layout.eyedropper_test)
         setPassFailButtonClickListeners()
 
