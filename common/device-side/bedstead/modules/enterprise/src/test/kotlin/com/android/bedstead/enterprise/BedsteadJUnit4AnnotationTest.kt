@@ -577,36 +577,6 @@ class BedsteadJUnit4AnnotationTest {
     }
 
     @Test
-    fun policyAppliesTest_userControllerAppliesToOwnUser_userControllerAppliesToOwnUser() {
-        assertThat(
-                annotationGenerator.getParameterizedAnnotations(
-                    arrayOf(
-                        policyAppliesTest(
-                            policy = arrayOf(AppliedByUserControllerToOwnUserPolicy::class.java)
-                        )
-                    ),
-                    classAnnotations = listOf(),
-                )
-            )
-            .containsExactly(includeRunOnUserController())
-    }
-
-    @Test
-    fun policyDoesNotApplyTest_userControllerAppliesToOwnUser_returnsUserControllerRunOnAdditionalUser() {
-        assertThat(
-                annotationGenerator.getParameterizedAnnotations(
-                    arrayOf(
-                        policyDoesNotApplyTest(
-                            policy = arrayOf(AppliedByUserControllerToOwnUserPolicy::class.java)
-                        )
-                    ),
-                    classAnnotations = listOf(),
-                )
-            )
-            .containsExactly(includeRunOnAdditionalUserWithInitialUserController())
-    }
-
-    @Test
     fun cannotSetPolicyTest_noUserControllerInDpc_doesNotReturnUserControllerState() {
         val parameterizedAnnotations =
             annotationGenerator.getParameterizedAnnotations(

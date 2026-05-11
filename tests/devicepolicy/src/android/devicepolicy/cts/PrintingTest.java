@@ -39,8 +39,9 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAdditionalUserWithInitialUserController;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUserController;
 import com.android.bedstead.enterprise.policies.DisallowPrinting;
-import com.android.bedstead.enterprise.policies.DisallowPrintingMultiUserManagement;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
@@ -120,11 +121,12 @@ public final class PrintingTest {
         }
     }
 
-    @PolicyAppliesTest(policy = DisallowPrintingMultiUserManagement.class)
+    @IncludeRunOnUserController
     @Ignore(
             "b/461439459 Re-enable once either the feature flag is added or tests are moved to"
                     + "a different suite.")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
+    @Test
     public void addUserRestriction_disallowPrinting_multiUserManagement_isSet() {
         try (CleanUpDisallowPrintingResource cleanUpResource =
                 new CleanUpDisallowPrintingResource()) {
@@ -137,11 +139,12 @@ public final class PrintingTest {
         }
     }
 
-    @PolicyDoesNotApplyTest(policy = DisallowPrintingMultiUserManagement.class)
+    @IncludeRunOnAdditionalUserWithInitialUserController
     @Ignore(
             "b/461439459 Re-enable once either the feature flag is added or tests are moved to"
                     + "a different suite.")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
+    @Test
     public void addUserRestriction_disallowPrinting_multiUserManagement_isNotSet() {
         try (CleanUpDisallowPrintingResource cleanUpResource =
                 new CleanUpDisallowPrintingResource()) {
