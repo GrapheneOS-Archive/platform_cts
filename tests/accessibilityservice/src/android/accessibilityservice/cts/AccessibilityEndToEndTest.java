@@ -3280,7 +3280,8 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
             })
     @RequiresFlagsEnabled({
         android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API,
-        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_APP_GETTERS_API
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_APP_GETTERS_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES
     })
     public void testExtendedSelection_performActionOnServiceSide() throws Exception {
         final int startVirtualId = 1;
@@ -3346,6 +3347,10 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
 
         assertThat(receivedStart.getOffset()).isEqualTo(startOffset);
         assertThat(receivedEnd.getOffset()).isEqualTo(endOffset);
+        assertThat(receivedStart.getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT);
+        assertThat(receivedEnd.getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT);
         assertThat(receivedStart.getVirtualDescendantId()).isEqualTo(startVirtualId);
         assertThat(receivedEnd.getVirtualDescendantId()).isEqualTo(endVirtualId);
         assertThat(receivedStart.getView()).isEqualTo(viewWithProvider);
@@ -3454,13 +3459,117 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         }
     }
 
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition.Builder#Builder(android.view.View, int)",
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition.Builder#Builder(android.view.View, int, int)",
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition.Builder#Builder(android.view.accessibility.AccessibilityNodeInfo, int)"
+            })
+    @RequiresFlagsEnabled({
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_APP_GETTERS_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES
+    })
+    public void testExtendedSelection_usingAllBuilders() throws Exception {
+        final String viewWithProviderContentDescription = "view with provider all builders";
+        final BlockingQueue<AccessibilityNodeInfo.Selection> receivedSelections =
+                new LinkedBlockingQueue<>();
+        final AtomicReference<SelectionProviderView> viewRef = new AtomicReference<>();
+
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    final SelectionProviderView viewWithProvider =
+                                            new SelectionProviderView(
+                                                    mActivity,
+                                                    receivedSelections, /* setInitialSelection */
+                                                    true);
+                                    viewWithProvider.setId(View.generateViewId());
+                                    viewWithProvider.setContentDescription(
+                                            viewWithProviderContentDescription);
+                                    ((LinearLayout) mActivity.findViewById(R.id.containerView))
+                                            .addView(viewWithProvider);
+                                    viewRef.set(viewWithProvider);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+        final SelectionProviderView viewWithProvider = viewRef.get();
+
+        // Verify initial selection set by app using View builders (read on service side).
+        final List<AccessibilityNodeInfo> nodes =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByText(viewWithProviderContentDescription);
+        assertThat(nodes).hasSize(1);
+        final AccessibilityNodeInfo hostNode = nodes.get(0);
+
+        final AccessibilityNodeInfo.Selection initialSelection = hostNode.getSelection();
+        assertThat(initialSelection).isNotNull();
+        assertThat(initialSelection.getStart().getOffset()).isEqualTo(0);
+        assertThat(initialSelection.getEnd().getOffset()).isEqualTo(5);
+        assertThat(initialSelection.getStart().getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT);
+        assertThat(initialSelection.getEnd().getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD);
+        assertThat(initialSelection.getStart().getNode()).isEqualTo(hostNode);
+
+        // Service side: create new selection using builder.
+        final AccessibilityNodeInfo.SelectionPosition newStart =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(hostNode, 2)
+                        .setOffsetType(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                        .build();
+        final AccessibilityNodeInfo.SelectionPosition newEnd =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(hostNode, 4).build();
+        final AccessibilityNodeInfo.Selection newSelection =
+                new AccessibilityNodeInfo.Selection(newStart, newEnd);
+
+        final Bundle args = new Bundle();
+        args.putParcelable(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_PARCELABLE, newSelection);
+
+        hostNode.performAction(
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_EXTENDED_SELECTION.getId(),
+                args);
+
+        // App side verifies received selection.
+        final AccessibilityNodeInfo.Selection selectionInAppProcess =
+                receivedSelections.poll(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        assertThat(selectionInAppProcess).isNotNull();
+        final AccessibilityNodeInfo.SelectionPosition receivedStart =
+                selectionInAppProcess.getStart();
+        final AccessibilityNodeInfo.SelectionPosition receivedEnd = selectionInAppProcess.getEnd();
+
+        assertThat(receivedStart.getOffset()).isEqualTo(2);
+        assertThat(receivedEnd.getOffset()).isEqualTo(4);
+        assertThat(receivedStart.getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD);
+        assertThat(receivedEnd.getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT);
+        assertThat(receivedStart.getVirtualDescendantId())
+                .isEqualTo(AccessibilityNodeProvider.HOST_VIEW_ID);
+        assertThat(receivedEnd.getVirtualDescendantId())
+                .isEqualTo(AccessibilityNodeProvider.HOST_VIEW_ID);
+        assertThat(receivedStart.getView()).isEqualTo(viewWithProvider);
+        assertThat(receivedEnd.getView()).isEqualTo(viewWithProvider);
+    }
+
     private static class SelectionProviderView extends View {
         private final SelectionNodeProvider mProvider;
 
         SelectionProviderView(
                 Context context, BlockingQueue<AccessibilityNodeInfo.Selection> queue) {
+            this(context, queue, false);
+        }
+
+        SelectionProviderView(
+                Context context,
+                BlockingQueue<AccessibilityNodeInfo.Selection> queue,
+                boolean setInitialSelection) {
             super(context);
-            mProvider = new SelectionNodeProvider(this, queue);
+            mProvider = new SelectionNodeProvider(this, queue, setInitialSelection);
         }
 
         @Override
@@ -3472,12 +3581,21 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
     private static class SelectionNodeProvider extends AccessibilityNodeProvider {
         private final View mHostView;
         private final BlockingQueue<AccessibilityNodeInfo.Selection> mQueue;
+        private final boolean mSetInitialSelection;
         private static final int VIRTUAL_VIEW_ID_1 = 1;
         private static final int VIRTUAL_VIEW_ID_2 = 2;
 
         SelectionNodeProvider(View hostView, BlockingQueue<AccessibilityNodeInfo.Selection> queue) {
+            this(hostView, queue, false);
+        }
+
+        SelectionNodeProvider(
+                View hostView,
+                BlockingQueue<AccessibilityNodeInfo.Selection> queue,
+                boolean setInitialSelection) {
             mHostView = hostView;
             mQueue = queue;
+            mSetInitialSelection = setInitialSelection;
         }
 
         @Override
@@ -3489,6 +3607,19 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
                         AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_EXTENDED_SELECTION);
                 hostNode.addChild(mHostView, VIRTUAL_VIEW_ID_1);
                 hostNode.addChild(mHostView, VIRTUAL_VIEW_ID_2);
+                if (mSetInitialSelection) {
+                    final AccessibilityNodeInfo.SelectionPosition startPos =
+                            new AccessibilityNodeInfo.SelectionPosition.Builder(mHostView, 0)
+                                    .build();
+                    final AccessibilityNodeInfo.SelectionPosition endPos =
+                            new AccessibilityNodeInfo.SelectionPosition.Builder(
+                                            mHostView, VIRTUAL_VIEW_ID_1, 5)
+                                    .setOffsetType(
+                                            AccessibilityNodeInfo.SelectionPosition
+                                                    .OFFSET_TYPE_CHILD)
+                                    .build();
+                    hostNode.setSelection(new AccessibilityNodeInfo.Selection(startPos, endPos));
+                }
                 return hostNode;
             } else if (virtualViewId == VIRTUAL_VIEW_ID_1 || virtualViewId == VIRTUAL_VIEW_ID_2) {
                 final AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
