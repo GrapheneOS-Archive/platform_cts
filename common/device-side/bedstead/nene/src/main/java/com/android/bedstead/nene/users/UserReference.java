@@ -332,6 +332,7 @@ public final class UserReference implements AutoCloseable {
         }
         builder.addOperand(mId) // NOTE: id MUST be the last argument
                 .validate(ShellCommandUtils::startsWithSuccess)
+                .withTimeout(Duration.ofMinutes(1))
                 .execute();
     }
 
