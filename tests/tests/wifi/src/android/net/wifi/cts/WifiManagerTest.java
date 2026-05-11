@@ -8036,6 +8036,39 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     /**
+     * Verify {@link WifiManager#disallowCurrentSuggestedNetworkAsPackage(String, BlockingOption)}.
+     */
+    @ApiTest(apis = {"android.net.wifi.WifiManager#disallowCurrentSuggestedNetworkAsPackage"})
+    @RequiresFlagsEnabled(Flags.FLAG_DISALLOW_SUGGESTED_NETWORK_AS_PACKAGE)
+    @Test
+    public void testDisallowCurrentSuggestedNetworkAsPackage() {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        BlockingOption option = new BlockingOption.Builder(100).setBlockingBssidOnly(true).build();
+        try {
+            uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.NETWORK_STACK);
+            sWifiManager.disallowCurrentSuggestedNetworkAsPackage("com.android.shell", option);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Verify {@link WifiManager#disallowCurrentSuggestedNetworkAsPackage(String, BlockingOption)}
+     * throws SecurityException without NETWORK_STACK permission.
+     */
+    @ApiTest(apis = {"android.net.wifi.WifiManager#disallowCurrentSuggestedNetworkAsPackage"})
+    @RequiresFlagsEnabled(Flags.FLAG_DISALLOW_SUGGESTED_NETWORK_AS_PACKAGE)
+    @Test
+    public void testDisallowCurrentSuggestedNetworkAsPackageWithoutPermission() {
+        BlockingOption option = new BlockingOption.Builder(100).setBlockingBssidOnly(true).build();
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sWifiManager.disallowCurrentSuggestedNetworkAsPackage(
+                                "com.android.shell", option));
+    }
+
+    /**
      * Verify the invalid and valid usages of {@code WifiManager#queryPrivilegedConfiguredNetworks}.
      */
     @ApiTest(apis = {"android.net.wifi.WifiManager#queryPrivilegedConfiguredNetworks"})
