@@ -17,12 +17,13 @@
 id: "8.2/H-2-2"
 group: GROUP_PERFORMANCE
 name: "Random Write S"
-description: "- Random write"
+abbreviated_spec: "≥{{.filesystem_io_rate_mbps}}MB/s"
+description: "Random write"
+specification: "MUST ensure a random write performance of at least {{.filesystem_io_rate_mbps}} MB/s."
 specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification: "MUST ensure a random write performance of at least 10 MB/s."
     required_values {
       key: "filesystem_io_rate_mbps"
       value {
