@@ -58,6 +58,14 @@ import android.telephony.satellite.SatelliteManager;
 
 import androidx.annotation.RequiresPermission;
 
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.annotations.AfterClass;
+import com.android.bedstead.harrier.annotations.BeforeClass;
+import com.android.bedstead.harrier.annotations.NotificationsTest;
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.notifications.NotificationListener;
+import com.android.bedstead.nene.notifications.NotificationListenerQuery;
+import com.android.bedstead.nene.utils.Poll;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.internal.telephony.flags.Flags;
 import com.android.internal.telephony.nano.PersistAtomsProto;
@@ -69,13 +77,12 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 
 import org.junit.After;
-import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -87,6 +94,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+@RunWith(BedsteadJUnit4.class)
 public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatelliteTestBase {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -1433,6 +1441,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     }
 
     @Test
+    @NotificationsTest
     public void testCarrierRoamingNtnModeEmergencyOnly() throws Exception {
         logd(TAG, "testCarrierRoamingNtnModeEmergencyOnly");
         if (!shouldTestSatelliteWithMockService()) return;
@@ -1445,44 +1454,72 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         CarrierRoamingNtnListenerTest listener = new CarrierRoamingNtnListenerTest();
         listener.clearModeChanges();
 
-        adoptShellIdentity();
-        sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), listener);
-        try {
-            // Wait for initial callback after registration and clear it
-            listener.waitForModeChanged(1);
-            assertFalse("Initial NTN mode should be inactive", listener.getNtnMode());
-            listener.clearModeChanges();
+        try (NotificationListener notificationListener = TestApis.notifications().createListener()) {
+            adoptShellIdentity();
+            sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), listener);
+            try {
+                // Wait for initial callback after registration and clear it
+                listener.waitForModeChanged(1);
+                assertFalse("Initial NTN mode should be inactive", listener.getNtnMode());
+                listener.clearModeChanges();
 
-            // Set satellite technology back for the test as LTE DTC
-            sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_DTC);
+                // Set satellite technology back for the test as LTE DTC
+                sMockModemManager.setSatelliteTechnology(SLOT_ID_0,
+                        SatelliteTechnology.SAT_TECH_DTC);
 
-            // Case 1: Drop to EmergencyOnly (Limited Service) on Satellite from OOS
-            sMockModemManager.changeNetworkService(
-                    SLOT_ID_0,
-                    MOCK_SIM_PROFILE_ID_TWN_CHT,
-                    false,
-                    NetworkRegistrationInfo.DOMAIN_PS,
-                    2000);
+                // Case 1: Drop to EmergencyOnly (Limited Service) on Satellite from OOS
+                sMockModemManager.changeNetworkService(
+                        SLOT_ID_0,
+                        MOCK_SIM_PROFILE_ID_TWN_CHT,
+                        false,
+                        NetworkRegistrationInfo.DOMAIN_PS,
+                        2000);
 
-            // Verify NTN mode is NOT active
-            // Wait for a short duration and confirm mode remains false
-            TimeUnit.MILLISECONDS.sleep(2000);
-            assertFalse(
-                    "NTN mode should not be active for emergency-only registration from OOS",
-                    listener.getNtnMode());
+                // Verify NTN mode is NOT active
+                // Wait for a short duration and confirm mode remains false
+                TimeUnit.MILLISECONDS.sleep(2000);
+                assertFalse(
+                        "NTN mode should not be active for emergency-only registration from OOS",
+                        listener.getNtnMode());
 
-            // Case 2: Register for Full Service on Satellite
-            sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
+                // Verify notification is NOT posted
+                NotificationListenerQuery satelliteNotificationQuery =
+                        notificationListener.query()
+                                .wherePackageName()
+                                .isEqualTo("com.android.phone")
+                                .whereNotification()
+                                .channelId()
+                                .isEqualTo("satellite")
+                                .whereNotification()
+                                .tag()
+                                .isEqualTo("SatelliteController");
+                Poll.forValue(
+                                "testCarrierRoamingNtnModeEmergencyOnly: Notification posting",
+                                satelliteNotificationQuery::poll)
+                        .toBeNull()
+                        .await();
 
-            // Verify NTN mode is active (Connecting to satellite triggers callback)
-            assertTrue(
-                    "NTN mode should be active for full-service registration",
-                    listener.waitForModeChanged(1));
-            assertTrue(listener.getNtnMode());
+                // Case 2: Register for Full Service on Satellite
+                sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
 
-        } finally {
-            sTelephonyManager.unregisterTelephonyCallback(listener);
-            dropShellIdentity();
+                // Verify NTN mode is active (Connecting to satellite triggers callback)
+                assertTrue(
+                        "NTN mode should be active for full-service registration",
+                        listener.waitForModeChanged(1));
+                assertTrue(listener.getNtnMode());
+
+                // Verify notification IS posted
+                Poll.forValue(
+                                "testCarrierRoamingNtnModeEmergencyOnly: Notification posting",
+                                satelliteNotificationQuery::poll)
+                        .toNotBeNull()
+                        .errorOnFail("Notification not posted")
+                        .await();
+
+            } finally {
+                sTelephonyManager.unregisterTelephonyCallback(listener);
+                dropShellIdentity();
+            }
         }
     }
 }
