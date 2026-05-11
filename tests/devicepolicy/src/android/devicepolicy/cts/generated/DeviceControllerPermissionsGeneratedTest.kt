@@ -19,7 +19,7 @@ package android.devicepolicy.cts.generated
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_APPS_CONTROL
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_ASSIST_CONTENT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_BLUETOOTH
-import android.Manifest.permission.MANAGE_DEVICE_POLICY_CONTENT_RESTRICTION_APPS
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FACTORY_RESET
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FUN
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE
@@ -111,8 +111,8 @@ class DeviceControllerPermissionsGeneratedTest {
         )
         assertPermissionIsNotGranted(
             packageName,
-            MANAGE_DEVICE_POLICY_CONTENT_RESTRICTION_APPS,
-            "CONTENT_RESTRICTION_APPS",
+            MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS,
+            "CONTENT_SAFETY_APPS",
         )
         assertPermissionIsNotGranted(packageName, MANAGE_DEVICE_POLICY_FUN, "EASTER_EGGS")
         assertPermissionIsNotGranted(
