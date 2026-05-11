@@ -66,7 +66,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
     public void testSatelliteModemStateChangedForNbIot() {
         try {
             grantSatellitePermission();
-            assertTrue(isSatelliteProvisioned());
+            assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
             SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
             boolean originalEnabledState = isSatelliteEnabled();
@@ -78,11 +78,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                         sSatelliteManager.registerForModemStateChanged(
                                 getContext().getMainExecutor(), callback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
                 requestSatelliteEnabled(false);
 
-                assertTrue(callback.waitUntilModemOff());
+                assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
                 assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
                 assertFalse(isSatelliteEnabled());
                 callback.clearModemStates();
@@ -92,14 +92,16 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                         sSatelliteManager.registerForModemStateChanged(
                                 getContext().getMainExecutor(), callback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
                 assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             }
 
-            assertTrue(sMockSatelliteServiceManager.connectSatelliteGatewayService());
+            assertTrue(
+                    "Failed to connect to satellite gateway service",
+                    sMockSatelliteServiceManager.connectSatelliteGatewayService());
             sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
             requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
             assertEquals(2, callback.getTotalCountOfModemStates());
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -107,13 +109,14 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
                     callback.getModemState(1));
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             assertTrue(
+                    "Timed out waiting for remote satellite gateway service to connect",
                     sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
 
             callback.clearModemStates();
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilResult(2));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
             assertEquals(2, callback.getTotalCountOfModemStates());
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
@@ -122,14 +125,15 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             assertFalse(isSatelliteEnabled());
 
             assertTrue(
+                    "Failed to set satellite listening timeout duration",
                     sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
                             TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS));
 
             // Verify state transitions: OFF -> ENABLING_SATELLITE -> NOT_CONNECTED -> IDLE
             callback.clearModemStates();
             requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(3));
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(3));
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                     callback.getModemState(0));
@@ -140,7 +144,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
             callback.clearModemStates();
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilResult(2));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
             assertEquals(2, callback.getTotalCountOfModemStates());
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
@@ -149,12 +153,13 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             assertFalse(isSatelliteEnabled());
 
             assertTrue(
+                    "Failed to set satellite listening timeout duration",
                     sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
                             TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS));
 
             callback.clearModemStates();
             requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
             assertEquals(2, callback.getTotalCountOfModemStates());
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -162,9 +167,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
                     callback.getModemState(1));
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
             assertTrue(
+                    "Failed to set satellite listening timeout duration",
                     sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
                             TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS));
 
@@ -189,7 +195,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             // Verify state transitions: POWER_OFF -> NOT_CONNECTED
             callback.clearModemStates();
             requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
             assertEquals(2, callback.getTotalCountOfModemStates());
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -197,9 +203,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
                     callback.getModemState(1));
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
             assertTrue(
+                    "Failed to set satellite listening timeout duration",
                     sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
                             TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS));
 
@@ -213,7 +220,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             // Verify state transitions: CONNECTED -> POWER_OFF
             callback.clearModemStates();
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilResult(2));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
             assertEquals(2, callback.getTotalCountOfModemStates());
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
@@ -221,13 +228,14 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
             assertFalse(isSatelliteEnabled());
             assertTrue(
+                    "Timed out waiting for remote satellite gateway service to disconnect",
                     sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceDisconnected(
                             1));
 
             // Verify state transitions: POWER_OFF -> NOT_CONNECTED
             callback.clearModemStates();
             requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
             assertEquals(2, callback.getTotalCountOfModemStates());
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -235,21 +243,25 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             assertEquals(
                     SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
                     callback.getModemState(1));
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
             // Move to CONNECTED state
             callback.clearModemStates();
             sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
                     SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED, callback.modemState);
 
             // Verify state transitions: CONNECTED -> TRANSFERRING -> CONNECTED
             verifyNbIotStateTransitionsWithReceivingOnConnected(callback);
 
             sSatelliteManager.unregisterForModemStateChanged(callback);
-            assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(0));
-            assertTrue(sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
+            assertTrue(
+                    "Failed to set satellite listening timeout duration",
+                    sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(0));
+            assertTrue(
+                    "Failed to restore satellite gateway service package name",
+                    sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
         } finally {
             revokeSatellitePermission();
         }
@@ -268,7 +280,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 7) Satellite should stay at NOT_CONNECTED state and in P2P mode
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -276,13 +288,13 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             logd(
                     "testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: disabling"
                             + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -290,6 +302,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false,
                         TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
@@ -302,8 +315,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -327,32 +342,37 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         callback.clearModemStates();
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         true, SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
         assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         verifyDemoMode(true);
         // The second enable request should be pushed to modem now
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
 
         // Send a successful response for the second enable request
         logd(
                 "testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: responding to"
                         + " the second enable request... (5)");
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         true, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertResult(secondEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         verifyDemoMode(false);
 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
@@ -362,7 +382,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
     @Test
     public void testSendKeepAliveDatagramInNotConnectedState() {
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteManagerTestBase.SatelliteModemStateCallbackTest callback =
                 new SatelliteManagerTestBase.SatelliteModemStateCallbackTest();
@@ -375,11 +395,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                     sSatelliteManager.registerForModemStateChanged(
                             getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             requestSatelliteEnabled(false);
 
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -389,22 +409,26 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                     sSatelliteManager.registerForModemStateChanged(
                             getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         }
 
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteGatewayService());
+        assertTrue(
+                "Failed to connect to satellite gateway service",
+                sMockSatelliteServiceManager.connectSatelliteGatewayService());
         sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
+        assertTrue(
+                "Timed out waiting for remote satellite gateway service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
 
         SatelliteManagerTestBase.SatelliteTransmissionUpdateCallbackTest datagramCallback =
                 startTransmissionUpdates();
@@ -425,7 +449,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sosResultListener::offer);
 
         // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED
-        assertTrue(datagramCallback.waitUntilOnSendDatagramStateChanged(1));
+        assertTrue(
+                "Timed out waiting for datagram send state to change",
+                datagramCallback.waitUntilOnSendDatagramStateChanged(1));
         assertThat(datagramCallback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
         assertThat(datagramCallback.getSendDatagramStateChange(0))
                 .isEqualTo(
@@ -435,7 +461,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                                         .SATELLITE_DATAGRAM_TRANSFER_STATE_WAITING_TO_CONNECT,
                                 1,
                                 SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertTrue(datagramCallback.waitUntilOnSendDatagramRequested(1));
+        assertTrue(
+                "Timed out waiting for datagram send request callback",
+                datagramCallback.waitUntilOnSendDatagramRequested(1));
         assertEquals(1, datagramCallback.getNumOfSendDatagramRequestedChanges());
         assertEquals(DATAGRAM_TYPE_SOS_MESSAGE, datagramCallback.getSendDatagramRequestedType(0));
 
@@ -449,7 +477,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 true,
                 getContext().getMainExecutor(),
                 keepAliveResultListener::offer);
-        assertTrue(datagramCallback.waitUntilOnSendDatagramRequested(1));
+        assertTrue(
+                "Timed out waiting for datagram send request callback",
+                datagramCallback.waitUntilOnSendDatagramRequested(1));
         assertEquals(1, datagramCallback.getNumOfSendDatagramRequestedChanges());
         assertEquals(
                 SatelliteManager.DATAGRAM_TYPE_KEEP_ALIVE,
@@ -459,7 +489,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         assertFalse(callback.waitUntilResult(1));
         // WAITING_FOR_CONNECTED will be broadcasted again after sending the keepAlive
         // datagram
-        assertTrue(datagramCallback.waitUntilOnSendDatagramStateChanged(1));
+        assertTrue(
+                "Timed out waiting for datagram send state to change",
+                datagramCallback.waitUntilOnSendDatagramStateChanged(1));
         assertThat(datagramCallback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
         assertThat(datagramCallback.getSendDatagramStateChange(0))
                 .isEqualTo(
@@ -481,7 +513,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for MockSatelliteServiceManager to receive the send datagram"
+                        + " event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
 
         // Move satellite to CONNECTED state
         datagramCallback.clearSendDatagramStateChanges();
@@ -490,7 +525,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         // The SOS datagram should be sent
         int expectedNumberOfEvents = 3;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
+        assertTrue(
+                "Timed out waiting for modem state change",
+                callback.waitUntilResult(expectedNumberOfEvents));
         assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED, callback.getModemState(0));
         assertEquals(
@@ -500,7 +537,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         // Expected datagram transfer state transitions: WAITING_FOR_CONNECTED -> SENDING
         // -> SEND_SUCCESS -> IDLE
-        assertTrue(datagramCallback.waitUntilOnSendDatagramStateChanged(3));
+        assertTrue(
+                "Timed out waiting for datagram send state to change",
+                datagramCallback.waitUntilOnSendDatagramStateChanged(3));
         assertThat(datagramCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
         assertThat(datagramCallback.getSendDatagramStateChange(0))
                 .isEqualTo(
@@ -527,8 +566,12 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sSatelliteManager.stopTransmissionUpdates(
                 datagramCallback, getContext().getMainExecutor(), keepAliveResultListener::offer);
         sSatelliteManager.unregisterForModemStateChanged(callback);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(0));
-        assertTrue(sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
+        assertTrue(
+                "Failed to set satellite listening timeout duration",
+                sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(0));
+        assertTrue(
+                "Failed to restore satellite gateway service package name",
+                sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
         revokeSatellitePermission();
     }
 
@@ -550,7 +593,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
 
         /* Wait for the callback to be called */
-        assertTrue(selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for the selected NB-IoT satellite subscription callback result",
+                selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
 
         /* Verify whether notified and requested subscription are equal */
         Pair<Integer, Integer> pairResult = requestSelectedNbIotSatelliteSubscriptionId();
@@ -579,7 +624,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 7) Satellite should stay at NOT_CONNECTED state and in emergency mode
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -587,13 +632,13 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             logd(
                     "testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: disabling"
                             + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -601,6 +646,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false,
                         TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
@@ -613,8 +659,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -638,32 +686,37 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         callback.clearModemStates();
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         true, SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
         assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         verifyEmergencyMode(false);
         // The second enable request should be pushed to modem now
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
 
         // Send a successful response for the second enable request
         logd(
                 "testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: responding to"
                         + " the second enable request... (5)");
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         true, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertResult(secondEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         verifyEmergencyMode(true);
 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
@@ -683,7 +736,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 7) Satellite should stay at NOT_CONNECTED state and in P2P mode
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -691,13 +744,13 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             logd(
                     "testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse: disabling"
                             + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -705,6 +758,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false,
                         TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
@@ -717,8 +771,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -742,16 +798,19 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         callback.clearModemStates();
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         true, SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
         assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         verifyEmergencyMode(false);
         // The second enable request should be pushed to modem now
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
 
         // Send a failure response for the second enable request
         logd(
@@ -760,10 +819,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.setErrorCode(
                 SatelliteResult.SATELLITE_RESULT_REQUEST_NOT_SUPPORTED);
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         true, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertResult(secondEnableResult, SATELLITE_RESULT_REQUEST_NOT_SUPPORTED);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         verifyEmergencyMode(false);
 
         // Restore the original states
@@ -771,6 +831,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
@@ -791,7 +852,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 8) Satellite should move to NOT_CONNECTED state and in P2P mode
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -799,13 +860,13 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             logd(
                     "testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse: disabling"
                             + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -818,15 +879,17 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         requestSatelliteEnabled(true, true, SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         verifyDemoMode(true);
 
         // Change to P2P mode
@@ -841,6 +904,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
@@ -861,7 +925,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 8) Satellite should move to NOT_CONNECTED state and in emergency mode
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -869,13 +933,13 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             logd(
                     "testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse: disabling"
                             + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -888,15 +952,17 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         requestSatelliteEnabled(true, false, SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         verifyEmergencyMode(false);
 
         // Change to emergency mode
@@ -913,6 +979,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
@@ -936,7 +1003,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 11) Satellite should stay at NOT_CONNECTED state and in P2P mode
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd(
                 "testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: "
@@ -946,13 +1013,13 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             logd(
                     "testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: "
                             + "disabling satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -960,6 +1027,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false,
                         TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
@@ -972,8 +1040,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -998,8 +1068,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
@@ -1012,10 +1084,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         callback.clearModemStates();
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_NO_RESOURCES);
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         false, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertResult(disableResult, SATELLITE_RESULT_NO_RESOURCES);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
@@ -1028,16 +1101,19 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         true, SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
         assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(0));
         verifyDemoMode(true);
         // The enable attributes update request should be pushed to modem now
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
 
         // Send a successful response for the second enable request
         logd(
@@ -1045,6 +1121,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                         + "responding to the second enable request... (6)");
         callback.clearModemStates();
         assertTrue(
+                "Failed to respond to request satellite enabled",
                 sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
                         true, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertResult(secondEnableResult, SATELLITE_RESULT_SUCCESS);
@@ -1053,6 +1130,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         revokeSatellitePermission();
@@ -1069,7 +1147,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 5) Framework abort the request and move to OFF state
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_ModemCrashDuringDisable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -1077,10 +1155,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false,
                         TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
@@ -1092,23 +1171,29 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         // Mocking modem crash scenario
         logd("testRequestSatelliteEnabled_ModemCrashDuringDisable: mocking modem crash (2)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.connectExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.connectExternalSatelliteService());
+        assertTrue(
+                "Timed out waiting for remote satellite service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
 
         // The disable request should be aborted
         assertResult(disableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
@@ -1118,9 +1203,12 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 "testRequestSatelliteEnabled_ModemCrashDuringDisable: restoring mock satellite "
                         + "service (3)");
         sMockSatelliteServiceManager.resetSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteService());
+        assertTrue(
+                "Failed to connect to MockSatelliteService",
+                sMockSatelliteServiceManager.connectSatelliteService());
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
 
@@ -1130,17 +1218,21 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         logd("testRequestSatelliteEnabled_ModemCrashDuringDisable: enabling satellite (4)");
         callback.clearModemStates();
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForExternalSatelliteServiceDisconnected(1));
+        assertTrue(
+                "Failed to stop external satellite service",
+                sMockSatelliteServiceManager.stopExternalSatelliteService());
+        assertTrue(
+                "Failed to stop external satellite service",
+                sMockSatelliteServiceManager.waitForExternalSatelliteServiceDisconnected(1));
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
         revokeSatellitePermission();
@@ -1157,7 +1249,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 5) Framework abort the request and move to OFF state
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -1165,12 +1257,12 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
         if (isSatelliteEnabled()) {
             logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: disabling satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -1178,6 +1270,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false,
                         TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
@@ -1189,8 +1282,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> enableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -1199,12 +1294,16 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         // Mocking modem crash scenario
         logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: mocking modem crash (3)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.connectExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.connectExternalSatelliteService());
+        assertTrue(
+                "Timed out waiting for remote satellite service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
 
         // The enable request should be aborted
         assertResult(enableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
@@ -1214,9 +1313,12 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 "testRequestSatelliteEnabled_ModemCrashDuringEnable: restoring mock satellite "
                         + "service (4)");
         sMockSatelliteServiceManager.resetSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteService());
+        assertTrue(
+                "Failed to connect to MockSatelliteService",
+                sMockSatelliteServiceManager.connectSatelliteService());
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
 
@@ -1224,17 +1326,21 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: enabling satellite (5)");
         callback.clearModemStates();
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForExternalSatelliteServiceDisconnected(1));
+        assertTrue(
+                "Failed to stop external satellite service",
+                sMockSatelliteServiceManager.stopExternalSatelliteService());
+        assertTrue(
+                "Failed to stop external satellite service",
+                sMockSatelliteServiceManager.waitForExternalSatelliteServiceDisconnected(1));
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
         revokeSatellitePermission();
@@ -1252,7 +1358,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
          * 6) Framework abort all requests and move to OFF state
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -1260,14 +1366,14 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
         if (isSatelliteEnabled()) {
             logd(
                     "testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: disabling"
                             + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -1275,6 +1381,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false,
                         TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
@@ -1288,8 +1395,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
@@ -1313,8 +1422,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
@@ -1325,14 +1436,18 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 "testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: mocking modem"
                         + " crash (5)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.connectExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.connectExternalSatelliteService());
+        assertTrue(
+                "Timed out waiting for remote satellite service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
 
         // All requests should be aborted
         assertResult(firstEnableResult, SATELLITE_RESULT_MODEM_ERROR);
         assertResult(secondEnableResult, SATELLITE_RESULT_MODEM_ERROR);
         assertResult(disableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
@@ -1342,9 +1457,12 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 "testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: restoring mock  "
                         + "satellite service (6)");
         sMockSatelliteServiceManager.resetSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteService());
+        assertTrue(
+                "Failed to connect to MockSatelliteService",
+                sMockSatelliteServiceManager.connectSatelliteService());
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
 
@@ -1354,17 +1472,21 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                         + " satellite (7)");
         callback.clearModemStates();
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForExternalSatelliteServiceDisconnected(1));
+        assertTrue(
+                "Failed to stop external satellite service",
+                sMockSatelliteServiceManager.stopExternalSatelliteService());
+        assertTrue(
+                "Failed to stop external satellite service",
+                sMockSatelliteServiceManager.waitForExternalSatelliteServiceDisconnected(1));
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
         revokeSatellitePermission();
@@ -1375,13 +1497,13 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         logd("testDemoSimulator: start");
 
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
 
         NtnSignalStrengthCallbackTest ntnSignalStrengthCallback =
                 new NtnSignalStrengthCallbackTest();
@@ -1390,16 +1512,19 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 getContext().getMainExecutor(), ntnSignalStrengthCallback);
 
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false, TIMEOUT_TYPE_DEMO_POINTING_ALIGNED_DURATION_MILLIS, 5));
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         false, TIMEOUT_TYPE_DEMO_POINTING_NOT_ALIGNED_DURATION_MILLIS, 10));
 
         try {
             logd("testDemoSimulator: Disable satellite");
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
             stateCallback.clearModemStates();
 
@@ -1407,9 +1532,12 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             stateCallback.clearModemStates();
             ntnSignalStrengthCallback.drainPermits();
             requestSatelliteEnabledForDemoMode(true);
-            assertTrue(stateCallback.waitUntilResult(2));
-            assertTrue(isSatelliteEnabled());
-            assertTrue(ntnSignalStrengthCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
+            assertTrue(
+                    "Timed out waiting for NTN signal strength callback result",
+                    ntnSignalStrengthCallback.waitUntilResult(1));
             assertEquals(
                     NtnSignalStrength.NTN_SIGNAL_STRENGTH_NONE,
                     ntnSignalStrengthCallback.mNtnSignalStrength.getLevel());
@@ -1418,8 +1546,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             stateCallback.clearModemStates();
             ntnSignalStrengthCallback.drainPermits();
             sSatelliteManager.setDeviceAlignedWithSatellite(true);
-            assertTrue(stateCallback.waitUntilResult(1));
-            assertTrue(ntnSignalStrengthCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for NTN signal strength callback result",
+                    ntnSignalStrengthCallback.waitUntilResult(1));
             assertEquals(
                     NtnSignalStrength.NTN_SIGNAL_STRENGTH_MODERATE,
                     ntnSignalStrengthCallback.mNtnSignalStrength.getLevel());
@@ -1428,8 +1559,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             stateCallback.clearModemStates();
             ntnSignalStrengthCallback.drainPermits();
             sSatelliteManager.setDeviceAlignedWithSatellite(false);
-            assertTrue(stateCallback.waitUntilResult(1));
-            assertTrue(ntnSignalStrengthCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for NTN signal strength callback result",
+                    ntnSignalStrengthCallback.waitUntilResult(1));
             assertEquals(
                     NtnSignalStrength.NTN_SIGNAL_STRENGTH_NONE,
                     ntnSignalStrengthCallback.mNtnSignalStrength.getLevel());
@@ -1437,13 +1571,16 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             logd("testDemoSimulator: Disable satellite for demo mode");
             stateCallback.clearModemStates();
             requestSatelliteEnabledForDemoMode(false);
-            assertTrue(stateCallback.waitUntilResult(2));
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
             assertFalse(isSatelliteEnabled());
         } finally {
             assertTrue(
+                    "Failed to set satellite controller timeout duration",
                     sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                             true, TIMEOUT_TYPE_DEMO_POINTING_ALIGNED_DURATION_MILLIS, 0));
             assertTrue(
+                    "Failed to set satellite controller timeout duration",
                     sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                             true, TIMEOUT_TYPE_DEMO_POINTING_NOT_ALIGNED_DURATION_MILLIS, 0));
 
@@ -1468,7 +1605,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 true,
                 getContext().getMainExecutor(),
                 resultListener::offer);
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramRequested(1));
+        assertTrue(
+                "Timed out waiting for the datagram send request via transmission update callback",
+                transmissionUpdateCallback.waitUntilOnSendDatagramRequested(1));
         assertEquals(1, transmissionUpdateCallback.getNumOfSendDatagramRequestedChanges());
         assertEquals(
                 DATAGRAM_TYPE_SOS_MESSAGE,
@@ -1487,7 +1626,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         assertNull(errorCode);
 
         // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(1));
+        assertTrue(
+                "Timed out waiting for the datagram send state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(1));
         assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
         assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0))
                 .isEqualTo(
@@ -1513,7 +1655,9 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                 SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED);
 
         int expectedNumberOfEvents = moveToIdleState ? 4 : 3;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
+        assertTrue(
+                "Timed out waiting for modem state change",
+                callback.waitUntilResult(expectedNumberOfEvents));
         assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED, callback.getModemState(0));
         assertEquals(
@@ -1526,7 +1670,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         // Expected datagram transfer state transitions: WAITING_FOR_CONNECTED -> SENDING
         // -> SEND_SUCCESS -> IDLE
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
+        assertTrue(
+                "Timed out waiting for the datagram send state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
         assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
         assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0))
                 .isEqualTo(
@@ -1580,7 +1727,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED -> FAILED
         // -> IDLE.
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
+        assertTrue(
+                "Timed out waiting for the datagram send state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
         assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
         assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0))
                 .isEqualTo(
@@ -1629,7 +1779,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         assertFalse(callback.waitUntilResult(1));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
 
-        assertTrue(transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(3));
+        assertTrue(
+                "Timed out waiting for the datagram receive state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(3));
         assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges()).isEqualTo(3);
         assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
                 .isEqualTo(
@@ -1704,7 +1857,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         }
         assertNull(errorCode);
 
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.modemState);
 
         // Turn off satellite modem. The send request should be aborted.
@@ -1726,7 +1879,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
 
         // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED -> FAILED
         // -> IDLE.
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
+        assertTrue(
+                "Timed out waiting for the datagram send state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
         assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
         assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0))
                 .isEqualTo(
@@ -1748,7 +1904,7 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                                 0,
                                 SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         stopTransmissionUpdates(transmissionUpdateCallback);
     }
@@ -1765,11 +1921,14 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         sMockSatelliteServiceManager.clearPollPendingDatagramPermits();
         sMockSatelliteServiceManager.sendOnPendingDatagrams();
         assertFalse(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.modemState);
         // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED
-        assertTrue(transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(1));
+        assertTrue(
+                "Timed out waiting for the datagram receive state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(1));
         assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges()).isEqualTo(1);
         assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
                 .isEqualTo(
@@ -1784,17 +1943,24 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
         sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
                 SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED, callback.getModemState(0));
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
                 callback.getModemState(1));
         // Telephony should send the request pollPendingDatagrams to modem
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
+        assertTrue(
+                "Timed out waiting for the mock modem to receive the pollPendingDatagrams request"
+                        + " from Telephony",
+                sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
 
-        // Expected datagram transfer state transitions: WAITING_FOR_CONNECTED -> RECEIVING
-        assertTrue(transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(1));
+        // Expected datagram transfer state transitions: WAITING_FOR_CONNECTED ->
+        // RECEIVING
+        assertTrue(
+                "Timed out waiting for the datagram receive state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(1));
         assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges()).isEqualTo(1);
         assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
                 .isEqualTo(
@@ -1829,13 +1995,17 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
 
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for satellite datagram callback",
+                satelliteDatagramCallback.waitUntilResult(1));
         assertArrayEquals(
                 satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
                 receivedText.getBytes());
 
         int expectedNumberOfEvents = moveToIdleState ? 2 : 1;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
+        assertTrue(
+                "Timed out waiting for modem state change",
+                callback.waitUntilResult(expectedNumberOfEvents));
         assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED, callback.getModemState(0));
         if (moveToIdleState) {
@@ -1843,7 +2013,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         }
 
         // Expected datagram transfer state transitions: RECEIVING -> RECEIVE_SUCCESS -> IDLE
-        assertTrue(transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(2));
+        assertTrue(
+                "Timed out waiting for the datagram receive state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(2));
         assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges()).isEqualTo(2);
         assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
                 .isEqualTo(
@@ -1883,13 +2056,17 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
 
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for satellite datagram callback",
+                satelliteDatagramCallback.waitUntilResult(1));
         assertArrayEquals(
                 satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
                 receivedText.getBytes());
 
         int expectedNumberOfEvents = 2;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
+        assertTrue(
+                "Timed out waiting for modem state change",
+                callback.waitUntilResult(expectedNumberOfEvents));
         assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
         assertEquals(
                 SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
@@ -1897,7 +2074,10 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED, callback.getModemState(1));
 
         // Expected datagram transfer state transitions: IDLE -> RECEIVE_SUCCESS -> IDLE
-        assertTrue(transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(2));
+        assertTrue(
+                "Timed out waiting for the datagram receive state change via transmission update"
+                        + " callback",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(2));
         assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges()).isEqualTo(2);
         assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
                 .isEqualTo(

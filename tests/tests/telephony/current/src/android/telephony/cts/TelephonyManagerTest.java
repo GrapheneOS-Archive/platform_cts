@@ -2352,6 +2352,7 @@ public class TelephonyManagerTest {
         // Make this test mutually exclusive with testRebootModem() in order to avoid increasing
         // test time for newer devices.
         assumeTrue(
+                "Device supports mandatory rebootModem (Radio Access enabled and HAL > 2.4).",
                 !hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
                         || mModemHalVersion <= RADIO_HAL_VERSION_2_4);
 

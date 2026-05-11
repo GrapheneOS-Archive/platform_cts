@@ -89,7 +89,9 @@ public class DownloadableSubscriptionTest {
     @Test
     public void testDescribeContents() {
         int bitmask = mDownloadableSubscription.describeContents();
-        assertTrue(bitmask == 0 || bitmask == Parcelable.CONTENTS_FILE_DESCRIPTOR);
+        assertTrue(
+                "describeContents() must be 0 or CONTENTS_FILE_DESCRIPTOR",
+                bitmask == 0 || bitmask == Parcelable.CONTENTS_FILE_DESCRIPTOR);
     }
 
     @Test
@@ -119,6 +121,7 @@ public class DownloadableSubscriptionTest {
         // Yes this is unfortunate that the behavior could be null or empty. It's not
         // specified, but because the values are nullable, it can return either.
         assertTrue(
+                "getAccessRules() should be null or empty for a default-constructed object",
                 downloadableSubscriptionFromParcel.getAccessRules() == null
                         || downloadableSubscriptionFromParcel.getAccessRules().isEmpty());
 
@@ -144,7 +147,10 @@ public class DownloadableSubscriptionTest {
 
     @Test
     public void testWriteToParcelManually() {
-        assumeTrue(Flags.downloadableSubscriptionIncludeCarrierIdentifierInternal());
+        assumeTrue(
+                "Skipping test: downloadableSubscriptionIncludeCarrierIdentifierInternal flag is"
+                        + " OFF",
+                Flags.downloadableSubscriptionIncludeCarrierIdentifierInternal());
         // write object to parcel
         Parcel parcel = Parcel.obtain();
         parcel.writeString(ACTIVATION_CODE);

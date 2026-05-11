@@ -22,7 +22,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
-import androidx.annotation.NonNull;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -43,6 +42,7 @@ import android.telephony.ims.ImsMmTelManager;
 import android.telephony.ims.ImsStateCallback;
 import android.telephony.ims.feature.MmTelFeature;
 
+import androidx.annotation.NonNull;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -142,7 +142,7 @@ public class ImsMmTelManagerTest {
 
     @Before
     public void beforeTest() {
-        assumeTrue(ImsUtils.shouldTestImsService());
+        assumeTrue("IMS Service not supported", ImsUtils.shouldTestImsService());
 
         sTestSub = ImsUtils.getPreferredActiveSubId();
         if (!SubscriptionManager.isValidSubscriptionId(sTestSub)) {

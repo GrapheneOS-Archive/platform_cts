@@ -32,8 +32,6 @@ import static org.junit.Assume.assumeTrue;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.hardware.radio.RadioError;
 import android.os.PersistableBundle;
@@ -73,7 +71,6 @@ import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -127,8 +124,12 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     @Before
     public void setUp() throws Exception {
         logd(TAG, "setUp()");
-        assumeTrue(shouldTestManualConnectCarrierRoaming());
-        assumeTrue(sMockSatelliteServiceManager != null);
+        assumeTrue(
+                "This test requires manual connect carrier roaming.",
+                shouldTestManualConnectCarrierRoaming());
+        assumeTrue(
+                "MockSatelliteServiceManager should not be null.",
+                sMockSatelliteServiceManager != null);
 
         clearAllEventsInMockServiceManagers();
 
@@ -138,10 +139,16 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
         addCtsPackageToSupportedSmsApps(sEsosSubId);
 
         moveSimToInService(ESOS_SLOT_ID, ESOS_SIM_PROFILE_ID);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(true));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteTnScanningSupport(false, false, true));
-        assertTrue(sMockSatelliteServiceManager.setSupportDisableSatelliteWhileEnableInProgress(
-                false, true));
+        assertTrue(
+                "Failed to set satellite ignore cellular service state.",
+                sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(true));
+        assertTrue(
+                "Failed to set satellite TN scanning support.",
+                sMockSatelliteServiceManager.setSatelliteTnScanningSupport(false, false, true));
+        assertTrue(
+                "Failed to set support disable satellite while enable in progress",
+                sMockSatelliteServiceManager.setSupportDisableSatelliteWhileEnableInProgress(
+                        false, true));
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
         sMockSatelliteServiceManager.setWaitToSend(false);
         sMockSatelliteServiceManager.setShouldRespondTelephony(true);
@@ -154,12 +161,20 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     public void tearDown() throws Exception {
         logd(TAG, "tearDown()");
         if (!shouldTestManualConnectCarrierRoaming()) return;
-        assumeTrue(sMockSatelliteServiceManager != null);
+        assumeTrue(
+                "MockSatelliteServiceManager should not be null.",
+                sMockSatelliteServiceManager != null);
 
-        assertTrue(sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(false));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteTnScanningSupport(true, false, false));
-        assertTrue(sMockSatelliteServiceManager.setSupportDisableSatelliteWhileEnableInProgress(
-                true, false));
+        assertTrue(
+                "Failed to reset satellite ignore cellular service state",
+                sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(false));
+        assertTrue(
+                "Failed to reset satellite TN scanning support",
+                sMockSatelliteServiceManager.setSatelliteTnScanningSupport(true, false, false));
+        assertTrue(
+                "Failed to reset support disable satellite while enable in progress",
+                sMockSatelliteServiceManager.setSupportDisableSatelliteWhileEnableInProgress(
+                        true, false));
 
         // Move satellite to off state to clean up all pending resources
         // and reset telephony states.
@@ -183,16 +198,24 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             disableSatellitePlmns(ESOS_SLOT_ID);
             // Move device to out of service state
             sMockModemManager.changeNetworkService(ESOS_SLOT_ID, ESOS_SIM_PROFILE_ID, false);
-            assertTrue(serviceStateListener.waitUntilOutOfService());
-            // Move device to in service state
+            assertTrue(
+                    "Timed out waiting for out of service",
+                    serviceStateListener.waitUntilOutOfService());
+            // Move device to in service state.
             sMockModemManager.changeNetworkService(ESOS_SLOT_ID, ESOS_SIM_PROFILE_ID, true);
-            assertTrue(serviceStateListener.waitUntilInService());
+            assertTrue(
+                    "Timed out waiting for service state to be IN_SERVICE",
+                    serviceStateListener.waitUntilInService());
 
             // Get NTN eligibility immediately after registering
             sTelephonyManager.registerTelephonyCallback(
                     getContext().getMainExecutor(), carrierRoamingNtnListener);
-            assertTrue(carrierRoamingNtnListener.waitForNtnEligible(1));
-            assertFalse(carrierRoamingNtnListener.getNtnEligible());
+            assertTrue(
+                    "Timeout waiting for NTN eligible callback",
+                    carrierRoamingNtnListener.waitForNtnEligible(1));
+            assertFalse(
+                    "Failed to verify NTN eligibility is disabled",
+                    carrierRoamingNtnListener.getNtnEligible());
             carrierRoamingNtnListener.clearModeChanges();
 
             // Enable satellite PLMNs to make sure the device is registered to a NTN
@@ -203,27 +226,39 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                 logd(TAG, "Disabling wifi");
                 sWifiManager.setWifiEnabled(false);
                 sWifiStateReceiver.setWifiExpectedState(false);
-                assertTrue(sWifiStateReceiver.waitUntilWifiStateChanged());
+                assertTrue(
+                        "Timed out waiting for wifi state change",
+                        sWifiStateReceiver.waitUntilWifiStateChanged());
                 carrierRoamingNtnListener.clearModeChanges();
             }
 
             // Network is lost
             logd(TAG, "Move device to out of service state");
             sMockModemManager.changeNetworkService(ESOS_SLOT_ID, ESOS_SIM_PROFILE_ID, false);
-            assertTrue(serviceStateListener.waitUntilOutOfService());
+            assertTrue(
+                    "Timeout waiting for device to go out of service",
+                    serviceStateListener.waitUntilOutOfService());
             // The disconnected state will be processed only after hysteresis timeout
-            assertFalse(carrierRoamingNtnListener.waitForNtnEligible(1));
+            assertFalse(
+                    "Unexpectedly received NTN eligible callback",
+                    carrierRoamingNtnListener.waitForNtnEligible(1));
             carrierRoamingNtnListener.clearModeChanges();
 
             // Callback is received after hysteresis timeout
-            assertTrue(carrierRoamingNtnListener.waitForNtnEligible(1));
-            assertTrue(carrierRoamingNtnListener.getNtnEligible());
+            assertTrue(
+                    "Timed out waiting for NTN eligible callback",
+                    carrierRoamingNtnListener.waitForNtnEligible(1));
+            assertTrue(
+                    "Failed to verify NTN eligibility is enabled",
+                    carrierRoamingNtnListener.getNtnEligible());
         } finally {
             if (originalWifiState) {
                 logd(TAG, "Restoring wifi enabled state");
                 sWifiManager.setWifiEnabled(true);
                 sWifiStateReceiver.setWifiExpectedState(true);
-                assertTrue(sWifiStateReceiver.waitUntilWifiStateChanged());
+                assertTrue(
+                        "Timed out waiting for wifi state change",
+                        sWifiStateReceiver.waitUntilWifiStateChanged());
             }
             sTelephonyManager.unregisterTelephonyCallback(carrierRoamingNtnListener);
             sTelephonyManager.unregisterTelephonyCallback(serviceStateListener);
@@ -353,7 +388,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             }
             assertNull(pairResult.second);
             if (TextUtils.isEmpty(pairResult.first)) {
-                assumeTrue(sEsosSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+                assumeTrue(
+                        "Skipping tests because default subscription ID is invalid",
+                        sEsosSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
 
                 String displayName = "Satellite";
                 PersistableBundle bundle = new PersistableBundle();
@@ -365,7 +402,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                 if (pairResult == null) {
                     fail("requestSatelliteDisplayName: null");
                 }
-                assertTrue(TextUtils.equals(displayName, (CharSequence) pairResult.first));
+                assertTrue(
+                        "Display name mismatch in pair result",
+                        TextUtils.equals(displayName, (CharSequence) pairResult.first));
                 assertNull(pairResult.second);
             }
         } finally {
@@ -391,7 +430,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
         moveSatelliteToOffState();
 
         int result = requestSatelliteEnabledWithResult(true, TIMEOUT);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for event on request satellite enabled",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
         SatelliteModemEnableRequestAttributes enableAttributes =
                 sMockSatelliteServiceManager.getRequestSatelliteEnabledAttributes();
         assertEquals(true, enableAttributes.isEnabled());
@@ -429,11 +470,15 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                 assertNotNull(subscriberInfo);
                 if (subscriberInfo.getSubscriberIdType()
                         == SatelliteSubscriberInfo.SUBSCRIBER_ID_TYPE_IMSI_MSISDN) {
-                    assertTrue(provisionStatus.isProvisioned());
+                    assertTrue(
+                            "Failed to verify provision status is provisioned",
+                            provisionStatus.isProvisioned());
                     assertThat(subscriberInfo.getSubscriberId()).contains(ESOS_PHONE_NUMBER);
                     assertEquals(ESOS_CARRIER_ID, subscriberInfo.getCarrierId());
                     assertEquals(ESOS_NIDD_APN, subscriberInfo.getNiddApn());
-                    assertTrue(isActiveSubId(subscriberInfo.getSubscriptionId()));
+                    assertTrue(
+                            "Failed to verify subscription ID is active",
+                            isActiveSubId(subscriberInfo.getSubscriptionId()));
                     break;
                 }
             }
@@ -497,7 +542,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                 receiver.clearQueue();
                 bundle.putBoolean(CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL, false);
                 overrideCarrierConfig(sEsosSubId, bundle);
-                assertTrue(receiver.waitUntilChanged());
+                assertTrue(
+                        "Timeout waiting for receiver state to change",
+                        receiver.waitUntilChanged());
             } finally {
                 if (eSosSupported) {
                     bundle.putBoolean(
@@ -534,10 +581,12 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                         sSatelliteManager.registerForModemStateChanged(
                                 getContext().getMainExecutor(), callback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue(
+                        "Timed out waiting for modem state change callback",
+                        callback.waitUntilResult(1));
 
                 requestSatelliteEnabled(false);
-                assertTrue(callback.waitUntilModemOff());
+                assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
                 assertFalse(isSatelliteEnabled());
 
                 sSatelliteManager.unregisterForModemStateChanged(callback);
@@ -560,7 +609,7 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             bundle.putBoolean(
                     CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL, !eSosSupported);
             overrideCarrierConfig(sEsosSubId, bundle);
-            assertTrue(receiver.waitUntilChanged());
+            assertTrue("Timeout waiting for receiver state to change", receiver.waitUntilChanged());
         } finally {
             unregisterSatelliteSubscriberIdListChangedReceiver(context, receiver);
             revokeSatellitePermission();
@@ -577,6 +626,7 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
         if (!shouldTestManualConnectCarrierRoaming()) return;
 
         assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_MESSAGING",
                 getContext()
                         .getPackageManager()
                         .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
@@ -599,10 +649,12 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                         sSatelliteManager.registerForModemStateChanged(
                                 getContext().getMainExecutor(), callback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue(
+                        "Timed out waiting for modem state change callback",
+                        callback.waitUntilResult(1));
 
                 requestSatelliteEnabled(false);
-                assertTrue(callback.waitUntilModemOff());
+                assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
                 assertFalse(isSatelliteEnabled());
 
                 sSatelliteManager.unregisterForModemStateChanged(callback);
@@ -627,7 +679,7 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                     "When the default SMS subId changes, check if the "
                             + "ACTION_SATELLITE_SUBSCRIBER_ID_LIST_CHANGED intent has been sent");
             setDefaultSmsSubId(context, SubscriptionManager.INVALID_SUBSCRIPTION_ID);
-            assertTrue(receiver.waitUntilChanged());
+            assertTrue("Timeout waiting for receiver state to change", receiver.waitUntilChanged());
         } finally {
             unregisterSatelliteSubscriberIdListChangedReceiver(context, receiver);
             setDefaultSmsSubId(context, defaultSmsSubId);
@@ -669,6 +721,7 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                         getContext().getMainExecutor(), allowStateCallback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResultAllowState);
         assertTrue(
+                "Timeout waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         assertNull(allowStateCallback.getSatelliteAccessConfiguration());
         allowStateCallback.drainPermits();
@@ -679,9 +732,15 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
         assertEquals(SATELLITE_RESULT_NO_RESOURCES, (int) resultReceiver.second);
 
         logd("testUpdateSelectionChannel: Test access controller using on-device data");
-        assertTrue(sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(false, true,
-                SATELLITE_S2_FILE_WITH_CONFIG_ID, TimeUnit.MINUTES.toNanos(10), "US",
-                SATELLITE_ACCESS_CONFIGURATION_FILE));
+        assertTrue(
+                "Failed to set satellite access control overlay configs for on-device data",
+                sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(
+                        false,
+                        true,
+                        SATELLITE_S2_FILE_WITH_CONFIG_ID,
+                        TimeUnit.MINUTES.toNanos(10),
+                        "US",
+                        SATELLITE_ACCESS_CONFIGURATION_FILE));
         allowStateCallback.drainPermits();
         registerTestLocationProvider();
         grantSatellitePermission();
@@ -690,10 +749,11 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                 getContext().getMainExecutor(), callback);
         logd("testUpdateSelectionChannel: callback is " + callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for modem state change callback", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
         }
 
@@ -701,6 +761,7 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
         setTestProviderLocation(32.909808231041644, -117.18185788819781);
         verifyIsSatelliteAllowed(true);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         SatelliteAccessConfiguration notifiedSatelliteAccessConfiguration =
                 allowStateCallback.getSatelliteAccessConfiguration();
@@ -715,8 +776,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
         assertFalse(isSatelliteEnabled());
         allowStateCallback.drainPermits();
         requestSatelliteEnabled(true);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled after request", isSatelliteEnabled());
         assertFalse(
+                "Satellite access configuration changed event should not be received",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
 
         logd("testUpdateSelectionChannel: Use first configuration for San-Diego Office");
@@ -770,7 +832,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
 
             logd(TAG, "sendSms: Datagram transfer state should change from IDLE to "
                     + "WAITING_TO_CONNECT");
-            assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(1));
+            assertTrue(
+                    "Timed out waiting for send datagram state changed",
+                    transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(1));
             assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
             assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
                     new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
@@ -784,7 +848,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
 
             logd(TAG, "sendSms: Datagram transfer state should change from WAITING_TO_CONNECT "
                     + "to SENDING, SEND_SUCCESS, and then IDLE");
-            assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
+            assertTrue(
+                    "Timed out waiting for send datagram state changed",
+                    transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
             assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
             assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
                     new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
@@ -806,7 +872,7 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                             SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
                             0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
-            assertTrue(sendReceiver.waitForBroadcast(1));
+            assertTrue("Timeout waiting for expected broadcast", sendReceiver.waitForBroadcast(1));
             assertEquals(resultCode, sendReceiver.getResultCode());
 
             logd(TAG, "sendSms: Move satellite to off state to clean up all pending resources "
@@ -846,7 +912,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             // MT SMS polling should be triggered, and send datagram transfer state should change
             // from
             // IDLE to SENDING, SEND_SUCCESS, and then IDLE
-            assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
+            assertTrue(
+                    "Timed out waiting for send datagram state changed",
+                    transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
             assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
             SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument
                     firstSendDatagramStateChange =
@@ -868,12 +936,16 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                             0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
             // Trigger incoming SMS
-            assertTrue(sMockModemManager.triggerIncomingSms(ESOS_SLOT_ID));
+            assertTrue(
+                    "Failed to trigger incoming SMS",
+                    sMockModemManager.triggerIncomingSms(ESOS_SLOT_ID));
 
             // Receive datagram transfer state should change from IDLE to RECEIVING,
             // RECEIVE_SUCCESS,
             // and then IDLE
-            assertTrue(transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(3));
+            assertTrue(
+                    "Timed out waiting for receive datagram state changed",
+                    transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(3));
             assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
                     .isEqualTo(3);
             assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
@@ -890,7 +962,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                             0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
             // Receive SMS broadcast should be received
-            assertTrue(receiveReceiver.waitForBroadcast(1));
+            assertTrue(
+                    "Timeout waiting for incoming SMS broadcast",
+                    receiveReceiver.waitForBroadcast(1));
 
             // Move satellite to off state to clean up all pending resources
             // and reset telephony satellite states.

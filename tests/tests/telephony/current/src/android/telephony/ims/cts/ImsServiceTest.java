@@ -36,7 +36,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
-import androidx.annotation.Nullable;
 import android.app.Activity;
 import android.app.UiAutomation;
 import android.content.BroadcastReceiver;
@@ -90,6 +89,7 @@ import android.util.ArraySet;
 import android.util.Base64;
 import android.util.Pair;
 
+import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -609,12 +609,19 @@ public class ImsServiceTest {
                 TestImsService.LATCH_CREATE_RCS));
 
         // Change the supported feature to MMTEL
-        assertTrue(ImsUtils.retryUntilTrue(() -> {
-            sServiceConnector.getCarrierService().getImsServiceCompat().onUpdateSupportedImsFeatures(
-                    new ImsFeatureConfiguration.Builder()
-                    .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL).build());
-            return true;
-        }));
+        assertTrue(
+                "Failed to update supported features to MMTEL",
+                ImsUtils.retryUntilTrue(
+                        () -> {
+                            sServiceConnector
+                                    .getCarrierService()
+                                    .getImsServiceCompat()
+                                    .onUpdateSupportedImsFeatures(
+                                            new ImsFeatureConfiguration.Builder()
+                                                    .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL)
+                                                    .build());
+                            return true;
+                        }));
 
         // createMmTelFeature should be called.
         assertTrue("Timed out waiting for MMTEL feature creation",
@@ -6105,7 +6112,7 @@ public class ImsServiceTest {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         triggerFrameworkConnectToCarrierImsService();
 
@@ -6184,7 +6191,7 @@ public class ImsServiceTest {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         triggerFrameworkConnectToCarrierImsService();
 
@@ -6253,7 +6260,7 @@ public class ImsServiceTest {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         triggerFrameworkConnectToCarrierImsService();
 
@@ -6321,7 +6328,7 @@ public class ImsServiceTest {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         triggerFrameworkConnectToCarrierImsService();
 
@@ -6375,7 +6382,7 @@ public class ImsServiceTest {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         triggerFrameworkConnectToCarrierImsService();
 

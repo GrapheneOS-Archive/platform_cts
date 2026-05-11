@@ -212,7 +212,7 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Before
     public void beforeTest() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
         if (!sTestPreconditionsSet) {
             fail("Couldn't set up mock modem, so test can not be run");
         }
@@ -2188,8 +2188,8 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Test
     public void testSrvccActiveCall() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
@@ -2242,8 +2242,8 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Test
     public void testSendAnbrQuery() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
@@ -2276,10 +2276,8 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Test
     public void testNotifyAnbr() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
-
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
@@ -2312,8 +2310,8 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Test
     public void testSrvccIncomingCall() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -2381,8 +2379,8 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Test
     public void testSrvccPreAlertingIncomingCall() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
@@ -2416,8 +2414,8 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Test
     public void testSrvccHoldingCall() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
@@ -3047,7 +3045,9 @@ public class ImsCallingTest extends ImsCallingBase {
         verifySrvccStateChange(SRVCC_STATE_HANDOVER_STARTED);
 
         sServiceConnector.getCarrierService().getMmTelFeature().notifySrvccCall(profiles);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_SRVCC_CALL_INFO));
+        assertTrue(
+                "Timed out waiting for SRVCC call info",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_SRVCC_CALL_INFO));
 
         List<MockSrvccCall> srvccCalls = sMockModemManager.getSrvccCalls(sTestSlot);
         assertNotNull(srvccCalls);
