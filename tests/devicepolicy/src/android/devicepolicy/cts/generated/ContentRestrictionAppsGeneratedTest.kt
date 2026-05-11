@@ -44,7 +44,7 @@ import org.junit.runner.RunWith
     permissions =
         [
             Permission(
-                appliedWith = ["android.permission.MANAGE_DEVICE_POLICY_CONTENT_RESTRICTION_APPS"],
+                appliedWith = ["android.permission.MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS"],
                 appliesTo = APPLIES_TO_OWN_USER,
             )
         ],

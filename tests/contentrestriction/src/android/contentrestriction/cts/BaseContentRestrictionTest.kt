@@ -49,7 +49,7 @@ open class BaseContentRestrictionTest {
                     apps.map { PackageIdentifier(it) },
                 )
             },
-            "android.permission.MANAGE_DEVICE_POLICY_CONTENT_RESTRICTION_APPS",
+            "android.permission.MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS",
         )
     }
 
