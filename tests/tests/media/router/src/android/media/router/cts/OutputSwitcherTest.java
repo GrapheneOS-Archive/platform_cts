@@ -93,6 +93,7 @@ import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.UiObjectNotFoundException;
@@ -1402,8 +1403,12 @@ public class OutputSwitcherTest {
                         PollingCheck.waitFor(
                                 TIMEOUT_MS,
                                 () -> {
-                                    UiObject2 routeNode = uiDevice.findObject(selector);
-                                    return routeNode != null && hasConnectedState(routeNode);
+                                    try {
+                                        UiObject2 routeNode = uiDevice.findObject(selector);
+                                        return routeNode != null && hasConnectedState(routeNode);
+                                    } catch (StaleObjectException e) {
+                                        return false;
+                                    }
                                 },
                                 "Timed out waiting for node to have state description '"
                                         + CONNECTED_STATE
