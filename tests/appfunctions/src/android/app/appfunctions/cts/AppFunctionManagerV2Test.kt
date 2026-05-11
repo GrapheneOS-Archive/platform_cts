@@ -27,7 +27,6 @@ import android.app.appfunctions.flags.Flags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
-import android.app.appfunctions.testutils.AppFunctionUtils
 import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
 import android.app.appfunctions.testutils.AppFunctionUtils.getAllRuntimeMetadataPackages
@@ -85,9 +84,12 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Assume.assumeNotNull
 import org.junit.Assume.assumeTrue
@@ -1438,6 +1440,42 @@ class AppFunctionManagerV2Test {
             )
             .isFalse()
         assertServiceDestroyed()
+    }
+
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DEADLOCK_FIX_IN_SET_ENABLED_API)
+    @IncludeRunOnSecondaryUser
+    @IncludeRunOnPrimaryUser
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun setAppFunctionEnabled_concurrentCalls_noDeadlock() {
+        // Spam the API with more concurrent calls than the number of available processors which
+        // controls the number of threads in the executor.
+        val callCount = 200
+        val functionUnderTest = CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier
+        val ioScope = CoroutineScope(Dispatchers.IO)
+
+        try {
+            val jobs =
+                (1..callCount).map {
+                    ioScope.launch {
+                        mManager.setAppFunctionEnabled(
+                            functionUnderTest,
+                            AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
+                        )
+                    }
+                }
+            doBlocking { jobs.joinAll() }
+        } finally {
+            doBlocking {
+                mManager.setAppFunctionEnabled(
+                    functionUnderTest,
+                    AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
+                )
+                ioScope.cancel()
+            }
+        }
     }
 
     /** Runs a suspend block in a blocking manner */
