@@ -93,17 +93,17 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         // workaround until Policy.java is updated to properly support them.
         val effectiveSingleTestOnly =
             if (
-                (enterprisePolicy.dpc.isEmpty() ||
-                    enterprisePolicy.dpc.contentEquals(intArrayOf(EnterprisePolicy.NO))) &&
-                    (enterprisePolicy.permissions.isNotEmpty() ||
-                        enterprisePolicy.appOps.isNotEmpty())
+                (enterprisePolicy.dpc().isEmpty() ||
+                    enterprisePolicy.dpc().contentEquals(intArrayOf(EnterprisePolicy.NO))) &&
+                    (enterprisePolicy.permissions().isNotEmpty() ||
+                        enterprisePolicy.appOps().isNotEmpty())
             ) {
                 false
             } else {
                 singleTestOnly
             }
 
-        return Policy.canSetPolicyStates(enterprisePolicy, effectiveSingleTestOnly)
+        return Policy.canSetPolicyStates(enterprisePolicy, effectiveSingleTestOnly);
     }
 
     private fun CanSetPolicyTest.validate() {
@@ -117,7 +117,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         }
     }
 
-    private fun unionPolicies(policies: Array<KClass<*>>): EnterprisePolicy {
+    private fun unionPolicies(policies: Array<KClass<*>>): EnterprisePolicyWrapper {
         return unionPolicies(policies.map { it.java }.toTypedArray())
     }
 
@@ -139,11 +139,14 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
      * If policies support different delegation scopes, then they cannot be merged and an exception
      * will be thrown. These policies require separate tests.
      */
-    private fun unionPolicies(policies: Array<Class<*>>): EnterprisePolicy {
+    private fun unionPolicies(policies: Array<Class<*>>): EnterprisePolicyWrapper {
         check(policies.isNotEmpty()) { "Cannot union 0 policies" }
         if (policies.size == 1) {
             // Nothing to merge, just return the only one
-            return policies[0].getAnnotation(EnterprisePolicy::class.java)!!
+            return EnterprisePolicyWrapper(
+                policies[0].name,
+                policies[0].getAnnotation(EnterprisePolicy::class.java)!!,
+            )
         }
 
         val dpc: MutableSet<Int> = mutableSetOf()
@@ -172,11 +175,12 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
             }
         }
 
-        return Policy.enterprisePolicy(
+        return EnterprisePolicyWrapper(
+            "MergedPolicy",
             dpc.toIntArray(),
             permissions.toTypedArray(),
             appOps.toTypedArray(),
-            delegatedScopes.toTypedArray(),
+            delegatedScopes.filterNotNull().toTypedArray(),
         )
     }
 
@@ -195,11 +199,14 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
      *
      * Each policy will have flags validated.
      */
-    private fun intersectPolicies(policies: Array<Class<*>>): EnterprisePolicy {
+    private fun intersectPolicies(policies: Array<Class<*>>): EnterprisePolicyWrapper {
         check(policies.isNotEmpty()) { "Cannot intersect 0 policies" }
         if (policies.size == 1) {
             // Nothing to intersect, just return the only one
-            return policies[0].getAnnotation(EnterprisePolicy::class.java)!!
+            return EnterprisePolicyWrapper(
+                policies[0].name,
+                policies[0].getAnnotation(EnterprisePolicy::class.java)!!,
+            )
         }
 
         val permissions: MutableSet<EnterprisePolicy.Permission> = HashSet()
@@ -235,11 +242,12 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
             }
         }
 
-        return Policy.enterprisePolicy(
+        return EnterprisePolicyWrapper(
+            "IntersectedPolicy",
             intArrayOf(intersectDpc),
             permissions.toTypedArray(),
             appOps.toTypedArray(),
-            delegatedScopes.toTypedArray(),
+            delegatedScopes.filterNotNull().toTypedArray(),
         )
     }
 
@@ -250,7 +258,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
     private fun getPolicyWithScope(
         classAnnotations: List<Annotation>,
         scope: Int,
-    ): EnterprisePolicy {
+    ): EnterprisePolicyWrapper {
         val policyUnderTest =
             classAnnotations.find { it is UsesEnterprisePolicies } as? UsesEnterprisePolicies?
         if (policyUnderTest == null) {
@@ -269,6 +277,9 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
                             "Must be one of POLICY_SCOPE_USER, POLICY_SCOPE_DEVICE, POLICY_SCOPE_PARENT_USER"
                     )
             }
-        return policyClass.java.getAnnotation(EnterprisePolicy::class.java)!!
+        return EnterprisePolicyWrapper(
+            policyClass.java.name,
+            policyClass.java.getAnnotation(EnterprisePolicy::class.java)!!,
+        )
     }
 }
