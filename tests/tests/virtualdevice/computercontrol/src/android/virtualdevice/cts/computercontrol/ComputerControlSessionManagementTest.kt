@@ -20,7 +20,6 @@ import android.computercontrol.testapp.common.Action
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
 import android.hardware.display.DisplayManager
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.WindowManagerState
 import android.server.wm.WindowManagerStateHelper
 import android.text.TextUtils
@@ -44,7 +43,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(android.companion.virtualdevice.flags.Flags.FLAG_COMPUTER_CONTROL_ACCESS)
 class ComputerControlSessionManagementTest {
     private class StabilityListenerImpl : ComputerControlSession.StabilityListener {
         private val future = CompletableFuture<Void>()

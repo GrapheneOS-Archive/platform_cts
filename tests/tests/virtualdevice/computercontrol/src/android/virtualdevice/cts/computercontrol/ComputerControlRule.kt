@@ -154,7 +154,7 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     }
 
     override fun apply(base: Statement, description: Description): Statement {
-        assumeComputerControlIsAvailable()
+        assumeComputerControlIsAvailable(context)
         return RuleChain.outerRule(checkFlagsRule)
             .around(notificationRule)
             .around(roleRule)
@@ -168,12 +168,6 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             .around(testNameRule)
             .around(activityRule)
             .apply(base, description)
-    }
-
-    private fun assumeComputerControlIsAvailable() {
-        val packageManager = context.packageManager
-        val hasFeature = packageManager.hasSystemFeature("com.android.extensions.computercontrol")
-        assumeTrue("Device does not support computer control", hasFeature)
     }
 
     /**
@@ -297,6 +291,20 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             android.os.SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
         private val SESSION_CREATION_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         private val SESSION_CLOSE_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
+
+        /**
+         * Assumes that computer control is available on the device. If not, the test will be
+         * skipped.
+         */
+        fun assumeComputerControlIsAvailable(context: Context) {
+            val packageManager = context.packageManager
+            val hasFeature = packageManager.hasSystemFeature("com.android.extensions.computercontrol")
+            assumeTrue("Device does not declare support computer control", hasFeature)
+            assumeTrue(
+                "Flag computer_control_access is not enabled",
+                android.companion.virtualdevice.flags.Flags.computerControlAccess()
+            )
+        }
 
         /**
          * Gets the result of this future with a timeout, wrapping TimeoutException with a specific

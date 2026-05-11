@@ -40,7 +40,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_ACCESS)
 class ComputerControlExtensionsTest {
     private val TARGET_COMPUTER_CONTROL_VERSION = 1
 
@@ -335,7 +334,7 @@ class ComputerControlExtensionsTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_ACCESS, Flags.FLAG_PUBLIC_DEVICE_PROFILE)
+    @RequiresFlagsEnabled(Flags.FLAG_PUBLIC_DEVICE_PROFILE)
     @Test
     fun testSession_createsVirtualDeviceWithComputerControlProfile() {
         val latch = CountDownLatch(1)

@@ -20,7 +20,6 @@ import android.computercontrol.testapp.common.Action
 import android.computercontrol.testapp.common.Constants
 import android.computercontrol.testapp.common.TestAppFocusRequester
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.util.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
@@ -32,7 +31,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(android.companion.virtualdevice.flags.Flags.FLAG_COMPUTER_CONTROL_ACCESS)
 class ComputerControlInteractionTest {
 
     @get:Rule val computerControlRule = ComputerControlRule()
