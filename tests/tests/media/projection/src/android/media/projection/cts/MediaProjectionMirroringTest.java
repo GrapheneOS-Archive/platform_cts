@@ -32,6 +32,7 @@ import android.app.Activity;
 import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.VirtualDisplay;
@@ -187,6 +188,18 @@ public class MediaProjectionMirroringTest {
                     activity -> {
                         final WindowMetrics maxWindowMetrics =
                                 activity.getWindowManager().getMaximumWindowMetrics();
+                        final WindowMetrics currentWindowMetrics =
+                                activity.getWindowManager().getCurrentWindowMetrics();
+
+                        // On Android Automotive, single app capture often needs to include
+                        // additional system UI elements that wrap the app window, such as a
+                        // caption bar. To ensure these elements are part of the capture,
+                        // maxWindowMetrics is used to define the VirtualDisplay bounds,
+                        // potentially capturing a larger area.
+                        // On other devices (e.g., Freeform), currentWindowMetrics is typically
+                        // used as the system mirrors just the app's Task window.
+                        final WindowMetrics containerMetrics =
+                                isAutomotive() ? maxWindowMetrics : currentWindowMetrics;
 
                         // Get the bounds of the activity on screen - use getGlobalVisibleRect to
                         // account
@@ -195,17 +208,19 @@ public class MediaProjectionMirroringTest {
                         activity.getWindow().getDecorView().getGlobalVisibleRect(activityRect);
                         Log.d(
                                 TAG,
-                                "Source Activity: MaxMetrics="
-                                        + maxWindowMetrics.getBounds()
+                                "Source Activity: ContainerMetrics="
+                                        + containerMetrics.getBounds()
                                         + " VisibleRect="
                                         + activityRect);
 
                         try {
                             // Start capture of the single app.
+                            // Create a virtual display that matches the container size to ensure
+                            // a 1:1 mirror factor by default.
                             VirtualDisplay virtualDisplay =
                                     mMediaProjectionRule.createVirtualDisplay(
-                                            maxWindowMetrics.getBounds().width(),
-                                            maxWindowMetrics.getBounds().height());
+                                            containerMetrics.getBounds().width(),
+                                            containerMetrics.getBounds().height());
                             Log.d(
                                     TAG,
                                     "Virtual Display created with size: "
@@ -213,7 +228,7 @@ public class MediaProjectionMirroringTest {
 
                             final Point mirroredSize =
                                     calculateScaledMirroredActivitySize(
-                                            maxWindowMetrics,
+                                            containerMetrics,
                                             virtualDisplay,
                                             new Point(activityRect.width(), activityRect.height()));
                             validateMirroredHierarchy(
@@ -358,6 +373,10 @@ public class MediaProjectionMirroringTest {
     protected boolean hasDeviceFeature(final String requiredFeature) {
         return mContext.getPackageManager()
                 .hasSystemFeature(requiredFeature);
+    }
+
+    private boolean isAutomotive() {
+        return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
     }
 
     /**
