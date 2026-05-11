@@ -290,7 +290,7 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void testBouncyBallPower() throws Exception {
-        runWorkload(new BouncyBallWorkload(10, 5));
+        runWorkload(new BouncyBallWorkload(5, 5));
     }
 
     protected void runWorkload(Workload testObj) throws Exception {
@@ -356,7 +356,7 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
         @Override
         void prepare() throws Exception {
             mDevice.executeShellV2Command("am start -n com.prefabulated.touchlatency/.TouchLatencyActivity");
-            TimeUnit.SECONDS.sleep(5);
+            TimeUnit.SECONDS.sleep(1);
             mDevice.executeShellV2Command("am force-stop com.prefabulated.touchlatency");
         }
 
