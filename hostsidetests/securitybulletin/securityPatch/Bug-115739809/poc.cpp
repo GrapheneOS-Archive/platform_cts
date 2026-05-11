@@ -223,12 +223,12 @@ static bool checkMessage(InputChannel& server, InputChannel& client, InputMessag
         return false;
     }
 
-    android::base::Result<InputMessage> clientMsgResult = client.receiveMessage();
-    if (!clientMsgResult.ok()) {
+    std::expected<InputMessage, status_t> clientMsgResult = client.receiveMessage();
+    if (!clientMsgResult.has_value()) {
         ALOGE("Could not receive message from the input channel");
         return false;
     }
-    const InputMessage& clientMsg = *clientMsgResult;
+    const InputMessage& clientMsg = clientMsgResult.value();
     if (serverMsg.header.type != clientMsg.header.type) {
         ALOGE("Types do not match");
         return false;
