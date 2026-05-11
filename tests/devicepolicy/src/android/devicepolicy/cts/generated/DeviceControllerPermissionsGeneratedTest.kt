@@ -112,7 +112,7 @@ class DeviceControllerPermissionsGeneratedTest {
         assertPermissionIsNotGranted(
             packageName,
             MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS,
-            "CONTENT_RESTRICTION_APPS",
+            "CONTENT_SAFETY_APPS",
         )
         assertPermissionIsNotGranted(packageName, MANAGE_DEVICE_POLICY_FUN, "EASTER_EGGS")
         assertPermissionIsNotGranted(

@@ -44,7 +44,7 @@ open class BaseContentRestrictionTest {
         runWithShellPermissionIdentity(
             {
                 devicePolicyManager.setPolicy(
-                    PolicyIdentifier.CONTENT_RESTRICTION_APPS,
+                    PolicyIdentifier.CONTENT_SAFETY_APPS,
                     DevicePolicyManager.POLICY_SCOPE_USER,
                     apps.map { PackageIdentifier(it) },
                 )
