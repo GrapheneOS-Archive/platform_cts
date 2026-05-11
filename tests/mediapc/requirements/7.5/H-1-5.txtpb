@@ -17,16 +17,21 @@
 id: "7.5/H-1-5"
 group: GROUP_CAMERA
 name: "Camera Capture Latency"
+abbreviated_spec:
+  "<{{printf \"%.0f\" .front_camera_latency}}ms camera2 JPEG capture latency @ "
+  "1080p"
 description: "Capture latencies"
-comment: "This requirement is split into 7.5/H-1-5-1 and 7.5/H-1-5-2 for independent grading."
+specification:
+  "MUST have camera2 JPEG capture latency < {{.front_camera_latency}} ms for "
+  "1080p resolution as measured by the CTS camera PerformanceTest under ITS "
+  "lighting conditions (3000K) for both primary cameras."
+comment:
+  "This requirement is split into 7.5/H-1-5-1 and 7.5/H-1-5-2 for independent "
+  "grading."
 specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification:
-      "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution "
-      "as measured by the CTS camera PerformanceTest under ITS lighting "
-      "conditions (3000K) for both primary cameras."
     required_values {
       key: "front_camera_latency"
       value {
@@ -45,10 +50,6 @@ specs {
   key: 20
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
-    specification:
-      "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution "
-      "as measured by the CTS camera PerformanceTest under ITS lighting "
-      "conditions (3000K) for both primary cameras."
     required_values {
       key: "front_camera_latency"
       value {
@@ -67,10 +68,6 @@ specs {
   key: 30
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_30
-    specification:
-      "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution "
-      "as measured by the CTS camera PerformanceTest under ITS lighting "
-      "conditions (3000K) for both primary cameras."
     required_values {
       key: "front_camera_latency"
       value {
@@ -89,10 +86,6 @@ specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification:
-      "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution "
-      "as measured by the CTS camera PerformanceTest under ITS lighting "
-      "conditions (3000K) for both primary cameras."
     required_values {
       key: "front_camera_latency"
       value {
@@ -111,10 +104,6 @@ specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution "
-      "as measured by the CTS camera PerformanceTest under ITS lighting "
-      "conditions (3000K) for both primary cameras."
     required_values {
       key: "front_camera_latency"
       value {
@@ -133,10 +122,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution "
-      "as measured by the CTS camera PerformanceTest under ITS lighting "
-      "conditions (3000K) for both primary cameras."
     required_values {
       key: "front_camera_latency"
       value {
@@ -155,10 +140,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution "
-      "as measured by the CTS camera PerformanceTest under ITS lighting "
-      "conditions (3000K) for both primary cameras."
     required_values {
       key: "front_camera_latency"
       value {
@@ -177,10 +158,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution "
-      "as measured by the CTS camera PerformanceTest under ITS lighting "
-      "conditions (3000K) for both primary cameras."
     required_values {
       key: "front_camera_latency"
       value {
