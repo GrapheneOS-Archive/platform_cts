@@ -27,7 +27,9 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
 import com.google.common.truth.Correspondence;
+
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Rule;
@@ -42,13 +44,40 @@ public class FeatureTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    private static final Correspondence<byte[], byte[]> BYTES_CORRESPONDENCE =
+            Correspondence.from(
+                    (actual, expected) -> Arrays.equals(actual, expected), "byte arrays equal");
+
     @Test
     public void testFeature_booleanFeature_checkNotNull() throws Exception {
-        assertThrows(NullPointerException.class, () -> Feature.booleanFeature(null));
+        List<Boolean> valueList = null;
+        boolean[] valueArray = null;
+
+        assertThrows(NullPointerException.class, () -> Feature.booleanFeature(valueList));
+        assertThrows(NullPointerException.class, () -> Feature.booleanFeature(valueArray));
     }
 
     @Test
-    public void testFeature_booleanFeature() throws Exception {
+    public void testFeature_booleanFeature_varArg() throws Exception {
+        Feature feature = Feature.booleanFeature(true, false);
+
+        Parcel parcel = Parcel.obtain();
+        feature.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        Feature parcelled = Feature.CREATOR.createFromParcel(parcel);
+
+        assertThat(feature.getKind()).isEqualTo(Feature.KIND_BOOLEAN);
+        assertThat(feature.getBooleanValues()).containsExactly(true, false).inOrder();
+        assertThat(feature.getLongValues()).isEmpty();
+        assertThat(feature.getDoubleValues()).isEmpty();
+        assertThat(feature.getStringValues()).isEmpty();
+        assertThat(feature.getBytesValues()).isEmpty();
+        assertThat(parcelled).isNotSameInstanceAs(feature);
+        assertThat(parcelled).isEqualTo(feature);
+    }
+
+    @Test
+    public void testFeature_booleanFeature_listArg() throws Exception {
         List<Boolean> values = Arrays.asList(true, false);
         Feature feature = Feature.booleanFeature(values);
 
@@ -69,11 +98,34 @@ public class FeatureTest {
 
     @Test
     public void testFeature_longFeature_checkNotNull() throws Exception {
-        assertThrows(NullPointerException.class, () -> Feature.longFeature(null));
+        List<Long> valueList = null;
+        long[] valueArray = null;
+
+        assertThrows(NullPointerException.class, () -> Feature.longFeature(valueList));
+        assertThrows(NullPointerException.class, () -> Feature.longFeature(valueArray));
     }
 
     @Test
-    public void testFeature_longFeature() throws Exception {
+    public void testFeature_longFeature_varArg() throws Exception {
+        Feature feature = Feature.longFeature(1L, 2L);
+
+        Parcel parcel = Parcel.obtain();
+        feature.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        Feature parcelled = Feature.CREATOR.createFromParcel(parcel);
+
+        assertThat(feature.getKind()).isEqualTo(Feature.KIND_LONG);
+        assertThat(feature.getBooleanValues()).isEmpty();
+        assertThat(feature.getLongValues()).containsExactly(1L, 2L).inOrder();
+        assertThat(feature.getDoubleValues()).isEmpty();
+        assertThat(feature.getStringValues()).isEmpty();
+        assertThat(feature.getBytesValues()).isEmpty();
+        assertThat(parcelled).isNotSameInstanceAs(feature);
+        assertThat(parcelled).isEqualTo(feature);
+    }
+
+    @Test
+    public void testFeature_longFeature_listArg() throws Exception {
         List<Long> values = Arrays.asList(1L, 2L);
         Feature feature = Feature.longFeature(values);
 
@@ -94,11 +146,34 @@ public class FeatureTest {
 
     @Test
     public void testFeature_doubleFeature_checkNotNull() throws Exception {
-        assertThrows(NullPointerException.class, () -> Feature.doubleFeature(null));
+        List<Double> valueList = null;
+        double[] valueArray = null;
+
+        assertThrows(NullPointerException.class, () -> Feature.doubleFeature(valueList));
+        assertThrows(NullPointerException.class, () -> Feature.doubleFeature(valueArray));
     }
 
     @Test
-    public void testFeature_doubleFeature() throws Exception {
+    public void testFeature_doubleFeature_varArg() throws Exception {
+        Feature feature = Feature.doubleFeature(1.1, 2.2);
+
+        Parcel parcel = Parcel.obtain();
+        feature.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        Feature parcelled = Feature.CREATOR.createFromParcel(parcel);
+
+        assertThat(feature.getKind()).isEqualTo(Feature.KIND_DOUBLE);
+        assertThat(feature.getBooleanValues()).isEmpty();
+        assertThat(feature.getLongValues()).isEmpty();
+        assertThat(feature.getDoubleValues()).containsExactly(1.1, 2.2).inOrder();
+        assertThat(feature.getStringValues()).isEmpty();
+        assertThat(feature.getBytesValues()).isEmpty();
+        assertThat(parcelled).isNotSameInstanceAs(feature);
+        assertThat(parcelled).isEqualTo(feature);
+    }
+
+    @Test
+    public void testFeature_doubleFeature_listArg() throws Exception {
         List<Double> values = Arrays.asList(1.1, 2.2);
         Feature feature = Feature.doubleFeature(values);
 
@@ -119,11 +194,34 @@ public class FeatureTest {
 
     @Test
     public void testFeature_stringFeature_checkNotNull() throws Exception {
-        assertThrows(NullPointerException.class, () -> Feature.stringFeature(null));
+        List<String> valueList = null;
+        String[] valueArray = null;
+
+        assertThrows(NullPointerException.class, () -> Feature.stringFeature(valueList));
+        assertThrows(NullPointerException.class, () -> Feature.stringFeature(valueArray));
     }
 
     @Test
-    public void testFeature_stringFeature() throws Exception {
+    public void testFeature_stringFeature_varArg() throws Exception {
+        Feature feature = Feature.stringFeature("a", "b");
+
+        Parcel parcel = Parcel.obtain();
+        feature.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        Feature parcelled = Feature.CREATOR.createFromParcel(parcel);
+
+        assertThat(feature.getKind()).isEqualTo(Feature.KIND_STRING);
+        assertThat(feature.getBooleanValues()).isEmpty();
+        assertThat(feature.getLongValues()).isEmpty();
+        assertThat(feature.getDoubleValues()).isEmpty();
+        assertThat(feature.getStringValues()).containsExactly("a", "b").inOrder();
+        assertThat(feature.getBytesValues()).isEmpty();
+        assertThat(parcelled).isNotSameInstanceAs(feature);
+        assertThat(parcelled).isEqualTo(feature);
+    }
+
+    @Test
+    public void testFeature_stringFeature_listArg() throws Exception {
         List<String> values = Arrays.asList("a", "b");
         Feature feature = Feature.stringFeature(values);
 
@@ -144,14 +242,44 @@ public class FeatureTest {
 
     @Test
     public void testFeature_bytesFeature_checkNotNull() throws Exception {
-        assertThrows(NullPointerException.class, () -> Feature.bytesFeature(null));
+        List<byte[]> valueList = null;
+        byte[][] valueArray = null;
+
+        assertThrows(NullPointerException.class, () -> Feature.bytesFeature(valueList));
+        assertThrows(NullPointerException.class, () -> Feature.bytesFeature(valueArray));
     }
 
     @Test
-    public void testFeature_bytesFeature() throws Exception {
-        Correspondence<byte[], byte[]> bytesCorrespondence =
-                Correspondence.from(
-                        (actual, expected) -> Arrays.equals(actual, expected), "byte arrays equal");
+    public void testFeature_bytesFeature_varArg() throws Exception {
+        Feature feature = Feature.bytesFeature(new byte[] {1, 2}, new byte[] {3, 4});
+
+        Parcel parcel = Parcel.obtain();
+        feature.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        Feature parcelled = Feature.CREATOR.createFromParcel(parcel);
+
+        assertThat(feature.getKind()).isEqualTo(Feature.KIND_BYTES);
+        assertThat(feature.getBooleanValues()).isEmpty();
+        assertThat(feature.getLongValues()).isEmpty();
+        assertThat(feature.getDoubleValues()).isEmpty();
+        assertThat(feature.getStringValues()).isEmpty();
+        assertThat(feature.getBytesValues())
+                .comparingElementsUsing(BYTES_CORRESPONDENCE)
+                .containsExactly(new byte[] {1, 2}, new byte[] {3, 4})
+                .inOrder();
+        assertThat(parcelled.getKind()).isEqualTo(Feature.KIND_BYTES);
+        assertThat(parcelled.getBooleanValues()).isEmpty();
+        assertThat(parcelled.getLongValues()).isEmpty();
+        assertThat(parcelled.getDoubleValues()).isEmpty();
+        assertThat(parcelled.getStringValues()).isEmpty();
+        assertThat(parcelled.getBytesValues())
+                .comparingElementsUsing(BYTES_CORRESPONDENCE)
+                .containsExactly(new byte[] {1, 2}, new byte[] {3, 4})
+                .inOrder();
+    }
+
+    @Test
+    public void testFeature_bytesFeature_listArg() throws Exception {
         List<byte[]> values = Arrays.asList(new byte[] {1, 2}, new byte[] {3, 4});
         Feature feature = Feature.bytesFeature(values);
 
@@ -166,7 +294,7 @@ public class FeatureTest {
         assertThat(feature.getDoubleValues()).isEmpty();
         assertThat(feature.getStringValues()).isEmpty();
         assertThat(feature.getBytesValues())
-                .comparingElementsUsing(bytesCorrespondence)
+                .comparingElementsUsing(BYTES_CORRESPONDENCE)
                 .containsExactlyElementsIn(values)
                 .inOrder();
         assertThat(parcelled.getKind()).isEqualTo(Feature.KIND_BYTES);
@@ -175,7 +303,7 @@ public class FeatureTest {
         assertThat(parcelled.getDoubleValues()).isEmpty();
         assertThat(parcelled.getStringValues()).isEmpty();
         assertThat(parcelled.getBytesValues())
-                .comparingElementsUsing(bytesCorrespondence)
+                .comparingElementsUsing(BYTES_CORRESPONDENCE)
                 .containsExactlyElementsIn(values)
                 .inOrder();
     }
