@@ -66,7 +66,6 @@ import android.media.ImageWriter;
 import android.os.SystemClock;
 import android.os.Trace;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.Size;
 import android.view.Surface;
@@ -89,7 +88,6 @@ import junitparams.naming.TestCaseName;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -420,42 +418,9 @@ public class VirtualCameraCaptureTest {
                 maxImageDiff);
     }
 
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_CAMERA_TIMESTAMP_FROM_SURFACE)
-    public void captureImage_withoutCustomTimestamp_withImageWriter() {
-        int width = 460;
-        int height = 260;
-        long renderedTimestamp = 1;
 
-        mCaptureHelper.createVirtualCamera(width, height, YUV_420_888);
-        CaptureConfiguration captureConfiguration =
-                new CaptureConfiguration()
-                        .addOutputFormat(width, height, YUV_420_888)
-                        .setInputSurfaceConsumer(
-                                surface -> {
-                                    ImageWriter imageWriter =
-                                            ImageWriter.newInstance(surface, 1, YUV_420_888);
-                                    Image image = imageWriter.dequeueInputImage();
-                                    image.setTimestamp(renderedTimestamp);
-                                    imageWriter.queueInputImage(image);
-                                    imageWriter.close();
-                                });
-
-        Image imageFromCamera = mCaptureHelper.captureImage(captureConfiguration);
-        Long captureTimestamp = mCaptureHelper.getLastResult().get(
-                TotalCaptureResult.SENSOR_TIMESTAMP);
-
-        // Check that the provided timestamp was not written to the image
-        assertThat(imageFromCamera.getTimestamp()).isNotEqualTo(renderedTimestamp);
-
-        // Check that the capture result has a timestamp greater than 10 seconds.
-        // This basically checks that the timestamp the actual capture time, was not
-        // computed from our provided seed timestamp.
-        assertThat(captureTimestamp).isGreaterThan(TimeUnit.SECONDS.toNanos(10));
-    }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_TIMESTAMP_FROM_SURFACE)
     public void captureImage_withCustomTimestamp_withImageWriter() {
         int width = 460;
         int height = 260;
@@ -481,44 +446,9 @@ public class VirtualCameraCaptureTest {
         assertThat(captureTimestamp).isEqualTo(renderedTimestamp);
     }
 
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_TIMESTAMP_FROM_SURFACE)
-    @Ignore("Tests frame duplication logic which has been removed.")
-    public void captureMultipleImages_withCustomTimestamp_withImageWriter() {
-        int width = 460;
-        int height = 260;
-        long renderedTimestampNanos = 123456L;
-        int imageCount = 10;
-        long expectedTimeNanos = (long) SECOND_TO_NANOS / VirtualCameraCaptureHelper.CAMERA_MAX_FPS
-                * imageCount
-                + renderedTimestampNanos;
-        int toleranceNanos = 200_000_000; // 200 millis
 
-        mCaptureHelper.createVirtualCamera(width, height, YUV_420_888);
-        CaptureConfiguration captureConfiguration =
-                new CaptureConfiguration()
-                        .addOutputFormat(width, height, YUV_420_888)
-                        .setImageCount(imageCount)
-                        .setInputSurfaceConsumer(
-                                surface -> {
-                                    ImageWriter imageWriter =
-                                            ImageWriter.newInstance(surface, 1, YUV_420_888);
-                                    Image image = imageWriter.dequeueInputImage();
-                                    image.setTimestamp(renderedTimestampNanos);
-                                    image.getPlanes()[0].getBuffer().putInt(1);
-                                    imageWriter.queueInputImage(image);
-                                    imageWriter.close();
-                                });
-        Image imageFromCamera = mCaptureHelper.captureImage(captureConfiguration);
-        Long captureTimestamp = mCaptureHelper.getLastResult().get(
-                TotalCaptureResult.SENSOR_TIMESTAMP);
-        assertThat(imageFromCamera.getTimestamp()).isWithin(toleranceNanos).of(
-                expectedTimeNanos);
-        assertThat(captureTimestamp).isWithin(toleranceNanos).of(expectedTimeNanos);
-    }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_TIMESTAMP_FROM_SURFACE)
     public void inputRate_LowerThanMaxFps_allFulfilled() {
         // Render slower than the max fps to be sure that no input frame will be skipped
         int inputFps = 15;
@@ -527,7 +457,6 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_TIMESTAMP_FROM_SURFACE)
     public void inputRate_HigherThanMaxFps_allFulfilled() {
         // We render faster than the max fps to be sure that no input frame will be skipped
         int inputFps = 60;
@@ -668,7 +597,6 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_TIMESTAMP_FROM_SURFACE)
     public void captureMultipleImages_withCustomTimestamp_withMediaCodec() {
         int width = 1280;
         int height = 720;
