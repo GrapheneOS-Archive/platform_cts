@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.android.cts.verifier.audio.sts">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <application>
+        <activity
+            android:name="com.android.cts.verifier.audio.sts.StsTestActivity"
+            android:configChanges="keyboardHidden|screenSize|screenLayout"
+            android:exported="true"
+            android:label="@string/sts_test"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data
+                android:name="test_category"
+                android:value="@string/test_category_audio" />
+            <meta-data
+                android:name="test_required_configs"
+                android:value="config_no_emulator" />
+            <meta-data
+                android:name="display_mode"
+                android:value="multi_display_mode" />
+        </activity>
+        <service
+            android:name="com.android.cts.verifier.audio.sts.services.StsHostBridgeService"
+            android:exported="true" />
+        <service
+            android:name="com.android.cts.verifier.audio.sts.services.StsExecutionService"
+            android:exported="true"
+            android:foregroundServiceType="microphone|mediaPlayback" />
+    </application>
+</manifest>
