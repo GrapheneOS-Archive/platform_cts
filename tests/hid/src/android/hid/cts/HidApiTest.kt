@@ -376,6 +376,79 @@ class HidApiTest {
         }
     }
 
+    @ApiTest(apis = ["android.hardware.hid.HidDevice#sendOutputReport"])
+    @Test
+    fun test_sendOutputReport() {
+        val device = waitForHidDevice()
+        runWithOpenDevice(device) { openedDevice ->
+            val latch = CountDownLatch(1)
+            val errorRef = AtomicReference<Exception?>()
+
+            val expectedRawData = byteArrayOf(0x01, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60)
+            val payload = byteArrayOf(0x10, 0x20, 0x30, 0x40, 0x50, 0x60)
+            val report = Report(1, ByteBuffer.wrap(payload))
+
+            val outputReportLatch = CountDownLatch(1)
+            val outputReportReceived = AtomicBoolean(false)
+            Thread {
+                for (i in 0 until MAX_POLL_ITERATIONS) {
+                    if (mFakeButtonpad!!.getResults(UHID_OUTPUT).isNotEmpty()) {
+                        outputReportReceived.set(true)
+                        break
+                    }
+                    Thread.sleep(POLL_INTERVAL_MS)
+                }
+                outputReportLatch.countDown()
+            }.start()
+
+            openedDevice.sendOutputReport(
+                report,
+                executor,
+                object : OutcomeReceiver<Void?, Exception> {
+                    override fun onResult(result: Void?) {
+                        latch.countDown()
+                    }
+
+                    override fun onError(error: Exception) {
+                        errorRef.set(error)
+                        latch.countDown()
+                    }
+                }
+            )
+
+            assertTrue(
+                "Expected OUTPUT event not received by device",
+                outputReportLatch.await(5, TimeUnit.SECONDS)
+            )
+            assertTrue("Expected OUTPUT event not received by device", outputReportReceived.get())
+            assertThat(mFakeButtonpad!!.getResults(UHID_OUTPUT).last().reportData)
+                .isEqualTo(expectedRawData)
+
+            assertTrue("sendOutputReport timed out", latch.await(5, TimeUnit.SECONDS))
+            assertNull("sendOutputReport failed unexpectedly", errorRef.get())
+        }
+    }
+
+    @ApiTest(apis = ["android.hardware.hid.HidDevice#sendOutputReport"])
+    @Test
+    fun test_sendOutputReport_DeviceNotOpen() {
+        val device = waitForHidDevice()
+        assertFalse(device.isOpen)
+
+        val report = Report(1, ByteBuffer.wrap(byteArrayOf(0x01)))
+
+        assertThrows(IllegalStateException::class.java) {
+            device.sendOutputReport(
+                report,
+                executor,
+                object : OutcomeReceiver<Void?, Exception> {
+                    override fun onResult(result: Void?) {}
+                    override fun onError(error: Exception) {}
+                }
+            )
+        }
+    }
+
     /**
      * Helper to open a device, execute a block, and ensure it's closed.
      */
@@ -433,6 +506,7 @@ class HidApiTest {
     companion object {
       private const val MAX_POLL_ITERATIONS = 50
       private const val POLL_INTERVAL_MS = 100L
+      private const val UHID_OUTPUT: Byte = 6
       private const val UHID_SET_REPORT: Byte = 13
     }
 }
