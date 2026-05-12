@@ -17,14 +17,15 @@
 id: "7.5/H-1-13"
 group: GROUP_CAMERA
 name: "Camera Logical Multi Camera"
+abbreviated_spec: "LOGICAL_MULTI_CAMERA support on primary rear camera"
 description: "Logical multi-camera"
+specification:
+  "MUST support `LOGICAL_MULTI_CAMERA` capability for the primary "
+  "rear-facing camera if there are more than 1 RGB rear-facing cameras."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST support `LOGICAL_MULTI_CAMERA` capability for the primary "
-      "rear-facing camera if there are more than 1 RGB rear-facing cameras."
     required_values {
       key: "rear_camera_logical_multi_camera_req_met"
       value {
@@ -37,9 +38,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST support `LOGICAL_MULTI_CAMERA` capability for the primary "
-      "rear-facing camera if there are more than 1 RGB rear-facing cameras."
     required_values {
       key: "rear_camera_logical_multi_camera_req_met"
       value {
@@ -52,9 +50,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support `LOGICAL_MULTI_CAMERA` capability for the primary "
-      "rear-facing camera if there are more than 1 RGB rear-facing cameras."
     required_values {
       key: "rear_camera_logical_multi_camera_req_met"
       value {
@@ -67,9 +62,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support `LOGICAL_MULTI_CAMERA` capability for the primary "
-      "rear-facing camera if there are more than 1 RGB rear-facing cameras."
     required_values {
       key: "rear_camera_logical_multi_camera_req_met"
       value {
