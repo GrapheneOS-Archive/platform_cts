@@ -17,14 +17,15 @@
 id: "5.6/H-1-1"
 group: GROUP_MEDIA
 name: "Tap to Tone Latency"
+abbreviated_spec: "≤{{.native_latency_ms}}ms"
 description: "Tap to tone latency"
+specification:
+  "MUST have a tap-to-tone latency of {{.native_latency_ms}} milliseconds or "
+  "less using the CTS Verifier tap-to-tone test."
 specs {
   key: 1
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_1
-    specification:
-      "MUST have a tap-to-tone latency of less than 110 milliseconds using the "
-      "OboeTester tap-to-tone test or CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
@@ -37,15 +38,21 @@ specs {
         double_value: 280.0
       }
     }
+    spec_values {
+      key: "native_latency_ms"
+      value {
+        double_value: 110.0
+      }
+    }
+    value_diff_explanation:
+      "The CDD text for MPC 1 specifies 110ms, even though the requirement is "
+      "relaxed to 280ms."
   }
 }
 specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification:
-      "MUST have a tap-to-tone latency of less than 110 milliseconds using the "
-      "OboeTester tap-to-tone test or CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
@@ -64,9 +71,6 @@ specs {
   key: 20
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
-    specification:
-      "MUST have a tap-to-tone latency of less than 100 milliseconds using the "
-      "OboeTester tap-to-tone test or CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
@@ -85,9 +89,6 @@ specs {
   key: 30
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_30
-    specification:
-      "MUST have a tap-to-tone latency of less than 100 milliseconds using the "
-      "OboeTester tap-to-tone test or CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
@@ -106,9 +107,6 @@ specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification:
-      "MUST have a tap-to-tone latency of less than 100 milliseconds using the "
-      "OboeTester tap-to-tone test or CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
@@ -127,9 +125,6 @@ specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST have a tap-to-tone latency of 80 milliseconds or less using the "
-      "OboeTester tap-to-tone test or CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
@@ -148,9 +143,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST have a tap-to-tone latency of 80 milliseconds or less using the "
-      "CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
@@ -169,9 +161,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST have a tap-to-tone latency of 80 milliseconds or less using the "
-      "CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
@@ -190,9 +179,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST have a tap-to-tone latency of 65 milliseconds or less using the "
-      "CTS Verifier tap-to-tone test."
     required_values {
       key: "java_latency_ms"
       value {
