@@ -17,14 +17,23 @@
 id: "7.6.1/H-1-1"
 group: GROUP_HARDWARE
 name: "Android 11 Memory"
+abbreviated_spec: "≥{{.physical_memory_gb}}GB memory"
 description:
   "Minimum memory available to the kernel as reported by "
   "ActivityManager.MemoryInfo.totalMemory"
+specification:
+  "MUST have at least {{.physical_memory_gb}} GB of physical memory."
 specs {
   key: 30
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_30
-    specification: "MUST have at least 6 GB of physical memory."
+    spec_values {
+      key: "physical_memory_gb"
+      value {
+        long_value: 6
+      }
+    }
+    value_diff_explanation: "The physical memory is 6 GB."
     required_values {
       key: "physical_memory_mb"
       value {
