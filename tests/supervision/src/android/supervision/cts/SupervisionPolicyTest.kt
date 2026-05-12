@@ -27,6 +27,7 @@ import com.android.bedstead.testapp.TestApp
 import com.android.bedstead.testapp.TestAppInstance
 import com.android.bedstead.testapp.TestAppProvider
 import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.supervision.waitForSupervisionRoleHolderRemoved
 import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
 import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
@@ -203,6 +204,9 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                     setSupervisionEnabled(false)
                 }
                 assertThat(getApplicationEnabledState(testApp.packageName())).isTrue()
+
+                // Wait until role holder is actually cleared before re-adding it
+                roleManager.waitForSupervisionRoleHolderRemoved(supervisionApp.packageName())
 
                 // Re-add the supervision role, which was lost when supervision was disabled.
                 withSupervisionRoleHeld(listOf(supervisionApp.packageName())) {
