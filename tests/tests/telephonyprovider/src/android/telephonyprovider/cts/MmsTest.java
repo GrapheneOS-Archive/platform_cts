@@ -19,7 +19,7 @@ package android.telephonyprovider.cts;
 import static android.telephony.cts.util.DefaultSmsAppHelper.assumeMessaging;
 import static android.telephony.cts.util.DefaultSmsAppHelper.assumeTelephony;
 
-import static androidx.test.InstrumentationRegistry.getInstrumentation;
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -46,9 +46,10 @@ import android.provider.Telephony.Sms;
 import android.telephony.cts.util.DefaultSmsAppHelper;
 import android.text.TextUtils;
 import android.util.Log;
-import com.android.internal.telephony.flags.Flags;
 
 import androidx.test.filters.SmallTest;
+
+import com.android.internal.telephony.flags.Flags;
 
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -229,18 +230,47 @@ public class MmsTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
-    public void queryMms_byRestrictedColumn_returnsMatchingResults() {
+    public void queryMms_byRestrictedColumn_returnsMatchingResults() throws Exception {
+        // Grant the AppOp to the test app so it can query restricted messages
+        // even if it is not the default SMS app.
+        getInstrumentation()
+                .getUiAutomation()
+                .executeShellCommand(
+                        "appops set "
+                                + getInstrumentation().getContext().getPackageName()
+                                + " android:read_restricted_messages allow");
+
         insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
         insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
         insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
 
-        Cursor restrictedMmsCursor = mContentResolver.query(Telephony.Mms.CONTENT_URI, null,
-                Telephony.ReadRestriction.RESTRICTED + "=1", null, null);
-        Cursor unRestrictedMmsCursor = mContentResolver.query(Telephony.Mms.CONTENT_URI, null,
-                Telephony.ReadRestriction.RESTRICTED + "=0", null, null);
+        try {
+            Cursor restrictedMmsCursor =
+                    mContentResolver.query(
+                            Telephony.Mms.CONTENT_URI,
+                            null,
+                            Telephony.ReadRestriction.RESTRICTED + "=1",
+                            null,
+                            null);
+            Cursor unRestrictedMmsCursor =
+                    mContentResolver.query(
+                            Telephony.Mms.CONTENT_URI,
+                            null,
+                            Telephony.ReadRestriction.RESTRICTED + "=0",
+                            null,
+                            null);
 
-        assertThat(restrictedMmsCursor.getCount()).isEqualTo(1);
-        assertThat(unRestrictedMmsCursor.getCount()).isEqualTo(2);
+            assertThat(restrictedMmsCursor.getCount()).isEqualTo(1);
+            assertThat(unRestrictedMmsCursor.getCount()).isEqualTo(2);
+        } finally {
+            // Cleanup: Reset the AppOp after the test
+            getInstrumentation()
+                    .getUiAutomation()
+                    .executeShellCommand(
+                            "appops set "
+                                    + getInstrumentation().getContext().getPackageName()
+                                    + " android:read_restricted_messages default");
+        }
     }
 
     @Test
