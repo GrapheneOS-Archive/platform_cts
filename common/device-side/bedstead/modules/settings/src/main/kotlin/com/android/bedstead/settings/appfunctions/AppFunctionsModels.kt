@@ -39,6 +39,16 @@ data class PerScreenDeviceStates(
     }
 
     override fun toString(): String = key ?: "description=$description"
+
+    companion object {
+        /**
+         * Extracts package name from description, to be used for itemizationKey.
+         */
+        fun extraPackageName(description: String) = description.substringAfter(
+            delimiter = "[extra_package_name=",
+            missingDelimiterValue = ""
+        ).substringBefore("]")
+    }
 }
 
 /**
@@ -49,7 +59,8 @@ data class DeviceStateItem(
     val jsonValue: String?,
     val name: LocalizedString?,
     val purpose: String?,
-    val metadata: DeviceStateItemMetadata? = null
+    val metadata: DeviceStateItemMetadata? = null,
+    val itemizationKey: String = "",
 ) {
     val value: String? by lazy {
         if (jsonValue?.startsWith(START_TAG) == true) {
@@ -62,7 +73,13 @@ data class DeviceStateItem(
         }
     }
 
-    override fun toString() = key
+    override fun toString(): String {
+        return if (itemizationKey.isEmpty()) {
+            key
+        } else {
+            "$key$$itemizationKey"
+        }
+    }
 
     companion object {
         const val START_TAG = "<external_data>"

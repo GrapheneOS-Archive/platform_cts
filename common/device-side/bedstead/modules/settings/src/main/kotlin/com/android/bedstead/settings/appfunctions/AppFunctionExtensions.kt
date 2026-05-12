@@ -16,6 +16,7 @@
 package com.android.bedstead.settings.appfunctions
 
 import android.app.appsearch.GenericDocument
+import com.android.bedstead.settings.appfunctions.PerScreenDeviceStates.Companion.extraPackageName
 
 /**
  * Extracts [DeviceStateItem] from device state item result.
@@ -58,20 +59,21 @@ private fun GenericDocument.asPerScreenDeviceStates(): PerScreenDeviceStates {
         }?.substring(KEY_PREFIX.length, closingBracketIndex),
         intentUri = getPropertyString("intentUri"),
         deviceStateItems = getPropertyDocumentArray("deviceStateItems")?.map {
-            it.asDeviceStateItem()
+            it.asDeviceStateItem(itemizationKey = extraPackageName(description))
         } ?: emptyList(),
         description = description.substring(closingBracketIndex + 1)
     )
 }
 
-private fun GenericDocument.asDeviceStateItem(): DeviceStateItem {
+private fun GenericDocument.asDeviceStateItem(itemizationKey: String = ""): DeviceStateItem {
     val key = getPropertyString("key")!!
     return DeviceStateItem(
         key = key,
         jsonValue = getPropertyString("jsonValue"),
         name = getPropertyDocument("name")?.asLocalizedString(),
         purpose = getPropertyString("purpose"),
-        metadata = AppFunctionsComponent.findItemMetadata(key)
+        metadata = AppFunctionsComponent.findItemMetadata(key),
+        itemizationKey = itemizationKey,
     )
 }
 
