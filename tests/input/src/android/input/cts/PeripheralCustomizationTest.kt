@@ -409,6 +409,70 @@ class PeripheralCustomizationTest {
         }
     }
 
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#getAllPeripheralCustomizations"
+        ]
+    )
+    fun testGetAllPeripheralCustomizations_returnsAllAddedActions() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1", "KEY_F2")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+            val trigger1 = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F1)
+            val action1 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+            val trigger2 = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F2)
+            val action2 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BRIGHTNESS_UP)
+
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger2, action2)
+            val allCustomizations = inputManager.getAllPeripheralCustomizations(vendorId, productId)
+
+            assertEquals(2, allCustomizations.size)
+
+            val resultAction1 = allCustomizations[trigger1] as? SystemAction
+            assertNotNull("Trigger 1 should exist in map", resultAction1)
+            assertEquals(action1.systemActionType, resultAction1?.systemActionType)
+
+            val resultAction2 = allCustomizations[trigger2] as? SystemAction
+            assertNotNull("Trigger 2 should exist in map", resultAction2)
+            assertEquals(action2.systemActionType, resultAction2?.systemActionType)
+
+            inputManager.removeAllPeripheralCustomizations(vendorId, productId)
+            val emptyResults = inputManager.getAllPeripheralCustomizations(vendorId, productId)
+            assertTrue(emptyResults.isEmpty())
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#getAllPeripheralCustomizations"
+        ]
+    )
+    fun testGetAllPeripheralCustomizations_noCustomizationsAdded_returnsEmptyMap() {
+        val uniquePid = 0xabce
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1"),
+            productId = uniquePid,
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+
+            val results = inputManager.getAllPeripheralCustomizations(
+                device.vendorId,
+                device.productId
+            )
+
+            assertNotNull(results)
+            assertTrue(results.isEmpty())
+        }
+    }
+
     private fun verifyKeyPress(
         keyboard: UinputKeyboard,
         linuxKeyCode: Int,
