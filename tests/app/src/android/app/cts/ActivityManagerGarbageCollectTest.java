@@ -45,7 +45,7 @@ public class ActivityManagerGarbageCollectTest {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_GARBAGE_COLLECT_COMMAND_IN_ACTIVITY_MANAGER)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_GC_COMMAND_IN_ACTIVITY_MANAGER)
     public void testGarbageCollectWithPid() throws Exception {
         int myPid = Process.myPid();
         WeakReference<Object> weakRef = createWeakReference();
@@ -62,7 +62,7 @@ public class ActivityManagerGarbageCollectTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_GARBAGE_COLLECT_COMMAND_IN_ACTIVITY_MANAGER)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_GC_COMMAND_IN_ACTIVITY_MANAGER)
     public void testGarbageCollectWithProcessName() throws Exception {
         // Note that TargetContext's `packageName` is also a `processName`
         String myProcessName =
