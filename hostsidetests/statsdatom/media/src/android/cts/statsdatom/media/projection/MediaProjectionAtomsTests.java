@@ -130,13 +130,24 @@ public class MediaProjectionAtomsTests extends BaseHostJUnit4Test implements IBu
         List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
 
         // Check the expected MediaProjectionStateChanged atoms were logged in the expected order
-        assertThatMediaProjectionState(data)
-                .containsExactly(
-                        MEDIA_PROJECTION_STATE_INITIATED,
-                        MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED,
-                        MEDIA_PROJECTION_STATE_CAPTURING_IN_PROGRESS,
-                        MEDIA_PROJECTION_STATE_STOPPED)
-                .inOrder();
+        if (isLargeScreenUi()) {
+            assertThatMediaProjectionState(data)
+                    .containsExactly(
+                            MEDIA_PROJECTION_STATE_INITIATED,
+                            MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED,
+                            MEDIA_PROJECTION_STATE_DISPLAY_SELECTED,
+                            MEDIA_PROJECTION_STATE_CAPTURING_IN_PROGRESS,
+                            MEDIA_PROJECTION_STATE_STOPPED)
+                    .inOrder();
+        } else {
+            assertThatMediaProjectionState(data)
+                    .containsExactly(
+                            MEDIA_PROJECTION_STATE_INITIATED,
+                            MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED,
+                            MEDIA_PROJECTION_STATE_CAPTURING_IN_PROGRESS,
+                            MEDIA_PROJECTION_STATE_STOPPED)
+                    .inOrder();
+        }
     }
 
     @Test
