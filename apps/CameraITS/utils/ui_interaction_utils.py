@@ -1057,6 +1057,12 @@ def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,
       jca_ui_zoom(dut, zoom_ratio, log_path)
     # Ensure JCA is in a state where a photo can be taken
     _ensure_jca_can_take_photo(dut, log_path)
+
+    # Give the camera HAL time to converge 3A (specifically Auto Focus)
+    # after dismissing the Quick Settings UI overlay.
+    logging.debug('Waiting for AF/AE to converge before capturing...')
+    time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
+
     # Take dumpsys before capturing the image
     take_dumpsys_report(dut, file_path=DEFAULT_JCA_UI_DUMPSYS_PATH)
     if dut.ui(res=CAPTURE_BUTTON_RESOURCE_ID).wait.exists(
