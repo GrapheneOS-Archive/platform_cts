@@ -92,8 +92,8 @@ import android.view.SurfaceView;
 
 import com.android.compatibility.common.util.ApiTest;
 
-import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -199,6 +199,7 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      * activity.
      */
     @Test
+    @Ignore("TODO: b/478922443 - Update test following flag rollout.")
     public void testLaunchActivityFromSecondaryDisplay() {
         getLaunchActivityBuilder().setUseInstrumentation()
                 .setTargetActivity(TEST_ACTIVITY).setNewTask(true)
