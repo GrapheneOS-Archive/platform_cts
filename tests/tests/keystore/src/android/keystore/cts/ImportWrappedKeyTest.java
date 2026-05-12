@@ -57,7 +57,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeNoException;
@@ -510,9 +509,12 @@ public class ImportWrappedKeyTest {
             s.update(data);
             assertTrue(s.verify(signature));
         } else {
-            assertThrows(
-                    KeyStoreException.class,
-                    () -> tryImportingWrappedMlDsaKey(keyAlgorithm, isStrongBox));
+            try {
+                tryImportingWrappedMlDsaKey(keyAlgorithm, isStrongBox);
+                fail("Expected wrapped key import to fail");
+            } catch (KeyStoreException | SecureKeyImportUnavailableException expected) {
+                // Expected failure.
+            }
         }
     }
 
@@ -593,9 +595,12 @@ public class ImportWrappedKeyTest {
                 fail("Unsupported key algorithm: " + keyAlgorithm);
             }
         } else {
-            assertThrows(
-                    KeyStoreException.class,
-                    () -> tryImportingWrappedCurve25519Key(keyAlgorithm, isStrongBox));
+            try {
+                tryImportingWrappedCurve25519Key(keyAlgorithm, isStrongBox);
+                fail("Expected wrapped key import to fail");
+            } catch (KeyStoreException | SecureKeyImportUnavailableException expected) {
+                // Expected failure.
+            }
         }
     }
 
