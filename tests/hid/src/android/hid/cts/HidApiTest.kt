@@ -30,15 +30,19 @@ import com.android.cts.input.InputJsonParser
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
@@ -247,33 +251,16 @@ class HidApiTest {
         val device = waitForHidDevice()
         assertFalse(device.isOpen)
 
-        val latch = CountDownLatch(1)
-        val errorRef = AtomicReference<Exception?>()
-        var unexpectedSuccess = false
-
-        device.getFeatureReport(
-            1,
-            executor,
-            object : OutcomeReceiver<Report, Exception> {
-                override fun onResult(result: Report) {
-                    unexpectedSuccess = true
-                    latch.countDown()
-                }
-
-                override fun onError(error: Exception) {
-                    errorRef.set(error)
-                    latch.countDown()
-                }
-            },
-        )
-
-        assertTrue("getFeatureReport timed out", latch.await(5, TimeUnit.SECONDS))
-        assertFalse("getFeatureReport should have failed when device is closed", unexpectedSuccess)
-        val error = errorRef.get()
-        assertNotNull("Callback should have received an error", error)
-        assertTrue("Error should be IllegalStateException", error is IllegalStateException)
-        assertWithMessage("Error message should match closed device error")
-            .that(error!!.message).isEqualTo("Device is not open")
+        assertThrows(IllegalStateException::class.java) {
+            device.getFeatureReport(
+                1,
+                executor,
+                object : OutcomeReceiver<Report, Exception> {
+                    override fun onResult(result: Report) {}
+                    override fun onError(error: Exception) {}
+                },
+            )
+        }
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#getFeatureReport"])
@@ -313,7 +300,85 @@ class HidApiTest {
         }
     }
 
-    /** Helper to open a device, execute a block, and ensure it's closed. */
+    @ApiTest(apis = ["android.hardware.hid.HidDevice#sendFeatureReport"])
+    @Test
+    fun test_sendFeatureReport() {
+        val device = waitForHidDevice()
+        runWithOpenDevice(device) { openedDevice ->
+            val latch = CountDownLatch(1)
+            val errorRef = AtomicReference<Exception?>()
+
+            val expectedRawData = byteArrayOf(0x01, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66)
+            val payload = byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66)
+            val report = Report(1, ByteBuffer.wrap(payload))
+
+            val setReportLatch = CountDownLatch(1)
+            val setReportReceived = AtomicBoolean(false)
+            Thread {
+                for (i in 0 until MAX_POLL_ITERATIONS) {
+                    if (mFakeButtonpad!!.getResults(UHID_SET_REPORT).isNotEmpty()) {
+                        setReportReceived.set(true)
+                        break
+                    }
+                    Thread.sleep(POLL_INTERVAL_MS)
+                }
+                if (setReportReceived.get()) {
+                    mFakeButtonpad!!.sendSetReportReply(true)
+                }
+                setReportLatch.countDown()
+            }.start()
+
+            openedDevice.sendFeatureReport(
+                report,
+                executor,
+                object : OutcomeReceiver<Void?, Exception> {
+                    override fun onResult(result: Void?) {
+                        latch.countDown()
+                    }
+
+                    override fun onError(error: Exception) {
+                        errorRef.set(error)
+                        latch.countDown()
+                    }
+                }
+            )
+
+            assertTrue(
+                "Expected SET_REPORT event not received by device",
+                setReportLatch.await(5, TimeUnit.SECONDS)
+            )
+            assertTrue("Expected SET_REPORT event not received by device", setReportReceived.get())
+            assertThat(mFakeButtonpad!!.getResults(UHID_SET_REPORT).last().reportData)
+                .isEqualTo(expectedRawData)
+
+            assertTrue("sendFeatureReport timed out", latch.await(5, TimeUnit.SECONDS))
+            assertNull("sendFeatureReport failed unexpectedly", errorRef.get())
+        }
+    }
+
+    @ApiTest(apis = ["android.hardware.hid.HidDevice#sendFeatureReport"])
+    @Test
+    fun test_sendFeatureReport_DeviceNotOpen() {
+        val device = waitForHidDevice()
+        assertFalse(device.isOpen)
+
+        val report = Report(1, ByteBuffer.wrap(byteArrayOf(0x01)))
+
+        assertThrows(IllegalStateException::class.java) {
+            device.sendFeatureReport(
+                report,
+                executor,
+                object : OutcomeReceiver<Void?, Exception> {
+                    override fun onResult(result: Void?) {}
+                    override fun onError(error: Exception) {}
+                }
+            )
+        }
+    }
+
+    /**
+     * Helper to open a device, execute a block, and ensure it's closed.
+     */
     private fun runWithOpenDevice(device: HidDevice, block: (HidDevice) -> Unit) {
         val openLatch = CountDownLatch(1)
         val openError = AtomicReference<Exception?>()
@@ -368,5 +433,6 @@ class HidApiTest {
     companion object {
       private const val MAX_POLL_ITERATIONS = 50
       private const val POLL_INTERVAL_MS = 100L
+      private const val UHID_SET_REPORT: Byte = 13
     }
 }
