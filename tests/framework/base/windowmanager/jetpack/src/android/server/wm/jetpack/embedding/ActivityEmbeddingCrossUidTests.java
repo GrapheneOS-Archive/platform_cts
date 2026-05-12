@@ -393,7 +393,13 @@ public class ActivityEmbeddingCrossUidTests extends ActivityEmbeddingTestBase {
                 "secondActivityId",
                 true /* verify */);
 
-        mWmState.waitForActivityState(embeddedComponentName, STATE_RESUMED);
+        // Wait for the activity to be visible to ensure its broadcast receiver is
+        // registered.
+        assertTrue(
+                "Timed out waiting for activity to be visible",
+                mWmState.waitFor(
+                        "Activity to be visible",
+                        state -> state.isActivityVisible(embeddedComponentName)));
 
         mSplitInfoConsumer.clearQueue();
         // Request the second activity to enter pip
