@@ -232,7 +232,7 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     }
 
     @After
-    public void afterTest() {
+    public void afterTest() throws Exception {
         super.afterTest();
         // unregister the network call back
         unregisterNetworkCallback();
