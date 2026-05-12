@@ -7499,4 +7499,8 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="pinned_layer_enter_pinned_button">Enter Pinned Mode</string>
     <string name="pinned_layer_failed_enter_pinned">Request rejected. Try switching windowing modes (like Desktop Window or Split-Screen) and try again.</string>
 
+    <!-- Strings for skip reason dialog -->
+    <string name="skip_reason_dialog_title">Test Skippable</string>
+    <string name="skip_reason_below_required_mpc_level_template">The claimed MPC level %1$d on the device is below the required MPC level %2$d, so this test is skippable and a pass will be granted regardless of the result.</string>
+    <string name="skip_reason_non_mandatory_test">This is a non-mandatory test. A pass will be granted regardless of the result.\nNote that it is encouraged to run the test and meet the requirement, as it will be mandatory in future releases.</string>
 </resources>
