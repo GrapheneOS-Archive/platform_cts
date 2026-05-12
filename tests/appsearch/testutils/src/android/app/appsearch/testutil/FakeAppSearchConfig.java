@@ -271,6 +271,12 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     }
 
     @Override
+    public long getCachedMaintainAnnIndexDelayMillis() {
+        throwIfClosed();
+        return defaultMaintainAnnIndexDelayMillis();
+    }
+
+    @Override
     public long getCachedMaxBytesOptimizeThreshold() {
         throwIfClosed();
         return DEFAULT_MAX_BYTES_OPTIMIZE_THRESHOLD;
