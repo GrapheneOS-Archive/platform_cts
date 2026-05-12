@@ -71,6 +71,7 @@ public class BitmapWrapper implements Parcelable {
         if (!mReplaceFields.isEmpty()) {
             dest.setDataPosition(before
                     + 8 /* mId */
+                    + 4 /* hasGainmap */
                     + 4 /* immutable */
                     + 4 /* colortype */
                     + 4 /* alpha type */);
