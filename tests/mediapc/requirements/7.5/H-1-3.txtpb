@@ -17,14 +17,15 @@
 id: "7.5/H-1-3"
 group: GROUP_CAMERA
 name: "Camera Hardware Level"
+abbreviated_spec: "FULL or better for back; LIMITED or better for front primary camera"
 description: "Camera hardware level is FULL or better hardware level"
+specification:
+  "MUST support `android.info.supportedHardwareLevel` property as `FULL` or "
+  "better for back primary and `LIMITED` or better for front primary camera."
 specs {
   key: 30
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_30
-    specification:
-      "MUST support android.info.supportedHardwareLevel property as FULL or "
-      "better for back primary and LIMITED or better for front primary camera."
     required_values {
       key: "front_primary_camera_hwl_level"
       value {
@@ -43,10 +44,6 @@ specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification:
-      "MUST support `android.info.supportedHardwareLevel` property as `FULL` "
-      "or better for back primary and `LIMITED` or better for front primary "
-      "camera."
     required_values {
       key: "front_primary_camera_hwl_level"
       value {
@@ -65,10 +62,6 @@ specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST support `android.info.supportedHardwareLevel` property as `FULL` "
-      "or better for back primary and `LIMITED` or better for front primary "
-      "camera."
     required_values {
       key: "front_primary_camera_hwl_level"
       value {
@@ -87,10 +80,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST support `android.info.supportedHardwareLevel` property as `FULL` "
-      "or better for back primary and `LIMITED` or better for front primary "
-      "camera."
     required_values {
       key: "front_primary_camera_hwl_level"
       value {
@@ -109,10 +98,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST support `android.info.supportedHardwareLevel` property as `FULL` "
-      "or better for back primary and `LIMITED` or better for front primary "
-      "camera."
     required_values {
       key: "front_primary_camera_hwl_level"
       value {
@@ -131,10 +116,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST support `android.info.supportedHardwareLevel` property as `FULL` "
-      "or better for back primary and `LIMITED` or better for front primary "
-      "camera."
     required_values {
       key: "front_primary_camera_hwl_level"
       value {
