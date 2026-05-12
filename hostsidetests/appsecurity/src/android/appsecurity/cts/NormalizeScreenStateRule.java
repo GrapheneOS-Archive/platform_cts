@@ -17,6 +17,7 @@
 package android.appsecurity.cts;
 
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
@@ -92,19 +93,19 @@ public class NormalizeScreenStateRule implements TestRule {
         return new Statement() {
             @Override
             public void evaluate() throws Throwable {
-                if (getDevice().hasFeature(FEATURE_AUTOMOTIVE)) {
-                    return;
-                }
+                assumeFalse(
+                        "Screen saver features are not supported on automotive builds",
+                        getDevice().hasFeature(FEATURE_AUTOMOTIVE));
 
                 final Map<String, String> initialValues = new HashMap<>();
-                Arrays.stream(DOZE_SETTINGS).forEach(
-                        k -> initialValues.put(k, getSecureSetting(k)));
+                Arrays.stream(DOZE_SETTINGS)
+                        .forEach(k -> initialValues.put(k, getSecureSetting(k)));
                 try {
                     Arrays.stream(DOZE_SETTINGS).forEach(k -> putSecureSetting(k, "0"));
                     base.evaluate();
                 } finally {
-                    Arrays.stream(DOZE_SETTINGS).forEach(
-                            k -> putSecureSetting(k, initialValues.get(k)));
+                    Arrays.stream(DOZE_SETTINGS)
+                            .forEach(k -> putSecureSetting(k, initialValues.get(k)));
                 }
             }
         };
