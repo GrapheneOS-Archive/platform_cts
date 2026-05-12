@@ -157,9 +157,6 @@ public @interface EnterprisePolicy {
     int APPLIED_BY_PARENT_INSTANCE_OF_PROFILE_OWNER_PROFILE =
             APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 
-    /** A policy that can be applied by a Multi-User Management User Controller. */
-    int APPLIED_BY_USER_CONTROLLER = 1 << 17;
-
     // Modifiers
     /** Internal use only. Do not use */
     // This is to be used to mark specific annotations as not generating PolicyDoesNotApply tests

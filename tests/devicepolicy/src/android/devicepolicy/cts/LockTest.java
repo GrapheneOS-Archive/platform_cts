@@ -34,6 +34,9 @@ import android.stats.devicepolicy.EventId;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUserController;
+import com.android.bedstead.enterprise.policies.LockNow;
+import com.android.bedstead.enterprise.policies.MaximumTimeToLock;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
@@ -43,9 +46,6 @@ import com.android.bedstead.harrier.annotations.EnsureScreenIsOn;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.policies.LockNow;
-import com.android.bedstead.enterprise.policies.MaximumTimeToLock;
-import com.android.bedstead.enterprise.policies.MaximumTimeToLockMultiUserManagement;
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
@@ -55,6 +55,7 @@ import org.junit.Assume;
 import org.junit.ClassRule;
 import org.junit.Ignore;
 import org.junit.Rule;
+import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
@@ -184,7 +185,6 @@ public class LockTest {
         }
     }
 
-    @PolicyAppliesTest(policy = MaximumTimeToLockMultiUserManagement.class)
     @Postsubmit(reason = "New test")
     @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_MAXIMUM_TIME_TO_LOCK)
     @ApiTest(
@@ -192,6 +192,8 @@ public class LockTest {
                 "android.app.admin.DevicePolicyManager#setMaximumTimeToLock",
                 "android.app.admin.DevicePolicyManager#getMaximumTimeToLock"
             })
+    @IncludeRunOnUserController
+    @Test
     public void setMaximumTimeToLockMultiUserManagement_maximumTimeToLockIsSet() {
         long originalTimeout =
                 dpc(sDeviceState)

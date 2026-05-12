@@ -31,7 +31,6 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SYSTEM_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_USER_CONTROLLER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_IN_BACKGROUND;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_AFFILIATED_OTHER_USERS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
@@ -43,7 +42,6 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.DO_NO
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAdditionalUserWithDeviceControllerKt.includeRunOnAdditionalUserWithDeviceController;
-import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAdditionalUserWithInitialUserControllerKt.includeRunOnAdditionalUserWithInitialUserController;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedDeviceOwnerSecondaryUserKt.includeRunOnAffiliatedDeviceOwnerSecondaryUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnBackgroundDeviceOwnerUserKt.includeRunOnBackgroundDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideManagedProfileKt.includeRunOnCloneProfileAlongsideManagedProfile;
@@ -62,7 +60,6 @@ import static com.android.bedstead.enterprise.annotations.parameterized.IncludeR
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUserKt.includeRunOnSystemDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemUserWithDeviceControllerKt.includeRunOnSystemUserWithDeviceController;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedDeviceOwnerSecondaryUserKt.includeRunOnUnaffiliatedDeviceOwnerSecondaryUser;
-import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUserControllerKt.includeRunOnUserController;
 import static com.android.bedstead.harrier.UserType.INSTRUMENTED_USER;
 import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_APP_RESTRICTIONS;
 import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_BLOCK_UNINSTALL;
@@ -217,8 +214,6 @@ public final class Policy {
                     .put(APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE | APPLIES_TO_PARENT | INHERITABLE, multipleAnnotations(includeRunOnCloneProfileAlongsideManagedProfile(), includeRunOnPrivateProfileAlongsideManagedProfile()))
 
                     // Multi-User Management states.
-                    .put(APPLIED_BY_USER_CONTROLLER | APPLIES_TO_OWN_USER, singleAnnotation(includeRunOnUserController()))
-                    .put(APPLIED_BY_USER_CONTROLLER | APPLIES_TO_UNAFFILIATED_OTHER_USERS, singleAnnotation(includeRunOnAdditionalUserWithInitialUserController()))
                     .put(APPLIED_BY_DEVICE_CONTROLLER | APPLIES_TO_OWN_USER, singleAnnotation(includeRunOnSystemUserWithDeviceController()))
                     .put(APPLIED_BY_DEVICE_CONTROLLER | APPLIES_TO_UNAFFILIATED_OTHER_USERS, singleAnnotation(includeRunOnAdditionalUserWithDeviceController()))
                     .build();
@@ -245,23 +240,8 @@ public final class Policy {
                     .put(APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE, (flags, canSet) -> singleAnnotation(includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance()).apply(flags))
                     .put(APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE, (flags, canSet) -> singleAnnotation(includeRunOnParentOfProfileOwnerUsingParentInstance()).apply(flags))
                     .put(APPLIED_BY_DPM_ROLE_HOLDER, (flags, canSet) -> singleAnnotation(includeRunOnDevicePolicyManagementRoleHolderUser()).apply(flags))
-                    .put(APPLIED_BY_USER_CONTROLLER, (flags, canSet) -> userControllerIfCanSet().apply(flags, canSet))
                     .put(APPLIED_BY_DEVICE_CONTROLLER, (flags, canSet) -> singleAnnotation(includeRunOnSystemUserWithDeviceController()).apply(flags))
                     .build();
-
-    private static BiFunction<EnterprisePolicy, Boolean, Set<Annotation>> userControllerIfCanSet() {
-        return (enterprisePolicy, canSet) -> {
-            if (!canSet) {
-                // Do not include `APPLIED_BY_USER_CONTROLLER` in CannotSetPolicyTest to not
-                // accidentally break existing tests.
-                // TODO (b/463924962): Include this in cannotSetPolicyTest once existing tests
-                // do not fail.
-                return ImmutableSet.of();
-            }
-
-            return singleAnnotation(includeRunOnUserController()).apply(enterprisePolicy);
-        };
-    }
 
     private static final Map<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>
             DPC_STATE_ANNOTATIONS = DPC_STATE_ANNOTATIONS_BASE.entrySet().stream()
@@ -277,7 +257,6 @@ public final class Policy {
                     | APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_DPM_ROLE_HOLDER
-                    | APPLIED_BY_USER_CONTROLLER
                     | APPLIED_BY_DEVICE_CONTROLLER;
 
     // The following is a set of permissions grantable by the SystemSupervsion role.
