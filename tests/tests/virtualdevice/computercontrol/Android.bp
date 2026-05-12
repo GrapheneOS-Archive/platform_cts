@@ -46,6 +46,7 @@ android_test {
         "android.companion.virtualdevice.flags-aconfig-java",
         "androidx.test.ext.junit",
         "androidx.test.rules",
+        "bedstead-enterprise",
         "com.android.extensions.computercontrol",
         "compatibility-device-util-axt",
         "cts-wm-util",
