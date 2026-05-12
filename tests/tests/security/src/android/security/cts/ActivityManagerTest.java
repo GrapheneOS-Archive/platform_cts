@@ -44,6 +44,7 @@ import android.util.Log;
 import android.view.SurfaceControl;
 import android.window.IRemoteTransitionFinishedCallback;
 import android.window.ITransitionPlayer;
+import android.window.IWindowingLayerChangeCallback;
 import android.window.RemoteTransition;
 import android.window.RemoteTransitionStub;
 import android.window.StartingWindowRemovalInfo;
@@ -326,6 +327,13 @@ public class ActivityManagerTest extends StsExtraBusinessLogicTestCase {
 
                         @Override
                         public void removeStartingWindow(StartingWindowRemovalInfo removalInfo) {}
+
+                        @Override
+                        public void requestWindowingLayerChange(
+                                IBinder transitionToken,
+                                ActivityManager.RunningTaskInfo taskInfo,
+                                TransitionRequestInfo.WindowingLayerChange change,
+                                IWindowingLayerChangeCallback callback) {}
                     };
             windowOrganizer.registerTransitionPlayer(transitionPlayer);
             try {
