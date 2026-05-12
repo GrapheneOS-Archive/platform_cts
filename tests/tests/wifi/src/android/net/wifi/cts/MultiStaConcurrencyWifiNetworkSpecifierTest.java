@@ -61,9 +61,6 @@ import java.util.List;
  * {@link WifiManager#connect(int, WifiManager.ActionListener)}.
  *
  * Assumes that all the saved networks is either open/WPA1/WPA2/WPA3 authenticated network.
- *
- * TODO(b/177591382): Refactor some of the utilities to a separate file that are copied over from
- * WifiManagerTest & WifiNetworkSpecifierTest.
  */
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 @AppModeFull(reason = "Cannot get WifiManager in instant app mode")
