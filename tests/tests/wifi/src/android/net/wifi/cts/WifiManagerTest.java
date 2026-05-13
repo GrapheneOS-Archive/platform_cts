@@ -3500,6 +3500,70 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     /**
+     * Verify that SoftApState getReason() returns the correct deactivation reason when SoftAP is stopped.
+     */
+    @RequiresDevice
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SOFTAP_TRAFFIC_MONITOR)
+    public void testSoftApStateDeactivationReason() throws Exception {
+        if (!sWifiManager.isPortableHotspotSupported()) {
+            return;
+        }
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        TestExecutor executor = new TestExecutor();
+        TestSoftApCallback callback = new TestSoftApCallback(mLock);
+        boolean wifiEnabled = sWifiManager.isWifiEnabled();
+        try {
+            uiAutomation.adoptShellPermissionIdentity();
+            turnOffWifiAndTetheredHotspotIfEnabled();
+            verifyRegisterSoftApCallback(executor, callback);
+
+            // Start tethered SoftAP using TetheringManager
+            sTetheringManager.startTethering(ConnectivityManager.TETHERING_WIFI, executor,
+                new TetheringManager.StartTetheringCallback() {
+                    @Override
+                    public void onTetheringFailed(final int result) {
+                    }
+                });
+
+            // Wait for AP to start
+            PollingCheck.check(
+                    "SoftAp state didn't transition to ENABLED!", 15_000,
+                    () -> {
+                        executor.runAll();
+                        return WifiManager.WIFI_AP_STATE_ENABLED == callback.getCurrentState();
+                    });
+
+            // Verify the state and reason code are correct
+            assertNotNull(callback.getCurrentSoftApState());
+            assertEquals(WifiManager.WIFI_AP_STATE_ENABLED, callback.getCurrentSoftApState().getState());
+
+            // Stop tethered SoftAP
+            sTetheringManager.stopTethering(ConnectivityManager.TETHERING_WIFI);
+
+            // Wait for AP to disable
+            PollingCheck.check(
+                    "SoftAp state didn't transition to DISABLED!", 15_000,
+                    () -> {
+                        executor.runAll();
+                        return WifiManager.WIFI_AP_STATE_DISABLED == callback.getCurrentState();
+                    });
+
+            // Verify that getReason() returns SAP_DISABLE_REASON_CODE_GENERAL (4) under user stop
+            assertNotNull(callback.getCurrentSoftApState());
+            SoftApState finalState = callback.getCurrentSoftApState();
+            assertEquals(WifiManager.WIFI_AP_STATE_DISABLED, finalState.getState());
+            assertEquals(WifiManager.SAP_DISABLE_REASON_CODE_GENERAL, finalState.getReason());
+        } finally {
+            sWifiManager.unregisterSoftApCallback(callback);
+            if (wifiEnabled) {
+                SystemUtil.runShellCommand("cmd wifi set-wifi-enabled enabled");
+            }
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
      * Verify that startTetheredHotspot with specific channel config.
      * @throws Exception
      */
