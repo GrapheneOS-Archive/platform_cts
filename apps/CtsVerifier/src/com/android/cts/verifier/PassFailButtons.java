@@ -70,11 +70,14 @@ public class PassFailButtons {
     // will just be reused, with the old title/message.
     private static final int INFO_DIALOG_ID = 1337;
     private static final int REPORTLOG_DIALOG_ID = 1338;
+    private static final int SKIP_DIALOG_ID = 1339;
 
     private static final String INFO_DIALOG_VIEW_ID = "infoDialogViewId";
     private static final String INFO_DIALOG_TITLE_ID = "infoDialogTitleId";
     private static final String INFO_DIALOG_MESSAGE_ID = "infoDialogMessageId";
     private static final String INFO_DIALOG_HTML_URL = "infoDialogHtmlUrl";
+
+    private static final String SKIP_DIALOG_MESSAGE = "skipDialogMessage";
 
     // ReportLog file for CTS-Verifier. The "stream" name gets mapped to the test class name.
     public static final String GENERAL_TESTS_REPORT_LOG_NAME = "CtsVerifierGeneralTestCases";
@@ -120,6 +123,24 @@ public class PassFailButtons {
          * @param htmlUrl for the html url to be shown in the dialog's body area.
          */
         void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl);
+
+        /**
+         * Shows the skip dialog.
+         *
+         * <p>Example usages:
+         * <pre>
+         * // 1. Dynamic skip reason with no formatting:
+         * showSkipDialog(R.string.skip_reason_non_mandatory_test);
+         *
+         * // 2. Templated skip reason with formatting arguments:
+         * showSkipDialog(
+         *     R.string.skip_reason_below_required_mpc_level_template, claimedMpc, requiredMpc);
+         * </pre>
+         *
+         * @param messageId for the text shown in the dialog's body area
+         * @param formatArgs optional dynamic arguments to format the message template resource
+         */
+        void showSkipDialog(int messageId, Object... formatArgs);
 
         View getPassButton();
 
@@ -266,6 +287,11 @@ public class PassFailButtons {
         }
 
         @Override
+        public void showSkipDialog(int messageId, Object... formatArgs) {
+            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
+        }
+
+        @Override
         public View getPassButton() {
             return getPassButtonView(this);
         }
@@ -388,6 +414,11 @@ public class PassFailButtons {
         }
 
         @Override
+        public void showSkipDialog(int messageId, Object... formatArgs) {
+            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
+        }
+
+        @Override
         public View getPassButton() {
             return getPassButtonView(this);
         }
@@ -488,6 +519,11 @@ public class PassFailButtons {
         @Override
         public void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl) {
             setInfo(this, titleId, messageId, viewId, htmlUrl);
+        }
+
+        @Override
+        public void showSkipDialog(int messageId, Object... formatArgs) {
+            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
         }
 
         @Override
@@ -636,6 +672,15 @@ public class PassFailButtons {
         });
     } // class PassFailButtons.<T extends android.app.Activity & PassFailActivity>
 
+    protected static void showSkipDialog(
+            final android.app.Activity activity,
+            final int messageId,
+            final Object... formatArgs) {
+        Bundle args = new Bundle();
+        args.putString(SKIP_DIALOG_MESSAGE, activity.getString(messageId, formatArgs));
+        activity.showDialog(SKIP_DIALOG_ID, args);
+    }
+
     protected static void setInfo(
             final android.app.Activity activity,
             final int titleId,
@@ -707,9 +752,23 @@ public class PassFailButtons {
             case INFO_DIALOG_ID:
             case REPORTLOG_DIALOG_ID:
                 return createInfoDialog(activity, id, args);
+            case SKIP_DIALOG_ID:
+                return createSkipDialog(activity, args);
             default:
                 throw new IllegalArgumentException("Bad dialog id: " + id);
         }
+    }
+
+    protected static Dialog createSkipDialog(
+            final android.app.Activity activity,
+            Bundle args) {
+        String message = args.getString(SKIP_DIALOG_MESSAGE);
+        return new AlertDialog.Builder(activity)
+                .setIcon(android.R.drawable.ic_dialog_info)
+                .setTitle(R.string.skip_reason_dialog_title)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .create();
     }
 
     protected static Dialog createInfoDialog(final android.app.Activity activity, int id,
