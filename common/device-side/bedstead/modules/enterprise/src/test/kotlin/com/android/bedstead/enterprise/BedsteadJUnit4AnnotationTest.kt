@@ -34,7 +34,6 @@ import com.android.bedstead.enterprise.annotations.canSetPolicyTest
 import com.android.bedstead.enterprise.annotations.cannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAdditionalUserWithDeviceController
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAdditionalUserWithInitialUserController
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAffiliatedDeviceOwnerSecondaryUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnCloneProfileAlongsideOrganizationOwnedProfile
@@ -42,7 +41,6 @@ import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnFin
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSingleDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSystemDeviceOwnerUser
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSystemUserWithDeviceController
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnUserController
 import com.android.bedstead.enterprise.annotations.policyAppliesTest
 import com.android.bedstead.enterprise.annotations.policyDoesNotApplyTest
@@ -594,58 +592,5 @@ class BedsteadJUnit4AnnotationTest {
         assertThat(parameterizedAnnotations).doesNotContain(includeRunOnUserController())
         assertThat(parameterizedAnnotations)
             .doesNotContain(includeRunOnAdditionalUserWithInitialUserController())
-    }
-
-    @Test
-    fun policyAppliesTest_deviceControllerAppliesToSystemUser_returnsIncludeRunOnSystemUserWithDeviceController() {
-        assertThat(
-                annotationGenerator.getParameterizedAnnotations(
-                    arrayOf(
-                        policyAppliesTest(
-                            policy =
-                                arrayOf(AppliedByDeviceControllerToAppliesSystemUser::class.java)
-                        )
-                    ),
-                    classAnnotations = listOf(),
-                )
-            )
-            .containsExactly(includeRunOnSystemUserWithDeviceController())
-    }
-
-    @Test
-    fun policyDoesNotApplyTest_deviceControllerAppliesToSystemUser_returnsIncludeRunOnAdditionalUserWithDeviceController() {
-        assertThat(
-                annotationGenerator.getParameterizedAnnotations(
-                    arrayOf(
-                        policyDoesNotApplyTest(
-                            policy =
-                                arrayOf(AppliedByDeviceControllerToAppliesSystemUser::class.java)
-                        )
-                    ),
-                    classAnnotations = listOf(),
-                )
-            )
-            .containsExactly(includeRunOnAdditionalUserWithDeviceController())
-    }
-
-    @Test
-    fun cannotSetPolicyTest_noDeviceControllerInDpc_doesNotReturnDeviceControllerState() {
-        val parameterizedAnnotations =
-            annotationGenerator.getParameterizedAnnotations(
-                arrayOf(
-                    cannotSetPolicyTest(
-                        policy =
-                            arrayOf(
-                                AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java
-                            )
-                    )
-                ),
-                classAnnotations = listOf(),
-            )
-
-        assertThat(parameterizedAnnotations)
-            .doesNotContain(includeRunOnSystemUserWithDeviceController())
-        assertThat(parameterizedAnnotations)
-            .doesNotContain(includeRunOnAdditionalUserWithDeviceController())
     }
 }

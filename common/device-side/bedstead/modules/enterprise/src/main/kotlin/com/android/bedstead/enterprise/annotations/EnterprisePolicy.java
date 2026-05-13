@@ -175,13 +175,6 @@ public @interface EnterprisePolicy {
      */
     int APPLIED_BY_DPM_ROLE_HOLDER = 1 << 20 | (DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS);
 
-    /**
-     * A policy that can be applied by a Multi-User Management User Controller.
-     *
-     * TODO(b/476974061): Enable in CannotSetPolicy tests after auditing existing policies
-     * if they are supported by DC already.
-     */
-    int APPLIED_BY_DEVICE_CONTROLLER = 1 << 21 | (DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS);
 
     /**
      * A policy which applies even when the user is not in the foreground.
