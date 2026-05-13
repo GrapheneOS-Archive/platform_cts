@@ -17,12 +17,15 @@
 package android.provider.cts.contacts;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.content.ContentResolver;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.Contacts;
 import android.provider.ContactsContract.Directory;
@@ -30,8 +33,6 @@ import android.provider.ContactsContract.Directory;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
-
-import com.android.compatibility.common.util.PollingCheck;
 
 import org.junit.After;
 import org.junit.Before;
@@ -64,7 +65,7 @@ public class ContactsContract_DirectoryDeviceTest {
 
     @Test
     public void testQueryDirectoryWithWriteContactsPermission() throws Exception {
-        final long directoryId = getDirectoryId();
+        final long directoryId = waitForDirectoryId();
         final Uri contactsFilterUri = getContactsFilterUri(directoryId);
         try (Cursor c = mResolver.query(contactsFilterUri, null, null, null, null)) {
             assertNotNull(c);
@@ -142,24 +143,61 @@ public class ContactsContract_DirectoryDeviceTest {
                 .build();
     }
 
+    /**
+     * Blocks until a directory row to exist and for the directory to be queryable.
+     *
+     * Directories are created asynchronously by the contacts provider and there doesn't appear to
+     * be any guarantee that a new provider will be detected before returning the result for the
+     * query.
+     */
     private long waitForDirectoryId() throws Exception {
-        // Directories are created asynchronously by the contacts provider and there doesn't appear
-        // to be any guarantee that a new provider will be detected before returning the result
-        // for the query. Hence poll until it exists.
-        return PollingCheck.waitFor(10_000, () -> getDirectoryId(), (id) -> {
-            if (id == -1) return false;
-            // Introduce a dummy query to verify mDirectoryCache in ContactsProvider is populated
-            final Uri checkUri = ContactsContract.Contacts.CONTENT_FILTER_URI
-                    .buildUpon()
-                    .appendPath("a")
-                    .appendQueryParameter(ContactsContract.DIRECTORY_PARAM_KEY, String.valueOf(id))
-                    .build();
-            try (Cursor c = mResolver.query(checkUri, null, null, null, null)) {
-                return c != null;
-            } catch (Exception e) {
-                return false;
+        // Use a sequence of increasing delays rather than PollingCheck to avoid introducing
+        // contention that may interfere with the provider being able to actually do the
+        // initialization we're waiting for. Maximum wait time is 31 seconds not counting the
+        // latency of doing the queries.
+        long[] delays = {0, 1000, 2000, 4000, 8000, 16000};
+        long directoryId = -1;
+
+        // 1. Wait for directory row to exist
+        for (long delay : delays) {
+            if (delay > 0) {
+                SystemClock.sleep(delay);
             }
-        });
+            directoryId = getDirectoryId();
+            if (directoryId != -1) {
+                break;
+            }
+        }
+
+        assertNotEquals("waitForDirectory timeout", -1, directoryId);
+
+        // 2. Use a dummy query to verify mDirectoryCache in ContactsProvider is populated
+        final Uri checkUri =
+                ContactsContract.Contacts.CONTENT_FILTER_URI
+                        .buildUpon()
+                        .appendPath("a")
+                        .appendQueryParameter(
+                                ContactsContract.DIRECTORY_PARAM_KEY, String.valueOf(directoryId))
+                        .build();
+
+        boolean queryable = false;
+        for (long delay : delays) {
+            if (delay > 0) {
+                SystemClock.sleep(delay);
+            }
+            try (Cursor c = mResolver.query(checkUri, null, null, null, null)) {
+                if (c != null) {
+                    queryable = true;
+                    break;
+                }
+            } catch (Exception e) {
+                // Ignore exceptions during startup
+            }
+        }
+
+        assertTrue("Timeout waiting for directory to be queryable", queryable);
+
+        return directoryId;
     }
 
     private long getDirectoryId() {
