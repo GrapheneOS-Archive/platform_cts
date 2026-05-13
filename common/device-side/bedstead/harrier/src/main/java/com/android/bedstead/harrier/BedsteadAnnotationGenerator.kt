@@ -227,9 +227,7 @@ class BedsteadAnnotationGenerator(val isHeadlessSystemUserMode: Boolean) {
             )
         return parameterizedTestGenerator?.let {
             val generator: ParameterizedTestGenerator = mLocator.get(it.value)
-            val replacementAnnotations: List<Annotation> =
-                generator.generateReplacementAnnotations(annotation, classAnnotations)
-            return replacementAnnotations.sortedByPriority()
+            return generator.generateReplacementAnnotations(annotation, classAnnotations)
         }
     }
 
@@ -246,7 +244,6 @@ class BedsteadAnnotationGenerator(val isHeadlessSystemUserMode: Boolean) {
                 maybeReplaceUsingParameterizedTestGenerator(it, classAnnotations) ?: listOf(it)
             }
             .toList()
-            .sortedByPriority()
     }
 
     /**
@@ -289,19 +286,16 @@ class BedsteadAnnotationGenerator(val isHeadlessSystemUserMode: Boolean) {
     ): ImmutableList<Annotation> {
         val localAnnotations =
             maybeReplaceUsingParameterizedTestGenerator(
-                method.declaringClass.annotations,
+                method.declaringClass.annotations + method.annotations,
                 runtimeClassAnnotations,
-            ) +
-                maybeReplaceUsingParameterizedTestGenerator(
-                    method.annotations,
-                    runtimeClassAnnotations,
-                )
+            )
 
         val resolvedAnnotations =
-            resolveRecursiveAnnotations(localAnnotations, parameterizedAnnotations)
+            resolveRecursiveAnnotationsUnsorted(localAnnotations, parameterizedAnnotations)
 
         return ImmutableList.copyOf(
-            resolvedAnnotations + createRunOnAnnotationsIfNeeded(resolvedAnnotations)
+            (resolvedAnnotations + createRunOnAnnotationsIfNeeded(resolvedAnnotations))
+                .sortedByPriority()
         )
     }
 
@@ -388,18 +382,19 @@ class BedsteadAnnotationGenerator(val isHeadlessSystemUserMode: Boolean) {
     }
 
     /**
-     * Resolves annotations recursively.
+     * Resolves annotations recursively. The output is sorted by annotation priority.
      *
      * @param parameterizedAnnotations The class of the parameterized annotation to expand, if any
      */
-    @JvmOverloads
-    fun resolveRecursiveAnnotations(
+    fun resolveRecursiveAnnotations(annotations: List<Annotation>): List<Annotation> {
+        return resolveRecursiveAnnotationsUnsorted(annotations).sortedByPriority()
+    }
+
+    private fun resolveRecursiveAnnotationsUnsorted(
         annotations: List<Annotation>,
         parameterizedAnnotations: ImmutableList<Annotation> = ImmutableList.of(),
     ): List<Annotation> {
-        return annotations
-            .flatMap { getReplacementAnnotations(it, parameterizedAnnotations).sortedByPriority() }
-            .toList()
+        return annotations.flatMap { getReplacementAnnotations(it, parameterizedAnnotations) }
     }
 
     /**
