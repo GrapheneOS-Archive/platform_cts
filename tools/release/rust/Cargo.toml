@@ -1,0 +1,44 @@
+#
+#  Copyright 2026 Google, Inc.
+#
+#  Licensed under the Apache License, Version 2.0 (the "License");
+#  you may not use this file except in compliance with the License.
+#  You may obtain a copy of the License at:
+#
+#  http://www.apache.org/licenses/LICENSE-2.0
+#
+#  Unless required by applicable law or agreed to in writing, software
+#  distributed under the License is distributed on an "AS IS" BASIS,
+#  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#  See the License for the specific language governing permissions and
+#  limitations under the License.
+
+[package]
+name = "cts_chunker"
+version = "0.1.0"
+edition = "2021"
+
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "chunker"
+path = "src/bin/chunker.rs"
+
+[[bin]]
+name = "restorer"
+path = "src/bin/restorer.rs"
+
+[dependencies]
+fastcdc = "4.0"
+hex = "0.4.3"
+ring = "0.17"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+clap = { version = "4.0", features = ["derive"] }
+zip = { version = "0.6", default-features = false, features = ["deflate"] }
+walkdir = "2.3"
+chrono = { version = "0.4", features = ["serde"] }
+anyhow = "1.0"
+tempfile = "3.0"
