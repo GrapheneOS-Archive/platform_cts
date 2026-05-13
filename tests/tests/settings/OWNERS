@@ -1,3 +1,5 @@
 # Bug component: 27091
 # Bug component: 812130 = per-file AutoPrivacySettingsTest.java
 include platform/packages/apps/Settings:/OWNERS
+
+per-file *AppLock* = file:platform/frameworks/base:/core/java/android/content/pm/APP_LOCK_OWNERS
