@@ -40,6 +40,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
+import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertIs
 import kotlinx.coroutines.CoroutineScope
@@ -88,12 +89,11 @@ class ExecuteAppFunctionTest {
         Manifest.permission.QUERY_ALL_PACKAGES,
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
     )
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     fun executeAppFunction_multipleServices_invokeCorrectService() = doBlocking {
         assumeTrue(
-            AconfigPackage.load("com.android.appsearch.flags").getBooleanFlagValue(
-                "enable_handling_multiple_app_function_xml",
-                false,
-            )
+            AconfigPackage.load("com.android.appsearch.flags")
+                .getBooleanFlagValue("enable_handling_multiple_app_function_xml", false)
         )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
@@ -152,12 +152,11 @@ class ExecuteAppFunctionTest {
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
         Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE,
     )
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     fun executeAppFunction_multipleServices_cannotInvokeDisabledServiceFunction() = doBlocking {
         assumeTrue(
-            AconfigPackage.load("com.android.appsearch.flags").getBooleanFlagValue(
-                "enable_handling_multiple_app_function_xml",
-                false,
-            )
+            AconfigPackage.load("com.android.appsearch.flags")
+                .getBooleanFlagValue("enable_handling_multiple_app_function_xml", false)
         )
         installPackage(
             MultiServicesHelperApp.APK_PATH,
