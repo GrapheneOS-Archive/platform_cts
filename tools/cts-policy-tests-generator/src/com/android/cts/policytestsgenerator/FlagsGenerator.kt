@@ -24,8 +24,8 @@ object FlagsGenerator {
     val commonFlags = listOf("Flags.FLAG_POLICY_STREAMLINING")
 
     fun generateFlags(metadata: PolicyMetadata): List<String> {
-        return if (metadata.hasFlag()) {
-            commonFlags + formatFlag(metadata.flag)
+        return if (metadata.hasFeatureFlag()) {
+            commonFlags + formatFlag(metadata.featureFlag)
         } else {
             commonFlags
         }
