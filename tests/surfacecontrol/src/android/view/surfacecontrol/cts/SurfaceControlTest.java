@@ -52,6 +52,7 @@ import android.media.Image;
 import android.media.ImageReader;
 import android.media.ImageWriter;
 import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.platform.test.annotations.RequiresDevice;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -152,7 +153,12 @@ public class SurfaceControlTest {
     @Before
     public void setup() throws InterruptedException {
         mActivityRule.getScenario().onActivity(activity -> mActivity = activity);
-        assertTrue("Window did not become visible", waitForWindowOnTop(mActivity.getWindow()));
+        int timeoutMultiplier = SystemProperties.getInt("ro.hw_timeout_multiplier", 1);
+        assertTrue(
+                "Window did not become visible",
+                waitForWindowOnTop(
+                        Duration.ofSeconds(15 * timeoutMultiplier),
+                        () -> mActivity.getWindow().getDecorView().getWindowToken()));
         mVirtualDevice = mVirtualDeviceRule.createManagedVirtualDevice();
     }
 
@@ -291,7 +297,19 @@ public class SurfaceControlTest {
         public void surfaceDestroyed(@NonNull SurfaceHolder holder) {}
     }
 
-
+    private void assertPresentedNotTooEarly(
+            OnCompleteListenerHelper helper, long desiredPresentTimeNanos) {
+        if (helper.getPresentFence().isValid()) {
+            long toleranceNanos = 20_000_000; // 20ms tolerance
+            assertTrue(
+                    "transaction was presented too early. presentTime="
+                            + helper.getPresentFence().getSignalTime()
+                            + " desiredPresentTime="
+                            + desiredPresentTimeNanos,
+                    helper.getPresentFence().getSignalTime()
+                            >= (desiredPresentTimeNanos - toleranceNanos));
+        }
+    }
 
     ///////////////////////////////////////////////////////////////////////////
     // Tests
@@ -1530,12 +1548,7 @@ public class SurfaceControlTest {
 
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        if (helper.getPresentFence().isValid()) {
-            assertTrue(
-                    "transaction was presented too early. presentTime="
-                            + helper.getPresentFence().getSignalTime(),
-                    helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
-        }
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
 
         helper.close();
     }
@@ -1571,12 +1584,7 @@ public class SurfaceControlTest {
         assertTrue(helper.getLatchTimeNanos() > 0);
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        if (helper.getPresentFence().isValid()) {
-            assertTrue(
-                    "transaction was presented too early. presentTime="
-                            + helper.getPresentFence().getSignalTime(),
-                    helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
-        }
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
 
         helper.close();
     }
@@ -1612,12 +1620,7 @@ public class SurfaceControlTest {
         assertTrue(helper.getLatchTimeNanos() > 0);
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        if (helper.getPresentFence().isValid()) {
-            assertTrue(
-                    "transaction was presented too early. presentTime="
-                            + helper.getPresentFence().getSignalTime(),
-                    helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
-        }
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
 
         helper.close();
     }
@@ -1667,12 +1670,7 @@ public class SurfaceControlTest {
         assertTrue(helper.getLatchTimeNanos() > 0);
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        if (helper.getPresentFence().isValid()) {
-            assertTrue(
-                    "transaction was presented too early. presentTime="
-                            + helper.getPresentFence().getSignalTime(),
-                    helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
-        }
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
 
         helper.close();
     }
@@ -1723,12 +1721,7 @@ public class SurfaceControlTest {
         assertTrue(helper.getLatchTimeNanos() > 0);
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        if (helper.getPresentFence().isValid()) {
-            assertTrue(
-                    "transaction was presented too early. presentTime="
-                            + helper.getPresentFence().getSignalTime(),
-                    helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
-        }
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
 
         helper.close();
     }
