@@ -29,6 +29,7 @@ import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionSt
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionStateChanged.MediaProjectionState.MEDIA_PROJECTION_STATE_STOPPED;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionTargetChanged.TargetChangeType.TARGET_CHANGE_WINDOWING_MODE;
+import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionTargetChanged.TargetType.TARGET_TYPE_APP_CONTENT;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionTargetChanged.TargetType.TARGET_TYPE_DISPLAY;
 import static com.android.os.framework.FrameworkExtensionAtoms.MediaProjectionTargetChanged.WindowingMode.WINDOWING_MODE_FULLSCREEN;
 import static com.android.os.framework.FrameworkExtensionAtoms.mediaProjectionStateChanged;
@@ -130,13 +131,24 @@ public class MediaProjectionAtomsTests extends BaseHostJUnit4Test implements IBu
         List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
 
         // Check the expected MediaProjectionStateChanged atoms were logged in the expected order
-        assertThatMediaProjectionState(data)
-                .containsExactly(
-                        MEDIA_PROJECTION_STATE_INITIATED,
-                        MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED,
-                        MEDIA_PROJECTION_STATE_CAPTURING_IN_PROGRESS,
-                        MEDIA_PROJECTION_STATE_STOPPED)
-                .inOrder();
+        if (isLargeScreenUi()) {
+            assertThatMediaProjectionState(data)
+                    .containsExactly(
+                            MEDIA_PROJECTION_STATE_INITIATED,
+                            MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED,
+                            MEDIA_PROJECTION_STATE_DISPLAY_SELECTED,
+                            MEDIA_PROJECTION_STATE_CAPTURING_IN_PROGRESS,
+                            MEDIA_PROJECTION_STATE_STOPPED)
+                    .inOrder();
+        } else {
+            assertThatMediaProjectionState(data)
+                    .containsExactly(
+                            MEDIA_PROJECTION_STATE_INITIATED,
+                            MEDIA_PROJECTION_STATE_PERMISSION_REQUEST_DISPLAYED,
+                            MEDIA_PROJECTION_STATE_CAPTURING_IN_PROGRESS,
+                            MEDIA_PROJECTION_STATE_STOPPED)
+                    .inOrder();
+        }
     }
 
     @Test
@@ -182,6 +194,38 @@ public class MediaProjectionAtomsTests extends BaseHostJUnit4Test implements IBu
         assertThat(a1.getCenterY()).isEqualTo(a0.getCenterY());
         assertThat(a1.getWidth()).isEqualTo(a0.getWidth());
         assertThat(a1.getHeight()).isEqualTo(a0.getHeight());
+    }
+
+    @Test
+    public void testMediaProjectionTargetChanged_appContent() throws Exception {
+        assumeTrue("Skipping non-Large Screen UI", isLargeScreenUi());
+        // TODO(b/411157411): support MediaProjection on automotive targets
+        assumeFalse(DeviceUtils.hasFeature(getDevice(), DeviceUtils.FEATURE_AUTOMOTIVE));
+        final String testClass = ".MediaProjectionTests";
+        final String testMethod = "testMediaProjectionAppContentApproved";
+
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(),
+                DeviceUtils.STATSD_ATOM_TEST_PKG,
+                MEDIA_PROJECTION_TARGET_CHANGED_FIELD_NUMBER);
+
+        DeviceUtils.runDeviceTestsOnStatsdApp(getDevice(), testClass, testMethod);
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        // Get the atoms logged by the device interactions
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        FrameworkExtensionAtoms.registerAllExtensions(registry);
+        List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+
+        // Verify that the atom was logged with the correct TargetType
+        assertThat(data).isNotEmpty();
+        MediaProjectionTargetChanged atom =
+                data.get(0).getAtom().getExtension(mediaProjectionTargetChanged);
+
+        assertThat(atom.getTargetType()).isEqualTo(TARGET_TYPE_APP_CONTENT);
+        // For app content sharing, we expect the host UID to be set to the test app UID
+        assertThat(atom.getHostUid())
+                .isEqualTo(DeviceUtils.getAppUid(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG));
     }
 
     @Test
