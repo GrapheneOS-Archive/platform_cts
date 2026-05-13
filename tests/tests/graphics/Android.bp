@@ -58,7 +58,6 @@ android_test {
         "android.view.flags-aconfig-java",
         "android.os.flags-aconfig-java",
         "ravenwood-junit",
-        "perfetto_trace_android_track_event_extension_java_protos",
         "perfetto_trace_java_protos",
     ],
     jni_libs: ["libctsgraphics_jni"],
