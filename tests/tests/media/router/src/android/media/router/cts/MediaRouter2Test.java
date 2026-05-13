@@ -1698,9 +1698,23 @@ public class MediaRouter2Test {
         extras.putString(TEST_KEY, TEST_VALUE);
         List<SuggestedDeviceInfo> suggestedDeviceInfo = List.of(builder.setExtras(extras).build());
         TestDeviceSuggestionsUpdatesCallback callback = new TestDeviceSuggestionsUpdatesCallback();
-        mResourceReleaser.add(() -> mRouter2.unregisterDeviceSuggestionsUpdatesCallback(callback));
-        mResourceReleaser.add(suggestingRouter::clearDeviceSuggestions);
-
+        mResourceReleaser.add(
+                () -> {
+                    suggestedRouter.unregisterDeviceSuggestionsUpdatesCallback(callback);
+                    suggestingRouter.clearDeviceSuggestions();
+                    // teardown() unregisters the local router before mResourceReleaser runs.
+                    // Because of this, the call above to clear device suggestions does not
+                    // propagate from the suggesting router to the suggested router when the
+                    // suggesting router is a proxy router and the suggested router is a local
+                    // router. Local MediaRouter2 cleans up device suggestions from other providers
+                    // when unregistered. However, it does not clear the suggestion set by the
+                    // proxy router in this case because it has the same package name as the
+                    // proxy router. We clear device suggestions from the local router too to ensure
+                    // a clean slate for next tests. clearDeviceSuggestions does not clear all the
+                    // suggestions but just the ones set by the package that has its instance. It
+                    // works here for the same reason - both routers have the same package name.
+                    suggestedRouter.clearDeviceSuggestions();
+                });
         suggestedRouter.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
         suggestingRouter.setDeviceSuggestions(suggestedDeviceInfo);
 
