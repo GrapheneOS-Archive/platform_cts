@@ -4373,10 +4373,6 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
                     triggerUnbindInput();
                     expectEvent(stream, eventMatcher("unbindInput"), DEFAULT_TIMEOUT);
 
-                    // The system internally calls "finishComposingText". So wait for a while then
-                    // reset
-                    // the verifier before our calling "finishComposingText".
-                    SystemClock.sleep(DEFAULT_TIMEOUT.toMillis());
                     methodCallVerifier.reset();
 
                     // Now this API call on the memorized IC should fail fast.
