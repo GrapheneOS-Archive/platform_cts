@@ -219,6 +219,51 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
 
         installPackageAsUser(PCC_TEST_APK, true, mSecondaryUserId, "-r", "-d");
         assertPccDirectoriesExist(mSecondaryUserId, APP_PACKAGE_NAME);
+        assertPccDirectoriesDontExist(mInitialUserId, APP_PACKAGE_NAME);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
+    public void testNonPccToPccUpgrade_multiUser_pccDirectoryAddedForAllUsers() throws Exception {
+        // Install non-PCC version for both users
+        installPackageAsUser(NON_PCC_TEST_APK, true, mInitialUserId);
+        installPackageAsUser(NON_PCC_TEST_APK, true, mSecondaryUserId);
+
+        assertThat(isPackageInstalledForUser(APP_PACKAGE_NAME, mInitialUserId)).isTrue();
+        assertThat(isPackageInstalledForUser(APP_PACKAGE_NAME, mSecondaryUserId)).isTrue();
+
+        assertPccDirectoriesDontExist(mInitialUserId, APP_PACKAGE_NAME);
+        assertPccDirectoriesDontExist(mSecondaryUserId, APP_PACKAGE_NAME);
+
+        // Upgrade only for secondary user
+        installPackageAsUser(PCC_TEST_APK, true, mSecondaryUserId, "-r", "-d");
+
+        // Verify PCC directories exist for both users, including the one not explicitly upgraded
+        assertPccDirectoriesExist(mSecondaryUserId, APP_PACKAGE_NAME);
+        assertPccDirectoriesExist(mInitialUserId, APP_PACKAGE_NAME);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
+    public void testNonPccToPccUpgrade_installOneUser_upgradeAnotherUser() throws Exception {
+        // Install non-PCC version only for initial user
+        installPackageAsUser(NON_PCC_TEST_APK, true, mInitialUserId);
+
+        assertThat(isPackageInstalledForUser(APP_PACKAGE_NAME, mInitialUserId)).isTrue();
+        assertThat(isPackageInstalledForUser(APP_PACKAGE_NAME, mSecondaryUserId)).isFalse();
+
+        assertPccDirectoriesDontExist(mInitialUserId, APP_PACKAGE_NAME);
+
+        // Install PCC version for secondary user (upgrades system-wide and installs for secondary)
+        installPackageAsUser(PCC_TEST_APK, true, mSecondaryUserId, "-r", "-d");
+
+        // Verify package is now installed for both
+        assertThat(isPackageInstalledForUser(APP_PACKAGE_NAME, mInitialUserId)).isTrue();
+        assertThat(isPackageInstalledForUser(APP_PACKAGE_NAME, mSecondaryUserId)).isTrue();
+
+        // Verify PCC directories exist for both users
+        assertPccDirectoriesExist(mSecondaryUserId, APP_PACKAGE_NAME);
+        assertPccDirectoriesExist(mInitialUserId, APP_PACKAGE_NAME);
     }
 
     @Test
