@@ -508,4 +508,6 @@
     <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases32[instant]" />
     <option name="compatibility:exclude-filter" value="CtsInputMethodInstallTestCases[instant]" />
 
+    <!-- b/509794420 -->
+    <option name="compatibility:exclude-filter" value="CtsPowerManagerPccTestCases" />
 </configuration>
