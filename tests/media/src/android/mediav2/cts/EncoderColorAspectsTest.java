@@ -157,7 +157,13 @@ public class EncoderColorAspectsTest extends CodecEncoderTestBase {
         }
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{3}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: mediaType
+     * 3: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{3}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = true;
         final boolean needAudio = false;

@@ -206,7 +206,12 @@ public class CodecEncoderTest extends CodecEncoderTestBase {
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: mediaType
+     */
+    @Parameterized.Parameters(name = "{0}_{1}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = true;
         final boolean needAudio = true;

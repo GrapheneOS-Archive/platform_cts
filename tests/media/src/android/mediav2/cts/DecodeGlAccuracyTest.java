@@ -309,7 +309,17 @@ public class DecodeGlAccuracyTest extends CodecDecoderTestBase {
         }
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{3}_{4}_{5}_{6}_{7}")
+    /**
+     * Parameter Map:
+     * 0: decoder
+     * 1: mediaType
+     * 3: range
+     * 4: standard
+     * 5: transfer
+     * 6: useHighBitDepth
+     * 7: useYuvSampling
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{3}_{4}_{5}_{6}_{7}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = false;
         final boolean needAudio = false;

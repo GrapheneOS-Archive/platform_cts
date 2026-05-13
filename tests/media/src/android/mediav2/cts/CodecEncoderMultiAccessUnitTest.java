@@ -91,7 +91,13 @@ public class CodecEncoderMultiAccessUnitTest extends CodecEncoderTestBase {
     private CodecAsyncHandlerMultiAccessUnits mAsyncHandleMultiAccessUnits;
     private int mMaxOutputSizeBytes;
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{3}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: mediaType
+     * 3: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{3}")
     public static Collection<Object[]> input() {
         List<Object[]> defArgsList = new ArrayList<>(Arrays.asList(new Object[][]{
                 // mediaType, arrays of bit-rates, sample rate, channel counts, pcm encoding,
