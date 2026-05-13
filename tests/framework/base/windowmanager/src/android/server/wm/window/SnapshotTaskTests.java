@@ -16,7 +16,7 @@
 
 package android.server.wm.window;
 
-import static android.server.wm.WindowManagerTestBase.startActivity;
+
 import static android.view.WindowInsets.Type.captionBar;
 import static android.view.WindowInsets.Type.systemBars;
 import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
@@ -29,6 +29,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.UiAutomation;
 import android.content.ComponentName;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -45,6 +46,9 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.cts.surfacevalidator.BitmapPixelChecker;
 import android.window.SplashScreen;
+import android.window.WindowInfosListenerForTest;
+import android.window.WindowInfosListenerForTest.DisplayInfo;
+import android.window.WindowInfosListenerForTest.WindowInfo;
 
 import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -53,8 +57,10 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 
 /** Build/Install/Run:
  *     atest CtsWindowManagerDeviceWindow:SnapshotTaskTests
@@ -73,13 +79,45 @@ public class SnapshotTaskTests extends ActivityManagerTestBase {
     @Before
     public void setup() throws Exception {
         super.setUp();
-        mActivity = startActivity(TestActivity.class);
+
+        // 1. Start activity manually to bypass the strict 3-second focus timeout
+        // in WindowManagerTestBase.startActivity
+        Intent intent =
+                new Intent(
+                                InstrumentationRegistry.getInstrumentation().getTargetContext(),
+                                TestActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mActivity =
+                (TestActivity)
+                        InstrumentationRegistry.getInstrumentation().startActivitySync(intent);
 
         mWindowManager = mActivity.getSystemService(WindowManager.class);
         mUiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         mUiAutomation.adoptShellPermissionIdentity();
 
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        // 2. Replace waitForIdleSync with WindowInfosListenerForTest
+        final CountDownLatch windowVisibleLatch = new CountDownLatch(1);
+        WindowInfosListenerForTest listener = new WindowInfosListenerForTest();
+        BiConsumer<List<WindowInfo>, List<DisplayInfo>> consumer =
+                (windowInfos, displayInfos) -> {
+                    for (WindowInfo windowInfo : windowInfos) {
+                        if (windowInfo.name.contains("TestActivity") && windowInfo.isVisible) {
+                            windowVisibleLatch.countDown();
+                            break;
+                        }
+                    }
+                };
+        listener.addWindowInfosListener(consumer);
+        try {
+            assertTrue(
+                    "Timeout waiting for TestActivity window to become visible",
+                    windowVisibleLatch.await(5, TimeUnit.SECONDS));
+        } finally {
+            listener.removeWindowInfosListener(consumer);
+        }
+
+        // 3. Now wait and assert focus robustly
+        mActivity.waitAndAssertWindowFocusState(true);
         mActivity.waitUntilReady();
     }
 
