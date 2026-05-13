@@ -76,9 +76,17 @@ class NotificationSizeVerifierDeviceTest {
         InstrumentationRegistry.getInstrumentation().getUiAutomation().dropShellPermissionIdentity()
     }
 
+    private val featuresWithoutCustomViews =
+        setOf(
+            PackageManager.FEATURE_AUTOMOTIVE,
+            PackageManager.FEATURE_LEANBACK,
+            PackageManager.FEATURE_WATCH,
+            PackageManager.FEATURE_EMBEDDED,
+            PackageManager.FEATURE_XR_PERIPHERAL
+        )
+
     private fun platformSupportsNotificationStyles(): Boolean =
-        !(hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) ||
-            hasSystemFeature(PackageManager.FEATURE_LEANBACK))
+        !(featuresWithoutCustomViews.any { hasSystemFeature(it) })
 
     private fun hasSystemFeature(feature: String) =
         InstrumentationRegistry.getInstrumentation()
