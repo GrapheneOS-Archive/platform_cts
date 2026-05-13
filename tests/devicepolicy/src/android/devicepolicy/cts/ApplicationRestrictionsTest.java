@@ -50,7 +50,7 @@ import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.enterprise.policies.ApplicationRestrictions;
 import com.android.bedstead.enterprise.policies.ApplicationRestrictionsManagingPackage;
-import com.android.bedstead.enterprise.policies.DmrhOnlyApplicationRestrictions;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
 import com.android.bedstead.enterprise.policies.DpcOnlyApplicationRestrictions;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -148,8 +148,8 @@ public final class ApplicationRestrictionsTest {
     }
 
     @Postsubmit(reason = "New test")
-    @CanSetPolicyTest(policy = {
-            ApplicationRestrictions.class, DmrhOnlyApplicationRestrictions.class})
+    @CanSetPolicyTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     //TODO: wait for b/332662548 so we can test DMRH calling
     // dpm.getParentInstance().getApplicationRestrictions()
     public void getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions() {
@@ -318,8 +318,8 @@ public final class ApplicationRestrictionsTest {
     }
 
     @Postsubmit(reason = "New test")
-    @PolicyAppliesTest(policy = {
-            ApplicationRestrictions.class, DmrhOnlyApplicationRestrictions.class})
+    @PolicyAppliesTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     public void setApplicationRestrictions_restrictionsChangedBroadcastIsReceived() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -396,8 +396,8 @@ public final class ApplicationRestrictionsTest {
     }
 
     @Postsubmit(reason = "New test")
-    @PolicyAppliesTest(policy = {
-            ApplicationRestrictions.class, DmrhOnlyApplicationRestrictions.class})
+    @PolicyAppliesTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     public void setApplicationRestrictions_logged() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -431,8 +431,8 @@ public final class ApplicationRestrictionsTest {
     }
 
     @Postsubmit(reason = "New test")
-    @CanSetPolicyTest(policy = {
-            ApplicationRestrictions.class, DmrhOnlyApplicationRestrictions.class})
+    @CanSetPolicyTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     public void setApplicationRestrictions_invalidPackageName_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -446,8 +446,8 @@ public final class ApplicationRestrictionsTest {
     }
 
     @Postsubmit(reason = "New test")
-    @CanSetPolicyTest(policy = {
-            ApplicationRestrictions.class, DmrhOnlyApplicationRestrictions.class})
+    @CanSetPolicyTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     public void getApplicationRestrictionsPerAdmin_restrictionsSetForOneAdmin_returnsApplicationRestrictions() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -482,7 +482,8 @@ public final class ApplicationRestrictionsTest {
     }
 
     @Postsubmit(reason = "New test")
-    @CanSetPolicyTest(policy = DmrhOnlyApplicationRestrictions.class)
+    @Test
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @RequireFlagsEnabled(Flags.FLAG_APP_RESTRICTIONS_COEXISTENCE)
     public void roleHolderSetApplicationRestrictions_UserManagerReturnsSameValue() {
         Bundle originalApplicationRestrictions =
@@ -508,7 +509,8 @@ public final class ApplicationRestrictionsTest {
     }
 
     @Postsubmit(reason = "New test")
-    @CanSetPolicyTest(policy = DmrhOnlyApplicationRestrictions.class)
+    @Test
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     public void roleHolderSetApplicationRestrictions_UserManagerReturnsNull() {
         // TODO(b/371032678): Remove this test after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null);
