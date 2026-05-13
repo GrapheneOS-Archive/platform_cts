@@ -18,7 +18,7 @@ package com.android.bedstead.enterprise.policies;
 
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_GLOBALLY;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
@@ -31,7 +31,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
  */
 @EnterprisePolicy(dpc = {
         APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY,
-        APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO
+        APPLIED_BY_PROFILE_OWNER_ON_USER0
                 | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
                 | APPLIES_TO_OWN_USER | INHERITABLE},
         permissions = @EnterprisePolicy.Permission(

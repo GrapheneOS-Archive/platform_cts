@@ -25,9 +25,15 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy
  * `DevicePolicyManager#setBackupServiceEnabled(ComponentName, boolean)`
  */
 @EnterprisePolicy(
-    dpc = [(EnterprisePolicy.APPLIED_BY_DEVICE_OWNER or EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_PROFILE
-            or EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_USER_WITH_NO_DO or EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER
-            or EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER
-            or EnterprisePolicy.APPLIES_TO_OWN_USER or EnterprisePolicy.APPLIES_TO_PARENT)]
+    dpc =
+        [
+            (EnterprisePolicy.APPLIED_BY_DEVICE_OWNER or
+                EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_PROFILE or
+                EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0 or
+                EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER or
+                EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER or
+                EnterprisePolicy.APPLIES_TO_OWN_USER or
+                EnterprisePolicy.APPLIES_TO_PARENT)
+        ]
 )
 class BackupAppliesToParent
