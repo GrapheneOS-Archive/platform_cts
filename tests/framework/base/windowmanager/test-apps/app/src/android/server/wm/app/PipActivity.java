@@ -42,6 +42,7 @@ import static android.server.wm.app.Components.PipActivity.EXTRA_EXPANDED_PIP_AS
 import static android.server.wm.app.Components.PipActivity.EXTRA_FINISH_SELF_ON_RESUME;
 import static android.server.wm.app.Components.PipActivity.EXTRA_IS_SEAMLESS_RESIZE_ENABLED;
 import static android.server.wm.app.Components.PipActivity.EXTRA_NUMBER_OF_CUSTOM_ACTIONS;
+import static android.server.wm.app.Components.PipActivity.EXTRA_NUMBER_OF_OVERLAY_ACTIONS;
 import static android.server.wm.app.Components.PipActivity.EXTRA_ON_PAUSE_DELAY;
 import static android.server.wm.app.Components.PipActivity.EXTRA_PIP_ON_PAUSE_CALLBACK;
 import static android.server.wm.app.Components.PipActivity.EXTRA_PIP_ORIENTATION;
@@ -286,6 +287,22 @@ public class PipActivity extends AbstractLifecycleLogActivity {
                 actions.add(createRemoteAction(i));
             }
             sharedBuilder.setActions(actions);
+            sharedBuilderChanged = true;
+        }
+
+        // Set overlay actions if requested
+        if (getIntent().hasExtra(EXTRA_NUMBER_OF_OVERLAY_ACTIONS)) {
+            final int numberOfOverlayActions =
+                    Integer.valueOf(getIntent().getStringExtra(EXTRA_NUMBER_OF_OVERLAY_ACTIONS));
+            final List<RemoteAction> actions = new ArrayList<>(numberOfOverlayActions);
+            for (int i = 0; i < numberOfOverlayActions; i++) {
+                actions.add(createRemoteAction(i));
+            }
+            RemoteAction primaryOverlayAction = null;
+            if (numberOfOverlayActions > 0) {
+                primaryOverlayAction = actions.get(0);
+            }
+            sharedBuilder.setOverlayActions(actions, primaryOverlayAction);
             sharedBuilderChanged = true;
         }
 

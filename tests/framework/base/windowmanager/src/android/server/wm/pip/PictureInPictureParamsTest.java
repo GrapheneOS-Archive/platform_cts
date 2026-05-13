@@ -101,6 +101,82 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_OVERLAY_ACTIONS)
+    public void testPictureInPictureParams_overlayActionsList_notFound() {
+        RemoteAction action1 = createRemoteAction(0);
+        RemoteAction primary = createRemoteAction(2);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action1);
+
+        PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder();
+
+        assertThrows(
+                IllegalArgumentException.class, () -> builder.setOverlayActions(actions, primary));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_OVERLAY_ACTIONS)
+    public void testPictureInPictureParams_overlayActionsNull() {
+        PictureInPictureParams params =
+                new PictureInPictureParams.Builder().setOverlayActions(null, null).build();
+
+        assertNull(params.getPrimaryOverlayAction());
+        assertTrue(params.getOverlayActions().isEmpty());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_OVERLAY_ACTIONS)
+    public void testPictureInPictureParams_overlayActionsList() {
+        RemoteAction primaryOverlayAction = createRemoteAction(0);
+        RemoteAction secondaryOverlayAction = createRemoteAction(1);
+        List<RemoteAction> overlayActions = new ArrayList<>();
+        overlayActions.add(primaryOverlayAction);
+        overlayActions.add(secondaryOverlayAction);
+
+        PictureInPictureParams original =
+                new PictureInPictureParams.Builder()
+                        .setOverlayActions(overlayActions, primaryOverlayAction)
+                        .setAspectRatio(new Rational(1, 1))
+                        .build();
+
+        PictureInPictureParams copy = new PictureInPictureParams.Builder(original).build();
+
+        assertEquals(original, copy);
+        assertEquals(overlayActions, copy.getOverlayActions());
+        assertEquals(primaryOverlayAction, copy.getPrimaryOverlayAction());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_OVERLAY_ACTIONS)
+    public void testPictureInPictureParams_parcel() {
+        RemoteAction primaryOverlayAction = createRemoteAction(0);
+        RemoteAction secondaryOverlayAction = createRemoteAction(1);
+        List<RemoteAction> overlayActions = new ArrayList<>();
+        overlayActions.add(primaryOverlayAction);
+        overlayActions.add(secondaryOverlayAction);
+
+        PictureInPictureParams original =
+                new PictureInPictureParams.Builder()
+                        .setOverlayActions(overlayActions, primaryOverlayAction)
+                        .setAspectRatio(new Rational(1, 1))
+                        .build();
+
+        Parcel parcel = Parcel.obtain();
+        try {
+            original.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            PictureInPictureParams unparceled =
+                    PictureInPictureParams.CREATOR.createFromParcel(parcel);
+
+            assertEquals(original, unparceled);
+            assertEquals(overlayActions, unparceled.getOverlayActions());
+            assertEquals(primaryOverlayAction, unparceled.getPrimaryOverlayAction());
+        } finally {
+            parcel.recycle();
+        }
+    }
+
+    @Test
     public void testPictureInPictureParams_seamlessResizeEnabledDefaultFalse() {
         PictureInPictureParams params = new PictureInPictureParams.Builder().build();
 
