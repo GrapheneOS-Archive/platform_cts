@@ -106,6 +106,8 @@ public abstract class BaseDefaultPermissionGrantPolicyTest extends BusinessLogic
         // Ignore CTS infrastructure
         packagesToVerify.remove("android.tradefed.contentprovider");
         packagesToVerify.remove("androidx.test.services");
+       // Ignore GTS infrastructure
+        packagesToVerify.remove("com.google.android.permission.gts");
 
         SparseArray<UidState> pregrantUidStates = new SparseArray<>();
 
