@@ -484,10 +484,22 @@ public class VoiceInteractionServiceTest {
                 /* callbackShouldRunOnMainThread= */ false);
     }
 
+    private void waitForHotwordDetectionServiceCleanUp() {
+        long startTime = SystemClock.elapsedRealtime();
+        while (SystemClock.elapsedRealtime() - startTime < 10_000) {
+            String psOutput = SystemUtil.runShellCommand("ps -A -o NAME");
+            if (!psOutput.contains("MainHotwordDetectionService")
+                    && !psOutput.contains("hotword_detector")) {
+                break;
+            }
+            SystemClock.sleep(1_000);
+        }
+    }
+
     private void testCreateAlwaysOnHotwordDetector(boolean useExecutor, boolean runOnMainThread,
             boolean callbackShouldRunOnMainThread) throws Exception {
         // Wait the original HotwordDetectionService finish clean up to avoid flaky
-        SystemClock.sleep(10_000);
+        waitForHotwordDetectionServiceCleanUp();
 
         // Create alwaysOnHotwordDetector and wait result
         mService.createAlwaysOnHotwordDetector(useExecutor, runOnMainThread);
@@ -623,7 +635,7 @@ public class VoiceInteractionServiceTest {
     private void testCreateHotwordDetector(boolean useExecutor, boolean runOnMainThread,
             boolean callbackShouldRunOnMainThread) throws Exception {
         // Wait the original HotwordDetectionService finish clean up to avoid flaky
-        SystemClock.sleep(10_000);
+        waitForHotwordDetectionServiceCleanUp();
 
         // Create SoftwareHotwordDetector and wait result
         mService.createSoftwareHotwordDetector(useExecutor, runOnMainThread);
