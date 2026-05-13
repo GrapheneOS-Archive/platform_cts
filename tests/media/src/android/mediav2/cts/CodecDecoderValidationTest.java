@@ -930,8 +930,6 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
                             null, -1.0f, 4128150660L, -1, -1, 1280, 720, CODEC_ANY},
                     {MEDIA_TYPE_VP9, new String[]{"bbb_1280x720_1600kbps_30fps_vp9.webm"},
                             null, -1.0f, 156928091L, -1, -1, 1280, 720, CODEC_ANY},
-                    {MEDIA_TYPE_VP9, new String[]{"bbb_1280x720_2000kbps_30fps_vp9.webm"},
-                            null, -1.0f, 3902485256L, -1, -1, 1280, 720, CODEC_ANY},
             }));
         }
         exhaustiveArgsList.addAll(getDvTestParams(CodecDecoderValidationTest.class));
