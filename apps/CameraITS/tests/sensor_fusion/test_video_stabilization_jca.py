@@ -117,12 +117,16 @@ def _collect_data(cam, dut, lens_facing, log_path,
   return output_path
 
 
-def _initialize_rotation_rig(rotator_cntl, rotator_ch):
+def _initialize_rotation_rig(rotator_cntl, rotator_ch, lighting_ch):
   """Initializes and validates rotation rig controller and channel."""
   rot_rig = {'cntl': rotator_cntl, 'ch': rotator_ch}
   if rot_rig['cntl'].lower() not in sensor_fusion_utils.VALID_CONTROLLERS:
     raise AssertionError(f'You must use a valid controller from '
                          f'{sensor_fusion_utils.VALID_CONTROLLERS}.')
+  if rot_rig['cntl'] == gen2_rig_controller_utils.DEFAULT_GEN2_ROTATOR_NAME:
+        _, _ = gen2_rig_controller_utils.setup_gen2_rig(
+            rot_rig['ch'], lighting_ch
+        )
   logging.debug('Video qualities tested: %s',
                 str(ui_interaction_utils.RATIO_TO_UI_DESCRIPTION.keys()))
   return rot_rig
@@ -215,7 +219,8 @@ class VideoStabilizationJCATest(its_base_test.UiAutomatorItsBaseTest):
       lens_facing = props['android.lens.facing']
       camera_properties_utils.check_front_or_rear_camera(props)
 
-      rot_rig = _initialize_rotation_rig(self.rotator_cntl, self.rotator_ch)
+      rot_rig = _initialize_rotation_rig(
+          self.rotator_cntl, self.rotator_ch, self.lighting_ch)
       # Initialize connection with controller.
       servo_speed = (
           sensor_fusion_utils.ARDUINO_SERVO_SPEED_STABILIZATION_TABLET
