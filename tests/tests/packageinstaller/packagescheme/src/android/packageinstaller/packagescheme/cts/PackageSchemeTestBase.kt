@@ -137,39 +137,37 @@ open class PackageSchemeTestBase {
         TestActivity.mResultCode = Activity.RESULT_CANCELED
 
         mScenario = ActivityScenario.launch(intent)
-        mScenario!!.onActivity {
-            var button: UiObject2?
-            val btnName: String
-            // Need to scroll the screen to get to the buttons on some form factors
-            // (e.g. on a watch).
-            val scrollable = UiScrollable(UiSelector().scrollable(true))
-            if (scrollable.exists()) {
-                scrollable.flingToEnd(10)
-            }
-            if (packageHasVisibility && needTargetApp) {
-                val buttonSelector = By.text(
-                    Pattern.compile(
-                        "Cancel",
-                        Pattern.CASE_INSENSITIVE
-                    )
-                )
-                button = mUiDevice.wait(
-                    Until.findObject(getBySelector(buttonSelector)), DEFAULT_TIMEOUT)
-                btnName = "Cancel"
-            } else {
-                val buttonSelector = By.text(
-                    Pattern.compile(
-                        "OK|Close",
-                        Pattern.CASE_INSENSITIVE
-                    )
-                )
-                button = mUiDevice.wait(
-                    Until.findObject(getBySelector(buttonSelector)), DEFAULT_TIMEOUT)
-                btnName = "OK or Close"
-            }
-            assertWithMessage("$btnName not found").that(button).isNotNull()
-            button?.click()
+        var button: UiObject2?
+        val btnName: String
+        // Need to scroll the screen to get to the buttons on some form factors
+        // (e.g. on a watch).
+        val scrollable = UiScrollable(UiSelector().scrollable(true))
+        if (scrollable.exists()) {
+            scrollable.flingToEnd(10)
         }
+        if (packageHasVisibility && needTargetApp) {
+            val buttonSelector = By.text(
+                Pattern.compile(
+                    "Cancel",
+                    Pattern.CASE_INSENSITIVE
+                )
+            )
+            button = mUiDevice.wait(
+                Until.findObject(getBySelector(buttonSelector)), DEFAULT_TIMEOUT)
+            btnName = "Cancel"
+        } else {
+            val buttonSelector = By.text(
+                Pattern.compile(
+                    "OK|Close",
+                    Pattern.CASE_INSENSITIVE
+                )
+            )
+            button = mUiDevice.wait(
+                Until.findObject(getBySelector(buttonSelector)), DEFAULT_TIMEOUT)
+            btnName = "OK or Close"
+        }
+        assertWithMessage("$btnName not found").that(button).isNotNull()
+        button?.click()
         val success = TestActivity.mLatch.await(
             DEFAULT_TIMEOUT, java.util.concurrent.TimeUnit.MILLISECONDS)
         assertWithMessage("TestActivity did not receive result within ${DEFAULT_TIMEOUT}ms")
