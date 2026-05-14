@@ -57,6 +57,8 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                         listOf(
                             InvalidValueTestCase(listOf(""), expectedError="Empty string is not allowed"),
                             InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
+                            InvalidValueTestCase(listOf("value \n value"), expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(listOf("\r\n\t"), expectedError="Pure whitespace or unprintable characters are not allowed"),
                         )
 
                     override fun getDeviceState() = deviceState
@@ -100,6 +102,8 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                     override val invalidValueTestCases =
                         listOf(
                             InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
+                            InvalidValueTestCase(listOf("value \n value"), expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(listOf("\r\n\t"), expectedError="Pure whitespace or unprintable characters are not allowed"),
                             InvalidValueTestCase(listOf(), expectedError="Empty list is not allowed"),
                         )
 

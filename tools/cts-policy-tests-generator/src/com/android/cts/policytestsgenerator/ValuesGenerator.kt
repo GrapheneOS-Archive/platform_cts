@@ -92,6 +92,14 @@ object ValuesGenerator {
                 if (metadata.pureWhitespaceAllowed) {
                     add("   ")
                 }
+                // unprintableCharactersAllowed: A string with unprintable characters.
+                if (metadata.unprintableCharactersAllowed) {
+                    add("value \\n value")
+                }
+                // pureWhitespaceAllowed and unprintableCharactersAllowed
+                if (metadata.pureWhitespaceAllowed && metadata.unprintableCharactersAllowed) {
+                    add("\\r\\n\\t")
+                }
             }
             .quoteAll()
             .distinct()
@@ -114,6 +122,24 @@ object ValuesGenerator {
             // pureWhitespaceAllowed
             if (!metadata.pureWhitespaceAllowed) {
                 add(InvalidValueTestCase("   ".quote(), "Pure whitespace is not allowed"))
+            }
+            // unprintableCharactersAllowed
+            if (!metadata.unprintableCharactersAllowed) {
+                add(
+                    InvalidValueTestCase(
+                        "value \\n value".quote(),
+                        "Unprintable characters are not allowed",
+                    )
+                )
+            }
+            // pureWhitespaceAllowed and unprintableCharactersAllowed
+            if (!metadata.pureWhitespaceAllowed || !metadata.unprintableCharactersAllowed) {
+                add(
+                    InvalidValueTestCase(
+                        "\\r\\n\\t".quote(),
+                        "Pure whitespace or unprintable characters are not allowed",
+                    )
+                )
             }
         }
 
