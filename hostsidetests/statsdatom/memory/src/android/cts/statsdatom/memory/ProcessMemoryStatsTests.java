@@ -16,10 +16,10 @@
 
 package android.cts.statsdatom.memory;
 
-import com.android.tradefed.util.RunUtil;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import android.app.ProcessStateEnum;
 import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
@@ -29,6 +29,7 @@ import com.android.os.AtomsProto;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.testtype.DeviceTestCase;
 import com.android.tradefed.testtype.IBuildReceiver;
+import com.android.tradefed.util.RunUtil;
 
 import java.util.List;
 
@@ -126,8 +127,12 @@ public class ProcessMemoryStatsTests extends DeviceTestCase implements IBuildRec
                 assertThat(snapshot.getProcessName()).isEqualTo(DeviceUtils.STATSD_ATOM_TEST_PKG);
             } else if (snapshot.getProcessName().contains("/statsd")) {
                 foundStatsd = true;
+                assertThat(snapshot.getProcessState())
+                        .isEqualTo(ProcessStateEnum.PROCESS_STATE_UNKNOWN);
             } else if (snapshot.getProcessName().equals("system")) {
                 foundSystemServer = true;
+                assertThat(snapshot.getProcessState())
+                        .isEqualTo(ProcessStateEnum.PROCESS_STATE_PERSISTENT);
             }
 
             assertThat(snapshot.getPid()).isGreaterThan(0);
