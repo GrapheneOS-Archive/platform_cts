@@ -178,7 +178,15 @@ public class EncodeDecodeTest {
         assumeTrue(MediaUtils.supports(mDecoderName, format));
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: decoder
+     * 2: mimeType
+     * 3: width
+     * 4: height
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}_{3}x{4}")
     public static Collection<Object[]> input() {
         final List<Object[]> exhaustiveArgsList = Arrays.asList(new Object[][]{
                 // Mime, width, height, bit-rate, allow bt601, allow bt709
