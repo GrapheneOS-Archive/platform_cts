@@ -93,6 +93,8 @@
         <option name="push" value="ManifestMetadataOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestMetadataOverLimitTestApp.apk" />
         <option name="push" value="ManifestProcessTagWithinLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagWithinLimitTestApp.apk" />
         <option name="push" value="ManifestProcessTagOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagOverLimitTestApp.apk" />
+        <option name="push" value="ManifestActivityEmbeddingCertsWithinLimitTestApp.apk->/data/local/tmp/cts/security/ManifestActivityEmbeddingCertsWithinLimitTestApp.apk" />
+        <option name="push" value="ManifestActivityEmbeddingCertsOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestActivityEmbeddingCertsOverLimitTestApp.apk" />
         <option name="push" value="Bug_459460815_Helper.apk->/data/local/tmp/cts/security/Bug_459460815_Helper.apk" />
     </target_preparer>
 
