@@ -18,8 +18,8 @@ package android.input.cts
 
 import android.app.AppOpsManager.MODE_ALLOWED
 import android.app.AppOpsManager.MODE_DEFAULT
-import android.hardware.input.CustomizationTrigger
 import android.hardware.input.InputManager
+import android.hardware.input.KeyCustomizationTrigger
 import android.hardware.input.SystemAction
 import android.os.SystemClock
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -277,7 +277,9 @@ class PeripheralCustomizationTest {
             val vendorId = device.vendorId
             val productId = device.productId
 
-            val trigger = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F1)
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
             val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
@@ -302,8 +304,8 @@ class PeripheralCustomizationTest {
             val vendorId = device.vendorId
             val productId = device.productId
 
-            val trigger = CustomizationTrigger.createTriggerForKey(
-                CustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
             val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
 
@@ -332,12 +334,12 @@ class PeripheralCustomizationTest {
             val vendorId = device.vendorId
             val productId = device.productId
 
-            val trigger1 = CustomizationTrigger.createTriggerForKey(
-                CustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            val trigger1 = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
             val action1 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
-            val trigger2 = CustomizationTrigger.createTriggerForKey(
-                CustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
+            val trigger2 = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
             )
             val action2 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_MEDIA_PLAY_PAUSE)
 
@@ -367,8 +369,9 @@ class PeripheralCustomizationTest {
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
-
-            val trigger = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F1)
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
             val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
@@ -404,7 +407,9 @@ class PeripheralCustomizationTest {
             val vendorId = device.vendorId
             val productId = device.productId
 
-            val trigger = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F7)
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F7
+            )
             assertNull(inputManager.getPeripheralCustomization(vendorId, productId, trigger))
         }
     }
@@ -423,9 +428,13 @@ class PeripheralCustomizationTest {
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
-            val trigger1 = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F1)
+            val trigger1 = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
             val action1 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
-            val trigger2 = CustomizationTrigger.createTriggerForKey(KeyEvent.KEYCODE_F2)
+            val trigger2 = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
+            )
             val action2 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BRIGHTNESS_UP)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
