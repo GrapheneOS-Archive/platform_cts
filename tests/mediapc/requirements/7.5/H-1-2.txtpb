@@ -31,7 +31,7 @@ specs {
     mpc: MEDIA_PERFORMANCE_CLASS_10
     specification:
       "IF a front facing camera is present, the primary front facing camera "
-      "MUST have a resolution of at least {{.primary_camera_resolution_mp}} " 
+      "MUST have a resolution of at least {{.primary_camera_resolution_mp}} "
       "megapixels supporting video capture at "
       "{{.video_resolution}}@{{.primary_camera_video_fps}}fps. "
       "The primary front-facing camera is the front-facing camera with the "
@@ -102,7 +102,7 @@ specs {
     mpc: MEDIA_PERFORMANCE_CLASS_20
     specification:
       "IF a front facing camera is present, the primary front facing camera "
-      "MUST have a resolution of at least {{.primary_camera_resolution_mp}} " 
+      "MUST have a resolution of at least {{.primary_camera_resolution_mp}} "
       "megapixels supporting video capture at "
       "{{.video_resolution}}@{{.primary_camera_video_fps}}fps. "
       "The primary front-facing camera is the front-facing camera with the "
