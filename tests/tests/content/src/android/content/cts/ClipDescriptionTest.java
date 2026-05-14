@@ -43,6 +43,7 @@ import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.Until;
 
+import com.android.compatibility.common.util.FeatureUtil;
 import com.google.common.collect.Range;
 
 import org.junit.Before;
@@ -76,8 +77,11 @@ public class ClipDescriptionTest {
         // Clear any dialogs and launch an activity as focus is needed to access clipboard.
         mUiDevice.pressHome();
         mUiDevice.waitForIdle();
-        mUiDevice.pressBack();
-        mUiDevice.waitForIdle();
+        if (!FeatureUtil.isTV()) {
+            // On TV, pressing back on the home screen triggers the screensaver.
+            mUiDevice.pressBack();
+            mUiDevice.waitForIdle();
+        }
         launchActivity(MockActivity.class);
     }
 
