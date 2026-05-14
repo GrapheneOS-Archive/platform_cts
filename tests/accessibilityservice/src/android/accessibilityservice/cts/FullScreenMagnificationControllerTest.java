@@ -24,8 +24,8 @@ import static android.accessibilityservice.cts.utils.CtsTestUtils.isAutomotive;
 import static android.accessibilityservice.cts.utils.CtsTestUtils.isTv;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -224,7 +224,7 @@ public class FullScreenMagnificationControllerTest {
                 });
         waitUntilMagnificationConfigEquals(controller, config);
 
-        assertTrue("Failed to set config", setConfig.get());
+        assertWithMessage("Failed to set config").that(setConfig.get()).isTrue();
     }
 
     private float currentScale() {
