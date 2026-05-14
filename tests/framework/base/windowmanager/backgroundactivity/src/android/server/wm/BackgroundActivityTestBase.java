@@ -20,6 +20,7 @@ import static android.app.AppOpsManager.MODE_ERRORED;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.server.wm.ComponentNameUtils.getActivityName;
+import static android.server.wm.UiDeviceUtils.pressHomeButton;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_PACKAGE_NAME;
@@ -100,6 +101,9 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     @Before
     @CallSuper
     public void setUp() throws Exception {
+        // press home button to clear any grace period that might have survived from previous test
+        pressHomeButton();
+
         // disable SAW appopp (it's granted automatically when installed in CTS)
         for (String packageName : ALL_APPS) {
             AppOpsUtils.setOpMode(packageName, "android:system_alert_window", MODE_ERRORED);
