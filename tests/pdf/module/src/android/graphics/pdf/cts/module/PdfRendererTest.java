@@ -2553,6 +2553,46 @@ public class PdfRendererTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM, codeName = "VanillaIceCream")
+    public void testRender_withGrayscale() throws Exception {
+        try (PdfRenderer renderer = createRenderer(SAMPLE_PDF, mContext);
+             PdfRenderer.Page page = renderer.openPage(0)) {
+            Bitmap destination = Bitmap.createBitmap(page.getWidth(), page.getHeight(), Bitmap.Config.ARGB_8888);
+
+            page.render(destination, null, null, Page.RENDER_MODE_FOR_DISPLAY, true);
+
+            int width = destination.getWidth();
+            int height = destination.getHeight();
+            int[] pixels = new int[width * height];
+            destination.getPixels(pixels, 0, width, 0, 0, width, height);
+
+            for (int i = 0; i < pixels.length; i++) {
+                int color = pixels[i];
+                int r = Color.red(color);
+                int g = Color.green(color);
+                int b = Color.blue(color);
+                assertEquals("Pixel at index " + i + " is not grayscale", r, g);
+                assertEquals("Pixel at index " + i + " is not grayscale", r, b);
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM, codeName = "VanillaIceCream")
+    public void testRender_grayscaleFalseMatchesDefault() throws Exception {
+        try (PdfRenderer renderer = createRenderer(SAMPLE_PDF, mContext);
+             PdfRenderer.Page page = renderer.openPage(0)) {
+            Bitmap destDefault = Bitmap.createBitmap(page.getWidth(), page.getHeight(), Bitmap.Config.ARGB_8888);
+            Bitmap destFalse = Bitmap.createBitmap(page.getWidth(), page.getHeight(), Bitmap.Config.ARGB_8888);
+
+            page.render(destDefault, null, null, Page.RENDER_MODE_FOR_DISPLAY);
+            page.render(destFalse, null, null, Page.RENDER_MODE_FOR_DISPLAY, false);
+
+            assertTrue("Render with grayscale=false should match default render", areBitmapsIdentical(destDefault, destFalse));
+        }
+    }
+
+    @Test
     @SdkSuppress(
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
