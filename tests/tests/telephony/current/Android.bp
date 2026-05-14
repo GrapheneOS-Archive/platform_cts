@@ -157,6 +157,7 @@ android_test {
     ],
     srcs: [
         "src/android/telephony/satellite/cts/AutoConnectCarrierRoamingSatelliteTest.java",
+        "src/android/telephony/satellite/cts/ManualConnectCarrierRoamingSatelliteTest.java",
         "src/android/telephony/satellite/cts/CarrierRoamingSatelliteTestBase.java",
         "src/android/telephony/satellite/cts/EntilementStatusResponseGenerator.java",
         "src/android/telephony/satellite/cts/ManualConnectCarrierRoamingSatelliteTest.java",
