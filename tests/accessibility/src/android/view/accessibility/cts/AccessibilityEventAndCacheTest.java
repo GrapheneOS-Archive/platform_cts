@@ -19,7 +19,7 @@ package android.view.accessibility.cts;
 import static android.view.accessibility.AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT;
 import static android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED;
 
-import static org.junit.Assert.assertEquals;
+import static com.google.common.truth.Truth.assertThat;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.accessibilityservice.cts.utils.ActivityLaunchUtils;
@@ -87,7 +87,7 @@ public class AccessibilityEventAndCacheTest {
                 .onActivity(
                         activity -> {
                             final LinearLayout list = activity.findViewById(R.id.buttonsParent);
-                            assertEquals(NUM_CHILD_VIEWS, list.getChildCount());
+                            assertThat(list.getChildCount()).isEqualTo(NUM_CHILD_VIEWS);
                             for (int i = 0; i < NUM_CHILD_VIEWS; i++) {
                                 mChildViews.add((TextView) list.getChildAt(i));
                             }
