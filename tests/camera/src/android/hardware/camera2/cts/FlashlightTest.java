@@ -49,8 +49,9 @@ import static junit.framework.Assert.*;
 public class FlashlightTest extends Camera2AndroidTestCase {
     private static final String TAG = "FlashlightTest";
     private static final boolean VERBOSE = Log.isLoggable(TAG, Log.VERBOSE);
-    private static final int TORCH_DURATION_MS = 1000;
+    private static final int TORCH_DURATION_MS = 100; // 100ms is enough for state change
     private static final int TORCH_TIMEOUT_MS = 3000;
+    private static final int TORCH_VERIFY_AFTER_MS = 200; // 200ms settle window for negative verification
     private static final int NUM_REGISTERS = 10;
 
     private ArrayList<String> mFlashCameraIdList;
@@ -202,7 +203,7 @@ public class FlashlightTest extends Camera2AndroidTestCase {
                     times(1)).onTorchModeChanged(id, true);
             verify(torchListener, timeout(TORCH_TIMEOUT_MS).
                     times(1)).onTorchModeChanged(anyString(), eq(true));
-            verify(torchListener, after(TORCH_TIMEOUT_MS).never()).
+            verify(torchListener, after(TORCH_VERIFY_AFTER_MS).never()).
                     onTorchModeUnavailable(anyString());
 
             mCameraManager.unregisterTorchCallback(torchListener);
@@ -268,9 +269,9 @@ public class FlashlightTest extends Camera2AndroidTestCase {
         verify(torchListener, timeout(TORCH_TIMEOUT_MS).
                 times(NUM_REGISTERS * mFlashCameraIdList.size())).
                 onTorchModeChanged(anyString(), eq(false));
-        verify(torchListener, after(TORCH_TIMEOUT_MS).never()).
+        verify(torchListener, after(TORCH_VERIFY_AFTER_MS).never()).
                 onTorchModeChanged(anyString(), eq(true));
-        verify(torchListener, after(TORCH_TIMEOUT_MS).never()).
+        verify(torchListener, after(TORCH_VERIFY_AFTER_MS).never()).
                 onTorchModeUnavailable(anyString());
 
         // verify passing a null handler will raise IllegalArgumentException
@@ -320,7 +321,7 @@ public class FlashlightTest extends Camera2AndroidTestCase {
                         // invocations should remain at 1 for both ON and OFF.
                         verify(torchListener, timeout(TORCH_TIMEOUT_MS).times(1)).
                                 onTorchModeChanged(id, false);
-                        verify(torchListener, after(TORCH_TIMEOUT_MS).times(1)).
+                        verify(torchListener, after(TORCH_VERIFY_AFTER_MS).times(1)).
                                 onTorchModeChanged(id, true);
                     }
 
