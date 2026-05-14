@@ -92,7 +92,13 @@ public class DecoderBlockModelTest {
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{2}")
+    /**
+     * Parameter Map:
+     * 0: codecName
+     * 1: testFile
+     * 2: mediaType
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}")
     public static Collection<Object[]> input() {
         final List<Object[]> exhaustiveArgsList = new ArrayList<>(Arrays.asList(new Object[][]{
                 {MediaFormat.MIMETYPE_AUDIO_RAW, "bbb_2ch_48kHz.wav"},
