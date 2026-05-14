@@ -20,7 +20,8 @@ import static android.accessibilityservice.cts.utils.CtsTestUtils.isAutomotive;
 import static android.content.pm.PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS;
 import static android.os.UserHandle.USER_ALL;
 
-import static org.junit.Assert.assertNotNull;
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.fail;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
@@ -340,7 +341,7 @@ public class ActivityLaunchUtils {
                                 && Math.abs(bounds.left - location[0]) <= BOUNDS_PRECISION_PX
                                 && Math.abs(bounds.top - location[1]) <= BOUNDS_PRECISION_PX;
                     }, DEFAULT_TIMEOUT_MS);
-            assertNotNull(awaitedEvent);
+            assertThat(awaitedEvent).isNotNull();
         } catch (TimeoutException timeout) {
             throw new TimeoutException(timeout.getMessage() + "\n\nTimeout exception records : \n"
                     + timeoutExceptionRecords);
