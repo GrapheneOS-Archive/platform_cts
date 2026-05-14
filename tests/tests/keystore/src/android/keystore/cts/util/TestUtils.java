@@ -41,12 +41,16 @@ import android.security.keystore.KeyProperties;
 import android.security.keystore.KeyProtection;
 import android.test.MoreAsserts;
 import android.text.TextUtils;
-import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.internal.util.HexDump;
 
+import org.bouncycastle.asn1.ASN1EncodableVector;
+import org.bouncycastle.asn1.ASN1Encoding;
+import org.bouncycastle.asn1.ASN1Integer;
+import org.bouncycastle.asn1.DEROctetString;
+import org.bouncycastle.asn1.DERSequence;
 import org.junit.Assert;
 
 import java.io.ByteArrayOutputStream;
@@ -77,11 +81,12 @@ import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
-import java.security.interfaces.XECPublicKey;
 import java.security.interfaces.XECPrivateKey;
+import java.security.interfaces.XECPublicKey;
 import java.security.spec.ECParameterSpec;
 import java.security.spec.EllipticCurve;
 import java.security.spec.InvalidKeySpecException;
+import java.security.spec.MGF1ParameterSpec;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -92,8 +97,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.OAEPParameterSpec;
+import javax.crypto.spec.PSource;
 import javax.crypto.spec.SecretKeySpec;
 
 public class TestUtils {
@@ -1437,5 +1446,71 @@ public class TestUtils {
         }
         return context.getPackageManager()
                 .hasSystemFeature(PackageManager.FEATURE_HARDWARE_KEYSTORE, version);
+    }
+
+    public static byte[] wrapKey(
+            PublicKey publicKey,
+            byte[] keyMaterial,
+            int keyFormat,
+            int wrappedFormatVersion,
+            int gcmTagSize,
+            DERSequence authorizationList,
+            boolean correctWrappingRequired,
+            SecureRandom random)
+            throws Exception {
+        // Build description
+        ASN1EncodableVector descriptionItems = new ASN1EncodableVector();
+        descriptionItems.add(new ASN1Integer(keyFormat));
+        descriptionItems.add(authorizationList);
+        DERSequence wrappedKeyDescription = new DERSequence(descriptionItems);
+
+        // Generate 12 byte initialization vector
+        byte[] iv = new byte[12];
+        random.nextBytes(iv);
+
+        // Generate 256 bit AES key. This is the ephemeral key used to encrypt the secure key.
+        byte[] aesKeyBytes = new byte[32];
+        random.nextBytes(aesKeyBytes);
+
+        // Encrypt ephemeral keys
+        OAEPParameterSpec spec =
+                new OAEPParameterSpec(
+                        "SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT);
+        Cipher pkCipher = Cipher.getInstance("RSA/ECB/OAEPPadding");
+        if (correctWrappingRequired) {
+            pkCipher.init(Cipher.ENCRYPT_MODE, publicKey, spec);
+        } else {
+            // Use incorrect OAEPParameters while initializing cipher. By default, main digest and
+            // MGF1 digest are SHA-1 here.
+            pkCipher.init(Cipher.ENCRYPT_MODE, publicKey);
+        }
+        byte[] encryptedEphemeralKeys = pkCipher.doFinal(aesKeyBytes);
+
+        // Encrypt secure key
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        SecretKeySpec secretKeySpec = new SecretKeySpec(aesKeyBytes, "AES");
+        GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(gcmTagSize, iv);
+        cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, gcmParameterSpec);
+        byte[] aad = wrappedKeyDescription.getEncoded();
+
+        cipher.updateAAD(aad);
+        byte[] encryptedSecureKey = cipher.doFinal(keyMaterial);
+        // Get GCM tag. Java puts the tag at the end of the ciphertext data :(
+        int len = encryptedSecureKey.length;
+        int tagSize = (gcmTagSize / 8);
+        byte[] tag = Arrays.copyOfRange(encryptedSecureKey, len - tagSize, len);
+
+        // Remove GCM tag from end of output
+        encryptedSecureKey = Arrays.copyOfRange(encryptedSecureKey, 0, len - tagSize);
+
+        // Build ASN.1 encoded sequence WrappedKeyWrapper
+        ASN1EncodableVector items = new ASN1EncodableVector();
+        items.add(new ASN1Integer(wrappedFormatVersion));
+        items.add(new DEROctetString(encryptedEphemeralKeys));
+        items.add(new DEROctetString(iv));
+        items.add(wrappedKeyDescription);
+        items.add(new DEROctetString(encryptedSecureKey));
+        items.add(new DEROctetString(tag));
+        return new DERSequence(items).getEncoded(ASN1Encoding.DER);
     }
 }

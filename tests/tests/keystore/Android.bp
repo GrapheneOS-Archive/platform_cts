@@ -41,6 +41,7 @@ java_library {
         "android.test.base.stubs.system",
         "android.test.runner.stubs.system",
         "androidx.test.rules",
+        "bouncycastle-unbundled",
         "compatibility-device-util-axt",
         "junit",
         "truth",
