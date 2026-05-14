@@ -27,13 +27,11 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.os.AsyncTask;
-import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.PowerManager;
-import android.util.Log;
 import android.os.SystemClock;
+import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
@@ -50,9 +48,9 @@ import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 public class ServiceKillTestService extends Service {
@@ -266,7 +264,7 @@ public class ServiceKillTestService extends Service {
     private void startBenchmark() {
         mHandler.post(mMainRunnable);
         scheduleAlarm();
-        registerReceiver(mAlarmReceiver, new IntentFilter(ACTION_ALARM));
+        registerReceiver(mAlarmReceiver, new IntentFilter(ACTION_ALARM), Context.RECEIVER_EXPORTED);
         mScheduledExecutor = Executors.newScheduledThreadPool(1);
         mScheduledFuture = mScheduledExecutor.scheduleAtFixedRate(() -> {
             try {
