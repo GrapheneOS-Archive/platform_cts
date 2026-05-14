@@ -1410,6 +1410,110 @@ class AppFunctionManagerV2Test {
         }
     }
 
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_USER_CHECK_IN_SET_ENABLED_API)
+    @EnsureHasNoDeviceOwner
+    @EnsureHasAdditionalUser
+    @EnsureDoesNotHavePermission(Manifest.permission.INTERACT_ACROSS_USERS_FULL)
+    fun setAppFunctionEnabled_crossUser_withoutPermission_fail() {
+        assertFailsWith<SecurityException> {
+            doBlocking {
+                val secondaryUser = sDeviceState.additionalUser()
+                assumeTrue(
+                    "Test requires an additional user different from the primary user.",
+                    secondaryUser != TestApis.users().instrumented(),
+                )
+                installExistingPackageAsUser(CtsApp.PACKAGE_NAME, secondaryUser)
+                retryAssert {
+                    assertThat(
+                            getAllStaticMetadataPackages(
+                                context.createContextAsUser(secondaryUser.userHandle(), 0)
+                            )
+                        )
+                        .contains(CtsApp.PACKAGE_NAME)
+                    assertThat(
+                            getAllRuntimeMetadataPackages(
+                                context.createContextAsUser(secondaryUser.userHandle(), 0)
+                            )
+                        )
+                        .contains(CtsApp.PACKAGE_NAME)
+                }
+
+                val manager =
+                    context
+                        .createContextAsUser(secondaryUser.userHandle(), 0)
+                        .getSystemService(AppFunctionManager::class.java)
+
+                val functionUnderTest = CtsApp.FunctionNames.ADD.functionIdentifier
+
+                manager.setAppFunctionEnabled(
+                    functionUnderTest,
+                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                )
+            }
+        }
+    }
+
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_USER_CHECK_IN_SET_ENABLED_API)
+    @EnsureHasNoDeviceOwner
+    @EnsureHasAdditionalUser
+    @EnsureHasPermission(
+        Manifest.permission.INTERACT_ACROSS_USERS_FULL,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+    )
+    fun setAppFunctionEnabled_crossUser_withPermission_success() = doBlocking {
+        val secondaryUser = sDeviceState.additionalUser()
+        assumeTrue(
+            "Test requires an additional user different from the primary user.",
+            secondaryUser != TestApis.users().instrumented(),
+        )
+        installExistingPackageAsUser(CtsApp.PACKAGE_NAME, secondaryUser)
+        retryAssert {
+            assertThat(
+                    getAllStaticMetadataPackages(
+                        context.createContextAsUser(secondaryUser.userHandle(), 0)
+                    )
+                )
+                .contains(CtsApp.PACKAGE_NAME)
+            assertThat(
+                    getAllRuntimeMetadataPackages(
+                        context.createContextAsUser(secondaryUser.userHandle(), 0)
+                    )
+                )
+                .contains(CtsApp.PACKAGE_NAME)
+        }
+
+        val manager =
+            context
+                .createContextAsUser(secondaryUser.userHandle(), 0)
+                .getSystemService(AppFunctionManager::class.java)
+
+        val functionUnderTest = CtsApp.FunctionNames.ADD.functionIdentifier
+
+        try {
+            manager.setAppFunctionEnabled(
+                functionUnderTest,
+                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+            )
+            assertThat(
+                    isAppFunctionEnabled(
+                        CtsApp.PACKAGE_NAME,
+                        functionUnderTest,
+                        manager,
+                    )
+                )
+                .isFalse()
+        } finally {
+            manager.setAppFunctionEnabled(
+                functionUnderTest,
+                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
+            )
+        }
+    }
+
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
@@ -1499,6 +1603,19 @@ class AppFunctionManagerV2Test {
         functionIdentifier: String,
     ): Boolean = suspendCancellableCoroutine { continuation ->
         mManager.isAppFunctionEnabled(
+            functionIdentifier,
+            targetPackage,
+            context.mainExecutor,
+            continuation.asOutcomeReceiver(),
+        )
+    }
+
+    private suspend fun isAppFunctionEnabled(
+        targetPackage: String,
+        functionIdentifier: String,
+        manager: AppFunctionManager,
+    ): Boolean = suspendCancellableCoroutine { continuation ->
+        manager.isAppFunctionEnabled(
             functionIdentifier,
             targetPackage,
             context.mainExecutor,
