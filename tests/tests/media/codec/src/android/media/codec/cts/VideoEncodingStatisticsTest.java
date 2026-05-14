@@ -97,7 +97,13 @@ public class VideoEncodingStatisticsTest extends VideoCodecTestBase {
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{2}")
+    /**
+     * Parameter Map:
+     * 0: mCodecName
+     * 1: mCodecMimeType
+     * 2: mBitRateMode
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}")
     public static Collection<Object[]> input() {
         final List<Object[]> exhaustiveArgsList = Arrays.asList(new Object[][]{
                 {AVC_MIME, VIDEO_ControlRateConstant},

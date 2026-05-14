@@ -240,7 +240,13 @@ public class DecodeEditEncodeTest {
         }
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{7}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: decoder
+     * 7: label
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{7}")
     public static Collection<Object[]> input() {
         final List<Object[]> baseArgsList = Arrays.asList(new Object[][]{
                 // width, height, bitrate
