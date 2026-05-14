@@ -16,9 +16,11 @@
 
 package android.virtualdevice.cts.computercontrol
 
+import android.companion.virtualdevice.flags.Flags
 import android.computercontrol.testapp.common.Action
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
+import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.WindowManagerState
@@ -227,6 +229,20 @@ class ComputerControlSessionManagementTest {
     fun testLaunchApplication_validComponentName() {
         launchTestAppAgent().use { testAppAgent ->
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME, TEST_APP_CLASS_NAME)
+            testAppInteractions.nextAction<Action.ActivityReady>()
+            // The activity is launched on the virtual display.
+            assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_FIX_COMPUTER_CONTROL_START_ACTIVITY_IDENTITY)
+    fun testLaunchApplication_validIntent() {
+        launchTestAppAgent().use { testAppAgent ->
+            val intent = Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setClassName(TEST_APP_PACKAGE_NAME, TEST_APP_CLASS_NAME)
+            testAppAgent.launchApplication(intent, null)
             testAppInteractions.nextAction<Action.ActivityReady>()
             // The activity is launched on the virtual display.
             assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
