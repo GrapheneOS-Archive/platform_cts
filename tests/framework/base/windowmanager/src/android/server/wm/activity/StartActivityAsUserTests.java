@@ -22,6 +22,7 @@ import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -71,17 +72,25 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
         }
 
         final Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        final UserManager userManager = context.getSystemService(UserManager.class);
+
         if (FeatureUtil.isAutomotive()) {
-            UserManager userManager = context.getSystemService(UserManager.class);
             if (userManager.isVisibleBackgroundUsersSupported()) {
                 return;
             }
         }
 
-        // Create a CLONE profile to start a new activity as. On Automotive devices, CLONE profiles
-        // are not supported, thus create a FULL secondary user instead.
+        // Check if CLONE profile is supported.
+        // Since isUserTypeSupported requires MANAGE_USERS or CREATE_USERS, we run it with shell
+        // identity.
+        final boolean supportsClone =
+                runWithShellPermissionIdentity(
+                        () -> userManager.isUserTypeSupported(UserManager.USER_TYPE_PROFILE_CLONE));
+
+        // Create a CLONE profile if supported and not automotive. Otherwise create a SECONDARY
+        // user.
         final String createUserOptions =
-                FeatureUtil.isAutomotive()
+                (FeatureUtil.isAutomotive() || !supportsClone)
                         ? "--user-type android.os.usertype.full.SECONDARY"
                         : "--user-type android.os.usertype.profile.CLONE --profileOf "
                                 + context.getUserId();
@@ -91,7 +100,13 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
         try {
             sSecondUserId = Integer.parseInt(output.substring(output.lastIndexOf(" ")).trim());
         } catch (StringIndexOutOfBoundsException |  NumberFormatException e) {
-            Log.e(TAG, "Failed to create user of type android.os.usertype.profile.CLONE");
+            Log.e(
+                    TAG,
+                    "Failed to create user with options: "
+                            + createUserOptions
+                            + ", output: "
+                            + output,
+                    e);
         }
 
         if (sSecondUserId == 0) {
@@ -125,7 +140,9 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
                     "Test not supported on Automotive with visible background users",
                     userManager.isVisibleBackgroundUsersSupported());
         }
-        assertThat(sSecondUserId).isNotEqualTo(0);
+        assertWithMessage("Failed to create a secondary user or clone profile. sSecondUserId is 0.")
+                .that(sSecondUserId)
+                .isNotEqualTo(0);
     }
 
     @Test
