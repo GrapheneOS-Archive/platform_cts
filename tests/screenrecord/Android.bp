@@ -1,4 +1,4 @@
-// Copyright (C) 2025 The Android Open Source Project
+// Copyright (C) 2026 The Android Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,27 +17,21 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-cc_test {
+android_test {
     name: "CtsScreenRecordTestCases",
-    compile_multilib: "both",
-    multilib: {
-        lib32: {
-            suffix: "32",
-        },
-        lib64: {
-            suffix: "64",
-        },
-    },
-    srcs: ["src/ScreenRecordTest.cpp"],
-    shared_libs: [
-        "libbase",
-        "libutils",
-        "liblog",
+    defaults: ["cts_defaults"],
+    srcs: ["src/**/*.java"],
+    static_libs: [
+        "androidx.test.runner",
+        "androidx.test.ext.junit",
+        "androidx.test.core",
+        "androidx.test.uiautomator_uiautomator",
+        "compatibility-device-util-axt",
+        "cts-wm-util",
     ],
-    static_libs: ["libgtest"],
-    // Tag this module as a cts test artifact
     test_suites: [
         "cts",
         "general-tests",
     ],
+    sdk_version: "current",
 }
