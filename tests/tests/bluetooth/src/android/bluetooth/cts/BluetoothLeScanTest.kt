@@ -31,6 +31,7 @@ import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.content.Intent
 import android.os.SystemClock
+import android.os.WorkSource
 import android.platform.test.annotations.PlatinumTest
 import android.util.Log
 import androidx.core.util.isNotEmpty
@@ -73,6 +74,7 @@ private const val TAG = "BluetoothLeScanTest"
 class BluetoothLeScanTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().context
+    private val workSource = WorkSource()
 
     private var flushBatchScanDeferred: CompletableDeferred<Unit>? = null
 
@@ -256,9 +258,9 @@ class BluetoothLeScanTest {
         filters: List<ScanFilter>? = null,
     ) = performScan { callback ->
         if (settings != null && filters != null) {
-            scanner.startScanFromSource(filters, settings, null, callback)
+            scanner.startScanFromSource(filters, settings, workSource, callback)
         } else {
-            scanner.startScanFromSource(null, callback)
+            scanner.startScanFromSource(workSource, callback)
         }
     }
 
