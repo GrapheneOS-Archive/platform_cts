@@ -31,29 +31,26 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
         errorCollector.checkThat(
             "Trace does not contain valid GPU frequency.",
             trace.containsGpuFrequencyEvent,
-            `is`(true)
+            `is`(true),
         )
     }
 
     fun validateDefaultCounterValuesPresence(
         trace: TraceParser.ParsedTrace,
-        defaultCounterIds: Set<Int>
+        defaultCounterIds: Set<Int>,
     ) {
         errorCollector.checkThat(
             "Trace failed to report some of the default GPU counter values.",
             trace.gpuCounters.counterValues.keys.equals(defaultCounterIds),
-            `is`(true)
+            `is`(true),
         )
     }
 
-    fun validateAllGpuCountersReported(
-        trace: TraceParser.ParsedTrace,
-        allCounterIds: Set<Int>
-    ) {
+    fun validateAllGpuCountersReported(trace: TraceParser.ParsedTrace, allCounterIds: Set<Int>) {
         errorCollector.checkThat(
             "Trace does not contain valid and complete GPU counter descriptions: ",
             getSummaryDescriptionOfIdsInTrace(trace.gpuCounters, allCounterIds),
-            `is`("SUCCESS")
+            `is`("SUCCESS"),
         )
     }
 
@@ -61,17 +58,14 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
         val foundGpuUtilisationCounter =
             trace.gpuCounters.counterValues.entries.any { entry ->
                 val spec = trace.gpuCounters.counterSpecs[entry.key]
-                spec != null && counterMatchesGpuUtilisation(
-                    spec,
-                    entry.value,
-                    trace.gpuUsageTimeline
-                )
+                spec != null &&
+                    counterMatchesGpuUtilisation(spec, entry.value, trace.gpuUsageTimeline)
             }
 
         errorCollector.checkThat(
             "Trace does not contain a GPU counter that reflects GPU utilisation.",
             foundGpuUtilisationCounter,
-            `is`(true)
+            `is`(true),
         )
     }
 
@@ -80,7 +74,7 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
         errorCollector.checkThat(
             "Some of the counters report 0 values unnecessarily: ",
             summary,
-            `is`("")
+            `is`(""),
         )
     }
 
@@ -88,37 +82,36 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
         val expectedNanos = expected.toNanos()
 
         // The mode of bucketed rates from trace should be within 50% of expected rate.
-        val mostCommonRateBucket = calculateMostCommonIntervalNs(
-            trace.gpuCounters.eventTimestampsNs,
-            expectedNanos / 10
-        )
+        val mostCommonRateBucket =
+            calculateMostCommonIntervalNs(trace.gpuCounters.eventTimestampsNs, expectedNanos / 10)
 
         errorCollector.checkThat(
             "Most common sampling rate too different from expected: ",
             mostCommonRateBucket,
             both(greaterThan((0.5 * expectedNanos).toLong()))
-                .and(lessThan((1.5 * expectedNanos).toLong()))
+                .and(lessThan((1.5 * expectedNanos).toLong())),
         )
     }
 
     fun validateRequiredGroupsPresent(
         trace: TraceParser.ParsedTrace,
         gpuCounterSpecsList:
-        List<perfetto.protos.PerfettoConfig.GpuCounterDescriptor.GpuCounterSpec>
+            List<perfetto.protos.PerfettoConfig.GpuCounterDescriptor.GpuCounterSpec>,
     ) {
         errorCollector.checkThat(
             "Ray tracing support information is missing from the trace.",
             trace.hasRayTracingSupport,
-            org.hamcrest.Matchers.notNullValue()
+            org.hamcrest.Matchers.notNullValue(),
         )
 
-        val requiredGroups = mutableSetOf(
-            GpuCounterGroup.COMPUTE,
-            GpuCounterGroup.FRAGMENTS,
-            GpuCounterGroup.MEMORY,
-            GpuCounterGroup.PRIMITIVES,
-            GpuCounterGroup.VERTICES
-        )
+        val requiredGroups =
+            mutableSetOf(
+                GpuCounterGroup.COMPUTE,
+                GpuCounterGroup.FRAGMENTS,
+                GpuCounterGroup.MEMORY,
+                GpuCounterGroup.PRIMITIVES,
+                GpuCounterGroup.VERTICES,
+            )
         if (trace.hasRayTracingSupport == true) {
             requiredGroups.add(GpuCounterGroup.RAY_TRACING)
         }
@@ -129,7 +122,7 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
         errorCollector.checkThat(
             "Required counter groups missing. Found: $foundGroups Required: $requiredGroups",
             foundGroups.containsAll(requiredGroups),
-            `is`(true)
+            `is`(true),
         )
     }
 
@@ -149,7 +142,7 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
         checkQueueSubmitsMatchAppLogs(
             errorCollector,
             queueSubmits,
-            trace.renderStagesData.appQueueSubmits
+            trace.renderStagesData.appQueueSubmits,
         )
 
         checkRenderStagesMatchQueueSubmits(errorCollector, trace.renderStagesData)
@@ -171,10 +164,10 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
 
             errorCollector.checkThat(
                 "GPU $gpuId frequency range exceeded allowed percent. " +
-                "Highest: $highest, Lowest: $lowest, " +
-                "Diff: $percentDiff%, Allowed: $allowedFrequencyPercent%",
+                    "Highest: $highest, Lowest: $lowest, " +
+                    "Diff: $percentDiff%, Allowed: $allowedFrequencyPercent%",
                 percentDiff,
-                lessThan(allowedFrequencyPercent)
+                lessThan(allowedFrequencyPercent),
             )
         }
     }
@@ -197,21 +190,21 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
 
             errorCollector.checkThat(
                 "CPU $cpuId frequency range exceeded allowed percent. " +
-                "Highest: $highest, Lowest: $lowest, " +
-                "Diff: $percentDiff%, Allowed: $allowedFrequencyPercent%",
+                    "Highest: $highest, Lowest: $lowest, " +
+                    "Diff: $percentDiff%, Allowed: $allowedFrequencyPercent%",
                 percentDiff,
-                lessThan(allowedFrequencyPercent)
+                lessThan(allowedFrequencyPercent),
             )
         }
     }
 
     /**
-     * Creates an error message summarizing the counters present in the trace vs those that were initially
-     * requested.
+     * Creates an error message summarizing the counters present in the trace vs those that were
+     * initially requested.
      */
     private fun getSummaryDescriptionOfIdsInTrace(
         gpuCounters: GpuCounters,
-        enabledIds: Set<Int>
+        enabledIds: Set<Int>,
     ): String {
         if (gpuCounters.counterDescriptorError.isNotEmpty()) {
             return gpuCounters.counterDescriptorError
@@ -229,9 +222,9 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
             "SUCCESS"
         } else {
             "not all enabled counters were found in the descriptor, diff, expected: " +
-                    enabledIds.sorted().toString() +
-                    ", found: " +
-                    gpuCounters.counterSpecs.keys.sorted().toString()
+                enabledIds.sorted().toString() +
+                ", found: " +
+                gpuCounters.counterSpecs.keys.sorted().toString()
         }
     }
 

@@ -29,20 +29,19 @@ object TraceParser {
         val socFrequencyData: SocFrequencyData,
     )
 
-    /**
-     * Parses the given [Trace] into a [ParsedTrace] to be used by the validator.
-     */
+    /** Parses the given [Trace] into a [ParsedTrace] to be used by the validator. */
     @JvmStatic
     fun parse(trace: Trace): ParsedTrace {
         val hasRayTracingSupport = trace.deviceSupportsRayTracing()
 
         // Some traces might not have usage mode events, depending on the test configuration,
         // so we catch the IllegalArgumentException thrown by getGpuUsageTimeline()
-        val gpuUsageTimeline = try {
-            trace.getGpuUsageTimeline()
-        } catch (e: IllegalArgumentException) {
-            emptyList()
-        }
+        val gpuUsageTimeline =
+            try {
+                trace.getGpuUsageTimeline()
+            } catch (e: IllegalArgumentException) {
+                emptyList()
+            }
 
         val gpuCounters = GpuCounters(trace)
         val renderStagesData = RenderStagesData(trace)
@@ -56,7 +55,7 @@ object TraceParser {
             gpuCounters = gpuCounters,
             renderStagesData = renderStagesData,
             containsGpuFrequencyEvent = containsGpuFrequencyEvent,
-            socFrequencyData = socFrequencyData
+            socFrequencyData = socFrequencyData,
         )
     }
 
@@ -68,9 +67,10 @@ object TraceParser {
             for (event in eventBundle.eventList) {
                 if (!event.hasGpuFrequency()) continue
 
-                if (event.gpuFrequency.hasGpuId() &&
-                    event.gpuFrequency.hasState() &&
-                    event.gpuFrequency.state > 0
+                if (
+                    event.gpuFrequency.hasGpuId() &&
+                        event.gpuFrequency.hasState() &&
+                        event.gpuFrequency.state > 0
                 ) {
                     return true
                 }

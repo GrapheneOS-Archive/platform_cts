@@ -31,50 +31,72 @@ class RenderStagesDataTest {
 
     @Test
     fun constructor_extractsRenderStagesAndQueueSubmits() {
-        val trace = Trace.newBuilder().apply {
-            addPacket(TracePacket.newBuilder().apply {
-                timestamp = 100L
-                setGpuRenderStageEvent(
-                    GpuRenderStageEvent.newBuilder().setEventId(1).setSubmissionId(10)
-                )
-            })
-            addPacket(TracePacket.newBuilder().apply {
-                timestamp = 200L
-                setVulkanApiEvent(VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                    VkQueueSubmit.newBuilder().setSubmissionId(10).setPid(406).setDurationNs(30)
-                ))
-            })
-            addPacket(TracePacket.newBuilder().apply {
-                setFtraceEvents(FtraceEventBundle.newBuilder().apply {
-                    addEvent(FtraceEvent.newBuilder().apply {
-                        timestamp = 300L
-                        setPrint(
-                            PrintFtraceEvent.newBuilder().setBuf("S|406|CtsTestQueueSubmit|58\n")
-                        )
-                    })
-                    addEvent(FtraceEvent.newBuilder().apply {
-                        timestamp = 400L
-                        setPrint(
-                            PrintFtraceEvent.newBuilder().setBuf("F|406|CtsTestQueueSubmit|58\n")
-                        )
-                    })
-                })
-            })
-        }.build()
+        val trace =
+            Trace.newBuilder()
+                .apply {
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            timestamp = 100L
+                            setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setEventId(1).setSubmissionId(10)
+                            )
+                        }
+                    )
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            timestamp = 200L
+                            setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder()
+                                            .setSubmissionId(10)
+                                            .setPid(406)
+                                            .setDurationNs(30)
+                                    )
+                            )
+                        }
+                    )
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            setFtraceEvents(
+                                FtraceEventBundle.newBuilder().apply {
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 300L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("S|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 400L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("F|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
+                }
+                .build()
 
         val renderStagesData = RenderStagesData(trace)
 
-        assertThat(renderStagesData.renderStagesForApp).containsExactly(
-            RenderStageEvent(
-                100L,
-                GpuRenderStageEvent.newBuilder().setEventId(1).setSubmissionId(10).build()
+        assertThat(renderStagesData.renderStagesForApp)
+            .containsExactly(
+                RenderStageEvent(
+                    100L,
+                    GpuRenderStageEvent.newBuilder().setEventId(1).setSubmissionId(10).build(),
+                )
             )
-        )
-        assertThat(renderStagesData.queueSubmitsWithAppPid).containsExactly(
-            QueueSubmitEvent(200L, 10, 406, 30)
-        )
-        assertThat(renderStagesData.appQueueSubmits).containsExactly(
-            AppQueueSubmitEvent(300L, 400L)
-        )
+        assertThat(renderStagesData.queueSubmitsWithAppPid)
+            .containsExactly(QueueSubmitEvent(200L, 10, 406, 30))
+        assertThat(renderStagesData.appQueueSubmits)
+            .containsExactly(AppQueueSubmitEvent(300L, 400L))
     }
 }

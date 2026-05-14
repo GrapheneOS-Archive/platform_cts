@@ -27,7 +27,7 @@ class DataSourceValidator(private val errorCollector: ErrorCollector) {
         errorCollector.checkThat(
             "Producer $STAGES_SOURCE_NAME not found",
             parsedData.renderStagesSourceFound,
-            `is`(true)
+            `is`(true),
         )
     }
 
@@ -35,7 +35,7 @@ class DataSourceValidator(private val errorCollector: ErrorCollector) {
         errorCollector.checkThat(
             "Producer $COUNTERS_SOURCE_NAME not found",
             parsedData.gpuCountersSourceFound,
-            `is`(true)
+            `is`(true),
         )
     }
 
@@ -44,15 +44,15 @@ class DataSourceValidator(private val errorCollector: ErrorCollector) {
         for (spec in gpuCounterSpecsList) {
             errorCollector.checkThat(
                 "GpuCounterDescriptor must have a non-empty name. " +
-                        "GPU counter id is [${spec.counterId}].",
+                    "GPU counter id is [${spec.counterId}].",
                 spec.hasName() && spec.name.isNotEmpty(),
-                `is`(true)
+                `is`(true),
             )
             errorCollector.checkThat(
                 "GpuCounterDescriptor must have a non-empty description. " +
-                        "GPU counter id is [${spec.counterId}].",
+                    "GPU counter id is [${spec.counterId}].",
                 spec.hasDescription() && spec.description.isNotEmpty(),
-                `is`(true)
+                `is`(true),
             )
         }
 
@@ -61,17 +61,12 @@ class DataSourceValidator(private val errorCollector: ErrorCollector) {
         errorCollector.checkThat(
             "Counter IDs in DataSourceDescriptor must be unique.",
             counterIdsList.size == allCounterIds.size,
-            `is`(true)
+            `is`(true),
         )
 
-        val defaultCounterIds = gpuCounterSpecsList.filter { it.selectByDefault }
-            .map { it.counterId }
-            .toSet()
+        val defaultCounterIds =
+            gpuCounterSpecsList.filter { it.selectByDefault }.map { it.counterId }.toSet()
 
-        errorCollector.checkThat(
-            "No default counters set.",
-            defaultCounterIds,
-            not(empty())
-        )
+        errorCollector.checkThat("No default counters set.", defaultCounterIds, not(empty()))
     }
 }

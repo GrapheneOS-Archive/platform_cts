@@ -68,8 +68,9 @@ class DataSourceParserTest {
     }
 
     private fun loadTracingServiceState(filename: String): TracingServiceState {
-        val stream = javaClass.getResourceAsStream("/test_res/data_source/$filename")
-            ?: throw IllegalArgumentException("Could not find /test_res/data_source/$filename")
+        val stream =
+            javaClass.getResourceAsStream("/test_res/data_source/$filename")
+                ?: throw IllegalArgumentException("Could not find /test_res/data_source/$filename")
         val builder = TracingServiceState.newBuilder()
         TextFormat.getParser().merge(InputStreamReader(stream), builder)
         return builder.build()

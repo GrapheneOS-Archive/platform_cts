@@ -34,20 +34,15 @@ class DataSourceValidatorTest {
     fun testValidateRenderStagesFound_false_reportsError() {
         val errorCollector = FakeErrorCollector()
         val validator = DataSourceValidator(errorCollector)
-        val parsedData = DataSourceParser.DataSources(
-            false,
-            true,
-            emptyList(),
-            emptySet(),
-            emptySet()
-        )
+        val parsedData =
+            DataSourceParser.DataSources(false, true, emptyList(), emptySet(), emptySet())
 
         validator.validateRenderStagesFound(parsedData)
 
         errorCollector.assertFailure()
         assertThat(
             errorCollector.getErrorMessages(),
-            hasItem(allOf(containsString("Producer"), containsString("not found")))
+            hasItem(allOf(containsString("Producer"), containsString("not found"))),
         )
     }
 
@@ -55,20 +50,15 @@ class DataSourceValidatorTest {
     fun testValidateGpuCountersFound_false_reportsError() {
         val errorCollector = FakeErrorCollector()
         val validator = DataSourceValidator(errorCollector)
-        val parsedData = DataSourceParser.DataSources(
-            true,
-            false,
-            emptyList(),
-            emptySet(),
-            emptySet()
-        )
+        val parsedData =
+            DataSourceParser.DataSources(true, false, emptyList(), emptySet(), emptySet())
 
         validator.validateGpuCountersFound(parsedData)
 
         errorCollector.assertFailure()
         assertThat(
             errorCollector.getErrorMessages(),
-            hasItem(allOf(containsString("Producer"), containsString("not found")))
+            hasItem(allOf(containsString("Producer"), containsString("not found"))),
         )
     }
 
@@ -103,7 +93,7 @@ class DataSourceValidatorTest {
         val errors = setup.errorCollector.getErrorMessages()
         assertThat(
             errors,
-            hasItem(containsString("Counter IDs in DataSourceDescriptor must be unique"))
+            hasItem(containsString("Counter IDs in DataSourceDescriptor must be unique")),
         )
     }
 
@@ -119,8 +109,9 @@ class DataSourceValidatorTest {
     }
 
     private fun loadTracingServiceState(filename: String): TracingServiceState {
-        val stream = javaClass.getResourceAsStream("/test_res/data_source/$filename")
-            ?: throw IllegalArgumentException("Could not find /test_res/data_source/$filename")
+        val stream =
+            javaClass.getResourceAsStream("/test_res/data_source/$filename")
+                ?: throw IllegalArgumentException("Could not find /test_res/data_source/$filename")
         val builder = TracingServiceState.newBuilder()
         TextFormat.getParser().merge(InputStreamReader(stream), builder)
         return builder.build()
@@ -129,7 +120,7 @@ class DataSourceValidatorTest {
     private data class ValidatorSetup(
         val errorCollector: FakeErrorCollector,
         val validator: DataSourceValidator,
-        val parsed: DataSourceParser.DataSources
+        val parsed: DataSourceParser.DataSources,
     )
 
     private fun setupValidator(filename: String): ValidatorSetup {

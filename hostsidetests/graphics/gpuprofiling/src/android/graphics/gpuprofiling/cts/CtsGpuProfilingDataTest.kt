@@ -56,9 +56,7 @@ class CtsGpuProfilingDataTest : BaseHostPerfettoJUnit4Test(APP, ACTIVITY) {
         }
     }
 
-    /**
-     * Kill the native process and remove the layer related settings after each test
-     */
+    /** Kill the native process and remove the layer related settings after each test */
     @After
     fun cleanup() {
         initialDebugPropertyValue?.let {
@@ -72,10 +70,7 @@ class CtsGpuProfilingDataTest : BaseHostPerfettoJUnit4Test(APP, ACTIVITY) {
         }
     }
 
-    /**
-     * Clean up before starting any tests. Apply the necessary layer settings if we
-     * need them
-     */
+    /** Clean up before starting any tests. Apply the necessary layer settings if we need them */
     @Before
     fun init() {
         // We do not care about non-handheld devices
@@ -84,7 +79,7 @@ class CtsGpuProfilingDataTest : BaseHostPerfettoJUnit4Test(APP, ACTIVITY) {
             FEATURE_EMBEDDED,
             FEATURE_LEANBACK_ONLY,
             FEATURE_WATCH,
-            FEATURE_TELEVISION
+            FEATURE_TELEVISION,
         )
 
         initialDebugPropertyValue = device.getProperty(DEBUG_PROPERTY) ?: ""
@@ -107,8 +102,8 @@ class CtsGpuProfilingDataTest : BaseHostPerfettoJUnit4Test(APP, ACTIVITY) {
     }
 
     /**
-     * This is the primary test of the feature. We check that gpu.counters and
-     * gpu.renderstages sources are available.
+     * This is the primary test of the feature. We check that gpu.counters and gpu.renderstages
+     * sources are available.
      */
     @Test
     fun testProfilingDataProducersAvailable() {
@@ -149,20 +144,21 @@ class CtsGpuProfilingDataTest : BaseHostPerfettoJUnit4Test(APP, ACTIVITY) {
 
         val traceValidator = TraceValidator(errorCollector)
 
-        val traceFrequencyRenderStagesDefaultCounters5Ms = TraceParser.parse(
-            captureTrace(
-                buildConfig(
-                    app = APP,
-                    traceDuration = TRACE_DURATION,
-                    counterIds = defaultCounterIds,
-                    counterPeriod = TRACE_COUNTER_PERIOD_5MS,
-                    withRenderStages = true,
-                    withGpuFrequency = true,
-                    withCpuFrequency = false
-                ),
-                "cts-trace-default-frequency-render-stages-5ms"
+        val traceFrequencyRenderStagesDefaultCounters5Ms =
+            TraceParser.parse(
+                captureTrace(
+                    buildConfig(
+                        app = APP,
+                        traceDuration = TRACE_DURATION,
+                        counterIds = defaultCounterIds,
+                        counterPeriod = TRACE_COUNTER_PERIOD_5MS,
+                        withRenderStages = true,
+                        withGpuFrequency = true,
+                        withCpuFrequency = false,
+                    ),
+                    "cts-trace-default-frequency-render-stages-5ms",
+                )
             )
-        )
 
         if (getProperty(GPU_RENDER_STAGES_PROPERTY)) {
             traceValidator.validateRenderStages(traceFrequencyRenderStagesDefaultCounters5Ms)
@@ -179,7 +175,7 @@ class CtsGpuProfilingDataTest : BaseHostPerfettoJUnit4Test(APP, ACTIVITY) {
         if (hasGpuCountersCapability) {
             traceValidator.validateDefaultCounterValuesPresence(
                 traceFrequencyRenderStagesDefaultCounters5Ms,
-                defaultCounterIds
+                defaultCounterIds,
             )
             traceValidator.validateGpuUtilisationCounter(
                 traceFrequencyRenderStagesDefaultCounters5Ms
@@ -194,50 +190,52 @@ class CtsGpuProfilingDataTest : BaseHostPerfettoJUnit4Test(APP, ACTIVITY) {
             if (getProperty(GPU_COUNTERS_SAMPLING_PERIOD_PROPERTY)) {
                 traceValidator.validateSamplingRate(
                     traceFrequencyRenderStagesDefaultCounters5Ms,
-                    TRACE_COUNTER_PERIOD_5MS
+                    TRACE_COUNTER_PERIOD_5MS,
                 )
 
                 // The supported sampling rate MUST be 1 ms or faster.
-                val traceAllCounters1Ms = TraceParser.parse(
-                    captureTrace(
-                        buildConfig(
-                            app = APP,
-                            traceDuration = TRACE_DURATION,
-                            counterIds = allCounterIds,
-                            counterPeriod = TRACE_COUNTER_PERIOD_1MS,
-                            withRenderStages = false,
-                            withGpuFrequency = false,
-                            withCpuFrequency = false
-                        ),
-                        "cts-trace-all-counters-1ms"
+                val traceAllCounters1Ms =
+                    TraceParser.parse(
+                        captureTrace(
+                            buildConfig(
+                                app = APP,
+                                traceDuration = TRACE_DURATION,
+                                counterIds = allCounterIds,
+                                counterPeriod = TRACE_COUNTER_PERIOD_1MS,
+                                withRenderStages = false,
+                                withGpuFrequency = false,
+                                withCpuFrequency = false,
+                            ),
+                            "cts-trace-all-counters-1ms",
+                        )
                     )
-                )
                 traceValidator.validateSamplingRate(traceAllCounters1Ms, TRACE_COUNTER_PERIOD_1MS)
             }
 
             // Additionally try enabling *all* counters, and make sure descriptions are
             // present.
-            val traceAllCounters5Ms = TraceParser.parse(
-                captureTrace(
-                    buildConfig(
-                        app = APP,
-                        traceDuration = TRACE_DURATION,
-                        counterIds = allCounterIds,
-                        counterPeriod = TRACE_COUNTER_PERIOD_5MS,
-                        withRenderStages = false,
-                        withGpuFrequency = false,
-                        withCpuFrequency = false
-                    ),
-                    "cts-trace-all-counters-5ms"
+            val traceAllCounters5Ms =
+                TraceParser.parse(
+                    captureTrace(
+                        buildConfig(
+                            app = APP,
+                            traceDuration = TRACE_DURATION,
+                            counterIds = allCounterIds,
+                            counterPeriod = TRACE_COUNTER_PERIOD_5MS,
+                            withRenderStages = false,
+                            withGpuFrequency = false,
+                            withCpuFrequency = false,
+                        ),
+                        "cts-trace-all-counters-5ms",
+                    )
                 )
-            )
 
             traceValidator.validateAllGpuCountersReported(traceAllCounters5Ms, allCounterIds)
 
             if (getProperty(GPU_COUNTERS_GROUPS_PROPERTY)) {
                 traceValidator.validateRequiredGroupsPresent(
                     traceAllCounters5Ms,
-                    gpuCounterSpecsList
+                    gpuCounterSpecsList,
                 )
             }
         }
@@ -247,9 +245,8 @@ class CtsGpuProfilingDataTest : BaseHostPerfettoJUnit4Test(APP, ACTIVITY) {
         device.getProperty(propertyName) == "true"
 
     private fun shouldCheckGpuFrequency(): Boolean {
-        val gpuFreqsStatus = device.executeShellV2Command(
-            "cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies"
-        )
+        val gpuFreqsStatus =
+            device.executeShellV2Command("cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies")
         if (gpuFreqsStatus.status != CommandStatus.SUCCESS) return true
 
         val gpuFreqs = gpuFreqsStatus.stdout?.trim()

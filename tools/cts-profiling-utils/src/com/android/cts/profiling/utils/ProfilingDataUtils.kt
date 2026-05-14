@@ -84,8 +84,8 @@ class GpuCounters(trace: Trace) {
                 val descriptor = packet.gpuCounterEvent.counterDescriptor
                 for (spec in descriptor.specsList) {
                     if (!spec.hasName()) {
-                        counterDescriptorError = "missing or empty name for counter id " +
-                                spec.counterId
+                        counterDescriptorError =
+                            "missing or empty name for counter id " + spec.counterId
                         break
                     }
                     mutableCounterSpecs[spec.counterId] = spec
@@ -95,15 +95,15 @@ class GpuCounters(trace: Trace) {
             var packetTimestampNs = packet.getTimestampNs(clockSnapshots)
             mutableCounterEventTimes.add(packetTimestampNs)
             for (counter in packet.gpuCounterEvent.countersList) {
-                mutableCounterValues.computeIfAbsent(counter.counterId) { mutableListOf() }
+                mutableCounterValues
+                    .computeIfAbsent(counter.counterId) { mutableListOf() }
                     .add(GpuCounterValue(packetTimestampNs, counter.doubleValue()))
             }
         }
         counterSpecs = mutableCounterSpecs
         // Perfetto does not guarantee that the events are in chronological order; sort them here.
-        counterValues = mutableCounterValues.mapValues {
-            list -> list.value.sortedBy { it.timestamp }.toList()
-        }
+        counterValues =
+            mutableCounterValues.mapValues { list -> list.value.sortedBy { it.timestamp }.toList() }
         eventTimestampsNs = mutableCounterEventTimes.toList().sorted()
     }
 }
@@ -122,9 +122,10 @@ fun Trace.deviceSupportsRayTracing(): Boolean? {
                 return when (ftraceBufItems.last()) {
                     "1" -> true
                     "0" -> false
-                    else -> throw IllegalArgumentException(
-                        "Invalid value for ray tracing support: [" + ftraceBufItems.last() + "]"
-                    )
+                    else ->
+                        throw IllegalArgumentException(
+                            "Invalid value for ray tracing support: [" + ftraceBufItems.last() + "]"
+                        )
                 }
             }
         }
@@ -146,13 +147,12 @@ fun Trace.getGpuUsageTimeline(): List<GpuUsageEvent> {
             // GPU usage is reported via Atrace, with 1 meaning high usage and 0 meaning low.
             if (ftraceBufItems.contains(GPU_USAGE_MODE_EVENT)) {
                 when (ftraceBufItems.last()) {
-                    "1" -> gpuUsageTimeline.add(
-                        GpuUsageEvent(event.timestamp, Mode.HIGH_GPU_USAGE)
-                    )
+                    "1" -> gpuUsageTimeline.add(GpuUsageEvent(event.timestamp, Mode.HIGH_GPU_USAGE))
                     "0" -> gpuUsageTimeline.add(GpuUsageEvent(event.timestamp, Mode.LOW_GPU_USAGE))
-                    else -> throw IllegalArgumentException(
-                        "Invalid value for GPU usage mode: [" + ftraceBufItems.last() + "]"
-                    )
+                    else ->
+                        throw IllegalArgumentException(
+                            "Invalid value for GPU usage mode: [" + ftraceBufItems.last() + "]"
+                        )
                 }
             }
         }
@@ -166,10 +166,12 @@ fun Trace.getGpuUsageTimeline(): List<GpuUsageEvent> {
 fun counterMatchesGpuUtilisation(
     counterSpec: GpuCounterSpec,
     counterValues: List<GpuCounterValue>,
-    gpuUsageTimeline: List<GpuUsageEvent>
+    gpuUsageTimeline: List<GpuUsageEvent>,
 ): Boolean {
-    if (counterSpec.numeratorUnitsList.size != 1 ||
-        counterSpec.numeratorUnitsList[0] != PerfettoTrace.GpuCounterDescriptor.MeasureUnit.PERCENT
+    if (
+        counterSpec.numeratorUnitsList.size != 1 ||
+            counterSpec.numeratorUnitsList[0] !=
+                PerfettoTrace.GpuCounterDescriptor.MeasureUnit.PERCENT
     ) {
         return false
     }
@@ -184,8 +186,10 @@ fun counterMatchesGpuUtilisation(
 
     var counterIndex = 0
     // Discard values before the initial GPU usage event.
-    while (counterIndex < counterValues.size - 1 &&
-        counterValues[counterIndex].timestamp <= gpuUsageTimeline.first().timestamp) {
+    while (
+        counterIndex < counterValues.size - 1 &&
+            counterValues[counterIndex].timestamp <= gpuUsageTimeline.first().timestamp
+    ) {
         counterIndex++
     }
 
@@ -194,22 +198,24 @@ fun counterMatchesGpuUtilisation(
         // timing is not aligned to the GPU usage events.
         while (counterIndex < counterValues.size) {
             val value = counterValues[counterIndex].value
-            val intervalStart = if (counterIndex == 0) {
-                gpuUsageTimeline[usagePeriodIndex].timestamp
-            } else {
-                max(
-                    counterValues[counterIndex - 1].timestamp,
+            val intervalStart =
+                if (counterIndex == 0) {
                     gpuUsageTimeline[usagePeriodIndex].timestamp
-                )
-            }
-            val intervalEnd = if (usagePeriodIndex == gpuUsageTimeline.size - 1) {
-                counterValues[counterIndex].timestamp
-            } else {
-                min(
-                    counterValues[counterIndex].timestamp,
-                    gpuUsageTimeline[usagePeriodIndex + 1].timestamp
-                )
-            }
+                } else {
+                    max(
+                        counterValues[counterIndex - 1].timestamp,
+                        gpuUsageTimeline[usagePeriodIndex].timestamp,
+                    )
+                }
+            val intervalEnd =
+                if (usagePeriodIndex == gpuUsageTimeline.size - 1) {
+                    counterValues[counterIndex].timestamp
+                } else {
+                    min(
+                        counterValues[counterIndex].timestamp,
+                        gpuUsageTimeline[usagePeriodIndex + 1].timestamp,
+                    )
+                }
             val duration = intervalEnd - intervalStart
             if (duration > 0) {
                 if (gpuUsageTimeline[usagePeriodIndex].mode == Mode.HIGH_GPU_USAGE) {
@@ -220,8 +226,10 @@ fun counterMatchesGpuUtilisation(
                     lowGpuUsageTotalDuration += duration
                 }
             }
-            if (usagePeriodIndex < gpuUsageTimeline.size - 1 &&
-                intervalEnd == gpuUsageTimeline[usagePeriodIndex + 1].timestamp) {
+            if (
+                usagePeriodIndex < gpuUsageTimeline.size - 1 &&
+                    intervalEnd == gpuUsageTimeline[usagePeriodIndex + 1].timestamp
+            ) {
                 // Move on to the next usage period.
                 break
             }
@@ -256,7 +264,7 @@ fun buildConfig(
     counterPeriod: Duration,
     withRenderStages: Boolean,
     withGpuFrequency: Boolean,
-    withCpuFrequency: Boolean
+    withCpuFrequency: Boolean,
 ): TraceConfig {
     val config = TraceConfig.newBuilder().setDurationMs(traceDuration.toMillis().toInt())
     config.addBuffersBuilder().setSizeKb(TRACE_BUFFER_SIZE_KB)
@@ -266,18 +274,21 @@ fun buildConfig(
         producerName = app
     }
     if (counterIds.isNotEmpty()) {
-        config.addDataSourcesBuilder()
+        config
+            .addDataSourcesBuilder()
             .configBuilder
             .setName(COUNTERS_SOURCE_NAME)
             .gpuCounterConfigBuilder
             .setCounterPeriodNs(counterPeriod.toNanos())
             .addAllCounterIds(counterIds)
     }
-    val ftraceConfig = config.addDataSourcesBuilder()
-        .configBuilder
-        .setName(FTRACE_SOURCE_NAME)
-        .ftraceConfigBuilder
-        .addAtraceApps(app)
+    val ftraceConfig =
+        config
+            .addDataSourcesBuilder()
+            .configBuilder
+            .setName(FTRACE_SOURCE_NAME)
+            .ftraceConfigBuilder
+            .addAtraceApps(app)
     if (withGpuFrequency) {
         ftraceConfig.addFtraceEvents(GPU_FREQ_FTRACE)
     }

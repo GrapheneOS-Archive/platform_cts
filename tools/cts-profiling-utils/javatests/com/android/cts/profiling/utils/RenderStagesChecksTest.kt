@@ -36,11 +36,8 @@ class RenderStagesChecksTest {
         checkRenderStagesNotEmpty(fakeCollector, emptyList())
 
         fakeCollector.assertFailure()
-        assertThat(
-            fakeCollector.getErrorMessages()
-        ).containsExactly(
-            "Trace does not contain GPU render stages."
-        )
+        assertThat(fakeCollector.getErrorMessages())
+            .containsExactly("Trace does not contain GPU render stages.")
     }
 
     @Test
@@ -56,12 +53,13 @@ class RenderStagesChecksTest {
     @Test
     fun checkRenderStagesValidity_validEvents_passes() {
         val fakeCollector = FakeErrorCollector()
-        val validEvent = GpuRenderStageEvent.newBuilder()
-            .setEventId(1)
-            .setHwQueueIid(1)
-            .setStageIid(1)
-            .setContext(1)
-            .build()
+        val validEvent =
+            GpuRenderStageEvent.newBuilder()
+                .setEventId(1)
+                .setHwQueueIid(1)
+                .setStageIid(1)
+                .setContext(1)
+                .build()
         val list = listOf(RenderStageEvent(1, validEvent))
 
         checkRenderStagesValidity(fakeCollector, list)
@@ -73,30 +71,31 @@ class RenderStagesChecksTest {
     @Suppress("DEPRECATION")
     fun checkRenderStagesValidity_deprecatedFields_reportsError() {
         val fakeCollector = FakeErrorCollector()
-        val deprecatedEvent = GpuRenderStageEvent.newBuilder()
-            .setEventId(10)
-            .setContext(1)
-            .setHwQueueId(1)
-            .setStageId(1)
-            .build()
+        val deprecatedEvent =
+            GpuRenderStageEvent.newBuilder()
+                .setEventId(10)
+                .setContext(1)
+                .setHwQueueId(1)
+                .setStageId(1)
+                .build()
         val list = listOf(RenderStageEvent(1, deprecatedEvent))
 
         checkRenderStagesValidity(fakeCollector, list)
 
         fakeCollector.assertFailure()
         assertThat(fakeCollector.getErrorMessages()).hasSize(1)
-        assertThat(
-            fakeCollector.getErrors().first().message
-        ).contains("event_id 10 uses deprecated `hw_queue_id`;")
+        assertThat(fakeCollector.getErrors().first().message)
+            .contains("event_id 10 uses deprecated `hw_queue_id`;")
     }
 
     @Test
     fun checkRenderStagesValidity_malformed_reportsError() {
         val fakeCollector = FakeErrorCollector()
-        val malformedEvent = GpuRenderStageEvent.newBuilder()
-            .setEventId(20)
-            // Missing other required fields
-            .build()
+        val malformedEvent =
+            GpuRenderStageEvent.newBuilder()
+                .setEventId(20)
+                // Missing other required fields
+                .build()
         val list = listOf(RenderStageEvent(1, malformedEvent))
 
         checkRenderStagesValidity(fakeCollector, list)
@@ -116,19 +115,19 @@ class RenderStagesChecksTest {
         checkQueueSubmitsNotEmpty(fakeCollector, emptyList())
 
         fakeCollector.assertFailure()
-        assertThat(
-            fakeCollector.getErrorMessages()
-        ).containsExactly("QueueSubmit events are missing.")
+        assertThat(fakeCollector.getErrorMessages())
+            .containsExactly("QueueSubmit events are missing.")
     }
 
     @Test
     fun checkQueueSubmitsStrictlyMonotonicallyIncreasing_increasing_passes() {
         val fakeCollector = FakeErrorCollector()
-        val list = listOf(
-            QueueSubmitEvent(1, 1, 406, 100),
-            QueueSubmitEvent(2, 2, 406, 100),
-            QueueSubmitEvent(3, 3, 406, 100)
-        )
+        val list =
+            listOf(
+                QueueSubmitEvent(1, 1, 406, 100),
+                QueueSubmitEvent(2, 2, 406, 100),
+                QueueSubmitEvent(3, 3, 406, 100),
+            )
 
         checkQueueSubmitsStrictlyMonotonicallyIncreasing(fakeCollector, list)
 
@@ -138,113 +137,130 @@ class RenderStagesChecksTest {
     @Test
     fun checkQueueSubmitsStrictlyMonotonicallyIncreasing_duplicates_fails() {
         val fakeCollector = FakeErrorCollector()
-        val list = listOf(
-            QueueSubmitEvent(1, 1, 406, 100),
-            QueueSubmitEvent(2, 1, 406, 100), // Duplicate
-            QueueSubmitEvent(3, 2, 406, 100)
-        )
+        val list =
+            listOf(
+                QueueSubmitEvent(1, 1, 406, 100),
+                QueueSubmitEvent(2, 1, 406, 100), // Duplicate
+                QueueSubmitEvent(3, 2, 406, 100),
+            )
 
         checkQueueSubmitsStrictlyMonotonicallyIncreasing(fakeCollector, list)
 
         fakeCollector.assertFailure()
-        assertThat(
-            fakeCollector.getErrorMessages()
-        ).containsExactly(
-            "The queue submit IDs are not strictly monotonically increasing."
-        )
+        assertThat(fakeCollector.getErrorMessages())
+            .containsExactly("The queue submit IDs are not strictly monotonically increasing.")
     }
 
     @Test
     fun checkRenderStagesMatchQueueSubmits_matches_passes() {
         val fakeCollector = FakeErrorCollector()
 
-        val trace = Trace.newBuilder().apply {
-            // Padding start (ID 0)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    10
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(0).setPid(406)
-                    )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    20
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(0))
-            )
-
-            // ID 1
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    100
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(1).setPid(406)
-                    )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    150
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(1))
-            )
-            addPacket(
-                TracePacket.newBuilder().apply {
-                    setFtraceEvents(FtraceEventBundle.newBuilder().apply {
-                        addEvent(FtraceEvent.newBuilder().apply {
-                            timestamp = 100L
-                            setPrint(
-                                PrintFtraceEvent.newBuilder().setBuf(
-                                    "S|406|CtsTestQueueSubmit|58\n"
-                                )
+        val trace =
+            Trace.newBuilder()
+                .apply {
+                    // Padding start (ID 0)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(10)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(0).setPid(406)
+                                    )
                             )
-                        })
-                        addEvent(FtraceEvent.newBuilder().apply {
-                            timestamp = 150L
-                            setPrint(
-                                PrintFtraceEvent.newBuilder().setBuf(
-                                    "F|406|CtsTestQueueSubmit|58\n"
-                                )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(20)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(0)
                             )
-                       })
-                    })
-            }
-            )
-
-            // ID 2
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    200
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(2).setPid(406)
                     )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    250
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(2))
-            )
 
-            // Padding end (ID 3)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    300
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(3).setPid(406)
+                    // ID 1
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(100)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(1).setPid(406)
+                                    )
+                            )
                     )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    350
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(3))
-            )
-        }.build()
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(150)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(1)
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            setFtraceEvents(
+                                FtraceEventBundle.newBuilder().apply {
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 100L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("S|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 150L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("F|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    // ID 2
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(200)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(2).setPid(406)
+                                    )
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(250)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(2)
+                            )
+                    )
+
+                    // Padding end (ID 3)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(300)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(3).setPid(406)
+                                    )
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(350)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(3)
+                            )
+                    )
+                }
+                .build()
 
         val data = RenderStagesData(trace)
 
@@ -257,77 +273,93 @@ class RenderStagesChecksTest {
     fun checkRenderStagesMatchQueueSubmits_timestampMismatch_fails() {
         val fakeCollector = FakeErrorCollector()
 
-        val trace = Trace.newBuilder().apply {
-            // Padding start (ID 0)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    10
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(0).setPid(406)
-                    )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    20
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(0))
-            )
-
-            // ID 1 (Mismatch)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    200
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(1).setPid(406)
-                    )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    100
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(1))
-            )
-            addPacket(
-                TracePacket.newBuilder().apply {
-                    setFtraceEvents(FtraceEventBundle.newBuilder().apply {
-                        addEvent(FtraceEvent.newBuilder().apply {
-                            timestamp = 100L
-                            setPrint(
-                                PrintFtraceEvent.newBuilder().setBuf(
-                                    "S|406|CtsTestQueueSubmit|58\n"
-                                )
+        val trace =
+            Trace.newBuilder()
+                .apply {
+                    // Padding start (ID 0)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(10)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(0).setPid(406)
+                                    )
                             )
-                        })
-                        addEvent(FtraceEvent.newBuilder().apply {
-                            timestamp = 200L
-                            setPrint(
-                                PrintFtraceEvent.newBuilder().setBuf(
-                                    "F|406|CtsTestQueueSubmit|58\n"
-                                )
-                            )
-                       })
-                    })
-            }
-            )
-
-            // Padding end (ID 2)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    300
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(2).setPid(406)
                     )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    350
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(2))
-            )
-        }.build()
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(20)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(0)
+                            )
+                    )
+
+                    // ID 1 (Mismatch)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(200)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(1).setPid(406)
+                                    )
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(100)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(1)
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            setFtraceEvents(
+                                FtraceEventBundle.newBuilder().apply {
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 100L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("S|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 200L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("F|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    // Padding end (ID 2)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(300)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(2).setPid(406)
+                                    )
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(350)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(2)
+                            )
+                    )
+                }
+                .build()
 
         val data = RenderStagesData(trace)
 
@@ -335,9 +367,8 @@ class RenderStagesChecksTest {
 
         fakeCollector.assertFailure()
         val fullErrorMessage = fakeCollector.getErrors().first().message
-        assertThat(
-            fullErrorMessage
-        ).contains("Render stages reported before their VkQueueSubmit events for submission_ids")
+        assertThat(fullErrorMessage)
+            .contains("Render stages reported before their VkQueueSubmit events for submission_ids")
         assertThat(fullErrorMessage).contains("Expected: is an empty collection")
         assertThat(fullErrorMessage).contains("but: <[1]>")
     }
@@ -346,123 +377,143 @@ class RenderStagesChecksTest {
     fun checkRenderStagesMatchQueueSubmits_missingRenderStage_fails() {
         val fakeCollector = FakeErrorCollector()
 
-        val trace = Trace.newBuilder().apply {
-            // ID 0 (Match)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    10
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(0).setPid(406)
-                    )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    20
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(0))
-            )
-
-            // ID 1 (Match)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    100
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(1).setPid(406)
-                    )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    120
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(1))
-            )
-            addPacket(
-                TracePacket.newBuilder().apply {
-                    setFtraceEvents(FtraceEventBundle.newBuilder().apply {
-                        addEvent(FtraceEvent.newBuilder().apply {
-                            timestamp = 100L
-                            setPrint(
-                                PrintFtraceEvent.newBuilder().setBuf(
-                                    "S|406|CtsTestQueueSubmit|58\n"
-                                )
+        val trace =
+            Trace.newBuilder()
+                .apply {
+                    // ID 0 (Match)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(10)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(0).setPid(406)
+                                    )
                             )
-                        })
-                        addEvent(FtraceEvent.newBuilder().apply {
-                            timestamp = 120L
-                            setPrint(
-                                PrintFtraceEvent.newBuilder().setBuf(
-                                    "F|406|CtsTestQueueSubmit|58\n"
-                                )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(20)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(0)
                             )
-                       })
-                    })
-            }
-            )
-
-            // ID 2 (Missing render stage)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    220
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(2).setPid(406)
                     )
-                )
-            )
 
-            // ID 3 (Match)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    300
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(3).setPid(406)
+                    // ID 1 (Match)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(100)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(1).setPid(406)
+                                    )
+                            )
                     )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    320
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(3))
-            )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(120)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(1)
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            setFtraceEvents(
+                                FtraceEventBundle.newBuilder().apply {
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 100L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("S|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 120L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("F|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
 
-            // ID 4 (Match)
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    400
-                ).setVulkanApiEvent(
-                    VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                        VkQueueSubmit.newBuilder().setSubmissionId(4).setPid(406)
+                    // ID 2 (Missing render stage)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(220)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(2).setPid(406)
+                                    )
+                            )
                     )
-                )
-            )
-            addPacket(
-                TracePacket.newBuilder().setTimestamp(
-                    420
-                ).setGpuRenderStageEvent(GpuRenderStageEvent.newBuilder().setSubmissionId(4))
-            )
-        }.build()
+
+                    // ID 3 (Match)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(300)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(3).setPid(406)
+                                    )
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(320)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(3)
+                            )
+                    )
+
+                    // ID 4 (Match)
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(400)
+                            .setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder().setSubmissionId(4).setPid(406)
+                                    )
+                            )
+                    )
+                    addPacket(
+                        TracePacket.newBuilder()
+                            .setTimestamp(420)
+                            .setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setSubmissionId(4)
+                            )
+                    )
+                }
+                .build()
 
         val data = RenderStagesData(trace)
 
         checkRenderStagesMatchQueueSubmits(fakeCollector, data)
 
         fakeCollector.assertFailure()
-        assertThat(
-            fakeCollector.getErrorMessages()
-        ).containsExactly("Found mismatched queue submits and/or render stages.")
+        assertThat(fakeCollector.getErrorMessages())
+            .containsExactly("Found mismatched queue submits and/or render stages.")
     }
 
     @Test
     fun checkQueueSubmitsMatchAppLogs_matches_passes() {
         val fakeCollector = FakeErrorCollector()
-        val queueSubmits = listOf(
-            QueueSubmitEvent(100, 1, 406, 10), // should discard
-            QueueSubmitEvent(200, 2, 406, 20),
-            QueueSubmitEvent(300, 3, 406, 30) // should discard
-        )
+        val queueSubmits =
+            listOf(
+                QueueSubmitEvent(100, 1, 406, 10), // should discard
+                QueueSubmitEvent(200, 2, 406, 20),
+                QueueSubmitEvent(300, 3, 406, 30), // should discard
+            )
         val appQueueSubmits = listOf(AppQueueSubmitEvent(199, 230))
 
         checkQueueSubmitsMatchAppLogs(fakeCollector, queueSubmits, appQueueSubmits)
@@ -479,27 +530,24 @@ class RenderStagesChecksTest {
         checkQueueSubmitsMatchAppLogs(fakeCollector, queueSubmits, appQueueSubmits)
 
         fakeCollector.assertFailure()
-        assertThat(
-            fakeCollector.getErrorMessages()
-        ).containsExactly("Reported VkQueueSubmit event timing does not match app's Atrace logs.")
+        assertThat(fakeCollector.getErrorMessages())
+            .containsExactly(
+                "Reported VkQueueSubmit event timing does not match app's Atrace logs."
+            )
     }
 
     @Test
     fun checkQueueSubmitsMatchAppLogs_timestampMismatch_fails() {
         val fakeCollector = FakeErrorCollector()
         val queueSubmits = listOf(QueueSubmitEvent(200, 2, 406, 20))
-        val appQueueSubmits = listOf(
-            AppQueueSubmitEvent(100, 110),
-            AppQueueSubmitEvent(300, 310)
-        )
+        val appQueueSubmits = listOf(AppQueueSubmitEvent(100, 110), AppQueueSubmitEvent(300, 310))
 
         checkQueueSubmitsMatchAppLogs(fakeCollector, queueSubmits, appQueueSubmits)
 
         fakeCollector.assertFailure()
-        assertThat(
-            fakeCollector.getErrorMessages()
-        ).containsExactly(
-            "The number of reported VkQueueSubmits does not match the app's Atrace logs."
-        )
+        assertThat(fakeCollector.getErrorMessages())
+            .containsExactly(
+                "The number of reported VkQueueSubmits does not match the app's Atrace logs."
+            )
     }
 }
