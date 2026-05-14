@@ -87,6 +87,7 @@ public final class CompatChangesValidConfigTest extends CompatChangeGatingTestCa
                     "FGS_TYPE_NONE_DEPRECATION_CHANGE_ID",
                     "FGS_TYPE_NONE_DISABLED_CHANGE_ID",
                     "FGS_TYPE_PERMISSION_CHANGE_ID",
+                    "FORCE_LAUNCH_FULLSCREEN_FROM_DESKTOP",
                     "FORCE_NON_RESIZE_APP",
                     "FORCE_RESIZE_APP",
                     "IGNORE_ALLOW_BACKUP_IN_D2D",
