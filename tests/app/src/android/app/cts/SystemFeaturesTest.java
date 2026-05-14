@@ -52,6 +52,7 @@ import androidx.test.filters.FlakyTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 
@@ -598,13 +599,23 @@ public class SystemFeaturesTest {
         }
         boolean enabled = mWifiManager.isWifiEnabled();
         try {
-            // assert wifimanager can toggle wifi from current sate
+            // assert wifimanager can toggle wifi from current state
             SystemUtil.runShellCommand("svc wifi " + (!enabled ? "enable" : "disable"));
-            Thread.sleep(5_000); // wait for the toggle to take effect.
-            assertEquals(!enabled, mWifiManager.isWifiEnabled());
+            int expectedState =
+                    !enabled ? WifiManager.WIFI_STATE_ENABLED : WifiManager.WIFI_STATE_DISABLED;
+            PollingCheck.check(
+                    "Wifi state didn't toggle",
+                    5000,
+                    () -> mWifiManager.getWifiState() == expectedState);
 
         } finally {
             SystemUtil.runShellCommand("svc wifi " + (enabled ? "enable" : "disable"));
+            int restoredState =
+                    enabled ? WifiManager.WIFI_STATE_ENABLED : WifiManager.WIFI_STATE_DISABLED;
+            PollingCheck.check(
+                    "Wifi state didn't restore",
+                    5000,
+                    () -> mWifiManager.getWifiState() == restoredState);
         }
     }
 
