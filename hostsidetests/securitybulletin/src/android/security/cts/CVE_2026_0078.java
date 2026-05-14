@@ -18,6 +18,8 @@ package android.security.cts;
 
 import static com.google.common.truth.TruthJUnit.assume;
 
+import static org.junit.Assume.assumeTrue;
+
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 
@@ -34,11 +36,14 @@ public class CVE_2026_0078 extends NonRootSecurityTestCase {
     static final String TEST_PKG = "android.security.cts.CVE_2026_0078_test";
     static final String TEST_APK = "CVE-2026-0078.apk";
     static final String TEST_ADMIN = TEST_PKG + ".PocDeviceAdminReceiver";
+    static final String FEATURE_DEVICE_ADMIN = "android.software.device_admin";
 
     @AsbSecurityTest(cveBugId = 445418705)
     @Test
     public void testPocCVE_2026_0078() throws Exception {
         ITestDevice device = getDevice();
+        assumeTrue("Device does not support admin", device.hasFeature(FEATURE_DEVICE_ADMIN));
+
         String adminComponent = TEST_PKG + "/" + TEST_ADMIN;
         try {
             installPackage(TEST_APK);
