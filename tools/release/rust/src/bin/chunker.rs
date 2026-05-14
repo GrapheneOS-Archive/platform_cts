@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-//! Chunk android-xts.zip using FastCDC.
+//! Chunk a directory using FastCDC.
 
 use anyhow::{Context, Result};
 use clap::Parser;
 use cts_chunker::chunk_util::{self, IndexEntry};
-use cts_chunker::zip_util::ZipUtil;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -28,14 +27,11 @@ use walkdir::WalkDir;
 
 #[derive(Parser, Debug)]
 struct Args {
-    #[arg(long, help = "Path to a zip file to chunk")]
-    source_zip_path: PathBuf,
+    #[arg(long, help = "Path to the source directory to chunk")]
+    source_dir_path: PathBuf,
 
-    #[arg(
-        long,
-        help = "Path to chunked zip file. If unset, it will be saved as [source_zip_path]-chunked.zip."
-    )]
-    output_zip_path: Option<PathBuf>,
+    #[arg(long, help = "Path to the output directory for chunked files")]
+    output_dir_path: PathBuf,
 
     #[arg(long, default_value_t = 32, help = "Average chunk size in KB")]
     avg_chunk_size_kb: usize,
@@ -44,42 +40,21 @@ struct Args {
 fn main() -> Result<()> {
     let total_start_time = Instant::now();
     let args = Args::parse();
-    let source_zip_path = args.source_zip_path;
+    let source_dir_path = args.source_dir_path;
+    let output_dir_path = args.output_dir_path;
 
-    let output_zip_path = match args.output_zip_path {
-        Some(path) => path,
-        None => {
-            let base = source_zip_path
-                .file_stem()
-                .ok_or_else(|| anyhow::anyhow!("Invalid source zip path"))?
-                .to_string_lossy();
-            source_zip_path.with_file_name(format!("{}-chunked.zip", base))
-        }
-    };
-
-    let temp_dir =
-        tempfile::tempdir().with_context(|| "Failed to create a healthy temporary directory")?;
-    let temp_dir_path = temp_dir.path();
-
-    // 1. Unzip original archive
-    println!("Unzipping {:?}...", source_zip_path);
-    let start_time = Instant::now();
-    let extract_dir = temp_dir_path.join("extracted");
-    ZipUtil::unzip_file(&source_zip_path, &extract_dir)
-        .with_context(|| format!("Failed to unzip source archive: {:?}", source_zip_path))?;
-    let unzip_duration = start_time.elapsed();
-
-    // 2. Chunk all files recursively
-    println!("Chunking all files...");
-    let start_time = Instant::now();
-    let chunked_dir = temp_dir_path.join("chunked");
-    let chunks_dir = chunked_dir.join(chunk_util::CHUNKS_DIR_NAME);
+    // Ensure output directory exists or create it
+    let chunks_dir = output_dir_path.join(chunk_util::CHUNKS_DIR_NAME);
     fs::create_dir_all(&chunks_dir)
         .with_context(|| format!("Failed to create directory: {:?}", chunks_dir))?;
 
+    // Chunk all files recursively from the source directory
+    println!("Chunking all files from {:?}...", source_dir_path);
+    let start_time = Instant::now();
+
     let mut index = Vec::new();
 
-    for entry in WalkDir::new(&extract_dir).follow_links(false) {
+    for entry in WalkDir::new(&source_dir_path).follow_links(false) {
         let entry = entry.with_context(|| "Walkdir failed accessing directory layout")?;
         let file_path = entry.path();
         let st_metadata = fs::symlink_metadata(file_path)
@@ -90,7 +65,7 @@ fn main() -> Result<()> {
             continue;
         }
 
-        let rel_path = file_path.strip_prefix(&extract_dir)?;
+        let rel_path = file_path.strip_prefix(&source_dir_path)?;
         let rel_path_str = rel_path.to_string_lossy().replace('\\', "/");
 
         println!("Chunking {}...", rel_path_str);
@@ -116,26 +91,14 @@ fn main() -> Result<()> {
     }
     let chunk_duration = start_time.elapsed();
 
-    // 3. Save global chunks index catalog
-    let index_path = chunked_dir.join(chunk_util::CHUNKS_INDEX_FILENAME);
+    // Save global chunks index catalog directly in the output directory
+    let index_path = output_dir_path.join(chunk_util::CHUNKS_INDEX_FILENAME);
     let index_file = fs::File::create(&index_path)
         .with_context(|| format!("Failed to construct index file: {:?}", index_path))?;
     serde_json::to_writer_pretty(index_file, &index)
         .with_context(|| "Failed to serialize metadata schema layout JSON")?;
 
-    // 4. Package directory into output archive
-    println!("Zipping the chunked directory to {:?}...", output_zip_path);
-    let start_time = Instant::now();
-    ZipUtil::zip_directory(&chunked_dir, &output_zip_path)
-        .with_context(|| format!("Compression assembly failed onto: {:?}", output_zip_path))?;
-    let zip_duration = start_time.elapsed();
-
-    println!("Extracting the zip file took {:.2}s", unzip_duration.as_secs_f64());
     println!("Chunking the package took {:.2}s", chunk_duration.as_secs_f64());
-    println!(
-        "Compressing the chunked package into a new zip file took {:.2}s",
-        zip_duration.as_secs_f64()
-    );
     println!("Total time: {:.2}s", total_start_time.elapsed().as_secs_f64());
 
     Ok(())
