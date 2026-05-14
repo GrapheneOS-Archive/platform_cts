@@ -30,6 +30,7 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.UiAutomation;
 import android.content.Context;
+import android.content.pm.UserInfo;
 import android.net.IpConfiguration;
 import android.net.LinkAddress;
 import android.net.ProxyInfo;
@@ -170,8 +171,15 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
 
         final UserManager userManager = sContext.getSystemService(UserManager.class);
         assertThat(userManager).isNotNull();
-        final boolean sharedDevice =
-                ShellIdentityUtils.invokeWithShellPermissions(userManager::getUserCount) > 1;
+        final boolean sharedDevice = ShellIdentityUtils.invokeWithShellPermissions(() -> {
+            int realUserCount = 0;
+            for (UserInfo userInfo : userManager.getAliveUsers()) {
+                if (!userInfo.isProfile()) {
+                    realUserCount++;
+                }
+            }
+            return realUserCount > 1;
+        });
         sExpectedShared =
                 !(sFeatureFlags.multiUserWifiEnhancement() && WifiBuildCompat.isAtLeastC())
                         || !sharedDevice;
