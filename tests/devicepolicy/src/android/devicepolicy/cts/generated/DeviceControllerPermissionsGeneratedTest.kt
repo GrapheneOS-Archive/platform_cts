@@ -19,6 +19,7 @@ package android.devicepolicy.cts.generated
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_APPS_CONTROL
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_ASSIST_CONTENT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_BLUETOOTH
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_CELLULAR_DATA_USAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FACTORY_RESET
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FUN
@@ -114,6 +115,11 @@ class DeviceControllerPermissionsGeneratedTest {
             packageName,
             MANAGE_DEVICE_POLICY_BLUETOOTH,
             "BLUETOOTH_SHARING",
+        )
+        assertPermissionIsGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_CELLULAR_DATA_USAGE,
+            "CELLULAR_DATA_USAGE",
         )
         assertPermissionIsNotGranted(
             packageName,
