@@ -38,9 +38,12 @@ public class CameraParameterizedTestCase {
 
     private static final String CAMERA_ID_INSTR_ARG_KEY = "camera-id";
     private static final String CAMERA_PERF_MEASURE = "perf-measure";
+    private static final String SKIP_EXTERNAL_CAMERA_CHECK = "skip-external-camera-check";
     private static final Bundle mBundle = InstrumentationRegistry.getArguments();
     protected static final String mOverrideCameraId = mBundle.getString(CAMERA_ID_INSTR_ARG_KEY);
     protected static final String mPerfMeasure = mBundle.getString(CAMERA_PERF_MEASURE);
+    protected static final String mSkipExternalCameraCheck =
+            mBundle.getString(SKIP_EXTERNAL_CAMERA_CHECK);
 
     public boolean isPerfMeasure() {
         return mPerfMeasure != null && mPerfMeasure.equals("on");
