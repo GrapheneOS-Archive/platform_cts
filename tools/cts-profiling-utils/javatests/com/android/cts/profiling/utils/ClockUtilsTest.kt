@@ -29,170 +29,174 @@ import perfetto.protos.PerfettoTrace.TracePacket
 class ClockUtilsTest {
     @Test
     fun getAllDataSourcesStartedNs_allEventsStartedEventIsFalse_returnsZero() {
-        val trace = Trace.newBuilder().apply {
-            addPacket(
-                TracePacket.newBuilder().apply {
-                    timestamp = 150L
-                    setServiceEvent(
-                        PerfettoTrace.TracingServiceEvent.newBuilder().apply {
-                            allDataSourcesStarted = false
+        val trace =
+            Trace.newBuilder()
+                .apply {
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            timestamp = 150L
+                            setServiceEvent(
+                                PerfettoTrace.TracingServiceEvent.newBuilder().apply {
+                                    allDataSourcesStarted = false
+                                }
+                            )
                         }
                     )
                 }
-            )
-        }.build()
+                .build()
 
         assertThat(trace.getAllDataSourcesStartedNs()).isEqualTo(0)
     }
 
     @Test
     fun getAllDataSourcesStartedNs_returnsTimestamp() {
-        val trace = Trace.newBuilder().apply {
-            addPacket(
-                TracePacket.newBuilder().apply {
-                    timestamp = 150L
-                    setServiceEvent(
-                        PerfettoTrace.TracingServiceEvent.newBuilder().apply {
-                            allDataSourcesStarted = true
+        val trace =
+            Trace.newBuilder()
+                .apply {
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            timestamp = 150L
+                            setServiceEvent(
+                                PerfettoTrace.TracingServiceEvent.newBuilder().apply {
+                                    allDataSourcesStarted = true
+                                }
+                            )
                         }
                     )
                 }
-            )
-        }.build()
+                .build()
 
         assertThat(trace.getAllDataSourcesStartedNs()).isEqualTo(150L)
     }
 
     @Test
     fun getTimestampNs_interpolatesCorrectly() {
-        val testSnapshots = ClockSnapshots(
-            Trace.newBuilder().apply {
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
-                addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
-                addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
-            }.build()
-        )
-        val packet = TracePacket.newBuilder()
-            .setTimestamp(150L)
-            .setTimestampClockId(1)
-            .build()
+        val testSnapshots =
+            ClockSnapshots(
+                Trace.newBuilder()
+                    .apply {
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
+                        addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
+                        addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
+                    }
+                    .build()
+            )
+        val packet = TracePacket.newBuilder().setTimestamp(150L).setTimestampClockId(1).build()
         assertThat(packet.getTimestampNs(testSnapshots)).isEqualTo(1050L)
     }
 
     @Test
     fun getTimestampNs_handlesExactMatch() {
-        val testSnapshots = ClockSnapshots(
-            Trace.newBuilder().apply {
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
-                addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
-                addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
-            }.build()
-        )
-        val packet = TracePacket.newBuilder()
-            .setTimestamp(200L)
-            .setTimestampClockId(1)
-            .build()
+        val testSnapshots =
+            ClockSnapshots(
+                Trace.newBuilder()
+                    .apply {
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
+                        addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
+                        addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
+                    }
+                    .build()
+            )
+        val packet = TracePacket.newBuilder().setTimestamp(200L).setTimestampClockId(1).build()
         assertThat(packet.getTimestampNs(testSnapshots)).isEqualTo(2000L)
     }
 
     @Test
     fun getTimestampNs_extrapolatesBeforeFirstSnapshot() {
-        val testSnapshots = ClockSnapshots(
-            Trace.newBuilder().apply {
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
-                addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
-                addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
-            }.build()
-        )
-        val packet = TracePacket.newBuilder()
-            .setTimestamp(50L)
-            .setTimestampClockId(1)
-            .build()
+        val testSnapshots =
+            ClockSnapshots(
+                Trace.newBuilder()
+                    .apply {
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
+                        addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
+                        addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
+                    }
+                    .build()
+            )
+        val packet = TracePacket.newBuilder().setTimestamp(50L).setTimestampClockId(1).build()
         assertThat(packet.getTimestampNs(testSnapshots)).isEqualTo(950L)
     }
 
     @Test
     fun getTimestampNs_extrapolatesAfterLastSnapshot() {
-        val testSnapshots = ClockSnapshots(
-            Trace.newBuilder().apply {
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
-                addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
-                addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
-            }.build()
-        )
-        val packet = TracePacket.newBuilder()
-            .setTimestamp(350L)
-            .setTimestampClockId(1)
-            .build()
+        val testSnapshots =
+            ClockSnapshots(
+                Trace.newBuilder()
+                    .apply {
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
+                        addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
+                        addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
+                    }
+                    .build()
+            )
+        val packet = TracePacket.newBuilder().setTimestamp(350L).setTimestampClockId(1).build()
         assertThat(packet.getTimestampNs(testSnapshots)).isEqualTo(3050L)
     }
 
     @Test
     fun getTimestampNs_withDuplicateSnapshots_interpolatesCorrectly() {
-        val testSnapshots = ClockSnapshots(
-            Trace.newBuilder().apply {
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
-                addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
-                addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
-            }.build()
-        )
-        val packet = TracePacket.newBuilder()
-            .setTimestamp(150L)
-            .setTimestampClockId(1)
-            .build()
+        val testSnapshots =
+            ClockSnapshots(
+                Trace.newBuilder()
+                    .apply {
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
+                        addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
+                        addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
+                    }
+                    .build()
+            )
+        val packet = TracePacket.newBuilder().setTimestamp(150L).setTimestampClockId(1).build()
         assertThat(packet.getTimestampNs(testSnapshots)).isEqualTo(1050L)
     }
 
     @Test
     fun getTimestampNs_withClockDrift_interpolatesCorrectly() {
-        val snapshotsWithDrift = ClockSnapshots(
-            Trace.newBuilder().apply {
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
-                addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
-                addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 4000L)))
-            }.build()
-        )
+        val snapshotsWithDrift =
+            ClockSnapshots(
+                Trace.newBuilder()
+                    .apply {
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
+                        addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
+                        addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 4000L)))
+                    }
+                    .build()
+            )
         val packetBuilder = TracePacket.newBuilder().setTimestampClockId(1)
 
-        assertThat(
-            packetBuilder.setTimestamp(50L).build().getTimestampNs(snapshotsWithDrift)
-        ).isEqualTo(950L)
-        assertThat(
-            packetBuilder.setTimestamp(150L).build().getTimestampNs(snapshotsWithDrift)
-        ).isEqualTo(1050L)
-        assertThat(
-            packetBuilder.setTimestamp(250L).build().getTimestampNs(snapshotsWithDrift)
-        ).isEqualTo(2050L)
-        assertThat(
-            packetBuilder.setTimestamp(350L).build().getTimestampNs(snapshotsWithDrift)
-        ).isEqualTo(4050L)
+        assertThat(packetBuilder.setTimestamp(50L).build().getTimestampNs(snapshotsWithDrift))
+            .isEqualTo(950L)
+        assertThat(packetBuilder.setTimestamp(150L).build().getTimestampNs(snapshotsWithDrift))
+            .isEqualTo(1050L)
+        assertThat(packetBuilder.setTimestamp(250L).build().getTimestampNs(snapshotsWithDrift))
+            .isEqualTo(2050L)
+        assertThat(packetBuilder.setTimestamp(350L).build().getTimestampNs(snapshotsWithDrift))
+            .isEqualTo(4050L)
     }
 
     @Test
     fun getTimestampNs_withMissingClocks_interpolatesWherePossible() {
-        val snapshotsWithMissing = ClockSnapshots(
-            Trace.newBuilder().apply {
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L, 3 to 10000L)))
-                addPacket(clockPacket(mapOf(BOOTTIME to 2000L, 3 to 20000L))) // Missing clock 1
-                addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L, 3 to 30000L)))
-            }.build()
-        )
+        val snapshotsWithMissing =
+            ClockSnapshots(
+                Trace.newBuilder()
+                    .apply {
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L, 3 to 10000L)))
+                        addPacket(
+                            clockPacket(mapOf(BOOTTIME to 2000L, 3 to 20000L))
+                        ) // Missing clock 1
+                        addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L, 3 to 30000L)))
+                    }
+                    .build()
+            )
 
-        val packet = TracePacket.newBuilder()
-            .setTimestamp(150L)
-            .setTimestampClockId(1)
-            .build()
+        val packet = TracePacket.newBuilder().setTimestamp(150L).setTimestampClockId(1).build()
         assertThat(packet.getTimestampNs(snapshotsWithMissing)).isEqualTo(1050L)
     }
 
     @Test
     fun getTimestampNs_throwsForEmptySnapshots() {
         val notEnoughSnapshots = ClockSnapshots(Trace.newBuilder().build())
-        val packet = TracePacket.newBuilder()
-            .setTimestamp(150L)
-            .setTimestampClockId(1)
-            .build()
+        val packet = TracePacket.newBuilder().setTimestamp(150L).setTimestampClockId(1).build()
 
         assertThrows(IllegalArgumentException::class.java) {
             packet.getTimestampNs(notEnoughSnapshots)
@@ -201,13 +205,16 @@ class ClockUtilsTest {
 
     @Test
     fun getTimestampNs_verifyInterpolationNearBoundaries() {
-        val testSnapshots = ClockSnapshots(
-            Trace.newBuilder().apply {
-                addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
-                addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
-                addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
-            }.build()
-        )
+        val testSnapshots =
+            ClockSnapshots(
+                Trace.newBuilder()
+                    .apply {
+                        addPacket(clockPacket(mapOf(1 to 100L, BOOTTIME to 1000L)))
+                        addPacket(clockPacket(mapOf(1 to 200L, BOOTTIME to 2000L)))
+                        addPacket(clockPacket(mapOf(1 to 300L, BOOTTIME to 3000L)))
+                    }
+                    .build()
+            )
 
         assertThat(packet1(99).getTimestampNs(testSnapshots)).isEqualTo(999)
         assertThat(packet1(100).getTimestampNs(testSnapshots)).isEqualTo(1000)
@@ -222,16 +229,20 @@ class ClockUtilsTest {
         assertThat(packet1(301).getTimestampNs(testSnapshots)).isEqualTo(3001)
     }
 
-    private fun packet1(timestamp: Long) = TracePacket.newBuilder()
-            .setTimestamp(timestamp)
-            .setTimestampClockId(1)
-            .build()
+    private fun packet1(timestamp: Long) =
+        TracePacket.newBuilder().setTimestamp(timestamp).setTimestampClockId(1).build()
 
-    private fun clockPacket(clocks: Map<Int, Long>) = TracePacket.newBuilder().apply {
-        setClockSnapshot(ClockSnapshot.newBuilder().apply {
-            for (clock in clocks) {
-                addClocks(Clock.newBuilder().setClockId(clock.key).setTimestamp(clock.value))
-            }
-        }).build()
-    }
+    private fun clockPacket(clocks: Map<Int, Long>) =
+        TracePacket.newBuilder().apply {
+            setClockSnapshot(
+                    ClockSnapshot.newBuilder().apply {
+                        for (clock in clocks) {
+                            addClocks(
+                                Clock.newBuilder().setClockId(clock.key).setTimestamp(clock.value)
+                            )
+                        }
+                    }
+                )
+                .build()
+        }
 }

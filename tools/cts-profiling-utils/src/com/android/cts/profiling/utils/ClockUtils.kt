@@ -52,30 +52,23 @@ class ClockSnapshots(trace: Trace) {
         val snapshotsWithBoottime = snapshots.filter { it.containsKey(BOOTTIME) }
         val allClockIds = snapshots.flatMap { it.keys }.toSet()
         for (clockId in allClockIds) {
-            mutableSortedSnapshots[clockId] = snapshotsWithBoottime
-                .filter { it.containsKey(clockId) }
-                .sortedBy { it[clockId] }
+            mutableSortedSnapshots[clockId] =
+                snapshotsWithBoottime.filter { it.containsKey(clockId) }.sortedBy { it[clockId] }
         }
         sortedClockSnapshots = mutableSortedSnapshots
     }
 
-    fun convertTimestamp(
-        timestamp: Long,
-        sourceClockId: Int
-    ): Long {
+    fun convertTimestamp(timestamp: Long, sourceClockId: Int): Long {
         val relevantSnapshots = sortedClockSnapshots[sourceClockId] ?: emptyList()
 
         if (relevantSnapshots.isEmpty()) {
-            throw IllegalArgumentException(
-                "Need at least one snapshot with both clocks"
-            )
+            throw IllegalArgumentException("Need at least one snapshot with both clocks")
         }
 
         // Assume that source clock is monotonic with BOOTTIME. If it isn't, a definitive conversion
         // is not possible.
-        val searchResult = relevantSnapshots.binarySearch { it[sourceClockId]!!.compareTo(
-            timestamp
-        ) }
+        val searchResult =
+            relevantSnapshots.binarySearch { it[sourceClockId]!!.compareTo(timestamp) }
         if (searchResult >= 0) return relevantSnapshots[searchResult][BOOTTIME]!!
 
         // Use the snapshot immediately preceding the timestamp
@@ -92,8 +85,10 @@ fun Trace.getAllDataSourcesStartedNs(): Long {
     for (packet in packetList) {
         if (!packet.hasServiceEvent()) continue
 
-        if (packet.serviceEvent.hasAllDataSourcesStarted() &&
-            packet.serviceEvent.allDataSourcesStarted) {
+        if (
+            packet.serviceEvent.hasAllDataSourcesStarted() &&
+                packet.serviceEvent.allDataSourcesStarted
+        ) {
             return packet.timestamp
         }
     }
@@ -104,8 +99,5 @@ fun TracePacket.getTimestampNs(clockSnapshots: ClockSnapshots): Long {
     if (!this.hasTimestampClockId()) {
         return this.timestamp
     }
-    return clockSnapshots.convertTimestamp(
-        timestamp,
-        this.timestampClockId
-    )
+    return clockSnapshots.convertTimestamp(timestamp, this.timestampClockId)
 }

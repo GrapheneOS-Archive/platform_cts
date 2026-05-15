@@ -32,72 +32,114 @@ class TraceParserTest {
 
     @Test
     fun parse_extractsAllRequiredData() {
-        val trace = Trace.newBuilder().apply {
-            addPacket(TracePacket.newBuilder().apply {
-                timestamp = 100L
-                setGpuRenderStageEvent(
-                    GpuRenderStageEvent.newBuilder().setEventId(1).setSubmissionId(10)
-                )
-            })
-            addPacket(TracePacket.newBuilder().apply {
-                timestamp = 200L
-                setVulkanApiEvent(VulkanApiEvent.newBuilder().setVkQueueSubmit(
-                    VkQueueSubmit.newBuilder().setSubmissionId(10).setPid(406).setDurationNs(30)
-                ))
-            })
-            addPacket(TracePacket.newBuilder().apply {
-                setFtraceEvents(FtraceEventBundle.newBuilder().apply {
-                    addEvent(FtraceEvent.newBuilder().apply {
-                        timestamp = 300L
-                        setPrint(
-                            PrintFtraceEvent.newBuilder().setBuf("S|406|CtsTestQueueSubmit|58\n")
-                        )
-                    })
-                    addEvent(FtraceEvent.newBuilder().apply {
-                        timestamp = 400L
-                        setPrint(
-                            PrintFtraceEvent.newBuilder().setBuf("F|406|CtsTestQueueSubmit|58\n")
-                        )
-                    })
-                })
-            })
-            // GPU frequency event for containsGpuFrequencyEvent
-            addPacket(TracePacket.newBuilder().apply {
-                setFtraceEvents(FtraceEventBundle.newBuilder().apply {
-                    addEvent(FtraceEvent.newBuilder().apply {
-                        timestamp = 500L
-                        gpuFrequency = GpuFrequencyFtraceEvent.newBuilder()
-                            .setGpuId(0)
-                            .setState(100)
-                            .build()
-                    })
-                })
-            })
-            // Raytracing event reported by the native app
-            addPacket(TracePacket.newBuilder().apply {
-                setFtraceEvents(FtraceEventBundle.newBuilder().apply {
-                    addEvent(FtraceEvent.newBuilder().apply {
-                        timestamp = 600L
-                        setPrint(
-                            PrintFtraceEvent.newBuilder().setBuf(
-                                "|CtsTestDeviceRayTracingSupport|1\n"
+        val trace =
+            Trace.newBuilder()
+                .apply {
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            timestamp = 100L
+                            setGpuRenderStageEvent(
+                                GpuRenderStageEvent.newBuilder().setEventId(1).setSubmissionId(10)
                             )
-                        )
-                    })
-                })
-            })
-            // GPU usage mode event reported by the native app
-            addPacket(TracePacket.newBuilder().apply {
-                setFtraceEvents(FtraceEventBundle.newBuilder().apply {
-                    addEvent(FtraceEvent.newBuilder().apply {
-                        timestamp = 700L
-                        setPrint(
-                            PrintFtraceEvent.newBuilder().setBuf("|CtsTestGpuUsageMode|1\n")
-                        )
-                    })
-                })
-            })
-        }.build()
+                        }
+                    )
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            timestamp = 200L
+                            setVulkanApiEvent(
+                                VulkanApiEvent.newBuilder()
+                                    .setVkQueueSubmit(
+                                        VkQueueSubmit.newBuilder()
+                                            .setSubmissionId(10)
+                                            .setPid(406)
+                                            .setDurationNs(30)
+                                    )
+                            )
+                        }
+                    )
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            setFtraceEvents(
+                                FtraceEventBundle.newBuilder().apply {
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 300L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("S|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 400L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("F|406|CtsTestQueueSubmit|58\n")
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
+                    // GPU frequency event for containsGpuFrequencyEvent
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            setFtraceEvents(
+                                FtraceEventBundle.newBuilder().apply {
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 500L
+                                            gpuFrequency =
+                                                GpuFrequencyFtraceEvent.newBuilder()
+                                                    .setGpuId(0)
+                                                    .setState(100)
+                                                    .build()
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
+                    // Raytracing event reported by the native app
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            setFtraceEvents(
+                                FtraceEventBundle.newBuilder().apply {
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 600L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("|CtsTestDeviceRayTracingSupport|1\n")
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
+                    // GPU usage mode event reported by the native app
+                    addPacket(
+                        TracePacket.newBuilder().apply {
+                            setFtraceEvents(
+                                FtraceEventBundle.newBuilder().apply {
+                                    addEvent(
+                                        FtraceEvent.newBuilder().apply {
+                                            timestamp = 700L
+                                            setPrint(
+                                                PrintFtraceEvent.newBuilder()
+                                                    .setBuf("|CtsTestGpuUsageMode|1\n")
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    )
+                }
+                .build()
 
         val parsedTrace = TraceParser.parse(trace)
 
@@ -106,17 +148,16 @@ class TraceParserTest {
         assertThat(parsedTrace.gpuUsageTimeline.size).isEqualTo(1)
         assertThat(parsedTrace.gpuUsageTimeline[0].mode).isEqualTo(Mode.HIGH_GPU_USAGE)
 
-        assertThat(parsedTrace.renderStagesData.renderStagesForApp).containsExactly(
-            RenderStageEvent(
-                100L,
-                GpuRenderStageEvent.newBuilder().setEventId(1).setSubmissionId(10).build()
+        assertThat(parsedTrace.renderStagesData.renderStagesForApp)
+            .containsExactly(
+                RenderStageEvent(
+                    100L,
+                    GpuRenderStageEvent.newBuilder().setEventId(1).setSubmissionId(10).build(),
+                )
             )
-        )
-        assertThat(parsedTrace.renderStagesData.queueSubmitsWithAppPid).containsExactly(
-            QueueSubmitEvent(200L, 10, 406, 30)
-        )
-        assertThat(parsedTrace.renderStagesData.appQueueSubmits).containsExactly(
-            AppQueueSubmitEvent(300L, 400L)
-        )
+        assertThat(parsedTrace.renderStagesData.queueSubmitsWithAppPid)
+            .containsExactly(QueueSubmitEvent(200L, 10, 406, 30))
+        assertThat(parsedTrace.renderStagesData.appQueueSubmits)
+            .containsExactly(AppQueueSubmitEvent(300L, 400L))
     }
 }

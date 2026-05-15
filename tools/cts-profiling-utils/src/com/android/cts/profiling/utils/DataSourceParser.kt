@@ -26,7 +26,7 @@ object DataSourceParser {
         val gpuCountersSourceFound: Boolean,
         val gpuCounterSpecsList: List<GpuCounterSpec>,
         val allGpuCounterIds: Set<Int>,
-        val defaultGpuCounterIds: Set<Int>
+        val defaultGpuCounterIds: Set<Int>,
     )
 
     @JvmStatic
@@ -49,9 +49,11 @@ object DataSourceParser {
                 if (descriptor.hasGpuCounterDescriptor()) {
                     gpuCounterSpecsList = descriptor.gpuCounterDescriptor.specsList
                     allGpuCounterIds = gpuCounterSpecsList.map { it.counterId }.toSet()
-                    defaultGpuCounterIds = gpuCounterSpecsList.filter { it.selectByDefault }
-                        .map { it.counterId }
-                        .toSet()
+                    defaultGpuCounterIds =
+                        gpuCounterSpecsList
+                            .filter { it.selectByDefault }
+                            .map { it.counterId }
+                            .toSet()
                 }
             }
         }
@@ -61,7 +63,7 @@ object DataSourceParser {
             gpuCountersSourceFound = gpuCountersSourceFound,
             gpuCounterSpecsList = gpuCounterSpecsList,
             allGpuCounterIds = allGpuCounterIds,
-            defaultGpuCounterIds = defaultGpuCounterIds
+            defaultGpuCounterIds = defaultGpuCounterIds,
         )
     }
 }

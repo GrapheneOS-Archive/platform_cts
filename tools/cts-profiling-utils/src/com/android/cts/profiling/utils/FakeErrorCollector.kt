@@ -31,8 +31,7 @@ class FakeErrorCollector : ErrorCollector() {
     override fun <T> checkThat(reason: String?, value: T, matcher: Matcher<T>) {
         try {
             super.checkThat(reason, value, matcher)
-        } catch (e: Throwable) {
-        }
+        } catch (e: Throwable) {}
     }
 
     override fun <T> checkThat(value: T, matcher: Matcher<T>) {
