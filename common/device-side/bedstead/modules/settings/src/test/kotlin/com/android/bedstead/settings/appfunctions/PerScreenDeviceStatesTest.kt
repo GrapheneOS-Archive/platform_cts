@@ -28,8 +28,8 @@ class PerScreenDeviceStatesTest {
         @PerScreenDeviceStatesParameter
         argument: PerScreenDeviceStates
     ) {
-        argument.intent()?.let {
-            SettingsTestUtils.verifyIntentLaunchesActivity(intent = it, logTag = LOG_TAG)
+        argument.intentUri?.let { uri ->
+            SettingsTestUtils.verifyIntentLaunchesActivity(uri, LOG_TAG)
         }
     }
 

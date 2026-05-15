@@ -85,6 +85,13 @@ object AppFunctionsComponent {
     }
 
     /**
+     * Finds [ItemizationType] for [key] in getDeviceStateMetadata document.
+     */
+    fun findItemizationTypeByKey(key: String): ItemizationType? {
+        return itemization[key]
+    }
+
+    /**
      * Contains logic to handle [PerScreenDeviceStatesParameter].
      */
     internal fun handlePerScreenDeviceStatesParameter(
