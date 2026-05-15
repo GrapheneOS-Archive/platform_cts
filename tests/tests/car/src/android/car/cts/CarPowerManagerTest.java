@@ -366,6 +366,11 @@ public final class CarPowerManagerTest extends AbstractCarTestCase {
         for (OccupantZoneInfo zoneInfo : mCarOccupantZoneManager.getAllOccupantZones()) {
             Display display = mCarOccupantZoneManager.getDisplayForOccupant(
                     zoneInfo, DISPLAY_TYPE_MAIN);
+
+            if (display == null) {
+                // Skip zones that do not have a main display.
+                continue;
+            }
             int displayPort = DisplayHelper.getPhysicalPort(display);
             if (displayPort == DisplayHelper.INVALID_PORT) {
                 continue;
