@@ -16,6 +16,7 @@
 package android.wattson.cts;
 
 import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
+import com.android.tradefed.config.Option;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
@@ -68,6 +69,12 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
     protected String mBaseConfig;
     protected String mPerfTemplate;
     protected ITestDevice mDevice;
+
+    @Option(name = "iterations", description = "Number of iterations to run the workload.")
+    private int mIterations = 5;
+
+    @Option(name = "test-time", description = "Time in seconds to run the workload per iteration.")
+    private int mTestTimeS = 5;
 
     @Rule public TestMetrics mMetrics = new TestMetrics();
 
@@ -290,7 +297,7 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void testBouncyBallPower() throws Exception {
-        runWorkload(new BouncyBallWorkload(5, 5));
+        runWorkload(new BouncyBallWorkload(mTestTimeS, mIterations));
     }
 
     protected void runWorkload(Workload testObj) throws Exception {
