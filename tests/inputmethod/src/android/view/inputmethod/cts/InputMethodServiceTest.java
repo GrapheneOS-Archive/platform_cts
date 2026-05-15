@@ -108,9 +108,8 @@ import androidx.test.uiautomator.UiObject2;
 import androidx.window.extensions.layout.DisplayFeature;
 import androidx.window.extensions.layout.WindowLayoutInfo;
 
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.RequireNotAutomotive;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.GestureNavSwitchHelper;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
@@ -123,7 +122,6 @@ import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
 import org.junit.Before;
-import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -146,9 +144,6 @@ import java.util.function.Function;
 @MediumTest
 public final class InputMethodServiceTest extends EndToEndImeTestBase {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
     private static final String TAG = "InputMethodServiceTest";
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(20);
     private static final long EXPECTED_TIMEOUT = TimeUnit.SECONDS.toMillis(2);
@@ -399,9 +394,11 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_PARSING_IME_CONFIG_CHANGES_FROM_XML_BUGFIX)
-    @RequireNotAutomotive(reason = "Config changes are handled differently on automotive.")
     @Test
     public void testHandlesConfigChanges() throws Exception {
+        assumeFalse(
+                "Config changes are handled differently on automotive.",
+                FeatureUtil.isAutomotive());
         assumeNotHideNavBarForKeyboardOrAutomotive();
 
         try (MockImeSession imeSession =
