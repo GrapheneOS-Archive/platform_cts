@@ -59,6 +59,7 @@ android_test {
         "android.os.flags-aconfig-java",
         "ravenwood-junit",
         "perfetto_trace_java_protos",
+        "android.media.swcodec.flags-aconfig-java",
     ],
     jni_libs: ["libctsgraphics_jni"],
     srcs: [
@@ -106,6 +107,7 @@ android_ravenwood_test {
         "androidx.compose.ui_ui-test-junit4",
         "platform-screenshot-diff-core",
         "android.view.flags-aconfig-java",
+        "android.media.swcodec.flags-aconfig-java",
     ],
     srcs: [
         "src/**/*.kt",

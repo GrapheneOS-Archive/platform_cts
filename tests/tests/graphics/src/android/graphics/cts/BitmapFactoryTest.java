@@ -44,6 +44,9 @@ import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.annotations.RequiresDevice;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.DisplayMetrics;
@@ -60,6 +63,7 @@ import junitparams.JUnitParamsRunner;
 import junitparams.Parameters;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -78,6 +82,9 @@ import java.util.concurrent.CountDownLatch;
 @SmallTest
 @RunWith(JUnitParamsRunner.class)
 public class BitmapFactoryTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     // height and width of start.jpg
     private static final int START_HEIGHT = 31;
     private static final int START_WIDTH = 31;
@@ -104,6 +111,9 @@ public class BitmapFactoryTest {
         if (ImageDecoder.isMimeTypeSupported("image/heif")) {
             // HEIF support is optional when HEVC decoder is not supported.
             testImages.add(new TestImage(R.raw.heifwriter_input, 1920, 1080));
+            if (android.media.swcodec.flags.Flags.hevc400()) {
+                testImages.add(new TestImage(R.raw.monochrome_heic, 212, 142));
+            }
         }
         if (ImageDecoder.isMimeTypeSupported("image/avif")) {
             testImages.add(new TestImage(R.raw.avif_yuv_420_8bit, 120, 160));
@@ -1129,6 +1139,34 @@ public class BitmapFactoryTest {
         assertEquals(1920, bm2.getWidth());
         assertEquals(1080, bm2.getHeight());
         assertEquals(Config.ARGB_8888, bm2.getConfig());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.media.swcodec.flags.Flags.FLAG_HEVC_400)
+    @RequiresDevice
+    public void testDecodeMonochromeHeic() {
+        assumeTrue(
+                "HEIF is not supported on this device, skip this test.",
+                ImageDecoder.isMimeTypeSupported("image/heif"));
+
+        Bitmap bm = BitmapFactory.decodeStream(obtainInputStream(R.raw.monochrome_heic));
+        assertNotNull(bm);
+        assertEquals(212, bm.getWidth());
+        assertEquals(142, bm.getHeight());
+        assertEquals(Config.ARGB_8888, bm.getConfig());
+
+        // Verify corner and center pixels are monochrome (R == G == B)
+        int pixel1 = bm.getPixel(0, 0);
+        assertEquals(Color.red(pixel1), Color.green(pixel1));
+        assertEquals(Color.red(pixel1), Color.blue(pixel1));
+
+        int pixel2 = bm.getPixel(100, 70);
+        assertEquals(Color.red(pixel2), Color.green(pixel2));
+        assertEquals(Color.red(pixel2), Color.blue(pixel2));
+
+        int pixel3 = bm.getPixel(211, 141);
+        assertEquals(Color.red(pixel3), Color.green(pixel3));
+        assertEquals(Color.red(pixel3), Color.blue(pixel3));
     }
 
     @Test

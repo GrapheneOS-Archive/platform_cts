@@ -198,6 +198,11 @@ public class ImageDecoderTest {
             // HEIF support is optional when HEVC decoder is not supported.
             records.add(new Record(R.raw.heifwriter_input, 1920, 1080, "image/heif", false, false,
                                    sSRGB));
+            if (android.media.swcodec.flags.Flags.hevc400()) {
+                records.add(
+                        new Record(
+                                R.raw.monochrome_heic, 212, 142, "image/heif", true, false, sSRGB));
+            }
         }
         if (ImageDecoder.isMimeTypeSupported("image/avif")) {
             records.add(new Record(R.raw.avif_yuv_420_8bit, 120, 160, "image/avif", false, false,
@@ -368,6 +373,43 @@ public class ImageDecoderTest {
             assertEquals(4096, bm.getWidth());
             assertEquals(3072, bm.getHeight());
             assertEquals(expectedConfig, bm.getConfig());
+        } catch (IOException e) {
+            fail("Failed with exception " + e);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.media.swcodec.flags.Flags.FLAG_HEVC_400)
+    @RequiresDevice
+    public void testDecodeMonochromeHeic() {
+        assumeTrue(
+                "HEIF is not supported on this device, skip this test.",
+                ImageDecoder.isMimeTypeSupported("image/heif"));
+
+        try {
+            Bitmap bm =
+                    decodeUnscaledBitmap(
+                            R.raw.monochrome_heic,
+                            (decoder, info, source) -> {
+                                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                            });
+            assertNotNull(bm);
+            assertEquals(212, bm.getWidth());
+            assertEquals(142, bm.getHeight());
+            assertEquals(Bitmap.Config.ARGB_8888, bm.getConfig());
+
+            // Verify corner and center pixels are monochrome (R == G == B)
+            int pixel1 = bm.getPixel(0, 0);
+            assertEquals(Color.red(pixel1), Color.green(pixel1));
+            assertEquals(Color.red(pixel1), Color.blue(pixel1));
+
+            int pixel2 = bm.getPixel(100, 70);
+            assertEquals(Color.red(pixel2), Color.green(pixel2));
+            assertEquals(Color.red(pixel2), Color.blue(pixel2));
+
+            int pixel3 = bm.getPixel(211, 141);
+            assertEquals(Color.red(pixel3), Color.green(pixel3));
+            assertEquals(Color.red(pixel3), Color.blue(pixel3));
         } catch (IOException e) {
             fail("Failed with exception " + e);
         }
