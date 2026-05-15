@@ -49,6 +49,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.SparseArray;
 import android.view.WindowInsets;
+import android.view.WindowManager.LayoutParams;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -1880,6 +1881,19 @@ public class WindowManagerState {
 
         public Rect getAppBounds() {
             return mFullConfiguration.windowConfiguration.getAppBounds();
+        }
+
+        /** Returns true if the activity has a shown surface that is not a starting window. */
+        public boolean hasShownSurface() {
+            for (final WindowContainer child : getChildren()) {
+                if (child instanceof WindowState ws) {
+                    if (ws.isSurfaceShown()
+                            && ws.getType() != LayoutParams.TYPE_APPLICATION_STARTING) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         @Override
