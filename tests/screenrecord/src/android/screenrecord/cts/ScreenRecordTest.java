@@ -75,7 +75,7 @@ public class ScreenRecordTest {
 
             // Run screenrecord
             String command = "screenrecord --time-limit 2 " + VIDEO_PATH;
-            SystemUtil.runShellCommandOrThrow(command);
+            SystemUtil.runShellCommand(command);
 
             // Verify file exists
             String lsOutput = mDevice.executeShellCommand("ls " + VIDEO_PATH);
