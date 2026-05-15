@@ -61,7 +61,8 @@ public final class WallpaperTest {
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final Bitmap sOriginalWallpaper = TestApis.wallpaper().getBitmap();
+    // Lazily initialized in AutoClosable constructors
+    private static Bitmap sOriginalWallpaper;
 
     private static final TestApp sTestApp = testApps(sDeviceState).any();
 
@@ -151,6 +152,12 @@ public final class WallpaperTest {
     }
 
     private class CleanUpWallpaperWithTestApiResource implements AutoCloseable {
+        CleanUpWallpaperWithTestApiResource() {
+            if (sOriginalWallpaper == null) {
+                sOriginalWallpaper = TestApis.wallpaper().getBitmap();
+            }
+        }
+
         @Override
         public void close() throws Exception {
             TestApis.wallpaper().setBitmap(sOriginalWallpaper);
@@ -158,6 +165,12 @@ public final class WallpaperTest {
     }
 
     private class CleanUpWallpaperWithDpcResource implements AutoCloseable {
+        CleanUpWallpaperWithDpcResource() {
+            if (sOriginalWallpaper == null) {
+                sOriginalWallpaper = TestApis.wallpaper().getBitmap();
+            }
+        }
+
         @Override
         public void close() throws Exception {
             dpc(sDeviceState).wallpaperManager().setBitmap(sOriginalWallpaper);
