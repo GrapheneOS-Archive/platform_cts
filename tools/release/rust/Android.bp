@@ -29,7 +29,6 @@ rust_library_host {
         "libserde",
         "libserde_json",
         "libwalkdir",
-        "libzip",
     ],
 }
 
@@ -45,9 +44,7 @@ rust_binary_host {
         "libring",
         "libserde",
         "libserde_json",
-        "libtempfile",
         "libwalkdir",
-        "libzip",
     ],
 }
 
@@ -61,7 +58,5 @@ rust_binary_host {
         "libcts_chunker",
         "libserde",
         "libserde_json",
-        "libtempfile",
-        "libzip",
     ],
 }

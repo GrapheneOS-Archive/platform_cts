@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-//! Restore original package from chunked zip file.
+//! Restore original package from a chunked directory.
 
 use anyhow::{Context, Result};
 use clap::Parser;
 use cts_chunker::chunk_util::{self, IndexEntry};
-use cts_chunker::zip_util::ZipUtil;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
@@ -27,59 +26,33 @@ use std::time::Instant;
 
 #[derive(Parser, Debug)]
 struct Args {
-    #[arg(long, help = "Path to a chunked zip file")]
-    chunked_zip_path: PathBuf,
+    #[arg(long, help = "Path to the chunked directory")]
+    chunked_dir_path: PathBuf,
 
-    #[arg(long, help = "Path to output directory. If unset, derived from ZIP name.")]
-    output_dir: Option<PathBuf>,
+    #[arg(long, help = "Path to output directory where files will be restored")]
+    output_dir_path: PathBuf,
 }
 
 fn main() -> Result<()> {
     let total_start_time = Instant::now();
     let args = Args::parse();
-    let chunked_zip_path = args.chunked_zip_path;
+    let chunked_dir_path = args.chunked_dir_path;
+    let restored_dir = args.output_dir_path;
 
-    let restored_dir = match args.output_dir {
-        Some(dir) => dir,
-        None => {
-            let path_str = chunked_zip_path.to_string_lossy();
-            if let Some(stripped) = path_str.strip_suffix("-chunked.zip") {
-                PathBuf::from(stripped)
-            } else {
-                let mut base = chunked_zip_path.clone();
-                base.set_extension("");
-                let base_str = base.to_string_lossy();
-                PathBuf::from(format!("{}_restored", base_str))
-            }
-        }
-    };
-
-    let temp_dir =
-        tempfile::tempdir().with_context(|| "Failed to create a healthy temporary directory")?;
-    let temp_dir_path = temp_dir.path();
-
-    // 1. Extract chunked archive
-    println!("Unzipping {:?}...", chunked_zip_path);
-    let start_time = Instant::now();
-    let chunked_extract_dir = temp_dir_path.join("chunked");
-    ZipUtil::unzip_file(&chunked_zip_path, &chunked_extract_dir)
-        .with_context(|| "Extraction of chunked zip package failed")?;
-    let unzip_duration = start_time.elapsed();
-
-    // 2. Parse index JSON file
-    let index_path = chunked_extract_dir.join(chunk_util::CHUNKS_INDEX_FILENAME);
+    // 1. Parse index JSON file directly from the chunked directory
+    let index_path = chunked_dir_path.join(chunk_util::CHUNKS_INDEX_FILENAME);
     let index_file = fs::File::open(&index_path)
         .with_context(|| format!("Unable to locate required index catalog at: {:?}", index_path))?;
     let index: Vec<IndexEntry> =
         serde_json::from_reader(index_file).with_context(|| "Index catalog parsing failed")?;
 
-    // 3. Restore filesystem items
-    println!("Restoring files...");
+    // 2. Restore filesystem items
+    println!("Restoring files to {:?}...", restored_dir);
     let start_time = Instant::now();
     fs::create_dir_all(&restored_dir).with_context(|| {
         format!("Failed creating restored destination folder: {:?}", restored_dir)
     })?;
-    let chunks_dir = chunked_extract_dir.join(chunk_util::CHUNKS_DIR_NAME);
+    let chunks_dir = chunked_dir_path.join(chunk_util::CHUNKS_DIR_NAME);
 
     let mut symlinks = Vec::new();
 
@@ -131,7 +104,6 @@ fn main() -> Result<()> {
     }
     let restore_duration = start_time.elapsed();
 
-    println!("Extracting the chunked zip file took {:.2}s", unzip_duration.as_secs_f64());
     println!("Restoring files took {:.2}s", restore_duration.as_secs_f64());
     println!("Total time: {:.2}s", total_start_time.elapsed().as_secs_f64());
 

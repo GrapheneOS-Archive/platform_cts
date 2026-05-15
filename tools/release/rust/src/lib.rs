@@ -18,6 +18,3 @@
 
 /// Chunking logic using the FastCDC algorithm and SHA-256 digest index mapping.
 pub mod chunk_util;
-
-/// Compress and decompress folders, preserving modification time, permissions, and symlinks.
-pub mod zip_util;
