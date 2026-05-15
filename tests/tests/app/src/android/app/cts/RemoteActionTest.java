@@ -18,6 +18,7 @@ package android.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 
 import android.content.Intent;
 import android.graphics.drawable.Icon;
@@ -57,6 +58,48 @@ public class RemoteActionTest {
         assertEquals(action.getCreatorPackage(), result.getActionIntent().getCreatorPackage());
         assertFalse(result.isEnabled());
         assertFalse(result.shouldShowIcon());
+    }
+
+    @Test
+    public void testEquals() {
+        Icon icon1 = Icon.createWithContentUri("content://test");
+        Icon icon2 = Icon.createWithContentUri("content://test");
+        String title = "title";
+        String description = "description";
+        PendingIntent action =
+                PendingIntent.getBroadcast(
+                        InstrumentationRegistry.getTargetContext(),
+                        0,
+                        new Intent("TESTACTION"),
+                        PendingIntent.FLAG_IMMUTABLE);
+
+        RemoteAction action1 = new RemoteAction(icon1, title, description, action);
+        RemoteAction action2 = new RemoteAction(icon2, title, description, action);
+        RemoteAction action3 = new RemoteAction(icon1, "other title", description, action);
+
+        assertEquals(action1, action2);
+        assertNotEquals(action1, action3);
+    }
+
+    @Test
+    public void testEqualsAfterParcel() {
+        Icon icon = Icon.createWithContentUri("content://test");
+        String title = "title";
+        String description = "description";
+        PendingIntent action =
+                PendingIntent.getBroadcast(
+                        InstrumentationRegistry.getTargetContext(),
+                        0,
+                        new Intent("TESTACTION"),
+                        PendingIntent.FLAG_IMMUTABLE);
+        RemoteAction reference = new RemoteAction(icon, title, description, action);
+
+        final Parcel parcel = Parcel.obtain();
+        reference.writeToParcel(parcel, reference.describeContents());
+        parcel.setDataPosition(0);
+        RemoteAction result = RemoteAction.CREATOR.createFromParcel(parcel);
+
+        assertEquals(reference, result);
     }
 
     @Test
