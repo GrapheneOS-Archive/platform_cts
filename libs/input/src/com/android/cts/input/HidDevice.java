@@ -39,6 +39,9 @@ public final class HidDevice extends VirtualInputDevice {
     private static final String TAG = "HidDevice";
     // hid executable expects "-" argument to read from stdin instead of a file
     private static final String HID_COMMAND = "hid -";
+    // UHID event types from <linux/uhid.h>.
+    public static final byte UHID_OUTPUT = 6;
+    public static final byte UHID_SET_REPORT = 13;
 
     @GuardedBy("mLock")
     private List<HidResultData> mResults = new ArrayList<HidResultData>();

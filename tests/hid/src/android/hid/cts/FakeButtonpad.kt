@@ -46,8 +46,12 @@ class FakeButtonpad(instrumentation: Instrumentation, display: Display?) : AutoC
         hidDevice.sendSetReportReply(success)
     }
 
-    fun getResults(eventId: Byte): List<HidResultData> {
-        return hidDevice.getResults(hidDevice.registerCommandDeviceId, eventId)
+    fun getReceivedSetReport(): List<HidResultData> {
+        return hidDevice.getResults(hidDevice.registerCommandDeviceId, HidDevice.UHID_SET_REPORT)
+    }
+
+    fun getReceivedOutput(): List<HidResultData> {
+        return hidDevice.getResults(hidDevice.registerCommandDeviceId, HidDevice.UHID_OUTPUT)
     }
 
     override fun close() {

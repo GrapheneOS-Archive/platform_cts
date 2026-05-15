@@ -322,7 +322,7 @@ class HidApiTest {
             val setReportReceived = AtomicBoolean(false)
             Thread {
                 for (i in 0 until MAX_POLL_ITERATIONS) {
-                    if (mFakeButtonpad!!.getResults(UHID_SET_REPORT).isNotEmpty()) {
+                    if (mFakeButtonpad!!.getReceivedSetReport().isNotEmpty()) {
                         setReportReceived.set(true)
                         break
                     }
@@ -354,7 +354,7 @@ class HidApiTest {
                 setReportLatch.await(5, TimeUnit.SECONDS)
             )
             assertTrue("Expected SET_REPORT event not received by device", setReportReceived.get())
-            assertThat(mFakeButtonpad!!.getResults(UHID_SET_REPORT).last().reportData)
+            assertThat(mFakeButtonpad!!.getReceivedSetReport().last().reportData)
                 .isEqualTo(expectedRawData)
 
             assertTrue("sendFeatureReport timed out", latch.await(5, TimeUnit.SECONDS))
@@ -398,7 +398,7 @@ class HidApiTest {
             val outputReportReceived = AtomicBoolean(false)
             Thread {
                 for (i in 0 until MAX_POLL_ITERATIONS) {
-                    if (mFakeButtonpad!!.getResults(UHID_OUTPUT).isNotEmpty()) {
+                    if (mFakeButtonpad!!.getReceivedOutput().isNotEmpty()) {
                         outputReportReceived.set(true)
                         break
                     }
@@ -427,7 +427,7 @@ class HidApiTest {
                 outputReportLatch.await(5, TimeUnit.SECONDS)
             )
             assertTrue("Expected OUTPUT event not received by device", outputReportReceived.get())
-            assertThat(mFakeButtonpad!!.getResults(UHID_OUTPUT).last().reportData)
+            assertThat(mFakeButtonpad!!.getReceivedOutput().last().reportData)
                 .isEqualTo(expectedRawData)
 
             assertTrue("sendOutputReport timed out", latch.await(5, TimeUnit.SECONDS))
@@ -526,8 +526,6 @@ class HidApiTest {
     companion object {
       private const val MAX_POLL_ITERATIONS = 50
       private const val POLL_INTERVAL_MS = 100L
-      private const val UHID_OUTPUT: Byte = 6
-      private const val UHID_SET_REPORT: Byte = 13
       private const val DIALOG_WAIT_MS = 5000L
     }
 }
