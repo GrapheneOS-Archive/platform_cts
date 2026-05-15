@@ -30,7 +30,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_ENABLE_SUPERVISION_SETTINGS_SCREEN)
 class SupervisionDashboardTest : BaseSupervisionTest() {
 
     @Test
