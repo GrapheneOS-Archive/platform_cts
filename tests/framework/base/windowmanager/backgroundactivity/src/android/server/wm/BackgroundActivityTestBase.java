@@ -48,6 +48,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.os.UserManager;
 import android.server.wm.WindowManagerState.Task;
 import android.server.wm.backgroundactivity.common.ITestService;
@@ -125,6 +126,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
 
             runShellCommand("cmd deviceidle tempwhitelist -d 100000 " + packageName);
         }
+        recordTaskStateDump("state before test");
     }
 
     @After
@@ -454,6 +456,11 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     }
 
     protected TestServiceClient getTestService(ComponentName componentName) throws Exception {
+        return getTestService(componentName, mContext.getUser());
+    }
+
+    protected TestServiceClient getTestService(ComponentName componentName, UserHandle userhandle)
+            throws Exception {
         FutureConnection<ITestService> futureConnection = mServiceConnections.get(componentName);
         if (futureConnection == null) {
             // need to setup new test service connection for the component
@@ -461,8 +468,8 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
             bindIntent.setComponent(componentName);
             futureConnection = new FutureConnection<>(ITestService.Stub::asInterface);
             mServiceConnections.put(componentName, futureConnection);
-            boolean success = mContext.bindService(bindIntent, futureConnection,
-                    Context.BIND_AUTO_CREATE);
+            boolean success = mContext.bindServiceAsUser(
+                    bindIntent, futureConnection, Context.BIND_AUTO_CREATE, userhandle);
             assertTrue("Failed to setup " + componentName.toString(), success);
         }
         ITestService testService = futureConnection.get(TEST_SERVICE_SETUP_TIMEOUT_MS);
