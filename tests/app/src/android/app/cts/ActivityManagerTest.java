@@ -132,6 +132,7 @@ import androidx.test.uiautomator.UiDevice;
 import com.android.compatibility.common.util.AmMonitor;
 import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.AppStandbyUtils;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.PropertyUtil;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.SystemUtil;
@@ -654,17 +655,23 @@ public final class ActivityManagerTest {
         mIntent = new Intent("android.app.REMOTESERVICE");
         mIntent.setPackage("android.app.stubs");
         mInstrumentation.getTargetContext().startService(mIntent);
-        SystemClock.sleep(WAITFOR_MSEC);
-
-        List<RunningAppProcessInfo> listNew = mActivityManager.getRunningAppProcesses();
-        mInstrumentation.getTargetContext().stopService(mIntent);
-
-        for (RunningAppProcessInfo ra : listNew) {
-            if (ra.processName.equals("android.app.stubs:remote")) {
-                return;
-            }
+        try {
+            PollingCheck.waitFor(
+                    WAITFOR_MSEC,
+                    () -> {
+                        List<RunningAppProcessInfo> currentList =
+                                mActivityManager.getRunningAppProcesses();
+                        return currentList != null
+                                && currentList.stream()
+                                        .anyMatch(
+                                                ra ->
+                                                        "android.app.stubs:remote"
+                                                                .equals(ra.processName));
+                    },
+                    "android.app.stubs:remote process should be available");
+        } finally {
+            mInstrumentation.getTargetContext().stopService(mIntent);
         }
-        assertWithMessage("android.app.stubs:remote process should be available").fail();
     }
 
     @Test
