@@ -35,6 +35,7 @@ import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.ITestInformationReceiver;
 import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
+import com.android.tradefed.util.CommandResult;
 
 import org.junit.After;
 import org.junit.AssumptionViolatedException;
@@ -53,6 +54,7 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Base class for all test cases.
@@ -229,6 +231,14 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
     }
 
     /**
+     * Executes the shell command with 'cmd -w' and a timeout.
+     */
+    protected CommandResult executeCmdWithWait(String command, Object... args) throws Exception {
+        String fullCommand = String.format("cmd -w " + command, args);
+        return getDevice().executeShellV2Command(fullCommand, 60_000L, TimeUnit.MILLISECONDS, 0);
+    }
+
+    /**
      * Executes the shell command and parses output with {@code resultParser}.
      */
     protected <T> T executeAndParseCommand(Function<String, T> resultParser,
@@ -347,13 +357,21 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
      */
     protected int createUser(String name, int flags, boolean isGuest) throws Exception {
         name = USER_PREFIX + "." + name;
-        waitForCarServiceReady();
-        int userId = executeAndParseCommand(CREATE_USER_OUTPUT_PATTERN,
-                "Could not create user with name " + name
-                        + ", flags " + flags + ", guest " + isGuest,
-                matcher -> Integer.parseInt(matcher.group(1)),
-                "cmd car_service create-user --flags %d %s%s",
+        CommandResult result = executeCmdWithWait("car_service create-user --flags %d %s%s",
                 flags, (isGuest ? "--guest " : ""), name);
+
+        assertWithMessage("Failed to create user. Stderr: " + result.getStderr())
+                .that(result.getExitCode())
+                .isEqualTo(0);
+
+        String output = result.getStdout();
+        Matcher matcher = CREATE_USER_OUTPUT_PATTERN.matcher(output);
+        if (!matcher.find()) {
+            fail("Could not create user with name " + name
+                    + ", flags " + flags + ", guest " + isGuest
+                    + ". Output: " + output.trim() + ". Regex: " + CREATE_USER_OUTPUT_PATTERN);
+        }
+        int userId = Integer.parseInt(matcher.group(1));
         markUserForRemovalAfterTest(userId);
         return userId;
     }
@@ -423,8 +441,12 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
      * Switches the current user.
      */
     protected void switchUser(int userId) throws Exception {
-        waitForCarServiceReady();
-        String output = executeCommand("cmd car_service switch-user %d", userId);
+        CommandResult result = executeCmdWithWait("car_service switch-user %d", userId);
+        assertWithMessage("Failed to switch to user " + userId + ". Stderr: " + result.getStderr())
+                .that(result.getExitCode())
+                .isEqualTo(0);
+
+        String output = result.getStdout();
         if (!output.contains("STATUS_SUCCESSFUL")) {
             throw new IllegalStateException("Failed to switch to user " + userId + ": " + output);
         }
@@ -501,11 +523,13 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
      * Removes a user by user ID and update the list of users to be removed.
      */
     protected boolean removeUser(int userId) throws Exception {
-        String result = executeCommand("cmd car_service remove-user %d", userId);
-        if (result.contains("STATUS_SUCCESSFUL")) {
-            return true;
+        CommandResult result = executeCmdWithWait("car_service remove-user %d", userId);
+        if (result.getExitCode() != 0) {
+            CLog.w("removeUser failed for user %d. Stderr: %s", userId, result.getStderr());
+            return false;
         }
-        return false;
+        String output = result.getStdout();
+        return output.contains("STATUS_SUCCESSFUL");
     }
 
     /**
