@@ -28,6 +28,7 @@ import static org.junit.Assume.assumeTrue;
 
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
+import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
@@ -35,6 +36,7 @@ import android.media.AudioRecordingConfiguration;
 import android.os.Bundle;
 import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -97,6 +99,7 @@ public class SpeechRecognizerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VDM_PROPAGATE_DEVICE_ID_TO_ATTRIBUTION_CONTEXT)
     public void speechRecognizer_fromVirtualContext_usesVirtualAudioSource() throws Exception {
         AudioManager audioManager = mVirtualDeviceContext.getSystemService(AudioManager.class);
 
