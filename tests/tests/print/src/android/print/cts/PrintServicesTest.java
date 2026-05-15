@@ -70,6 +70,7 @@ import androidx.annotation.NonNull;
 import androidx.test.runner.AndroidJUnit4;
 
 import org.junit.AfterClass;
+import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
@@ -95,6 +96,11 @@ public class PrintServicesTest extends BasePrintTest {
     @AfterClass
     public static void reenablePrintServices() throws Exception {
         enablePrintServices(sPreviousEnabledServices);
+    }
+
+    @Before
+    public void clearPrintSpoolerState() throws Exception {
+        clearPrintSpoolerData();
     }
 
     @Rule
@@ -849,9 +855,7 @@ public class PrintServicesTest extends BasePrintTest {
                         Log.e(LOG_TAG, "Error updating printer: " + t);
                     }
 
-                    activity.setResult(
-                            Activity.RESULT_OK,
-                            (new Intent()).putExtra(PrintService.EXTRA_SELECT_PRINTER, true));
+                    activity.setResult(Activity.RESULT_OK);
                     activity.finish();
                 });
 
