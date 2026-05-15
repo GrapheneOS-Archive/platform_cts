@@ -22,7 +22,6 @@ use cts_chunker::chunk_util::{self, IndexEntry};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::time::Instant;
 
 #[derive(Parser, Debug)]
 struct Args {
@@ -34,7 +33,6 @@ struct Args {
 }
 
 fn main() -> Result<()> {
-    let total_start_time = Instant::now();
     let args = Args::parse();
     let chunked_dir_path = args.chunked_dir_path;
     let restored_dir = args.output_dir_path;
@@ -43,12 +41,11 @@ fn main() -> Result<()> {
     let index_path = chunked_dir_path.join(chunk_util::CHUNKS_INDEX_FILENAME);
     let index_file = fs::File::open(&index_path)
         .with_context(|| format!("Unable to locate required index catalog at: {:?}", index_path))?;
+    let reader = std::io::BufReader::new(index_file);
     let index: Vec<IndexEntry> =
-        serde_json::from_reader(index_file).with_context(|| "Index catalog parsing failed")?;
+        serde_json::from_reader(reader).with_context(|| "Index catalog parsing failed")?;
 
     // 2. Restore filesystem items
-    println!("Restoring files to {:?}...", restored_dir);
-    let start_time = Instant::now();
     fs::create_dir_all(&restored_dir).with_context(|| {
         format!("Failed creating restored destination folder: {:?}", restored_dir)
     })?;
@@ -65,7 +62,6 @@ fn main() -> Result<()> {
             continue;
         }
 
-        println!("Restoring {}...", rel_path);
         let chunks = entry.chunks.clone();
         chunk_util::restore_file(&target_path, &chunks_dir, &chunks)
             .with_context(|| format!("Restoration failed for item: {:?}", target_path))?;
@@ -81,8 +77,6 @@ fn main() -> Result<()> {
         let rel_path = &entry.path;
         let target_path = restored_dir.join(rel_path);
         let link_target = entry.symlink_target.as_ref().unwrap();
-
-        println!("Restoring {}...", rel_path);
 
         // Clean up any stale/existing items
         if target_path.exists() || target_path.is_symlink() {
@@ -102,10 +96,6 @@ fn main() -> Result<()> {
             format!("Symlink mapping failed from {:?} to {:?}", link_target, target_path)
         })?;
     }
-    let restore_duration = start_time.elapsed();
-
-    println!("Restoring files took {:.2}s", restore_duration.as_secs_f64());
-    println!("Total time: {:.2}s", total_start_time.elapsed().as_secs_f64());
 
     Ok(())
 }

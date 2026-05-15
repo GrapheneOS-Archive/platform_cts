@@ -22,7 +22,6 @@ use cts_chunker::chunk_util::{self, IndexEntry};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
-use std::time::Instant;
 use walkdir::WalkDir;
 
 #[derive(Parser, Debug)]
@@ -38,7 +37,6 @@ struct Args {
 }
 
 fn main() -> Result<()> {
-    let total_start_time = Instant::now();
     let args = Args::parse();
     let source_dir_path = args.source_dir_path;
     let output_dir_path = args.output_dir_path;
@@ -47,10 +45,6 @@ fn main() -> Result<()> {
     let chunks_dir = output_dir_path.join(chunk_util::CHUNKS_DIR_NAME);
     fs::create_dir_all(&chunks_dir)
         .with_context(|| format!("Failed to create directory: {:?}", chunks_dir))?;
-
-    // Chunk all files recursively from the source directory
-    println!("Chunking all files from {:?}...", source_dir_path);
-    let start_time = Instant::now();
 
     let mut index = Vec::new();
 
@@ -67,8 +61,6 @@ fn main() -> Result<()> {
 
         let rel_path = file_path.strip_prefix(&source_dir_path)?;
         let rel_path_str = rel_path.to_string_lossy().replace('\\', "/");
-
-        println!("Chunking {}...", rel_path_str);
 
         let mut symlink_target = None;
         let mut chunks = Vec::new();
@@ -89,17 +81,14 @@ fn main() -> Result<()> {
             chunks,
         });
     }
-    let chunk_duration = start_time.elapsed();
 
     // Save global chunks index catalog directly in the output directory
     let index_path = output_dir_path.join(chunk_util::CHUNKS_INDEX_FILENAME);
     let index_file = fs::File::create(&index_path)
         .with_context(|| format!("Failed to construct index file: {:?}", index_path))?;
-    serde_json::to_writer_pretty(index_file, &index)
+    let writer = std::io::BufWriter::new(index_file);
+    serde_json::to_writer_pretty(writer, &index)
         .with_context(|| "Failed to serialize metadata schema layout JSON")?;
-
-    println!("Chunking the package took {:.2}s", chunk_duration.as_secs_f64());
-    println!("Total time: {:.2}s", total_start_time.elapsed().as_secs_f64());
 
     Ok(())
 }
