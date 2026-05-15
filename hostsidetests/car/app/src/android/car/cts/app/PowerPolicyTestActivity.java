@@ -119,7 +119,6 @@ public final class PowerPolicyTestActivity extends Activity {
                 (Car car, boolean ready) -> {
                     initManagers(car, ready);
                 });
-        mTestClient.setPowerManager(mPowerManager);
     }
 
     @Override
@@ -136,9 +135,11 @@ public final class PowerPolicyTestActivity extends Activity {
             if (ready) {
                 mPowerManager = (CarPowerManager) car.getCarManager(
                         android.car.Car.POWER_SERVICE);
+                mTestClient.setPowerManager(mPowerManager);
                 Log.d(TAG, "initManagers() completed");
             } else {
                 mPowerManager = null;
+                mTestClient.setPowerManager(null);
                 Log.wtf(TAG, "initManagers() set to be null");
             }
         }
