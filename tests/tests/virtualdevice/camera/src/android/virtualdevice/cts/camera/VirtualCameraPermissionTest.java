@@ -41,6 +41,7 @@ import android.companion.virtual.VirtualDeviceManager;
 import android.companion.virtual.VirtualDeviceParams;
 import android.companion.virtual.camera.VirtualCameraCallback;
 import android.companion.virtual.camera.VirtualCameraConfig;
+import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.PixelFormat;
@@ -48,6 +49,7 @@ import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.display.VirtualDisplay;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.view.Display;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
@@ -116,6 +118,7 @@ public class VirtualCameraPermissionTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
     public void openCamera_withoutPermission_fails() {
         assertThrows(SecurityException.class,
                 () -> mCameraManager.openCamera(FRONT_CAMERA_ID, directExecutor(),
@@ -134,18 +137,36 @@ public class VirtualCameraPermissionTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
+    public void openCamera_withOwnerSelfPermissions_succeeds() throws Exception {
+        mCameraManager.openCamera(FRONT_CAMERA_ID, directExecutor(), mCameraStateCallback);
+        verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
+                .onOpened(mCameraDeviceCaptor.capture());
+        assertThat(mCameraDeviceCaptor.getValue().getId()).isEqualTo(FRONT_CAMERA_ID);
+    }
+
+    @Test
     public void defaultDevice_hasCameraPermissionByDefault() {
         assertThat(getPermissionState(Display.DEFAULT_DISPLAY))
                 .isEqualTo(PackageManager.PERMISSION_GRANTED);
     }
 
     @Test
+    @RequiresFlagsDisabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
     public void virtualDevice_doesNotHaveCameraPermissionByDefault() {
         assertThat(getPermissionState(mVirtualDisplayId))
                 .isEqualTo(PackageManager.PERMISSION_DENIED);
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
+    public void virtualDevice_withOwnerSelfPermissions_hasCameraPermissionByDefault() {
+        assertThat(getPermissionState(mVirtualDisplayId))
+                .isEqualTo(PackageManager.PERMISSION_GRANTED);
+    }
+
+    @Test
+    @RequiresFlagsDisabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
     public void virtualDevice_cameraPermissionGranted() {
         assertThat(getPermissionState(mVirtualDisplayId))
                 .isEqualTo(PackageManager.PERMISSION_DENIED);
