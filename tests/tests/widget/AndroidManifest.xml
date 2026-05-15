@@ -735,6 +735,16 @@
             </intent-filter>
         </activity>
 
+        <activity android:name="android.widget.cts.TextLookUpActivity"
+             android:label="TextLookUpActivity"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOOK_UP_TEXT"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity>
+
     </application>
 
     <instrumentation android:name="android.widget.cts.runner.WidgetRunner"
