@@ -16,7 +16,11 @@
 
 package com.android.cts.encryptionapp;
 
+import static android.os.Process.myUserHandle;
+
 import android.content.Context;
+import android.content.Intent;
+import android.os.IBinder;
 import android.service.resumeonreboot.ResumeOnRebootService;
 import android.util.Log;
 
@@ -36,10 +40,17 @@ public final class RebootEscrowFakeService extends ResumeOnRebootService {
   // Name of the shared preference for service interaction
   static final String SERVICE_PREFS = "SERVICE_PREFERENCES";
 
+    // Overridden for debugging purposes only
+    @Override
+    public IBinder onBind(Intent intent) {
+        Log.d(TAG, "onBind() called on " + myUserHandle());
+        return super.onBind(intent);
+    }
+
   @Nullable
   @Override
   public byte[] onWrap(byte[] blob, long lifeTimeInMillis) {
-        Log.d(TAG, "onWrap() called");
+        Log.d(TAG, "onWrap() called on " + myUserHandle());
         // Tests can this flag to verify that unwrap is called.
         Context context =
                 getApplication().getApplicationContext().createDeviceProtectedStorageContext();
@@ -54,7 +65,7 @@ public final class RebootEscrowFakeService extends ResumeOnRebootService {
   @Nullable
   @Override
   public byte[] onUnwrap(byte[] wrappedBlob) {
-        Log.d(TAG, "onUnWrap() called");
+        Log.d(TAG, "onUnWrap() called on " + myUserHandle());
         // Tests can this flag to verify that unwrap is called.
         Context context =
                 getApplication().getApplicationContext().createDeviceProtectedStorageContext();
