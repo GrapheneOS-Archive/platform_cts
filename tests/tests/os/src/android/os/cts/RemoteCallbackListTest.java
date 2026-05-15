@@ -172,8 +172,7 @@ public class RemoteCallbackListTest {
                 mSync.wait();
             }
         }
-        // sleep some time to wait for onCallbackDied called.
-        Thread.sleep(1000);
+        assertTrue("onCallbackDied timed out", rc.latch.await(CALLBACK_WAIT_TIMEOUT_SECS, TimeUnit.SECONDS));
         // Test onCallbackDied
         assertTrue(rc.isOnCallbackDiedCalled);
     }
@@ -193,12 +192,14 @@ public class RemoteCallbackListTest {
     }
 
     private class MockRemoteCallbackList<E extends IInterface> extends RemoteCallbackList<E> {
+        public final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         public boolean isOnCallbackDiedCalled;
 
         @Override
         public void onCallbackDied(E callback) {
             isOnCallbackDiedCalled = true;
             super.onCallbackDied(callback);
+            latch.countDown();
         }
     }
 
