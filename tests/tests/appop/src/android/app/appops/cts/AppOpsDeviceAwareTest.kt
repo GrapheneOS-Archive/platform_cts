@@ -112,10 +112,13 @@ class AppOpsDeviceAwareTest {
     )
     @Test
     fun getUidMode_shouldBeInferredFromPermissionState() {
+        val otherPackageName = "android.app.appops.cts.appthatusesappops"
+        val otherUid = context.packageManager.getPackageUid(otherPackageName, 0)
+
         val attributionSource =
-            AttributionSource.Builder(Process.myUid())
-                .setPackageName(context.opPackageName)
-                .setAttributionTag(context.attributionTag)
+            AttributionSource.Builder(otherUid)
+                .setPackageName(otherPackageName)
+                .setAttributionTag("testAttribution")
                 .setDeviceId(virtualDevice.deviceId)
                 .build()
 
@@ -128,7 +131,7 @@ class AppOpsDeviceAwareTest {
         // Grant permission to the default device, expect it will not affect app op mode for the
         // external device.
         permissionManager.grantRuntimePermission(
-            context.opPackageName,
+            otherPackageName,
             Manifest.permission.CAMERA,
             VirtualDeviceManager.PERSISTENT_DEVICE_ID_DEFAULT
         )
@@ -140,7 +143,7 @@ class AppOpsDeviceAwareTest {
 
         // Grant permission to the external device, expect the app op mode is affected
         permissionManager.grantRuntimePermission(
-            context.opPackageName,
+            otherPackageName,
             Manifest.permission.CAMERA,
             virtualDevice.persistentDeviceId!!
         )
