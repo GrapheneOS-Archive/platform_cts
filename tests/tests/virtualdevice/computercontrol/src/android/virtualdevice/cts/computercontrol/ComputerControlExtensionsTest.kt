@@ -41,7 +41,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ComputerControlExtensionsTest {
-    private val TARGET_COMPUTER_CONTROL_VERSION = 1
+    private val TARGET_COMPUTER_CONTROL_VERSION = 5
 
     @get:Rule val computerControlRule = ComputerControlRule()
 
