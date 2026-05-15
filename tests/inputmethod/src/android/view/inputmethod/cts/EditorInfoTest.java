@@ -420,6 +420,42 @@ public final class EditorInfoTest {
         assertEquals(expectedSurroundingText.getSelectionEnd(), surroundingText.getSelectionEnd());
     }
 
+    @ApiTest(
+            apis = {
+                "android.view.inputmethod.EditorInfo#isWritingToolsEnabled",
+                "android.view.inputmethod.EditorInfo#setWritingToolsEnabled"
+            })
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_WRITING_TOOLS)
+    public void testWritingToolsEnabled() {
+        EditorInfo info = new EditorInfo();
+        assertTrue(info.isWritingToolsEnabled());
+
+        info.setWritingToolsEnabled(false);
+        assertFalse(info.isWritingToolsEnabled());
+
+        Parcel p = Parcel.obtain();
+        info.writeToParcel(p, 0 /* flags */);
+        p.setDataPosition(0);
+        EditorInfo targetInfo = EditorInfo.CREATOR.createFromParcel(p);
+        p.recycle();
+
+        assertEquals(info.isWritingToolsEnabled(), targetInfo.isWritingToolsEnabled());
+        assertFalse(targetInfo.isWritingToolsEnabled());
+
+        info.setWritingToolsEnabled(true);
+        assertTrue(info.isWritingToolsEnabled());
+
+        p = Parcel.obtain();
+        info.writeToParcel(p, 0 /* flags */);
+        p.setDataPosition(0);
+        targetInfo = EditorInfo.CREATOR.createFromParcel(p);
+        p.recycle();
+
+        assertEquals(info.isWritingToolsEnabled(), targetInfo.isWritingToolsEnabled());
+        assertTrue(targetInfo.isWritingToolsEnabled());
+    }
+
     private static void assertExpectedTextLength(EditorInfo editorInfo,
             Integer expectBeforeCursorLength, Integer expectSelectionLength,
             Integer expectAfterCursorLength,
