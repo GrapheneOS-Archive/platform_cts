@@ -16,7 +16,7 @@
 
 package android.server.wm;
 
-import static android.Manifest.permission.INTERACT_ACROSS_USERS;
+import static android.Manifest.permission.INTERACT_ACROSS_USERS_FULL;
 import static android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED;
 import static android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS;
 import static android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE;
@@ -79,7 +79,6 @@ import android.app.UiAutomation;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -1252,11 +1251,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         // mode), so it needs to get the context for the system user. To do that, we need to ensure
         // this test package is installed for the system user.
         installExistingPackageAsUser(mContext.getPackageName(), UserHandle.USER_SYSTEM);
-        Context context =
-                runWithShellPermissionIdentity(
-                        () -> mContext.createContextAsUser(UserHandle.SYSTEM, /* flags= */ 0),
-                        INTERACT_ACROSS_USERS);
-
         String doComponent = APP_A_SIMPLE_ADMIN_RECEIVER.flattenToString();
         Log.d(TAG, "Setting DO as " + doComponent);
         String cmd = "dpm set-device-owner --user " + UserHandle.USER_SYSTEM + " " + doComponent;
@@ -1277,11 +1271,20 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         // Send pendingIntent from AppA to AppB, and the AppB launch the pending intent to start
         // activity in App A
-        Log.d(TAG, "Launching " + APP_A_BACKGROUND_ACTIVITY + " on " + context.getUser());
-        // Must run with IAC permission as it might be a context from other user
+        if (!UserHandle.SYSTEM.equals(mContext.getUser())) {
+            Log.i(TAG, "Launching " + APP_A_BACKGROUND_ACTIVITY + " with " + UserHandle.SYSTEM
+                    + " instead of " + mContext.getUser());
+        }
+        // Must run with INTERACT_ACROSS_USERS_FULL permission as it might have to switch to system
+        // user
+        TestServiceClient userTestService = getTestService(APP_A_TEST_SERVICE);
+        TestServiceClient systemTestService = getTestService(APP_A_TEST_SERVICE, UserHandle.SYSTEM);
+
+        PendingIntent pi = generatePendingIntent(userTestService, APP_A_BACKGROUND_ACTIVITY);
+
         runWithShellPermissionIdentity(
-                () -> startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY),
-                INTERACT_ACROSS_USERS);
+                // force start to use SYSTEM user
+                () -> systemTestService.sendPendingIntent(pi), INTERACT_ACROSS_USERS_FULL);
 
         // Waits for final hoop in AppA to start looking for activity
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
@@ -1658,11 +1661,12 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertThat(AppOpsUtils.getOpMode(packageName, opStr)).isEqualTo(mode);
     }
 
-    private static void startBackgroundActivity(TestServiceClient service, ComponentName component)
+    private void startBackgroundActivity(TestServiceClient service, ComponentName component)
             throws Exception {
-        service.startActivityIntent(
-                new Intent().setComponent(component).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                makeFullscreenOptions().toBundle());
+        Intent intent =
+                new Intent().setComponent(component).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        service.startActivityIntent(intent, makeFullscreenOptions().toBundle());
+        recordTaskStateDump("startActivityIntent " + intent);
     }
 
     private void startBackgroundActivity(
