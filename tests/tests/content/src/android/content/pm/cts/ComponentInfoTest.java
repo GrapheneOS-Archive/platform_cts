@@ -28,6 +28,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.ComponentInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
+import android.content.res.Resources.NotFoundException;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
@@ -40,6 +41,11 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.WidgetTestUtils;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -256,6 +262,46 @@ public class ComponentInfoTest {
         } catch (NullPointerException e) {
             // expected
         }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    public void testLoadDescription() throws NameNotFoundException {
+        final PackageManager pm = getContext().getPackageManager();
+        assertNotNull(pm);
+        final int resHelloAndroid = getContext().getResources()
+            .getIdentifier("hello_android", "string", PACKAGE_NAME);
+        mComponentInfo = new ComponentInfo();
+        mComponentInfo.packageName = PACKAGE_NAME;
+        mComponentInfo.applicationInfo =
+                getContext().getPackageManager().getApplicationInfo(PACKAGE_NAME,
+                        PackageManager.ApplicationInfoFlags.of(0));
+        mComponentInfo.descriptionRes = resHelloAndroid;
+        final String expectedDescription = getContext().getString(mComponentInfo.descriptionRes);
+
+        CharSequence loadedDescription = mComponentInfo.loadDescription(pm);
+
+        assertEquals(expectedDescription, loadedDescription.toString());
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    public void testLoadDescription_overSafeLength_getsTrimmed() {
+        mComponentInfo = new ComponentInfo();
+        mComponentInfo.applicationInfo = new ApplicationInfo();
+        mComponentInfo.packageName = PACKAGE_NAME;
+        mComponentInfo.descriptionRes = 1234;
+        String tooLongDescrcription = "a".repeat(2048); // MAX_SAFE_DESCRIPTION_LENGTH is 1024
+        String expectedDescription = "a".repeat(1024);
+        // Mock the PackageManager to return a description longer than the maximum allowed length.
+        final PackageManager mockedPackageManager = mock(PackageManager.class);
+        when(mockedPackageManager.getText(eq(PACKAGE_NAME), eq(1234), any(ApplicationInfo.class)))
+                .thenReturn(tooLongDescrcription);
+
+        CharSequence loadedDescription = mComponentInfo.loadDescription(mockedPackageManager);
+
+        assertNotNull(loadedDescription);
+        assertEquals(expectedDescription, loadedDescription.toString());
     }
 
     @Test
