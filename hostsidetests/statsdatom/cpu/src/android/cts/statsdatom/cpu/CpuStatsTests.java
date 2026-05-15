@@ -79,7 +79,7 @@ public class CpuStatsTests extends BaseHostJUnit4Test implements IBuildReceiver 
 
         // Do some trivial work on the app
         DeviceUtils.runDeviceTestsOnStatsdApp(getDevice(), ".AtomTests", "testSimpleCpu");
-        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_SHORT);
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
         // Trigger atom pull
         AtomTestUtils.sendAppBreadcrumbReportedAtom(getDevice());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
