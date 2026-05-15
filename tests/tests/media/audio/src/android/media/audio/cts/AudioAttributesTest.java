@@ -29,8 +29,6 @@ import com.android.compatibility.common.util.CtsAndroidTestCase;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 
 import java.lang.reflect.InvocationTargetException;
-import java.util.ArrayList;
-import java.util.List;
 
 @FrameworkSpecificTest
 public class AudioAttributesTest extends CtsAndroidTestCase {
@@ -43,19 +41,20 @@ public class AudioAttributesTest extends CtsAndroidTestCase {
 
     @Override
     protected void setUp() throws Exception {
-        List<Integer> systemUsages = new ArrayList<>();
-        systemUsages.add(AudioAttributes.USAGE_CALL_ASSISTANT);
-        systemUsages.add(AudioAttributes.USAGE_EMERGENCY);
-        systemUsages.add(AudioAttributes.USAGE_SAFETY);
-        systemUsages.add(AudioAttributes.USAGE_VEHICLE_STATUS);
-        systemUsages.add(AudioAttributes.USAGE_ANNOUNCEMENT);
-
-        // Flag: android.media.audio.speaker_cleanup_usage
         if (speakerCleanupUsage()) {
-            systemUsages.add(AudioAttributes.USAGE_SPEAKER_CLEANUP);
-        }
+            int[] newSystemUsages = { AudioAttributes.USAGE_CALL_ASSISTANT,
+                    AudioAttributes.USAGE_EMERGENCY, AudioAttributes.USAGE_SAFETY,
+                    AudioAttributes.USAGE_VEHICLE_STATUS, AudioAttributes.USAGE_ANNOUNCEMENT,
+                    // new usage under flag
+                    AudioAttributes.USAGE_SPEAKER_CLEANUP };
+            sSystemUsages = newSystemUsages;
 
-        sSystemUsages = systemUsages.stream().mapToInt(Integer::intValue).toArray();
+        } else {
+            int[] legacySystemUsages = { AudioAttributes.USAGE_CALL_ASSISTANT,
+                    AudioAttributes.USAGE_EMERGENCY, AudioAttributes.USAGE_SAFETY,
+                    AudioAttributes.USAGE_VEHICLE_STATUS, AudioAttributes.USAGE_ANNOUNCEMENT };
+            sSystemUsages = legacySystemUsages;
+        }
     }
 
     // -----------------------------------------------------------------
