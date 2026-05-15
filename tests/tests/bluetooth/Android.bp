@@ -45,10 +45,7 @@ android_test {
     jni_libs: [
         "libdexmakerjvmtiagent",
     ],
-    srcs: [
-        "src/**/*.java",
-        "src/**/*.kt",
-    ],
+    srcs: ["src/**/*.kt"],
     // Allows access to system apis
     platform_apis: true,
     // Tag this module as a cts test artifact
