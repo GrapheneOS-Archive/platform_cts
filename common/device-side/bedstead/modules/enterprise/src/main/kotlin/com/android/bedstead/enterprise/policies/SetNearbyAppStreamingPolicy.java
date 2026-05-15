@@ -17,19 +17,26 @@
 package com.android.bedstead.enterprise.policies;
 
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
 /**
  * Policy for controlling nearby app streaming.
  *
- * <p>Users of this policy are
- * {@link android.app.admin.DevicePolicyManager#setNearbyAppStreamingPolicy(int)}}.
+ * <p>Users of this policy are {@link
+ * android.app.admin.DevicePolicyManager#setNearbyAppStreamingPolicy(int)}}.
  */
-@EnterprisePolicy(dpc = APPLIED_BY_DEVICE_OWNER | APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
-        | CANNOT_BE_APPLIED_BY_ROLE_HOLDER)
-public class SetNearbyAppStreamingPolicy {
-}
+@EnterprisePolicy(
+        dpc =
+                APPLIED_BY_DEVICE_OWNER
+                        | APPLIED_BY_PROFILE_OWNER
+                        | APPLIES_TO_OWN_USER
+                        | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                        | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
+                        | INHERITABLE)
+public class SetNearbyAppStreamingPolicy {}
