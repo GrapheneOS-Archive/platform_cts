@@ -166,6 +166,27 @@ public class NetworkSelectionModeTest {
                                             TESTING_PLMN /* operatorNumeric */,
                                             false /* persistSelection */));
             if (ApiLevelUtil.isVendorApiLevelGreaterThan(BAKLAVA)) {
+                // Starting with BAKLAVA, the test enforces that setNetworkSelectionModeManual
+                // returns true even when registering to that network fails. This resolves
+                // a longstanding ambiguity in the API regarding the meaning of success. Previously
+                // it was infeasible to determine whether the *setting* of the PLMN had been
+                // applied versus whether registration had succeeded. The UI always uses the
+                // "persistSelection" option, so even if a user's preferred network is unavailable,
+                // it may become available again later; meanwhile, if the original operation "fails"
+                // the user has indicated that they do not want any other networks selected, and
+                // that must imply that the setting was SET SUCCESSFULLY.
+                //
+                // Due to the presence of other APIs that provide registration status information,
+                // the success/failure response of this API based on network registration was both
+                // redundant AND the cause of this ambiguity. As such, starting with BAKLAVA,
+                // this API must return success if the MODE SETTING succeeds, regardless of
+                // whether registration succeeds. Callers should monitor ServiceState (or at the
+                // HAL level REGISTRATION_STATE) in order to determine the success or failure of
+                // network registration.
+                // The success or failure response of this API does mark the temporal end of the
+                // manual network selection procedure, so the outcome of any other registration
+                // events should be sent before this API returns to ensure proper UI to the user
+                // and API state synchronization to other apps that invoke this procedure.
                 assertTrue("Failed to setNetworkSelectionModeManual", result);
             }
             String plmn =
