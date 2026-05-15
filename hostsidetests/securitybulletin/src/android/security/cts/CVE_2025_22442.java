@@ -29,6 +29,7 @@ import com.android.tradefed.util.CommandResult;
 import com.android.tradefed.util.CommandStatus;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assume.assumeTrue;
 
 import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 
@@ -42,6 +43,7 @@ public class CVE_2025_22442 extends NonRootSecurityTestCase {
     static final String TEST_PKG = "android.security.cts.CVE_2025_22442_test";
     static final String TEST_APK = "CVE-2025-22442.apk";
     static final String TEST_ADMIN = TEST_PKG + ".PocDeviceAdminReceiver";
+    static final String FEATURE_DEVICE_ADMIN = "android.software.device_admin";
 
     private ITestDevice mDevice;
     private String mOutput;
@@ -52,6 +54,8 @@ public class CVE_2025_22442 extends NonRootSecurityTestCase {
     @Test
     public void testPocCVE_2025_22442() throws Exception {
         mDevice = getDevice();
+        assumeTrue("Device does not support admin", mDevice.hasFeature(FEATURE_DEVICE_ADMIN));
+
         String adminComponent = TEST_PKG + "/" + TEST_ADMIN;
         int nextUserId = getNextAvailableUserId();
 
