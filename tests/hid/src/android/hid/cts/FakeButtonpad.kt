@@ -19,6 +19,7 @@ package android.hid.cts
 import android.app.Instrumentation
 import android.view.Display
 import com.android.cts.input.HidDevice
+import com.android.cts.input.HidResultData
 import com.android.cts.input.InputJsonParser
 
 class FakeButtonpad(instrumentation: Instrumentation, display: Display?) : AutoCloseable {
@@ -39,6 +40,14 @@ class FakeButtonpad(instrumentation: Instrumentation, display: Display?) : AutoC
 
     fun sendHidReport(report: String) {
         hidDevice.sendHidReport(report)
+    }
+
+    fun sendSetReportReply(success: Boolean) {
+        hidDevice.sendSetReportReply(success)
+    }
+
+    fun getResults(eventId: Byte): List<HidResultData> {
+        return hidDevice.getResults(hidDevice.registerCommandDeviceId, eventId)
     }
 
     override fun close() {
