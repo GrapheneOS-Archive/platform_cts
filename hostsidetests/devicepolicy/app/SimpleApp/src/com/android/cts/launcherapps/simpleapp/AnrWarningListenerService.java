@@ -40,7 +40,7 @@ public final class AnrWarningListenerService extends Service {
     private static final String TAG = "AnrWarningListenerService";
     private static final String EXIT_ACTION = "com.android.cts.launchertests.simpleapp.EXIT_ACTION";
     private static final String EXTRA_ACTION = "action";
-    private static final String EXTRA_MESSENGER = "messenger";
+    public static final String EXTRA_MESSENGER = "messenger";
     private static final String KEY_PROCESS_NAME = "process";
 
     private static final int ACTION_NONE = 0;
@@ -52,6 +52,7 @@ public final class AnrWarningListenerService extends Service {
 
     private static final int CMD_PID = 1;
     public static final int CMD_ANR_WARNING_LISTENER = 2;
+    public static final int CMD_WINDOW_FOCUSED = 3;
 
     public static final String KEY_ANR_ID = "ANR_ID";
     public static final String KEY_ANR_TYPE = "ANR_TYPE";

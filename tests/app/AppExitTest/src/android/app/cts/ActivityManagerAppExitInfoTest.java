@@ -21,6 +21,7 @@ import static android.app.cts.AppExitInfoConstants.STUB_PACKAGE_NAME;
 
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_ANR_WARNING_LISTENER;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_WINDOW_FOCUSED;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_DESCRIPTION;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_ID;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_TIMESTAMP;
@@ -192,6 +193,7 @@ public final class ActivityManagerAppExitInfoTest {
 
     private static final long WAITFOR_MSEC = 20_000;
     private static final long WAITFOR_SETTLE_DOWN = 2_000;
+    private static final long WAITFOR_WINDOW_FOCUS_MILLIS = 5_000;
 
     private static final int CMD_PID = 1;
 
@@ -293,8 +295,11 @@ public final class ActivityManagerAppExitInfoTest {
         mAnrWarningListenerBundle = (Bundle) msg.obj;
     }
 
+    private void receivedWindowGainedFocusMessage() {
+        mLatch.countDown();
+    }
+
     private void handleMessagePid(Message msg) {
-        boolean didSomething = false;
         Bundle b = (Bundle) msg.obj;
         String processName = b.getString(EXTRA_PROCESS_NAME);
 
@@ -348,6 +353,9 @@ public final class ActivityManagerAppExitInfoTest {
                     break;
                 case CMD_ANR_WARNING_LISTENER:
                     handleMessageAnrWarning(msg);
+                    break;
+                case CMD_WINDOW_FOCUSED:
+                    receivedWindowGainedFocusMessage();
                     break;
                 default:
                     break;
@@ -1312,6 +1320,8 @@ public final class ActivityManagerAppExitInfoTest {
     @Test
     @RequiresFlagsEnabled(android.app.Flags.FLAG_INCLUDE_ANR_INFO)
     public void testInputDispatchAnr_focusedWindow() throws Exception {
+        mLatch = new CountDownLatch(1);
+
         final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
         final CountDownLatch dboxLatch = new CountDownLatch(1);
         final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
@@ -1322,16 +1332,35 @@ public final class ActivityManagerAppExitInfoTest {
         Intent activityIntent = new Intent();
         activityIntent.setClassName(STUB_PACKAGE_NAME, STUB_PACKAGE_NAME + SIMPLE_ACTIVITY);
         activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        activityIntent.putExtra(EXTRA_MESSENGER, new Messenger(mHandler));
         mContext.startActivity(activityIntent);
-        sleep(1000);
+
+        // mlatch will be decremented by one when the SimpleActivity window gains focus.
+        awaitForLatch(mLatch, WAITFOR_WINDOW_FOCUS_MILLIS, "App window to gain focus");
 
         // NOW, block the app's main thread by starting a service in the same process.
+        mLatch = new CountDownLatch(1);
         Intent anrIntent = new Intent(EXIT_ACTION);
         anrIntent.setClassName(STUB_PACKAGE_NAME, STUB_SERVICE_NAME);
         anrIntent.putExtra(EXTRA_ACTION, ACTION_ANR);
         anrIntent.putExtra(EXTRA_MESSENGER, new Messenger(mHandler));
         mContext.startServiceAsUser(anrIntent, mCurrentUserHandle);
+
+        // When the process starts it sends the pid and uid back to the test via a message
+        // the latch will be decremented when the message is processed.
+        awaitForLatch(mLatch, WAITFOR_WINDOW_FOCUS_MILLIS, "Process to send pid back");
+
+        // The service has a 2-second delay before blocking the main thread. Wait 2 seconds before
+        // moving on to ensure the main thread is blocked and won't process the key event.
         sleep(WAITFOR_SETTLE_DOWN);
+
+        // Send the simple activity back to the top, crashing apps or transition popups will
+        // steal focus allowing the dispatch to be handled preventing the anr.  We want the anr
+        // to be triggered in this test, moving the hung activity back to the top ensures key event
+        // won't be processed by another window.
+        activityIntent.addFlags(
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        mContext.startActivity(activityIntent);
 
         long now = System.currentTimeMillis();
         AmMonitor monitor = new AmMonitor(mInstrumentation,
