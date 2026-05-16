@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "NativeMediaCommon.h"
+#include "Media3ExtractorNativeImpl.h"
 
 template <typename T>
 bool equals(const T& op1, const T& op2) {
@@ -152,7 +153,8 @@ public:
     bool validateMediaType(const char* expectedMediaType);
     bool validateIsFeatureSupported(const char* feature, int hasSupport);
     bool validateIsFeatureRequired(const char* feature, int isRequired);
-    bool validateIsFormatSupported(const char* file, const char* mediaType, bool isSupported);
+    bool validateIsFormatSupported(JNIEnv* env, const char* file, const char* mediaType,
+                                   bool isSupported);
     bool validateGetAudioCaps(bool isAudio);
     bool validateGetVideoCaps(bool isVideo);
     bool validateGetEncoderCaps(bool isEncoder);
@@ -400,18 +402,18 @@ bool NativeAMediaCodecInfoUnitTest::validateIsFeatureRequired(const char* featur
     return false;
 }
 
-AMediaFormat* setUpExtractor(const char* srcFile, const char* mediaType) {
+AMediaFormat* setUpExtractor(JNIEnv* env, const char* srcFile, const char* mediaType) {
     FILE* fp = fopen(srcFile, "rbe");
     if (!fp) return nullptr;
     struct stat buf {};
     AMediaFormat* currFormat = nullptr;
     if (!fstat(fileno(fp), &buf)) {
-        AMediaExtractor* extractor = AMediaExtractor_new();
-        media_status_t res = AMediaExtractor_setDataSourceFd(extractor, fileno(fp), 0, buf.st_size);
+        MediaExtractorProvider* extractor = MediaExtractor_new(env);
+        media_status_t res =
+                MediaExtractor_setDataSourceFd(extractor, fileno(fp), 0, buf.st_size, srcFile);
         if (res == AMEDIA_OK) {
-            for (size_t trackID = 0; trackID < AMediaExtractor_getTrackCount(extractor);
-                 trackID++) {
-                currFormat = AMediaExtractor_getTrackFormat(extractor, trackID);
+            for (size_t trackID = 0; trackID < MediaExtractor_getTrackCount(extractor); trackID++) {
+                currFormat = MediaExtractor_getTrackFormat(extractor, trackID);
                 const char* currMediaType = nullptr;
                 AMediaFormat_getString(currFormat, AMEDIAFORMAT_KEY_MIME, &currMediaType);
                 if (strcmp(currMediaType, mediaType) == 0) {
@@ -421,18 +423,18 @@ AMediaFormat* setUpExtractor(const char* srcFile, const char* mediaType) {
                 currFormat = nullptr;
             }
         }
-        AMediaExtractor_delete(extractor);
+        MediaExtractor_delete(extractor);
     }
     fclose(fp);
     return currFormat;
 }
 
-bool NativeAMediaCodecInfoUnitTest::validateIsFormatSupported(const char* file,
+bool NativeAMediaCodecInfoUnitTest::validateIsFormatSupported(JNIEnv* env, const char* file,
                                                               const char* mediaType,
                                                               bool isSupported) {
     bool isPass = false;
     if (__builtin_available(android 36, *)) {
-        AMediaFormat* format = setUpExtractor(file, mediaType);
+        AMediaFormat* format = setUpExtractor(env, file, mediaType);
         if (format == nullptr) {
             mErrorLogs.append(StringFormat("Encountered unknown error while getting track format "
                                            "from file %s, mediaType %s \n",
@@ -1201,8 +1203,8 @@ jboolean nativeTestAMediaCodecInfo(JNIEnv* env, jobject, jstring jCodecName, jbo
     for (auto i = 0; i < formatCount; i++) {
         jFile = (jstring)env->GetObjectArrayElement(jFileArray, i);
         file = env->GetStringUTFChars(jFile, nullptr);
-        CLEANUP_IF_FALSE(
-                testUtil->validateIsFormatSupported(file, mediaType, isFormatSupportedArray[i]))
+        CLEANUP_IF_FALSE(testUtil->validateIsFormatSupported(env, file, mediaType,
+                                                             isFormatSupportedArray[i]))
         env->ReleaseStringUTFChars(jFile, file);
         file = nullptr;
     }

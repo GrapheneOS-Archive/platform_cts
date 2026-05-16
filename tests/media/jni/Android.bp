@@ -25,6 +25,7 @@ cc_defaults {
         "libz",
     ],
     srcs: [
+        "Media3ExtractorNativeImpl.cpp",
         "NativeMediaCommon.cpp",
     ],
     header_libs: ["liblog_headers"],

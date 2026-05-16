@@ -26,12 +26,14 @@
 
 #include "NativeCodecTestBase.h"
 #include "NativeMediaCommon.h"
+#include "Media3ExtractorNativeImpl.h"
 
 class CodecEncoderSurfaceTest {
   private:
+    JNIEnv* mEnv;
     const char* mMediaType;
     ANativeWindow* mWindow;
-    AMediaExtractor* mExtractor;
+    MediaExtractorProvider* mExtractor;
     AMediaFormat* mDecFormat;
     AMediaFormat* mEncFormat;
     AMediaMuxer* mMuxer;
@@ -87,18 +89,19 @@ class CodecEncoderSurfaceTest {
                 "###################       Error Details         #####################\n" +
                 mErrorLogs;
     }
-    CodecEncoderSurfaceTest(const char* mediaType, const char* cfgParams, const char* separator);
+    CodecEncoderSurfaceTest(JNIEnv* env, const char* mediaType, const char* cfgParams,
+                            const char* separator);
     ~CodecEncoderSurfaceTest();
 
-    bool testSimpleEncode(JNIEnv* env, const char* encoder, const char* decoder,
-                          const char* srcPath, const char* srcMediaType, const char* muxOutPath,
-                          int colorFormat, bool isOutputToneMapped, bool usePersistentSurface,
-                          int frameLimit);
+    bool testSimpleEncode(const char* encoder, const char* decoder, const char* srcPath,
+                          const char* srcMediaType, const char* muxOutPath, int colorFormat,
+                          bool isOutputToneMapped, bool usePersistentSurface, int frameLimit);
 };
 
-CodecEncoderSurfaceTest::CodecEncoderSurfaceTest(const char* mediaType, const char* cfgParams,
-                                                 const char* separator)
-    : mMediaType{mediaType} {
+CodecEncoderSurfaceTest::CodecEncoderSurfaceTest(JNIEnv* env, const char* mediaType,
+                                                 const char* cfgParams, const char* separator)
+    : mEnv(env),
+      mMediaType{mediaType} {
     mWindow = nullptr;
     mExtractor = nullptr;
     mDecFormat = nullptr;
@@ -157,19 +160,19 @@ bool CodecEncoderSurfaceTest::setUpExtractor(const char* srcFile, const char* sr
     struct stat buf {};
     if (fp && !fstat(fileno(fp), &buf)) {
         deleteExtractor();
-        mExtractor = AMediaExtractor_new();
+        mExtractor = MediaExtractor_new(mEnv);
         media_status_t res =
-                AMediaExtractor_setDataSourceFd(mExtractor, fileno(fp), 0, buf.st_size);
+                MediaExtractor_setDataSourceFd(mExtractor, fileno(fp), 0, buf.st_size, srcFile);
         if (res != AMEDIA_OK) {
             deleteExtractor();
         } else {
-            for (size_t trackID = 0; trackID < AMediaExtractor_getTrackCount(mExtractor);
+            for (size_t trackID = 0; trackID < MediaExtractor_getTrackCount(mExtractor);
                  trackID++) {
-                AMediaFormat* currFormat = AMediaExtractor_getTrackFormat(mExtractor, trackID);
+                AMediaFormat* currFormat = MediaExtractor_getTrackFormat(mExtractor, trackID);
                 const char* mediaType = nullptr;
                 AMediaFormat_getString(currFormat, AMEDIAFORMAT_KEY_MIME, &mediaType);
                 if (mediaType && strncmp(mediaType, srcMediaType, strlen(srcMediaType)) == 0) {
-                    AMediaExtractor_selectTrack(mExtractor, trackID);
+                    MediaExtractor_selectTrack(mExtractor, trackID);
                     AMediaFormat_setInt32(currFormat, AMEDIAFORMAT_KEY_COLOR_FORMAT, colorFormat);
                     if (isOutputToneMapped) {
                         AMediaFormat_setInt32(currFormat, kKeyColorTransferRequest,
@@ -188,7 +191,7 @@ bool CodecEncoderSurfaceTest::setUpExtractor(const char* srcFile, const char* sr
 
 void CodecEncoderSurfaceTest::deleteExtractor() {
     if (mExtractor) {
-        AMediaExtractor_delete(mExtractor);
+        MediaExtractor_delete(mExtractor);
         mExtractor = nullptr;
     }
     if (mDecFormat) {
@@ -288,7 +291,7 @@ bool CodecEncoderSurfaceTest::enqueueDecoderEOS(size_t bufferIndex) {
 }
 
 bool CodecEncoderSurfaceTest::enqueueDecoderInput(size_t bufferIndex) {
-    ssize_t size = AMediaExtractor_getSampleSize(mExtractor);
+    ssize_t size = MediaExtractor_getSampleSize(mExtractor);
     if (size < 0) {
         return enqueueDecoderEOS(bufferIndex);
     } else {
@@ -296,13 +299,13 @@ bool CodecEncoderSurfaceTest::enqueueDecoderInput(size_t bufferIndex) {
         size_t bufSize = 0;
         uint8_t* buf = AMediaCodec_getInputBuffer(mDecoder, bufferIndex, &bufSize);
         RETURN_IF_NULL(buf, std::string{"AMediaCodec_getInputBuffer failed"})
-        int64_t pts = AMediaExtractor_getSampleTime(mExtractor);
+        int64_t pts = MediaExtractor_getSampleTime(mExtractor);
         RETURN_IF_TRUE(size > bufSize,
                        StringFormat("extractor sample size %zd exceeds codec input buffer size %zu",
                                     size, bufSize))
-        RETURN_IF_TRUE(size != AMediaExtractor_readSampleData(mExtractor, buf, bufSize),
-                       std::string{"AMediaExtractor_readSampleData failed"})
-        if (!AMediaExtractor_advance(mExtractor) && mSignalEOSWithLastFrame) {
+        RETURN_IF_TRUE(size != MediaExtractor_readSampleData(mExtractor, buf, bufSize),
+                       std::string{"MediaExtractor_readSampleData failed"})
+        if (!MediaExtractor_advance(mExtractor) && mSignalEOSWithLastFrame) {
             flags |= AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM;
             mSawDecInputEOS = true;
         }
@@ -606,11 +609,11 @@ bool CodecEncoderSurfaceTest::isProfileHDR(JNIEnv* env, const char* mediaType, i
     return result;
 }
 
-bool CodecEncoderSurfaceTest::testSimpleEncode(JNIEnv* env, const char* encoder,
-                                               const char* decoder, const char* srcPath,
-                                               const char* srcMediaType, const char* muxOutPath,
-                                               int colorFormat, bool isOutputToneMapped,
-                                               bool usePersistentSurface, int frameLimit) {
+bool CodecEncoderSurfaceTest::testSimpleEncode(const char* encoder, const char* decoder,
+                                               const char* srcPath, const char* srcMediaType,
+                                               const char* muxOutPath, int colorFormat,
+                                               bool isOutputToneMapped, bool usePersistentSurface,
+                                               int frameLimit) {
     bool muxOutput = muxOutPath != nullptr;
 
     mSaveToMem = true;
@@ -621,7 +624,7 @@ bool CodecEncoderSurfaceTest::testSimpleEncode(JNIEnv* env, const char* encoder,
     for (bool isAsync : boolStates) {
         RETURN_IF_FALSE(setUpExtractor(srcPath, srcMediaType, colorFormat, isOutputToneMapped),
                         std::string{"setUpExtractor for input file failed"})
-        AMediaExtractor_seekTo(mExtractor, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
+        MediaExtractor_seekTo(mExtractor, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
         mOutputBuff = loopCounter == 0 ? ref : test;
         mOutputBuff->reset();
 
@@ -671,17 +674,17 @@ bool CodecEncoderSurfaceTest::testSimpleEncode(JNIEnv* env, const char* encoder,
         }
         if (isOutputToneMapped) {
             AMediaFormat* outFormat = AMediaCodec_getOutputFormat(mEncoder);
-            bool res = validateToneMappedFormat(env, outFormat, "encoder output format");
+            bool res = validateToneMappedFormat(mEnv, outFormat, "encoder output format");
             AMediaFormat_delete(outFormat);
             RETURN_IF_TRUE((!res), std::string{})
             outFormat = AMediaCodec_getOutputFormat(mDecoder);
-            res = validateToneMappedFormat(env, outFormat, "decoder output format");
+            res = validateToneMappedFormat(mEnv, outFormat, "decoder output format");
             AMediaFormat_delete(outFormat);
             RETURN_IF_TRUE((!res), std::string{})
             if (muxOutPath != nullptr) {
                 RETURN_IF_FALSE(setUpExtractor(muxOutPath, "video/", -1, false),
                                 std::string{"setUpExtractor for muxed file failed"})
-                res = validateToneMappedFormat(env, mDecFormat, "extractor format");
+                res = validateToneMappedFormat(mEnv, mDecFormat, "extractor format");
                 RETURN_IF_TRUE((!res), std::string{})
             }
         }
@@ -739,8 +742,8 @@ static jboolean nativeTestSimpleEncode(JNIEnv* env, jobject, jstring jEncoder, j
     const char* cMuxFile = jmuxFile ? env->GetStringUTFChars(jmuxFile, nullptr) : nullptr;
     const char* cCfgParams = env->GetStringUTFChars(jCfgParams, nullptr);
     const char* cSeparator = env->GetStringUTFChars(jSeparator, nullptr);
-    auto codecEncoderSurfaceTest = new CodecEncoderSurfaceTest(cMediaType, cCfgParams, cSeparator);
-    bool isPass = codecEncoderSurfaceTest->testSimpleEncode(env, cEncoder, cDecoder, cTestFile,
+    auto codecEncoderSurfaceTest = new CodecEncoderSurfaceTest(env, cMediaType, cCfgParams, cSeparator);
+    bool isPass = codecEncoderSurfaceTest->testSimpleEncode(cEncoder, cDecoder, cTestFile,
                                                             cTestFileMediaType, cMuxFile,
                                                             jColorFormat, jIsOutputToneMapped,
                                                             jUsePersistentSurface, jFrameLimit);

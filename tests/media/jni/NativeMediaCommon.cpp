@@ -163,6 +163,7 @@ AMediaFormat* deSerializeMediaFormat(const char* msg, const char* separator) {
     static const int TYPE_LONG = 2;
     static const int TYPE_FLOAT = 3;
     static const int TYPE_STRING = 4;
+    static const int TYPE_BYTEBUFFER = 5;
     std::string limiter{separator};
     std::string fmtMsg{msg};
     AMediaFormat* fmt = AMediaFormat_new();
@@ -207,6 +208,17 @@ AMediaFormat* deSerializeMediaFormat(const char* msg, const char* separator) {
             AMediaFormat_setFloat(fmt, keyStr.c_str(), atof(valueStr.c_str()));
         } else if (valueType == TYPE_STRING) {
             AMediaFormat_setString(fmt, keyStr.c_str(), valueStr.c_str());
+        } else if (valueType == TYPE_BYTEBUFFER) {
+            std::vector<uint8_t> buffer;
+            int startPos, endPos = 0;
+            char dl = ' ';
+            while ((startPos = valueStr.find_first_not_of(dl, endPos))
+                   != std::string::npos) {
+                endPos = valueStr.find(dl, startPos);
+                std::string byte = valueStr.substr(startPos, endPos - startPos);
+                buffer.push_back(std::strtol(byte.c_str(), nullptr, 16));
+            }
+            AMediaFormat_setBuffer(fmt, keyStr.c_str(), buffer.data(), buffer.size());
         } else {
             ALOGE("unrecognized type for key %s", keyStr.c_str());
             AMediaFormat_delete(fmt);
