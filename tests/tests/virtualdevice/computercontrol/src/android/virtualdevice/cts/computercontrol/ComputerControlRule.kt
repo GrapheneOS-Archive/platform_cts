@@ -20,6 +20,7 @@ import android.app.Activity
 import android.app.AppInteractionAttribution
 import android.app.Notification
 import android.app.Service
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
@@ -29,7 +30,8 @@ import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.compatibility.common.util.AdoptShellPermissionsRule
+import com.android.bedstead.nene.TestApis
+import com.android.bedstead.permissions.PermissionContextImpl
 import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertWithMessage
@@ -50,13 +52,6 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     val extension: ComputerControlExtensions by lazy {
         ComputerControlExtensions.getInstance(context, ComputerControlExtensions.getVersion())!!
     }
-
-    private val permissions =
-        arrayOf(
-            "android.permission.ACCESS_COMPUTER_CONTROL",
-            "android.permission.POST_NOTIFICATIONS",
-            *extraPermissions,
-        )
 
     private val sessions = mutableSetOf<ComputerControlSession>()
 
@@ -87,14 +82,42 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             private var roleContext: com.android.bedstead.nene.roles.RoleContext? = null
 
             override fun before() {
-                roleContext =
-                    com.android.bedstead.nene.TestApis.packages()
-                        .instrumented()
-                        .setAsRoleHolder(android.app.role.RoleManager.ROLE_ASSISTANT)
+                TestApis.permissions().withPermission(
+                    "android.permission.INTERACT_ACROSS_USERS_FULL"
+                ).use {
+                    val instrumentedUser = TestApis.users().instrumented()
+                    val userToSet = instrumentedUser.parent() ?: instrumentedUser
+                    val userContext = TestApis.context().instrumentedContextAsUser(userToSet)
+                    val roleManager =
+                        userContext.getSystemService(RoleManager::class.java)!!
+                    if (roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                        roleContext = TestApis.packages()
+                            .instrumented()
+                            .setAsRoleHolder(RoleManager.ROLE_ASSISTANT, userToSet)
+                    }
+                }
             }
 
             override fun after() {
                 roleContext?.close()
+            }
+        }
+
+    private val permissionRule =
+        object : ExternalResource() {
+            private var permissionContext: PermissionContextImpl? = null
+
+            override fun before() {
+                permissionContext =
+                    TestApis.permissions().withPermission(
+                        "android.permission.ACCESS_COMPUTER_CONTROL",
+                        "android.permission.POST_NOTIFICATIONS",
+                        *extraPermissions,
+                    )
+            }
+
+            override fun after() {
+                permissionContext?.close()
             }
         }
 
@@ -157,13 +180,8 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
         assumeComputerControlIsAvailable(context)
         return RuleChain.outerRule(checkFlagsRule)
             .around(notificationRule)
+            .around(permissionRule)
             .around(roleRule)
-            .around(
-                AdoptShellPermissionsRule(
-                    InstrumentationRegistry.getInstrumentation().uiAutomation,
-                    *permissions,
-                )
-            )
             .around(trackingRule)
             .around(testNameRule)
             .around(activityRule)
@@ -298,7 +316,8 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
          */
         fun assumeComputerControlIsAvailable(context: Context) {
             val packageManager = context.packageManager
-            val hasFeature = packageManager.hasSystemFeature("com.android.extensions.computercontrol")
+            val hasFeature =
+                packageManager.hasSystemFeature("com.android.extensions.computercontrol")
             assumeTrue("Device does not declare support computer control", hasFeature)
             assumeTrue(
                 "Flag computer_control_access is not enabled",
