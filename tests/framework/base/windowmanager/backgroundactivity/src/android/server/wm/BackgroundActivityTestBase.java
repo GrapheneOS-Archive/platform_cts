@@ -95,8 +95,10 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     final List<TaskStateDump> mTaskStateDumps = new ArrayList<>();
     final Instant mTestStartTime = Instant.now();
 
-    private final Map<ComponentName, FutureConnection<ITestService>> mServiceConnections =
-            new HashMap<>();
+    record ServiceConnectionCacheKey(ComponentName componentName, UserHandle userHandle) {}
+
+    private final Map<ServiceConnectionCacheKey, FutureConnection<ITestService>>
+            mServiceConnections = new HashMap<>();
 
     @Override
     @Before
@@ -461,13 +463,15 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
 
     protected TestServiceClient getTestService(ComponentName componentName, UserHandle userhandle)
             throws Exception {
-        FutureConnection<ITestService> futureConnection = mServiceConnections.get(componentName);
+        ServiceConnectionCacheKey cacheKey =
+                new ServiceConnectionCacheKey(componentName, userhandle);
+        FutureConnection<ITestService> futureConnection = mServiceConnections.get(cacheKey);
         if (futureConnection == null) {
             // need to setup new test service connection for the component
             Intent bindIntent = new Intent();
             bindIntent.setComponent(componentName);
             futureConnection = new FutureConnection<>(ITestService.Stub::asInterface);
-            mServiceConnections.put(componentName, futureConnection);
+            mServiceConnections.put(cacheKey, futureConnection);
             boolean success = mContext.bindServiceAsUser(
                     bindIntent, futureConnection, Context.BIND_AUTO_CREATE, userhandle);
             assertTrue("Failed to setup " + componentName.toString(), success);

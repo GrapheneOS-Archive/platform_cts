@@ -853,7 +853,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     @SuppressWarnings("MissingFail") // TODO(b/320664730) expect Exception after V release
     public void testPI_appAIsFgDenyCreatorPrivilege_appBTryOverrideCreatorPrivilege_isBlocked()
             throws Exception {
-        // Start AppB foreground activity
+        // Start AppA foreground activity
         startActivity(APP_A_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
 
@@ -1034,7 +1034,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertTaskStackHasComponents(APP_B_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY);
 
         // Send pendingIntent from AppA to AppB, and the AppB launch the pending intent to start
-        // activity in App A.
+        // activity in App A
         // ALLOW_BAL_EXTRA_ON_PENDING_INTENT will trigger AppA (the creator) to try to allow BAL on
         // behalf of the sender by adding the BAL option to the Intent's extras, which should have
         // no effect.
@@ -1182,7 +1182,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     public void testPendingIntentBroadcast_appBIsBackground_isBlocked() throws Exception {
-        // Send pendingIntent from AppA to AppB, and the AppB launch the pending intent to start
+        // Send broadcast pendingIntent from AppA to AppB, and the AppB launch the pending intent to start
         // activity in App A. Since AppB is not in foreground and has no other privileges to start
         // an activity the start should be blocked.
         TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
@@ -1231,13 +1231,88 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    public void testDeviceOwner() throws Exception {
+    public void testDeviceOwnerPendingIntent() throws Exception {
+        if (!Flags.balUseCommonAllowlistedComponentLogic()) {
+            // Unless the logic is changed the PendingIntent sender is not considered, so this test
+            // case won't pass.
+            assume().that(mContext.getUser()).isEqualTo(UserHandle.SYSTEM);
+        }
+        setupDeviceOwner();
+
+        // Send pendingIntent from AppA (user) to AppA (system), and AppA (system) launches the
+        // pending intent to start activity in App A (user).
+        if (!UserHandle.SYSTEM.equals(mContext.getUser())) {
+            Log.i(
+                    TAG,
+                    "Launching "
+                            + APP_A_BACKGROUND_ACTIVITY
+                            + " with "
+                            + UserHandle.SYSTEM
+                            + " instead of "
+                            + mContext.getUser());
+        }
+        TestServiceClient userTestService = getTestService(APP_A_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(userTestService, APP_A_BACKGROUND_ACTIVITY);
+
+        // Must run with INTERACT_ACROSS_USERS_FULL permission as it might have to switch to system
+        // user
+        runWithShellPermissionIdentity(
+                // force start to use SYSTEM user
+                () -> {
+                    TestServiceClient systemTestService =
+                            getTestService(APP_A_TEST_SERVICE, UserHandle.SYSTEM);
+                    systemTestService.sendPendingIntent(pi);
+                },
+                INTERACT_ACROSS_USERS_FULL);
+
+        // Waits for final hoop in AppA to start looking for activity
+        assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+    }
+
+    @Test
+    public void testDeviceOwnerStartAsUser() throws Exception {
+        // Use of different users gets stuck on splash screen
+        assume().that(mContext.getUser()).isEqualTo(UserHandle.SYSTEM);
+        setupDeviceOwner();
+
+        // Start activity in App B from App A service running as system user
+        if (!UserHandle.SYSTEM.equals(mContext.getUser())) {
+            Log.i(
+                    TAG,
+                    "Launching "
+                            + APP_B_BACKGROUND_ACTIVITY
+                            + " with "
+                            + UserHandle.SYSTEM
+                            + " instead of "
+                            + mContext.getUser());
+        }
+
+        // Must run with INTERACT_ACROSS_USERS_FULL permission as it might have to switch to system
+        // user
+        runWithShellPermissionIdentity(
+                // force start to use SYSTEM user
+                () -> {
+                    TestServiceClient systemTestService =
+                            getTestService(APP_A_TEST_SERVICE, UserHandle.SYSTEM);
+                    systemTestService.startActivityIntent(
+                            new Intent()
+                                    .setComponent(APP_B_BACKGROUND_ACTIVITY)
+                                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                },
+                INTERACT_ACROSS_USERS_FULL);
+
+        // Waits for final hoop in AppB to start looking for activity
+        assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
+        assertTaskStackHasComponents(APP_B_BACKGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY);
+    }
+
+    private void setupDeviceOwner() {
         assume().withMessage("Device doesn't support FEATURE_DEVICE_ADMIN")
                 .that(
                         mContext.getPackageManager()
                                 .hasSystemFeature(PackageManager.FEATURE_DEVICE_ADMIN))
                 .isTrue();
-
         // Remove existing guest user. The device may already have a guest present if it is
         // configured with config_guestUserAutoCreated.
         //
@@ -1268,27 +1343,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             assume().withMessage("This test needs to be able to set device owner")
                     .fail();
         }
-
-        // Send pendingIntent from AppA to AppB, and the AppB launch the pending intent to start
-        // activity in App A
-        if (!UserHandle.SYSTEM.equals(mContext.getUser())) {
-            Log.i(TAG, "Launching " + APP_A_BACKGROUND_ACTIVITY + " with " + UserHandle.SYSTEM
-                    + " instead of " + mContext.getUser());
-        }
-        // Must run with INTERACT_ACROSS_USERS_FULL permission as it might have to switch to system
-        // user
-        TestServiceClient userTestService = getTestService(APP_A_TEST_SERVICE);
-        TestServiceClient systemTestService = getTestService(APP_A_TEST_SERVICE, UserHandle.SYSTEM);
-
-        PendingIntent pi = generatePendingIntent(userTestService, APP_A_BACKGROUND_ACTIVITY);
-
-        runWithShellPermissionIdentity(
-                // force start to use SYSTEM user
-                () -> systemTestService.sendPendingIntent(pi), INTERACT_ACROSS_USERS_FULL);
-
-        // Waits for final hoop in AppA to start looking for activity
-        assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
