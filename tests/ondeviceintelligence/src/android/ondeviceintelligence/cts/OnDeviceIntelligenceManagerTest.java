@@ -1791,9 +1791,9 @@ public class OnDeviceIntelligenceManagerTest {
                     @Override
                     public void onResult(List<EmbeddingModel> result) {
                         EmbeddingModel model = result.get(0);
-                        // Create a large string (approx 1.1MB) to trigger TransactionTooLargeException
+                        // Create a large string (approx 10MB) to trigger TransactionTooLargeException
                         StringBuilder sb = new StringBuilder();
-                        for (int i = 0; i < 1100000; i++) {
+                        for (int i = 0; i < 10000000; i++) {
                             sb.append("a");
                         }
                         String largeText = sb.toString();
@@ -1844,9 +1844,9 @@ public class OnDeviceIntelligenceManagerTest {
                     @Override
                     public void onResult(List<ImageDescriptionModel> result) {
                         ImageDescriptionModel model = result.get(0);
-                        // Create a large text prompt to trigger TransactionTooLargeException
+                        // Create a large string (approx 10MB) to trigger TransactionTooLargeException
                         StringBuilder sb = new StringBuilder();
-                        for (int i = 0; i < 1100000; i++) {
+                        for (int i = 0; i < 10000000; i++) {
                             sb.append("a");
                         }
                         String largeText = sb.toString();
