@@ -42,7 +42,11 @@ class HappyPathTest {
         assertThat(deviceStateItem.metadata!!.possibleValues).isNotNull()
 
         val newValue = deviceStateItem.metadata!!.arbitraryValue(deviceStateItem.value!!)
-        val setResponse = client.setDeviceStateItem(deviceStateItem.key, newValue)
+        val setResponse = client.setDeviceStateItem(
+            key = deviceStateItem.key,
+            value = newValue,
+            itemizationKey = deviceStateItem.itemizationKey
+        )
         val deviceStateItemResponse = setResponse!!.resultDocument.asSetDeviceStateItemResult()
 
         Truth.assertWithMessage(
@@ -57,7 +61,8 @@ class HappyPathTest {
         // restore original state
         val secondSetResponse = client.setDeviceStateItem(
             key = deviceStateItem.key,
-            value = deviceStateItem.value!!
+            value = deviceStateItem.value!!,
+            itemizationKey = deviceStateItem.itemizationKey
         )
         assertThat(
             secondSetResponse?.resultDocument?.asSetDeviceStateItemResult()?.isSuccessful

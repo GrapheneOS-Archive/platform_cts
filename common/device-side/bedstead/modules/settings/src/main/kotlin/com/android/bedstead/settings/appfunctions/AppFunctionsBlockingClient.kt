@@ -98,22 +98,29 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
     /**
      * Executes setDeviceStateItem app function and returns the response.
      */
-    fun setDeviceStateItem(key: String, value: String): ExecuteAppFunctionResponse {
-        val innerParams = GenericDocument.Builder<GenericDocument.Builder<*>>(
+    fun setDeviceStateItem(
+        key: String,
+        value: String,
+        itemizationKey: String = ""
+    ): ExecuteAppFunctionResponse {
+        val builder = GenericDocument.Builder<GenericDocument.Builder<*>>(
             "namespace",
             "id",
             "setDeviceStateItemParams"
         )
             .setPropertyString("key", key)
             .setPropertyString("value", value)
-            .build()
+
+        if (itemizationKey.isNotEmpty()) {
+            builder.setPropertyString("itemizationKeys", itemizationKey)
+        }
 
         val params = GenericDocument.Builder<GenericDocument.Builder<*>>(
             "namespace",
             "id",
             "schemaType"
         )
-            .setPropertyDocument("setDeviceStateItemParams", innerParams)
+            .setPropertyDocument("setDeviceStateItemParams", builder.build())
             .build()
 
         val request = ExecuteAppFunctionRequest.Builder(
