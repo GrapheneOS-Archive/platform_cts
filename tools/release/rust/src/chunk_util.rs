@@ -16,7 +16,6 @@
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -80,16 +79,14 @@ pub fn chunk_file(
     );
 
     let mut chunk_infos = Vec::new();
-    let mut seen_chunks = HashSet::new();
 
     for result in chunker {
         let chunk = result?;
         let hash = ring::digest::digest(&ring::digest::SHA256, &chunk.data);
         let hash_str = hex::encode(hash);
 
-        if !seen_chunks.contains(&hash_str) {
-            seen_chunks.insert(hash_str.clone());
-            let chunk_path = chunks_dir.join(&hash_str);
+        let chunk_path = chunks_dir.join(&hash_str);
+        if !chunk_path.exists() {
             fs::write(&chunk_path, &chunk.data)?;
         }
 

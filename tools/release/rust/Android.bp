@@ -37,12 +37,8 @@ rust_binary_host {
     srcs: ["src/bin/chunker.rs"],
     rustlibs: [
         "libanyhow",
-        "libchrono",
         "libclap",
         "libcts_chunker",
-        "libfastcdc",
-        "libring",
-        "libserde",
         "libserde_json",
         "libwalkdir",
     ],
@@ -53,10 +49,8 @@ rust_binary_host {
     srcs: ["src/bin/restorer.rs"],
     rustlibs: [
         "libanyhow",
-        "libchrono",
         "libclap",
         "libcts_chunker",
-        "libserde",
         "libserde_json",
     ],
 }
