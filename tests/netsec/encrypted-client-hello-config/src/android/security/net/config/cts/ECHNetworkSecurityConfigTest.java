@@ -20,6 +20,8 @@ import static android.security.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_DISABLED;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC;
+import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_REQUIRED;
+import static com.android.org.conscrypt.net.flags.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_MODES;
 
 import static org.junit.Assert.assertEquals;
 
@@ -51,16 +53,15 @@ public class ECHNetworkSecurityConfigTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION)
+    @RequiresFlagsEnabled({
+        FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION, FLAG_ENCRYPTED_CLIENT_HELLO_MODES})
     public void testDomainEncryptionMode_domainConfigOverride() throws Exception {
         assertEquals(
                 DOMAIN_ENCRYPTION_MODE_DISABLED, mInstance.getDomainEncryptionMode("android.com"));
         assertEquals(
                 DOMAIN_ENCRYPTION_MODE_ENABLED, mInstance.getDomainEncryptionMode("brambonne.com"));
-        // TODO(b/476104302): update this assert once we have added back in support for required.
-        // Ensure that even with "required" set, we fall back to opportunistic at this point.
         assertEquals(
-                DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                DOMAIN_ENCRYPTION_MODE_REQUIRED,
                 mInstance.getDomainEncryptionMode("tls-ech.dev"));
     }
 }
