@@ -36,6 +36,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.SharedMemory;
+import android.os.SystemProperties;
 import android.provider.DeviceConfig;
 import android.service.voice.AlwaysOnHotwordDetector;
 import android.service.voice.HotwordAudioStream;
@@ -75,13 +76,16 @@ public final class Helper {
 
     public static final String TAG = "VoiceInteractionCtsHelper";
 
+    // The hardware timeout multiplier to adjust test timeout for different devices.
+    private static final int HW_TIMEOUT_MULTIPLIER = SystemProperties.getInt("ro.hw_timeout_multiplier", 1);
+
     // The timeout to wait for async result
-    public static final long WAIT_TIMEOUT_IN_MS = 20_000;
-    public static final long WAIT_LONG_TIMEOUT_IN_MS = 15_000;
-    public static final long WAIT_EXPECTED_NO_CALL_TIMEOUT_IN_MS = 3_000;
+    public static final long WAIT_TIMEOUT_IN_MS = 10_000L * HW_TIMEOUT_MULTIPLIER;
+    public static final long WAIT_LONG_TIMEOUT_IN_MS = 15_000L * HW_TIMEOUT_MULTIPLIER;
+    public static final long WAIT_EXPECTED_NO_CALL_TIMEOUT_IN_MS = 3_000L * HW_TIMEOUT_MULTIPLIER;
 
     // Role helper method timeout
-    private static final long ROLE_TIMEOUT_MILLIS = 15_000;
+    private static final long ROLE_TIMEOUT_MILLIS = 15_000L * HW_TIMEOUT_MULTIPLIER;
 
     // The test package
     public static final String CTS_SERVICE_PACKAGE = "android.voiceinteraction.cts";
