@@ -258,6 +258,67 @@ public class MockModemTestBase {
         }
     }
 
+    protected static void waitForSimApplicationState(int slotIndex, int expectedState)
+            throws Exception {
+        final CountDownLatch latch = new CountDownLatch(1);
+        BroadcastReceiver receiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        if (!TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED.equals(
+                                intent.getAction())) {
+                            return;
+                        }
+                        if (intent.getIntExtra(SubscriptionManager.EXTRA_SLOT_INDEX, -1)
+                                == slotIndex) {
+                            int currentState =
+                                    intent.getIntExtra(
+                                            TelephonyManager.EXTRA_SIM_STATE,
+                                            TelephonyManager.SIM_STATE_UNKNOWN);
+                            if (currentState == expectedState) {
+                                latch.countDown();
+                            }
+                        }
+                    }
+                };
+        // TODO(b/457756111): Migrate to Bedstead.
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity();
+        try {
+            int physicalSlotIndex = sMockModemManager.getSimPhysicalSlotId(slotIndex);
+            if (sTelephonyManager.getSimApplicationState(physicalSlotIndex) == expectedState) {
+                return;
+            }
+
+            IntentFilter filter =
+                    new IntentFilter(TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED);
+            try {
+                getContext().registerReceiver(receiver, filter);
+
+                if (sTelephonyManager.getSimApplicationState(physicalSlotIndex) == expectedState) {
+                    return;
+                }
+
+                if (!latch.await(TIMEOUT_WAIT_FOR_SIM_STATE_SECONDS, TimeUnit.SECONDS)) {
+                    fail(
+                            "Timeout waiting for SIM application state "
+                                    + expectedState
+                                    + " on slot "
+                                    + slotIndex
+                                    + ". Current state is "
+                                    + sTelephonyManager.getSimApplicationState(physicalSlotIndex));
+                }
+            } finally {
+                getContext().unregisterReceiver(receiver);
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+        }
+    }
+
     protected static int getActiveSubId(int phoneId) {
         // TODO(b/457756111): Migrate to Bedstead.
         int[] allSubs =
@@ -335,7 +396,9 @@ public class MockModemTestBase {
         try {
             assertThat(sMockModemManager.insertSimCard(simSlotIndex, simProfileId)).isTrue();
             waitForSimCardState(simSlotIndex, TelephonyManager.SIM_STATE_PRESENT);
-            return waitForValidSubscriptionId(simSlotIndex);
+            int subId = waitForValidSubscriptionId(simSlotIndex);
+            waitForSimApplicationState(simSlotIndex, TelephonyManager.SIM_STATE_LOADED);
+            return subId;
         } finally {
             InstrumentationRegistry.getInstrumentation()
                     .getUiAutomation()
