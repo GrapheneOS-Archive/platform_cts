@@ -376,67 +376,105 @@ public class TestHelper {
     }
 
     public static class TestNetworkCallback extends ConnectivityManager.NetworkCallback {
-        private CountDownLatch mBlocker;
-        public boolean onAvailableCalled = false;
-        public boolean onUnavailableCalled = false;
-        public boolean onLostCalled = false;
-        public boolean onLosingCalled = false;
-        public NetworkCapabilities networkCapabilities;
+        private final Object mLock = new Object();
+        private int mCallbackCount = 0;
+        private int mLastCallbackCount = 0;
 
-        TestNetworkCallback() {
-            mBlocker = new CountDownLatch(1);
-        }
+        public volatile boolean onAvailableCalled = false;
+        public volatile boolean onUnavailableCalled = false;
+        public volatile boolean onLostCalled = false;
+        public volatile boolean onLosingCalled = false;
+        public volatile NetworkCapabilities networkCapabilities;
+
+        TestNetworkCallback() {}
 
         TestNetworkCallback(int flags) {
             super(flags);
-            mBlocker = new CountDownLatch(1);
         }
 
         public boolean await(long timeout) throws Exception {
-            return mBlocker.await(timeout, TimeUnit.MILLISECONDS);
+            synchronized (mLock) {
+                long startTime = SystemClock.elapsedRealtime();
+                long deadline = startTime + timeout;
+                while (mCallbackCount == 0) {
+                    long now = SystemClock.elapsedRealtime();
+                    if (now >= deadline) {
+                        break;
+                    }
+                    mLock.wait(deadline - now);
+                }
+                return mCallbackCount > 0;
+            }
         }
 
         @Override
         public void onAvailable(Network network) {
             Log.i(TAG, "onAvailable " + network);
-            onAvailableCalled = true;
+            synchronized (mLock) {
+                onAvailableCalled = true;
+            }
         }
 
         @Override
         public void onCapabilitiesChanged(Network network,
                 NetworkCapabilities networkCapabilities) {
             Log.i(TAG, "onCapabilitiesChanged " + network);
-            this.networkCapabilities = networkCapabilities;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                this.networkCapabilities = networkCapabilities;
+                mCallbackCount++;
+                mLock.notifyAll();
+            }
         }
 
         @Override
         public void onUnavailable() {
             Log.i(TAG, "onUnavailable ");
-            onUnavailableCalled = true;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                onUnavailableCalled = true;
+                mCallbackCount++;
+                mLock.notifyAll();
+            }
         }
 
         @Override
         public void onLosing(Network network, int maxMsToLive) {
             Log.i(TAG, "onLosing + " + maxMsToLive);
-            onLosingCalled = true;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                onLosingCalled = true;
+                mCallbackCount++;
+                mLock.notifyAll();
+            }
         }
 
         @Override
         public void onLost(Network network) {
             Log.i(TAG, "onLost ");
-            onLostCalled = true;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                onLostCalled = true;
+                mCallbackCount++;
+                mLock.notifyAll();
+            }
         }
 
         boolean waitForAnyCallback(int timeout) {
-            try {
-                boolean noTimeout = mBlocker.await(timeout, TimeUnit.MILLISECONDS);
-                mBlocker = new CountDownLatch(1);
-                return noTimeout;
-            } catch (InterruptedException e) {
+            synchronized (mLock) {
+                long startTime = SystemClock.elapsedRealtime();
+                long deadline = startTime + timeout;
+                while (mCallbackCount <= mLastCallbackCount) {
+                    long now = SystemClock.elapsedRealtime();
+                    if (now >= deadline) {
+                        break;
+                    }
+                    try {
+                        mLock.wait(deadline - now);
+                    } catch (InterruptedException e) {
+                        return false;
+                    }
+                }
+                if (mCallbackCount > mLastCallbackCount) {
+                    mLastCallbackCount++;
+                    return true;
+                }
                 return false;
             }
         }
