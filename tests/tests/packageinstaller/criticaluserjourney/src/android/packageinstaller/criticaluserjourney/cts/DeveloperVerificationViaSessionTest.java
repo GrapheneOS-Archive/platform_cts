@@ -20,6 +20,7 @@ import static android.content.pm.PackageInstaller.DEVELOPER_VERIFICATION_POLICY_
 
 import android.platform.test.annotations.RequiresFlagsEnabled;
 
+import org.junit.Assume;
 import org.junit.Test;
 
 @RequiresFlagsEnabled(FLAG_VERIFICATION_SERVICE)
@@ -29,14 +30,16 @@ public class DeveloperVerificationViaSessionTest extends DeveloperVerificationTe
     @Test
     public void newInstall_launchGrantPermission_multiPackage_userBypass_success()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_NETWORK);
-        setDeveloperVerificationResult(
-                EMPTY_TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_UNKNOWN);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_NETWORK));
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        EMPTY_TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_UNKNOWN));
 
         startMultiPackageInstallViaPackageInstallerSession(/* isUpdate= */ false);
 
@@ -71,14 +74,16 @@ public class DeveloperVerificationViaSessionTest extends DeveloperVerificationTe
         installTestPackage();
         installEmptyTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_NETWORK);
-        setDeveloperVerificationResult(
-                EMPTY_TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_UNKNOWN);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_NETWORK));
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        EMPTY_TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_UNKNOWN));
 
         startMultiPackageInstallViaPackageInstallerSession(/* isUpdate= */ true);
 

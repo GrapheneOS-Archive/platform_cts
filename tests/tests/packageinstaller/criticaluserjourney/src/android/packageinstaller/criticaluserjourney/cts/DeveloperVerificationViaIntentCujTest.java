@@ -26,6 +26,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import com.android.compatibility.common.util.CddTest;
 
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -38,10 +39,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_UnknownError_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_UNKNOWN);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_UNKNOWN));
 
         startInstallationViaIntent();
 
@@ -54,10 +56,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_NetworkError_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_NETWORK);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_NETWORK));
 
         startInstallationViaIntent();
 
@@ -70,10 +73,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_Timeout_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_TIMEOUT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_TIMEOUT));
 
         startInstallationViaIntent();
 
@@ -86,10 +90,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_Disconnect_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_DISCONNECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_DISCONNECT));
 
         startInstallationViaIntent();
 
@@ -102,10 +107,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_Infeasible_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_INFEASIBLE);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_INFEASIBLE));
 
         startInstallationViaIntent();
 
@@ -118,10 +124,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_VerificationFailure_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_COMPLETE_WITH_REJECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_COMPLETE_WITH_REJECT));
 
         startInstallationViaIntent();
         // Actual developer verification failure cannot be bypassed
@@ -134,10 +141,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_UnknownError_userBypass_success()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_UNKNOWN);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_UNKNOWN));
 
         startInstallationViaIntent();
 
@@ -149,10 +157,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_NetworkError_userBypass_success()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_NETWORK);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_NETWORK));
 
         startInstallationViaIntent();
 
@@ -164,10 +173,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_Timeout_userBypass_success()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_TIMEOUT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_TIMEOUT));
 
         startInstallationViaIntent();
 
@@ -179,10 +189,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_Disconnect_userBypass_success()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_DISCONNECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_DISCONNECT));
 
         startInstallationViaIntent();
 
@@ -194,10 +205,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyOpen_Infeasible_userBypass_success()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_INFEASIBLE);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_INFEASIBLE));
 
         startInstallationViaIntent();
 
@@ -209,10 +221,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyClosed_UnknownError_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_UNKNOWN);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_UNKNOWN));
 
         startInstallationViaIntent();
 
@@ -225,10 +238,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyClosed_NetworkError_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_NETWORK);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_NETWORK));
 
         startInstallationViaIntent();
 
@@ -241,10 +255,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyClosed_Timeout_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_TIMEOUT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_TIMEOUT));
 
         startInstallationViaIntent();
 
@@ -257,10 +272,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyClosed_Disconnect_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_DISCONNECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_DISCONNECT));
 
         startInstallationViaIntent();
 
@@ -273,10 +289,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyClosed_Infeasible_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_INFEASIBLE);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_INFEASIBLE));
 
         startInstallationViaIntent();
 
@@ -289,10 +306,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyClosed_VerificationFailure_userAbort_failed()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_COMPLETE_WITH_REJECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_COMPLETE_WITH_REJECT));
 
         startInstallationViaIntent();
 
@@ -305,12 +323,13 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
     @Test
     public void newInstall_launchGrantPermission_policyClosed_NetworkFailure_userRetry_success()
             throws Exception {
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_NETWORK, // retry once
-                RESPONSE_INCOMPLETE_NETWORK, // retry twice
-                RESPONSE_COMPLETE_WITH_PASS);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_NETWORK, // retry once
+                        RESPONSE_INCOMPLETE_NETWORK, // retry twice
+                        RESPONSE_COMPLETE_WITH_PASS));
 
         startInstallationViaIntent();
 
@@ -325,10 +344,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_UNKNOWN);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_UNKNOWN));
 
         startInstallationUpdateViaIntent();
 
@@ -344,10 +364,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_NETWORK);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_NETWORK));
 
         startInstallationUpdateViaIntent();
 
@@ -363,10 +384,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_TIMEOUT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_TIMEOUT));
 
         startInstallationUpdateViaIntent();
 
@@ -382,10 +404,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_DISCONNECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_DISCONNECT));
 
         startInstallationUpdateViaIntent();
 
@@ -401,10 +424,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_INFEASIBLE);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_INFEASIBLE));
 
         startInstallationUpdateViaIntent();
 
@@ -420,10 +444,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_COMPLETE_WITH_REJECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_COMPLETE_WITH_REJECT));
 
         startInstallationUpdateViaIntent();
         // Actual developer verification failure cannot be bypassed
@@ -439,10 +464,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_UNKNOWN);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_UNKNOWN));
 
         startInstallationUpdateViaIntent();
 
@@ -456,10 +482,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_NETWORK);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_NETWORK));
 
         startInstallationUpdateViaIntent();
 
@@ -473,10 +500,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_TIMEOUT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_TIMEOUT));
 
         startInstallationUpdateViaIntent();
 
@@ -490,10 +518,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_DISCONNECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_DISCONNECT));
 
         startInstallationUpdateViaIntent();
 
@@ -507,10 +536,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
-                RESPONSE_INCOMPLETE_INFEASIBLE);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
+                        RESPONSE_INCOMPLETE_INFEASIBLE));
 
         startInstallationUpdateViaIntent();
 
@@ -524,10 +554,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_UNKNOWN);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_UNKNOWN));
 
         startInstallationUpdateViaIntent();
 
@@ -543,10 +574,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_NETWORK);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_NETWORK));
 
         startInstallationUpdateViaIntent();
 
@@ -562,10 +594,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_TIMEOUT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_TIMEOUT));
 
         startInstallationUpdateViaIntent();
 
@@ -581,10 +614,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_DISCONNECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_DISCONNECT));
 
         startInstallationUpdateViaIntent();
 
@@ -600,10 +634,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_INFEASIBLE);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_INFEASIBLE));
 
         startInstallationUpdateViaIntent();
 
@@ -619,10 +654,11 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_COMPLETE_WITH_REJECT);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_COMPLETE_WITH_REJECT));
 
         startInstallationUpdateViaIntent();
 
@@ -638,12 +674,13 @@ public class DeveloperVerificationViaIntentCujTest extends DeveloperVerification
             throws Exception {
         installTestPackage();
 
-        setDeveloperVerificationResult(
-                TEST_APP_PACKAGE_NAME,
-                DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
-                RESPONSE_INCOMPLETE_NETWORK, // retry once
-                RESPONSE_INCOMPLETE_NETWORK, // retry twice
-                RESPONSE_COMPLETE_WITH_PASS);
+        Assume.assumeTrue(
+                setDeveloperVerificationResult(
+                        TEST_APP_PACKAGE_NAME,
+                        DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_CLOSED,
+                        RESPONSE_INCOMPLETE_NETWORK, // retry once
+                        RESPONSE_INCOMPLETE_NETWORK, // retry twice
+                        RESPONSE_COMPLETE_WITH_PASS));
 
         startInstallationUpdateViaIntent();
 

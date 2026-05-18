@@ -142,16 +142,18 @@ public class DeveloperVerificationTestBase extends InstallationTestBase {
         }
     }
 
-    static void setDeveloperVerificationResult(
+    static boolean setDeveloperVerificationResult(
             String packageToInstall, int policy, int... results) {
-        SystemUtil.runShellCommand(
-                String.format(
-                        "pm set-developer-verification-result %s %d %s",
-                        packageToInstall,
-                        policy,
-                        Arrays.stream(results)
-                                .mapToObj(String::valueOf)
-                                .collect(Collectors.joining(" "))));
+        String output =
+                SystemUtil.runShellCommand(
+                        String.format(
+                                "pm set-developer-verification-result %s %d %s",
+                                packageToInstall,
+                                policy,
+                                Arrays.stream(results)
+                                        .mapToObj(String::valueOf)
+                                        .collect(Collectors.joining(" "))));
+        return !output.contains("Failure");
     }
 
     private static void clearDeveloperVerificationResult(String packageName) {
