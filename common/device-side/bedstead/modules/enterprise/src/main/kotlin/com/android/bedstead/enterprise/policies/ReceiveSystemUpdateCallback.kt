@@ -19,7 +19,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_PROFILE
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_PARENT
 
@@ -29,7 +29,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_P
         [
             APPLIED_BY_DEVICE_OWNER or
                 APPLIED_BY_PROFILE_OWNER_ON_USER0 or
-                APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO or
+                APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER or
                 APPLIES_TO_OWN_USER,
             APPLIED_BY_PROFILE_OWNER_PROFILE or APPLIES_TO_PARENT,
         ]

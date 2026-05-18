@@ -22,6 +22,7 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DPM_ROLE_HOLDER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
@@ -29,7 +30,6 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SINGLE_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SYSTEM_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_IN_BACKGROUND;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_AFFILIATED_OTHER_USERS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
@@ -54,6 +54,7 @@ import static com.android.bedstead.enterprise.annotations.parameterized.IncludeR
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideManagedProfileUsingParentInstanceKt.includeRunOnPrivateProfileAlongsideManagedProfileUsingParentInstance;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideOrganizationOwnedProfileKt.includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideOrganizationOwnedProfileUsingParentInstanceKt.includeRunOnPrivateProfileAlongsideOrganizationOwnedProfileUsingParentInstance;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerAdditionalUserKt.includeRunOnProfileOwnerAdditionalUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSingleDeviceOwnerUserKt.includeRunOnSingleDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUserKt.includeRunOnSystemDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedDeviceOwnerSecondaryUserKt.includeRunOnUnaffiliatedDeviceOwnerSecondaryUser;
@@ -249,16 +250,14 @@ public final class Policy {
                                             includeRunOnAffiliatedProfileOwnerAdditionalUser(),
                                             /* isPrimary= */ true))
                             .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
-                                            | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(
-                                            includeRunOnUnaffiliatedProfileOwnerAdditionalUser()))
+                                    APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER | APPLIES_TO_OWN_USER,
+                                    singleAnnotation(includeRunOnProfileOwnerAdditionalUser()))
                             .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
+                                    APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
                                             | APPLIES_TO_OWN_USER
                                             | CAN_BE_DELEGATED,
                                     generateDelegateAnnotation(
-                                            includeRunOnUnaffiliatedProfileOwnerAdditionalUser(),
+                                            includeRunOnProfileOwnerAdditionalUser(),
                                             /* isPrimary= */ true))
                             .put(
                                     APPLIED_BY_PROFILE_OWNER_ON_USER0 | APPLIES_TO_OWN_USER,
@@ -426,10 +425,10 @@ public final class Policy {
                                                             includeRunOnAffiliatedProfileOwnerAdditionalUser())
                                                     .apply(flags))
                             .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO,
+                                    APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER,
                                     (flags, canSet) ->
                                             singleAnnotation(
-                                                            includeRunOnUnaffiliatedProfileOwnerAdditionalUser())
+                                                            includeRunOnProfileOwnerAdditionalUser())
                                                     .apply(flags))
                             .put(
                                     APPLIED_BY_PROFILE_OWNER_ON_USER0,
@@ -486,7 +485,7 @@ public final class Policy {
                     | APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_PROFILE_OWNER_ON_USER0
-                    | APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
+                    | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
                     | APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
                     | APPLIED_BY_FINANCED_DEVICE_OWNER
                     | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
