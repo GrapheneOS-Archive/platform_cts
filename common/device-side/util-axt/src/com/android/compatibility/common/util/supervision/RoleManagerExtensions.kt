@@ -102,6 +102,9 @@ fun RoleManager.waitForSupervisionRoleHolderRemoved(packageName: String) {
     addOnRoleHoldersChangedListenerAsUser(context.getMainExecutor(), listener, user)
 
     try {
+        if (!getRoleHoldersAsUser(ROLE_SUPERVISION, user).contains(packageName)) {
+            return
+        }
         val listenerCalled = listenerLatch.await(TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
         if (!listenerCalled) {
             throw AssertionError("Timed out waiting to remove ROLE_SUPERVISION from $packageName")
