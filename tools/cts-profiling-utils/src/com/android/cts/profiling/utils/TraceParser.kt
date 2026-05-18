@@ -27,6 +27,7 @@ object TraceParser {
         val renderStagesData: RenderStagesData,
         val containsGpuFrequencyEvent: Boolean,
         val socFrequencyData: SocFrequencyData,
+        val workItemData: WorkItemData,
     )
 
     /** Parses the given [Trace] into a [ParsedTrace] to be used by the validator. */
@@ -48,6 +49,7 @@ object TraceParser {
 
         val containsGpuFrequencyEvent = containsGpuFrequencyEvent(trace)
         val socFrequencyData = SocFrequencyData(trace)
+        val workItemData = WorkItemData(trace)
 
         return ParsedTrace(
             hasRayTracingSupport = hasRayTracingSupport,
@@ -56,6 +58,7 @@ object TraceParser {
             renderStagesData = renderStagesData,
             containsGpuFrequencyEvent = containsGpuFrequencyEvent,
             socFrequencyData = socFrequencyData,
+            workItemData = workItemData,
         )
     }
 

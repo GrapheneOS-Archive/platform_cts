@@ -32,7 +32,7 @@ enum class Mode {
 class Workload {
 public:
     Workload(VulkanRenderer& renderer, bool cpuWorkloadsEnabled, bool gpuWorkloadsEnabled,
-             int frameDurationMs);
+             int workloadDurationMs);
 
     void runScenario(const std::vector<std::pair<Mode, int>>& scenario);
 
@@ -43,7 +43,7 @@ private:
     VulkanRenderer& mRenderer;
     bool mCpuWorkloadsEnabled;
     bool mGpuWorkloadsEnabled;
-    int mFrameDurationMs;
+    int mWorkloadDurationMs;
     int mCpuWorkItemSize = 1;
     int mTrianglesCount = 1;
     int mTopLevelAtraceId = 0;

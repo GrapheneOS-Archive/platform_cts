@@ -360,6 +360,14 @@ class ProfilingDataUtilsTest {
     }
 
     @Test
+    fun buildConfig_withCpuScheduling() {
+        val config =
+            buildConfig(app = APP, traceDuration = TRACE_DURATION, withCpuScheduling = true)
+        val ftraceSource = config.dataSourcesList.find { it.config.name == FTRACE_SOURCE_NAME }
+        assertThat(ftraceSource!!.config.ftraceConfig.ftraceEventsList).contains(CPU_SCHED_FTRACE)
+    }
+
+    @Test
     fun buildConfig_withAllOptions() {
         val counterIds = setOf(1)
         val period = Duration.ofMillis(5)
@@ -372,10 +380,13 @@ class ProfilingDataUtilsTest {
                 withRenderStages = true,
                 withGpuFrequency = true,
                 withCpuFrequency = true,
+                withCpuScheduling = true,
             )
 
         assertThat(config.dataSourcesList.map { it.config.name })
             .containsExactly(COUNTERS_SOURCE_NAME, FTRACE_SOURCE_NAME, STAGES_SOURCE_NAME)
+        val ftraceSource = config.dataSourcesList.find { it.config.name == FTRACE_SOURCE_NAME }
+        assertThat(ftraceSource!!.config.ftraceConfig.ftraceEventsList).contains(CPU_SCHED_FTRACE)
     }
 
     @Test

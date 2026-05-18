@@ -27,11 +27,11 @@
 constexpr double kCalibrationDurationMs = 5000.0;
 
 Workload::Workload(VulkanRenderer& renderer, bool cpuWorkloadsEnabled, bool gpuWorkloadsEnabled,
-                   int frameDurationMs)
+                   int workloadDurationMs)
       : mRenderer(renderer),
         mCpuWorkloadsEnabled(cpuWorkloadsEnabled),
         mGpuWorkloadsEnabled(gpuWorkloadsEnabled),
-        mFrameDurationMs(frameDurationMs) {
+        mWorkloadDurationMs(workloadDurationMs) {
     ATrace_beginAsyncSection("CALIBRATION", mTopLevelAtraceId);
     if (mCpuWorkloadsEnabled) {
         executeMode(Mode::CALIBRATE_CPU);
@@ -42,14 +42,12 @@ Workload::Workload(VulkanRenderer& renderer, bool cpuWorkloadsEnabled, bool gpuW
     ATrace_endAsyncSection("CALIBRATION", mTopLevelAtraceId);
 }
 
-// A function designed to waste CPU cycles without being optimized away.
 void Workload::burnCpu(int iterations, const char* name) {
     int32_t cookie =
             std::chrono::high_resolution_clock::now().time_since_epoch().count() % 1000000000;
     ATrace_beginAsyncSection(name, cookie);
-    volatile double result = 0.0; // 'volatile' prevents the compiler from skipping this.
+    volatile double result = 0.0;
     for (int i = 0; i < iterations; ++i) {
-        // Heavy floating point math (expensive).
         result += std::sin(i) * std::cos(i) + std::sqrt(i + 1.0);
     }
     ATrace_endAsyncSection(name, cookie);
@@ -58,7 +56,6 @@ void Workload::burnCpu(int iterations, const char* name) {
 void Workload::executeMode(Mode mode) {
     switch (mode) {
         case Mode::CALIBRATE_CPU:
-            // Calibrate work item size.
             mCpuWorkItemSize = 100;
             {
                 auto cpuCalibrationStart = std::chrono::high_resolution_clock::now();
@@ -66,12 +63,12 @@ void Workload::executeMode(Mode mode) {
                     auto start = std::chrono::high_resolution_clock::now();
                     burnCpu(mCpuWorkItemSize, "CPU_work_item_calibration");
                     auto end = std::chrono::high_resolution_clock::now();
-                    double lastFrameDurationMs =
+                    double lastWorkloadDurationMs =
                             std::chrono::duration<double, std::milli>(end - start).count();
 
-                    // Shift CPU work item size at most 20% at a time towards the desired frame
+                    // Shift CPU work item size at most 20% at a time towards the desired workload
                     // duration.
-                    mCpuWorkItemSize *= 0.8 + 0.2 * mFrameDurationMs / lastFrameDurationMs;
+                    mCpuWorkItemSize *= 0.8 + 0.2 * mWorkloadDurationMs / lastWorkloadDurationMs;
 
                     if (std::chrono::duration<double, std::milli>(end - cpuCalibrationStart)
                                 .count() >= kCalibrationDurationMs) {
@@ -81,7 +78,6 @@ void Workload::executeMode(Mode mode) {
             }
             break;
         case Mode::CALIBRATE_GPU:
-            // Calibrate triangle count.
             mTrianglesCount = 1;
             {
                 auto gpuCalibrationStart = std::chrono::high_resolution_clock::now();
@@ -89,12 +85,12 @@ void Workload::executeMode(Mode mode) {
                     auto start = std::chrono::high_resolution_clock::now();
                     mRenderer.render(mTrianglesCount);
                     auto end = std::chrono::high_resolution_clock::now();
-                    double lastFrameDurationMs =
+                    double lastWorkloadDurationMs =
                             std::chrono::duration<double, std::milli>(end - start).count();
 
-                    // Shift triangles count at most 20% at a time towards the desired frame
+                    // Shift triangles count at most 20% at a time towards the desired workload
                     // duration.
-                    mTrianglesCount *= 0.8 + 0.2 * mFrameDurationMs / lastFrameDurationMs;
+                    mTrianglesCount *= 0.8 + 0.2 * mWorkloadDurationMs / lastWorkloadDurationMs;
 
                     if (std::chrono::duration<double, std::milli>(end - gpuCalibrationStart)
                                 .count() >= kCalibrationDurationMs) {
@@ -120,7 +116,7 @@ void Workload::executeMode(Mode mode) {
             mRenderer.render(mTrianglesCount);
             break;
         case Mode::IDLE:
-            usleep(mFrameDurationMs * 1000);
+            usleep(mWorkloadDurationMs * 1000);
             break;
     }
 }

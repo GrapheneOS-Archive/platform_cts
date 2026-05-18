@@ -52,6 +52,7 @@ class TraceValidatorTest {
                 renderStagesData = RenderStagesData(Trace.newBuilder().build()),
                 containsGpuFrequencyEvent = false, // ERROR trigger
                 socFrequencyData = SocFrequencyData(Trace.newBuilder().build()),
+                workItemData = WorkItemData(Trace.newBuilder().build()),
             )
         val (errorCollector, validator) = setupValidator()
 
@@ -106,6 +107,7 @@ class TraceValidatorTest {
                 renderStagesData = RenderStagesData(Trace.newBuilder().build()),
                 containsGpuFrequencyEvent = true,
                 socFrequencyData = SocFrequencyData(Trace.newBuilder().build()),
+                workItemData = WorkItemData(Trace.newBuilder().build()),
             )
         val (errorCollector, validator) = setupValidator()
 
@@ -236,6 +238,137 @@ class TraceValidatorTest {
             renderStagesData = RenderStagesData(trace),
             containsGpuFrequencyEvent = true,
             socFrequencyData = SocFrequencyData(trace),
+            workItemData = WorkItemData(trace),
+        )
+    }
+
+    @Test
+    fun testValidateCpuWorkItemsVariance_success() {
+        val (errorCollector, validator) = setupValidator()
+        val cpuDurationsWithLowVariance =
+            listOf(50L, 100L, 100L, 100L, 100L, 100L, 100L, 100L, 100L, 100L, 100L, 1000L)
+        val parsedTrace =
+            TraceParser.ParsedTrace(
+                hasRayTracingSupport = false,
+                gpuUsageTimeline = emptyList(),
+                gpuCounters = GpuCounters(Trace.newBuilder().build()),
+                renderStagesData = RenderStagesData(Trace.newBuilder().build()),
+                containsGpuFrequencyEvent = true,
+                socFrequencyData = SocFrequencyData(Trace.newBuilder().build()),
+                workItemData =
+                    WorkItemData(cpuWorkItemDurations = mapOf(0 to cpuDurationsWithLowVariance)),
+            )
+        validator.validateCpuWorkItemsVariance(parsedTrace, 5.0)
+        errorCollector.assertSuccess()
+    }
+
+    @Test
+    fun testValidateCpuWorkItemsVariance_failure() {
+        val (errorCollector, validator) = setupValidator()
+        val cpuDurationsWithHighVariance =
+            listOf(50L, 100L, 100L, 100L, 100L, 100L, 200L, 200L, 200L, 200L, 200L, 1000L)
+        val parsedTrace =
+            TraceParser.ParsedTrace(
+                hasRayTracingSupport = false,
+                gpuUsageTimeline = emptyList(),
+                gpuCounters = GpuCounters(Trace.newBuilder().build()),
+                renderStagesData = RenderStagesData(Trace.newBuilder().build()),
+                containsGpuFrequencyEvent = true,
+                socFrequencyData = SocFrequencyData(Trace.newBuilder().build()),
+                workItemData =
+                    WorkItemData(cpuWorkItemDurations = mapOf(0 to cpuDurationsWithHighVariance)),
+            )
+        validator.validateCpuWorkItemsVariance(parsedTrace, 5.0)
+        assertThat(errorCollector.getErrors().size, org.hamcrest.Matchers.`is`(1))
+        assertThat(
+            errorCollector.getErrors()[0].message,
+            containsString("CPU 0 work items variance exceeded allowed percent"),
+        )
+    }
+
+    @Test
+    fun testValidateCpuWorkItemsVariance_tooFewItems_failsTest() {
+        val (errorCollector, validator) = setupValidator()
+        val cpuDurationsTooFew = List(10) { 100L }
+        val parsedTrace =
+            TraceParser.ParsedTrace(
+                hasRayTracingSupport = false,
+                gpuUsageTimeline = emptyList(),
+                gpuCounters = GpuCounters(Trace.newBuilder().build()),
+                renderStagesData = RenderStagesData(Trace.newBuilder().build()),
+                containsGpuFrequencyEvent = true,
+                socFrequencyData = SocFrequencyData(Trace.newBuilder().build()),
+                workItemData = WorkItemData(cpuWorkItemDurations = mapOf(0 to cpuDurationsTooFew)),
+            )
+        validator.validateCpuWorkItemsVariance(parsedTrace, 5.0)
+        assertThat(errorCollector.getErrors().size, org.hamcrest.Matchers.`is`(1))
+        assertThat(
+            errorCollector.getErrors()[0].message,
+            containsString("No CPUs with more than 10 work items found in trace"),
+        )
+    }
+
+    @Test
+    fun testValidateGpuWorkItemsVariance_success() {
+        val (errorCollector, validator) = setupValidator()
+        val gpuDurationsWithLowVariance =
+            listOf(50L, 500L, 500L, 500L, 500L, 500L, 500L, 500L, 500L, 500L, 500L, 5000L)
+        val parsedTrace =
+            TraceParser.ParsedTrace(
+                hasRayTracingSupport = false,
+                gpuUsageTimeline = emptyList(),
+                gpuCounters = GpuCounters(Trace.newBuilder().build()),
+                renderStagesData = RenderStagesData(Trace.newBuilder().build()),
+                containsGpuFrequencyEvent = true,
+                socFrequencyData = SocFrequencyData(Trace.newBuilder().build()),
+                workItemData = WorkItemData(gpuWorkItemDurations = gpuDurationsWithLowVariance),
+            )
+        validator.validateGpuWorkItemsVariance(parsedTrace, 5.0)
+        errorCollector.assertSuccess()
+    }
+
+    @Test
+    fun testValidateGpuWorkItemsVariance_failure() {
+        val (errorCollector, validator) = setupValidator()
+        val gpuDurationsWithHighVariance =
+            listOf(50L, 100L, 100L, 100L, 100L, 100L, 200L, 200L, 200L, 200L, 200L, 1000L)
+        val parsedTrace =
+            TraceParser.ParsedTrace(
+                hasRayTracingSupport = false,
+                gpuUsageTimeline = emptyList(),
+                gpuCounters = GpuCounters(Trace.newBuilder().build()),
+                renderStagesData = RenderStagesData(Trace.newBuilder().build()),
+                containsGpuFrequencyEvent = true,
+                socFrequencyData = SocFrequencyData(Trace.newBuilder().build()),
+                workItemData = WorkItemData(gpuWorkItemDurations = gpuDurationsWithHighVariance),
+            )
+        validator.validateGpuWorkItemsVariance(parsedTrace, 5.0)
+        assertThat(errorCollector.getErrors().size, org.hamcrest.Matchers.`is`(1))
+        assertThat(
+            errorCollector.getErrors()[0].message,
+            containsString("GPU work items variance exceeded allowed percent"),
+        )
+    }
+
+    @Test
+    fun testValidateGpuWorkItemsVariance_tooFewItems_failsTest() {
+        val (errorCollector, validator) = setupValidator()
+        val gpuDurationsTooFew = List(10) { 500L }
+        val parsedTrace =
+            TraceParser.ParsedTrace(
+                hasRayTracingSupport = false,
+                gpuUsageTimeline = emptyList(),
+                gpuCounters = GpuCounters(Trace.newBuilder().build()),
+                renderStagesData = RenderStagesData(Trace.newBuilder().build()),
+                containsGpuFrequencyEvent = true,
+                socFrequencyData = SocFrequencyData(Trace.newBuilder().build()),
+                workItemData = WorkItemData(gpuWorkItemDurations = gpuDurationsTooFew),
+            )
+        validator.validateGpuWorkItemsVariance(parsedTrace, 5.0)
+        assertThat(errorCollector.getErrors().size, org.hamcrest.Matchers.`is`(1))
+        assertThat(
+            errorCollector.getErrors()[0].message,
+            containsString("Less than 10 GPU work items found in trace"),
         )
     }
 
