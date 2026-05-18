@@ -68,6 +68,7 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
     private static final Pattern CREATE_USER_OUTPUT_PATTERN = Pattern.compile("id=(\\d+)");
 
     private static final String USER_PREFIX = "CtsCarHostTestCases";
+    private static final String USER_TYPE_FULL_SECONDARY = "android.os.usertype.full.SECONDARY";
 
     /**
      * User pattern in the output of "cmd user list --all -v"
@@ -174,8 +175,9 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
      * if it doesn't.
      */
     protected final void assumeSupportsMultipleUsers() throws Exception {
+        // Check that it is possible to create additional users (other than the system user).
         assumeTrue("device does not support multi-user",
-                getDevice().getMaxNumberOfUsersSupported() > 1);
+                getDevice().getMaxNumberOfUsersSupported(USER_TYPE_FULL_SECONDARY) > 0);
     }
 
     /**
@@ -185,28 +187,27 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
     protected final void requiresExtraUsers(int numberOfUsers) throws Exception {
         assumeSupportsMultipleUsers();
 
-        int maxNumber = getDevice().getMaxNumberOfUsersSupported();
-        int currentNumber = getDevice().listUsers().size();
-
-        if (currentNumber + numberOfUsers <= maxNumber) return;
+        int remaining = getDevice().getRemainingCreatableUserCount(USER_TYPE_FULL_SECONDARY);
+        if (remaining >= numberOfUsers) return;
 
         if (!getDevice().isAdbRoot()) {
-            failCannotCreateUsers(numberOfUsers, currentNumber, maxNumber, /* isAdbRoot= */ false);
+            failCannotCreateUsers(numberOfUsers, remaining, /* isAdbRoot= */ false);
         }
 
-        // Increase limit...
-        mInitialMaximumNumberOfUsers = maxNumber;
-        setMaxNumberUsers(maxNumber + numberOfUsers);
+        // Try increasing the max switchable user limit (but note that it may not be the
+        // limiting factor)...
+        int maxSwitchable = getDevice().getMaxNumberOfUsersSupported();
+        mInitialMaximumNumberOfUsers = maxSwitchable;
+        setMaxNumberUsers(maxSwitchable + numberOfUsers);
 
         // ...and try again
-        maxNumber = getDevice().getMaxNumberOfUsersSupported();
-        if (currentNumber + numberOfUsers > maxNumber) {
-            failCannotCreateUsers(numberOfUsers, currentNumber, maxNumber, /* isAdbRoot= */ true);
+        remaining = getDevice().getRemainingCreatableUserCount(USER_TYPE_FULL_SECONDARY);
+        if (remaining < numberOfUsers) {
+            failCannotCreateUsers(numberOfUsers, remaining, /* isAdbRoot= */ true);
         }
     }
 
-    private void failCannotCreateUsers(int numberOfUsers, int currentNumber, int maxNumber,
-            boolean isAdbRoot) {
+    private void failCannotCreateUsers(int numberOfUsers, int remaining, boolean isAdbRoot) {
         String reason = isAdbRoot ? "failed to increase it"
                 : "cannot be increased without adb root";
         String existingUsers = "";
@@ -215,8 +216,8 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
         } catch (Exception e) {
             // ignore
         }
-        fail("Cannot create " + numberOfUsers + " users: current number is " + currentNumber
-                + ", limit is " + maxNumber + " and could not be increased (" + reason + "). "
+        fail("Cannot create " + numberOfUsers + " users: remaining creatable user count is "
+                + remaining + " and could not be increased (" + reason + "). "
                 + existingUsers);
     }
 
