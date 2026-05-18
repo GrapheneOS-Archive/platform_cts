@@ -28,7 +28,7 @@ import com.android.bedstead.harrier.DeviceState
 import org.junit.ClassRule
 import org.junit.Rule
 import com.android.bedstead.harrier.annotations.EnsureHasNoSecondaryUser
-import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser
+import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
@@ -70,7 +70,7 @@ class PrivateDnsPolicyTest {
     }
 
     @CanSetPolicyTest(policy = [GlobalPrivateDnsByDeviceOwner::class])
-    @EnsureHasSecondaryUser
+    @EnsureHasAdditionalUser
     fun setOpportunistic_deviceOwner_withUnaffiliatedUser_throwsException() {
         val admin = dpc().componentName()
         assertFailsWith<SecurityException> {
