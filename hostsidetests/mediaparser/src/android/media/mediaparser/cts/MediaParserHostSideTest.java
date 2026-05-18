@@ -52,19 +52,19 @@ public class MediaParserHostSideTest extends DeviceTestCase {
             "android.media.mediaparser.cts.MediaParserTest";
     private static final String TEST_RUNNER = "androidx.test.runner.AndroidJUnitRunner";
 
-    private static final long CONFIG_ID = "cts_config".hashCode();
     private static final String MEDIAPARSER_METRICS_SEPARATOR = "\\|";
     private static final double MEDIAPARSER_METRICS_DITHER_VALUE = .02f;
-    private static final long METRICS_WAIT_TIMEOUT_MS = 5_000;
+    private static final long METRICS_WAIT_TIMEOUT_MS = 15_000;
     private static final long METRICS_WAIT_INTERVAL_MS = 100;
+
+    private long mConfigId;
 
     // Resource management.
 
     @Override
     public void setUp() throws Exception {
-        removeConfig();
+        mConfigId = System.nanoTime() & Long.MAX_VALUE;
         createAndUploadConfig();
-        getAndClearReportList(); // Clear existing reports.
     }
 
     @Override
@@ -106,7 +106,7 @@ public class MediaParserHostSideTest extends DeviceTestCase {
                 Arrays.stream(expectedParserNames).mapToInt(unusedArgument -> 1).toArray();
         runDeviceTest("testCreationByName");
         List<MediametricsMediaParserReported> mediaParserReportedEvents =
-                getMediaParserReportedEvents();
+                getMediaParserReportedEvents(/* minExpectedCount= */ expectedParserNames.length);
         String[] observedParserNames =
                 mediaParserReportedEvents.stream()
                         .map(MediametricsMediaParserReported::getParserName)
@@ -148,7 +148,7 @@ public class MediaParserHostSideTest extends DeviceTestCase {
     public void testLastException() throws Exception {
         runDeviceTest("testOggInvalidHeaderSniff");
         List<MediametricsMediaParserReported> mediaParserReportedEvents =
-                getMediaParserReportedEvents();
+                getMediaParserReportedEvents(/* minExpectedCount= */ 2);
         assertThat(mediaParserReportedEvents).hasSize(2);
         for (MediametricsMediaParserReported event : mediaParserReportedEvents) {
             assertThat(event.getLastException())
@@ -224,7 +224,7 @@ public class MediaParserHostSideTest extends DeviceTestCase {
     private void createAndUploadConfig() throws Exception {
         StatsdConfig.Builder configBuilder =
                 StatsdConfigProto.StatsdConfig.newBuilder()
-                        .setId(CONFIG_ID)
+                        .setId(mConfigId)
                         .addAllowedLogSource(MEDIAPARSER_TEST_APP_PACKAGE)
                         .addWhitelistedAtomIds(
                                 AtomsProto.Atom.MEDIAMETRICS_MEDIAPARSER_REPORTED_FIELD_NUMBER);
@@ -232,9 +232,9 @@ public class MediaParserHostSideTest extends DeviceTestCase {
         uploadConfig(configBuilder.build());
     }
 
-    /** Removes any existing config with id {@link #CONFIG_ID}. */
+    /** Removes any existing config with id {@link #mConfigId}. */
     private void removeConfig() throws Exception {
-        getDevice().executeShellCommand("cmd stats config remove " + CONFIG_ID);
+        getDevice().executeShellCommand("cmd stats config remove " + mConfigId);
     }
 
     /** Writes the given config into a file and passes is to statsd via standard input. */
@@ -248,7 +248,7 @@ public class MediaParserHostSideTest extends DeviceTestCase {
         assertThat(getDevice().pushFile(configFile, remotePath)).isTrue();
         getDevice()
                 .executeShellCommand(
-                        "cat " + remotePath + " | cmd stats config update " + CONFIG_ID);
+                        "cat " + remotePath + " | cmd stats config update " + mConfigId);
         getDevice().deleteFile(remotePath);
     }
 
@@ -259,7 +259,7 @@ public class MediaParserHostSideTest extends DeviceTestCase {
      */
     private MediametricsMediaParserReported getSingleMediaParserReportedEvent() throws Exception {
         List<MediametricsMediaParserReported> mediaParserReportedEvents =
-                getMediaParserReportedEvents();
+                getMediaParserReportedEvents(/* minExpectedCount= */ 1);
         assertThat(mediaParserReportedEvents).hasSize(1);
         return mediaParserReportedEvents.get(0);
     }
@@ -270,8 +270,11 @@ public class MediaParserHostSideTest extends DeviceTestCase {
      * <p>Note: Calls {@link #getAndClearReportList()} to obtain the statsd report.
      *
      * <p>Note: Includes a retry loop (polling) to handle slow device processing.
+     *
+     * @param minExpectedCount The minimum number of events to wait for before returning early.
      */
-    private List<MediametricsMediaParserReported> getMediaParserReportedEvents() throws Exception {
+    private List<MediametricsMediaParserReported> getMediaParserReportedEvents(
+            int minExpectedCount) throws Exception {
         long start = System.currentTimeMillis();
         List<MediametricsMediaParserReported> events = new ArrayList<>();
         int attempt = 0;
@@ -298,7 +301,7 @@ public class MediaParserHostSideTest extends DeviceTestCase {
                         attempt, e.getMessage());
             }
 
-            if (!events.isEmpty()) {
+            if (events.size() >= minExpectedCount) {
                 CLog.i(
                         "MediaParserHostSideTest: Found %d events after %d attempts (%d ms)",
                         events.size(), attempt, System.currentTimeMillis() - start);
@@ -308,10 +311,10 @@ public class MediaParserHostSideTest extends DeviceTestCase {
             Thread.sleep(METRICS_WAIT_INTERVAL_MS);
         }
 
-        if (events.isEmpty()) {
+        if (events.size() < minExpectedCount) {
             CLog.e(
-                    "MediaParserHostSideTest: Timed out! No events found after %d ms",
-                    System.currentTimeMillis() - start);
+                    "MediaParserHostSideTest: Timed out! Found %d events (expected min %d) after %d ms",
+                    events.size(), minExpectedCount, System.currentTimeMillis() - start);
         }
 
         return events;
@@ -322,7 +325,7 @@ public class MediaParserHostSideTest extends DeviceTestCase {
         CollectingByteOutputReceiver receiver = new CollectingByteOutputReceiver();
         getDevice()
                 .executeShellCommand(
-                        "cmd stats dump-report " + CONFIG_ID + " --include_current_bucket --proto",
+                        "cmd stats dump-report " + mConfigId + " --include_current_bucket --proto",
                         receiver);
         return ConfigMetricsReportList.parser().parseFrom(receiver.getOutput());
     }
