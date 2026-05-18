@@ -42,7 +42,6 @@ android_test {
         "cts-input-lib",
         "cts-wm-util",
         "permission-test-util-lib",
-        "androidx.test.uiautomator_uiautomator",
         "aconfig_settingslib_flags_java_lib",
         "com_android_systemui_flags_lib",
         "ui-trace-collector",
