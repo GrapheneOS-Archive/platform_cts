@@ -24,7 +24,6 @@ android_test {
         "compatibility-device-util-axt",
         "android-common",
         "ctstestrunner-axt",
-        "ctstestrunner-axt",
         "androidx.test.uiautomator_uiautomator",
         "junit",
         "flag-junit",
