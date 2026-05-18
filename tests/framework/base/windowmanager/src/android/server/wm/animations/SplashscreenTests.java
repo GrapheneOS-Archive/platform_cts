@@ -20,6 +20,7 @@ import static android.app.UiModeManager.MODE_NIGHT_NO;
 import static android.app.UiModeManager.MODE_NIGHT_YES;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
+import static android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED;
 import static android.content.Intent.ACTION_MAIN;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.server.wm.CliIntentExtra.extraBool;
@@ -138,8 +139,15 @@ public class SplashscreenTests extends ActivityManagerTestBase {
      * @return The starter activity session to start the test activity
      */
     private CommandSession.ActivitySession prepareTestStarter() {
+        return prepareTestStarter(WINDOWING_MODE_UNDEFINED);
+    }
+
+    private CommandSession.ActivitySession prepareTestStarter(int windowingMode) {
         return createManagedActivityClientSession()
-                .startActivity(getLaunchActivityBuilder().setUseInstrumentation());
+                .startActivity(
+                        getLaunchActivityBuilder()
+                                .setUseInstrumentation()
+                                .setWindowingMode(windowingMode));
     }
 
     private void startActivitiesFromStarter(CommandSession.ActivitySession starter,
@@ -175,10 +183,10 @@ public class SplashscreenTests extends ActivityManagerTestBase {
         assumeFalse(isCar());
         assumeFalse(isLeanBack());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter =
+                prepareTestStarter(WINDOWING_MODE_FULLSCREEN);
         final ActivityOptions noIconOptions = ActivityOptions.makeBasic()
                 .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // launch from app with no-icon options
         startActivityFromStarter(starter, SPLASHSCREEN_ACTIVITY,
@@ -194,10 +202,9 @@ public class SplashscreenTests extends ActivityManagerTestBase {
         assumeFalse(isCar());
         assumeTrue(supportsFreeform());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter = prepareTestStarter(WINDOWING_MODE_FREEFORM);
         final ActivityOptions noIconOptions = ActivityOptions.makeBasic()
                 .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
         // launch from app with no-icon options
         startActivityFromStarter(starter, SPLASHSCREEN_ACTIVITY,
                 intent -> {}, noIconOptions);
@@ -450,10 +457,10 @@ public class SplashscreenTests extends ActivityManagerTestBase {
         assumeFalse(isCar());
         assumeFalse(isLeanBack());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter =
+                prepareTestStarter(WINDOWING_MODE_FULLSCREEN);
         final ActivityOptions noIconOptions = ActivityOptions.makeBasic()
                 .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // launch from app with no-icon options
         startActivityFromStarter(starter, SPLASH_SCREEN_REPLACE_ICON_ACTIVITY,
@@ -469,10 +476,9 @@ public class SplashscreenTests extends ActivityManagerTestBase {
         assumeFalse(isCar());
         assumeTrue(supportsFreeform());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter = prepareTestStarter(WINDOWING_MODE_FREEFORM);
         final ActivityOptions noIconOptions = ActivityOptions.makeBasic()
                 .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
 
         // launch from app with no-icon options
         startActivityFromStarter(starter, SPLASH_SCREEN_REPLACE_ICON_ACTIVITY,
@@ -493,11 +499,11 @@ public class SplashscreenTests extends ActivityManagerTestBase {
                 /* timeoutSecond= */ 5,
                 () -> !mForceInvertSession.isForceInvertEnabled());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter =
+                prepareTestStarter(WINDOWING_MODE_FULLSCREEN);
         final ActivityOptions noIconOptions =
                 ActivityOptions.makeBasic()
                         .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // launch from app with no-icon options
         startActivityFromStarter(
@@ -520,11 +526,11 @@ public class SplashscreenTests extends ActivityManagerTestBase {
                 /* timeoutSecond= */ 5,
                 () -> mForceInvertSession.isForceInvertEnabled());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter =
+                prepareTestStarter(WINDOWING_MODE_FULLSCREEN);
         final ActivityOptions noIconOptions =
                 ActivityOptions.makeBasic()
                         .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // launch from app with no-icon options
         startActivityFromStarter(
