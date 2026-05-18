@@ -7381,7 +7381,7 @@ public class TelephonyManagerTest {
         try {
             mTelephonyManager.getLastKnownCellIdentity();
             fail(
-                    "TelephonyManager#resetSettings requires the"
+                    "TelephonyManager#getLastKnownCellIdentity requires the"
                             + " permission.ACCESS_LAST_KNOWN_CELL_ID.");
         } catch (SecurityException e) {
             //expected
@@ -7389,20 +7389,31 @@ public class TelephonyManagerTest {
 
         // Obtain the primary cell identity from the NetworkRegistration info list.
         ServiceState ss = mTelephonyManager.getServiceState();
-        List<NetworkRegistrationInfo> regInfos =
-                ss != null ? ss.getNetworkRegistrationInfoList() : new ArrayList();
+        assertNotNull("ServiceState is null", ss);
+
+        boolean isInService =
+                ss.getNetworkRegistrationInfoList().stream()
+                        .anyMatch(
+                                nri ->
+                                        nri.getTransportType()
+                                                        == AccessNetworkConstants
+                                                                .TRANSPORT_TYPE_WWAN
+                                                && nri.isNetworkRegistered());
+        assertTrue("Device must be In-Service (WWAN) to run this test.", isInService);
+
+        List<NetworkRegistrationInfo> regInfos = ss.getNetworkRegistrationInfoList();
 
         Optional<CellIdentity> primaryCellIdentity =
                 regInfos.stream()
                         .filter(nri -> nri.getCellIdentity() != null)
+                        .filter(NetworkRegistrationInfo::isNetworkRegistered)
                         .filter(
                                 nri ->
                                         nri.getTransportType()
                                                 == AccessNetworkConstants.TRANSPORT_TYPE_WWAN)
                         .sorted(
-                                Comparator.comparing(NetworkRegistrationInfo::isRegistered)
-                                        .thenComparing(
-                                                (nri) ->
+                                Comparator.comparing(
+                                                (NetworkRegistrationInfo nri) ->
                                                         nri.getDomain()
                                                                 & NetworkRegistrationInfo.DOMAIN_CS)
                                         .reversed())
