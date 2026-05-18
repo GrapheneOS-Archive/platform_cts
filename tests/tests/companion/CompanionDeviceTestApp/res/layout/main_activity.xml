@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ * Copyright (C) 2026 The Android Open Source Project.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ -->
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/associationStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/permissionStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/notificationsStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/bypassStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/associateNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Association List:" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="300px">
+
+            <RadioGroup
+                android:id="@+id/associationListRadioGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+
+        <Button
+            android:id="@+id/refreshButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Refresh" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp"
+            android:background="#AAAAAA" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textStyle="bold"
+            android:text="Association Request" />
+
+        <EditText
+            android:id="@+id/nameFilter"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Name Filter"
+            android:contentDescription="name filter" />
+
+        <CheckBox
+            android:id="@+id/singleCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Single Device" />
+
+        <CheckBox
+            android:id="@+id/watchCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Watch" />
+
+        <CheckBox
+            android:id="@+id/glassesCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Glasses" />
+
+        <CheckBox
+            android:id="@+id/fitnessCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Fitness Tracker" />
+
+        <CheckBox
+            android:id="@+id/medicalCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Medical" />
+
+        <CheckBox
+            android:id="@+id/nearbyCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Nearby Devices" />
+
+        <CheckBox
+            android:id="@+id/aiAgentCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Remote AI Agent Support" />
+
+        <Button
+            android:id="@+id/associateButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Associate" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp"
+            android:background="#AAAAAA" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textStyle="bold"
+            android:text="Single Device Features" />
+
+        <Button
+            android:id="@+id/requestNotificationsButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Request notifications" />
+
+        <Button
+            android:id="@+id/disassociateButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Disassociate" />
+
+        <Button
+            android:id="@+id/registerPresenceListenerButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Register PresenceListener" />
+
+        <Button
+            android:id="@+id/requestPermissionTransferButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Request permission transfer" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp"
+            android:background="#AAAAAA" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textStyle="bold"
+            android:text="Multi-Device Features" />
+
+        <Button
+            android:id="@+id/startAdvertisingButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Start Advertising" />
+
+        <Button
+            android:id="@+id/connectAndAttachButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Connect and Attach Transport" />
+
+        <Button
+            android:id="@+id/beginPermissionsSyncButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Start Perm Sync" />
+
+    </LinearLayout>
+</ScrollView>
