@@ -52,6 +52,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.PollingCheck;
 
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -226,6 +227,10 @@ public class AccessibilityEmbeddedHierarchyTest {
     public void testEmbeddedViewIsInvisibleAfterMovingOutOfScreen() throws TimeoutException {
         final AccessibilityNodeInfo target =
                 findEmbeddedAccessibilityNodeInfo(sUiAutomation.getRootInActiveWindow());
+        PollingCheck.waitFor(DEFAULT_TIMEOUT_MS, () -> {
+            target.refresh();
+            return target.isVisibleToUser();
+        });
         assertWithMessage("Embedded view should be visible at beginning.").that(
                 target.isVisibleToUser()).isTrue();
 
