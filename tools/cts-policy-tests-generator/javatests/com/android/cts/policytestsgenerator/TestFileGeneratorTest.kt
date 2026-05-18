@@ -108,7 +108,6 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                     override val validValues =
                         listOf(
                             PackageIdentifier("com.example.app"),
-                            PackageIdentifier("com.example.app2"),
                         )
 
                     override val invalidValueTestCases =

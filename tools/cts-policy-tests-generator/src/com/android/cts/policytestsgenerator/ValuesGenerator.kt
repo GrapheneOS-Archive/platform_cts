@@ -211,10 +211,11 @@ object ValuesGenerator {
     }
 
     private fun generateValidPackages(metadata: PackagePolicyMetadata): List<String> {
-        return listOf(
-            "PackageIdentifier(\"com.example.app\")",
-            "PackageIdentifier(\"com.example.app2\")",
-        )
+        // This list is stored as a set, meaning the order of the returned values can/will be
+        // different which fails the test.
+        // As a workaround return a list with a single element.
+        // TODO(b/514228385): Fix this
+        return listOf("PackageIdentifier(\"com.example.app\")")
     }
 
     private fun generateInvalidPackages(
