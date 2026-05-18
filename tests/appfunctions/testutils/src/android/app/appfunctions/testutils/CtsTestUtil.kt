@@ -22,6 +22,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemProperties
 import android.util.Log
 import com.android.bedstead.nene.TestApis.permissions
 import com.android.bedstead.nene.utils.ShellCommand
@@ -207,6 +208,7 @@ object CtsTestUtil {
         } catch (_: Exception) {}
     }
 
-    private const val RETRY_CHECK_INTERVAL_MILLIS: Long = 1000
+    private val HW_TIMEOUT_MULTIPLIER = SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
+    private val RETRY_CHECK_INTERVAL_MILLIS: Long = 1000L * HW_TIMEOUT_MULTIPLIER
     private const val RETRY_MAX_INTERVALS: Long = 10
 }
