@@ -17,6 +17,7 @@
 package android.virtualdevice.cts.computercontrol
 
 import android.app.admin.DevicePolicyManager
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
@@ -98,72 +99,39 @@ class ComputerControlMultiUserTest {
     }
 
     @Test
-    @EnsureHasWorkProfile(dpcIsPrimary = true, isOrganizationOwned = true)
+    @EnsureHasWorkProfile(isOrganizationOwned = true)
     @RequireRunOnWorkProfile
     @PolicyAppliesTest(policy = [SetNearbyAppStreamingPolicy::class])
-    fun testRequestSession_managedUser_orgOwned_appStreamingDisabled_throws() {
+    fun testRequestSession_managedUser_orgOwned_throws() {
         val dpm = deviceState.dpc().devicePolicyManager()
-        val original = dpm.getNearbyAppStreamingPolicy()
+        val original = dpm.nearbyAppStreamingPolicy
 
         try {
-            dpm.setNearbyAppStreamingPolicy(DevicePolicyManager.NEARBY_STREAMING_DISABLED)
+            dpm.nearbyAppStreamingPolicy = DevicePolicyManager.NEARBY_STREAMING_ENABLED
             assertThrows(SecurityException::class.java) {
                 computerControlRule.requestSession(params)
             }
         } finally {
-            dpm.setNearbyAppStreamingPolicy(original)
+            dpm.nearbyAppStreamingPolicy = original
         }
     }
 
     @Test
-    @EnsureHasWorkProfile(dpcIsPrimary = true, isOrganizationOwned = true)
+    @EnsureHasDeviceOwner
+    @EnsureHasWorkProfile
     @RequireRunOnWorkProfile
     @PolicyAppliesTest(policy = [SetNearbyAppStreamingPolicy::class])
-    fun testRequestSession_managedUser_orgOwned_appStreamingEnabled_succeeds() {
+    fun testRequestSession_managedUser_withDeviceOwner_appStreamingDisabled_throws() {
         val dpm = deviceState.dpc().devicePolicyManager()
-        val original = dpm.getNearbyAppStreamingPolicy()
+        val original = dpm.nearbyAppStreamingPolicy
 
         try {
-            dpm.setNearbyAppStreamingPolicy(DevicePolicyManager.NEARBY_STREAMING_ENABLED)
-            computerControlRule.requestSession(params)
+            dpm.nearbyAppStreamingPolicy = DevicePolicyManager.NEARBY_STREAMING_DISABLED
+            assertThrows(SecurityException::class.java) {
+                computerControlRule.requestSession(params)
+            }
         } finally {
-            dpm.setNearbyAppStreamingPolicy(original)
-        }
-    }
-
-    @Test
-    @EnsureHasWorkProfile(dpcIsPrimary = true, isOrganizationOwned = true)
-    @RequireRunOnWorkProfile
-    @PolicyAppliesTest(policy = [SetNearbyAppStreamingPolicy::class])
-    fun testRequestSession_managedUser_orgOwned_appStreamingNotControlledByPolicy_succeeds() {
-        val dpm = deviceState.dpc().devicePolicyManager()
-        val original = dpm.getNearbyAppStreamingPolicy()
-
-        try {
-            dpm.setNearbyAppStreamingPolicy(
-                DevicePolicyManager.NEARBY_STREAMING_NOT_CONTROLLED_BY_POLICY
-            )
-            computerControlRule.requestSession(params)
-        } finally {
-            dpm.setNearbyAppStreamingPolicy(original)
-        }
-    }
-
-    @Test
-    @EnsureHasWorkProfile(dpcIsPrimary = true, isOrganizationOwned = true)
-    @RequireRunOnWorkProfile
-    @PolicyAppliesTest(policy = [SetNearbyAppStreamingPolicy::class])
-    fun testRequestSession_managedUser_orgOwned_appStreamingSameManagedAccountOnly_succeeds() {
-        val dpm = deviceState.dpc().devicePolicyManager()
-        val original = dpm.getNearbyAppStreamingPolicy()
-
-        try {
-            dpm.setNearbyAppStreamingPolicy(
-                DevicePolicyManager.NEARBY_STREAMING_SAME_MANAGED_ACCOUNT_ONLY
-            )
-            computerControlRule.requestSession(params)
-        } finally {
-            dpm.setNearbyAppStreamingPolicy(original)
+            dpm.nearbyAppStreamingPolicy = original
         }
     }
 }

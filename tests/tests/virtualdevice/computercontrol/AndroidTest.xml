@@ -29,6 +29,7 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="install-arg" value="-t" />
+        <option name="install-arg" value="--user all" />
         <option name="test-file-name" value="CtsComputerControlTestApp.apk" />
         <option name="test-file-name" value="CtsComputerControlTestApp2.apk" />
         <option name="test-file-name" value="CtsComputerControlTestApp2WithoutLauncher.apk" />
