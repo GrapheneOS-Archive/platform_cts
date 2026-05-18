@@ -181,7 +181,7 @@ public class SecurePlaybackTestActivity extends PassFailButtons.Activity {
         setPassFailButtonClickListeners();
         passFailButtons = findViewById(R.id.pass_fail_buttons);
 
-        this.getPassButton().setEnabled(true);
+        this.getPassButton().setEnabled(false);
 
         instructions = findViewById(R.id.instructions);
         instructionsContainer = findViewById(R.id.instructions_container);
