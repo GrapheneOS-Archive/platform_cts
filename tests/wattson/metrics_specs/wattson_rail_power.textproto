@@ -1,0 +1,36 @@
+metric_template_spec {
+  id_prefix: "wattson_rail"
+
+  # ==========================================================
+  # Dimensions
+  # ==========================================================
+
+  dimensions: "subsystem"
+
+  # ==========================================================
+  # Values
+  # ==========================================================
+
+  value_columns: "period_dur"
+  value_columns: "estimated_mws"
+  value_columns: "estimated_mw"
+
+  # ==========================================================
+  # Query (Data Source)
+  # ==========================================================
+
+  query {
+    sql {
+      sql: "SELECT
+                metrics.subsystem,
+                metrics.period_dur,
+                metrics.estimated_mw,
+                metrics.estimated_mws
+            FROM wattson_rails_aggregation!(wattson_window_markers) AS metrics
+            WHERE metrics.breakdown_type = 'TOTAL'
+            AND metrics.subsystem = 'CPU'"
+    }
+    referenced_modules: "wattson.aggregation"
+    referenced_modules: "wattson.windows"
+  }
+}

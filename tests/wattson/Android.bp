@@ -9,6 +9,7 @@ java_test_host {
     data: [
         "wattson.cfg",
         "perf_event.template",
+        "metrics_specs/wattson_rail_power.textproto",
     ],
     data_native_bins: [
         "trace_processor_shell",
