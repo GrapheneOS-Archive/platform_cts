@@ -83,10 +83,10 @@ public class CodecEncoderSurfaceTestBase {
     protected IMediaExtractorInterface mExtractor;
     protected MediaCodec mEncoder;
     protected MediaFormat mEncoderFormat;
-    protected final CodecAsyncHandler mAsyncHandleEncoder = new CodecAsyncHandler();
+    protected CodecAsyncHandler mAsyncHandleEncoder = new CodecAsyncHandler();
     protected MediaCodec mDecoder;
     protected MediaFormat mDecoderFormat;
-    protected final CodecAsyncHandler mAsyncHandleDecoder = new CodecAsyncHandler();
+    protected CodecAsyncHandler mAsyncHandleDecoder = new CodecAsyncHandler();
     protected boolean mIsCodecInAsyncMode;
     protected boolean mSignalEOSWithLastFrame;
     protected boolean mSawDecInputEOS;
