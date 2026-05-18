@@ -244,7 +244,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
                   props['android.sensor.orientation'], last_key_frame))
 
         # Check FoV
-        ref_img_name = (f'{name_with_log_path}_{preview_size}_circle.png')
+        ref_img_name = (f'{name_with_log_path}_{preview_size}_circle.jpg')
         circle = opencv_processing_utils.find_circle(
             last_key_frame, ref_img_name, image_fov_utils.CIRCLE_MIN_AREA,
             image_fov_utils.CIRCLE_COLOR)
@@ -259,7 +259,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
         fov_chk_msg = image_fov_utils.check_fov(
             circle, ref_fov, width, height)
         if fov_chk_msg:
-          img_name = f'{img_name_stem}_fov.png'
+          img_name = f'{img_name_stem}_fov.jpg'
           fov_chk_preview_msg = f'Preview Size: {preview_size} {fov_chk_msg}'
           failed_fov.append(fov_chk_preview_msg)
           image_processing_utils.write_image(
@@ -270,7 +270,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
             circle, aspect_ratio_gt, width, height,
             f'{preview_size}')
         if ar_chk_msg:
-          img_name = f'{img_name_stem}_ar.png'
+          img_name = f'{img_name_stem}_ar.jpg'
           failed_ar.append(ar_chk_msg)
           image_processing_utils.write_image(
               last_key_frame/max_img_value, img_name, True)
@@ -286,7 +286,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
               circle, cc_ct_gt, width, height,
               f'{preview_size}', crop_thresh_factor)
           if crop_chk_msg:
-            crop_img_name = f'{img_name_stem}_crop.png'
+            crop_img_name = f'{img_name_stem}_crop.jpg'
             failed_crop.append(crop_chk_msg)
             image_processing_utils.write_image(last_key_frame/max_img_value,
                                                crop_img_name, True)
