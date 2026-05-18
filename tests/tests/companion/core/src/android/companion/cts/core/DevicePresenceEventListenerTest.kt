@@ -24,6 +24,7 @@ import android.companion.cts.common.DEVICE_DISPLAY_NAME_A
 import android.companion.cts.common.DEVICE_DISPLAY_NAME_B
 import android.companion.cts.common.SERVICE_NAME_A
 import android.companion.cts.common.assertValidCompanionDeviceServicesUnbind
+import android.companion.cts.common.sleepFor
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -33,6 +34,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert
 import org.junit.Rule
 import org.junit.Test
@@ -179,6 +181,7 @@ class DevicePresenceEventListenerTest : CoreTestBase() {
 
         // Unbind the service.
         notifyPresence(cdm, idA, EVENT_SELF_MANAGED_NOT_NEARBY)
+        sleepFor(2.seconds)
         notifyPresence(cdm, idB, EVENT_SELF_MANAGED_NOT_NEARBY)
         assertValidCompanionDeviceServicesUnbind()
     }
