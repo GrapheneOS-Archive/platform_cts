@@ -202,7 +202,10 @@ abstract class TestFileGeneratorTestBase {
             )
             .build()
 
-    protected fun integerPolicyMetadata(identifier: String, flag: String? = null): PolicyMetadata {
+    protected fun integerPolicyMetadata(
+        identifier: String,
+        featureFlag: String? = null,
+    ): PolicyMetadata {
         val builder =
             PolicyMetadata.newBuilder()
                 .setIdentifier(fullyQualifiedFieldName(identifier))
@@ -214,7 +217,7 @@ abstract class TestFileGeneratorTestBase {
                         )
                 )
 
-        if (flag != null) builder.setFlag(flag)
+        if (featureFlag != null) builder.setFeatureFlag(featureFlag)
         return builder.build()
     }
 

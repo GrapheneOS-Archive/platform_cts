@@ -212,7 +212,7 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
 
     @Test
     fun supportsUnflaggedPolicies() {
-        val metadata = integerPolicyMetadata("MY_UNFLAGGED_POLICY", flag = null)
+        val metadata = integerPolicyMetadata("MY_UNFLAGGED_POLICY", featureFlag = null)
 
         val output_file = TestFileGenerator(metadata).generate()
 
@@ -230,7 +230,10 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
     @Test
     fun supportsFlaggedPolicies() {
         val metadata =
-            integerPolicyMetadata("MY_FLAGGED_POLICY", flag = "the.namespace.of.the_flag_name")
+            integerPolicyMetadata(
+                "MY_FLAGGED_POLICY",
+                featureFlag = "the.namespace.of.the_flag_name",
+            )
 
         val output_file = TestFileGenerator(metadata).generate()
 
@@ -251,7 +254,7 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
         val metadata =
             integerPolicyMetadata(
                 "MY_FLAGGED_POLICY",
-                flag = "android.app.admin.flags.the_flag_name",
+                featureFlag = "android.app.admin.flags.the_flag_name",
             )
 
         val output_file = TestFileGenerator(metadata).generate()
