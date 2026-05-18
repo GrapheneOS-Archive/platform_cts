@@ -37,6 +37,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -58,10 +59,29 @@ class HidDeviceListenerTest {
         mHidManager = mContext.getSystemService(HidManager::class.java)
     }
 
+    private fun waitForLingeringVirtualDevicesToDisconnect() {
+        val parser = InputJsonParser(mContext)
+
+        // TODO(b/514276881): load expected vid/pid during setUp()
+        val json = JSONObject(parser.readRegisterCommand(FakeButtonpad.RESOURCE_ID))
+        val expectedVid = json.getInt("vid")
+        val expectedPid = json.getInt("pid")
+        val retries = 50
+        for (i in 0 until retries) {
+            if (!mHidManager!!.getDevices().any { it.vendorId == expectedVid &&
+                                                  it.productId == expectedPid }) {
+                return
+            }
+            Thread.sleep(100)
+        }
+        fail("Virtual device did not disconnect within the expected time")
+    }
+
     @After
     fun tearDown() {
         mFakeButtonpad?.close()
         mFakeButtonpad = null
+        waitForLingeringVirtualDevicesToDisconnect()
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidManager#unregisterListener"])
