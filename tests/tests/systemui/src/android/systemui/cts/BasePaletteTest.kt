@@ -24,16 +24,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.theming.ThemeStyle
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Environment
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,7 +39,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,19 +53,15 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.drawToBitmap
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.compatibility.common.util.FeatureUtil
 import com.android.compatibility.common.util.SystemUtil
@@ -79,8 +70,6 @@ import com.google.ux.material.libmonet.dynamiccolor.ColorSpec
 import com.google.ux.material.libmonet.hct.Hct
 import java.io.File
 import java.io.Serializable
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
@@ -88,39 +77,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
-import org.junit.Rule
-import platform.test.screenshot.GoldenPathManager
-import platform.test.screenshot.PathConfig
-import platform.test.screenshot.PathElementNoContext
-import platform.test.screenshot.ScreenshotAsserterConfig
-import platform.test.screenshot.ScreenshotTestRule
-import platform.test.screenshot.matchers.PixelPerfectMatcher
 
 abstract class BasePaletteTest(val params: PaletteParams) {
     protected val mInstrumentation: Instrumentation = getInstrumentation()
     protected val mContext: Context = mInstrumentation.targetContext
     protected val outDir: File =
         File(Environment.getExternalStorageDirectory(), "android.systemui.cts")
-
-    private val goldenPathManager by lazy {
-        GoldenPathManager(
-            appContext = mContext,
-            assetsPathRelativeToBuildRoot = "cts/tests/tests/systemui/assets/",
-            deviceLocalPath = outDir.path,
-            pathConfig =
-                PathConfig(
-                    PathElementNoContext("platform", true) {
-                        if (FeatureUtil.isWatch()) "wear" else "default"
-                    }
-                ),
-        )
-    }
-
-    @get:Rule
-    val screenshotTestRule by lazy { ScreenshotTestRule(goldenPathManager) }
-
-    @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     @Before
     fun setupThemeAndAssumptions() {
@@ -131,50 +93,6 @@ abstract class BasePaletteTest(val params: PaletteParams) {
             applyTheme(params.colors, params.style, params.contrastValue)
             lastAppliedParams = params
         }
-    }
-
-    protected fun assertPaletteGolden(prefix: String, table: @Composable () -> Unit) {
-        val goldenName = "${prefix}_$params"
-        val bitmap = generateBitmap { table() }
-        assertGoldenImage(bitmap, goldenName)
-    }
-
-    protected fun generateBitmap(composable: @Composable () -> Unit): Bitmap {
-        val future = CompletableFuture<Bitmap>()
-        composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalDensity provides Density(density = 0.5f, fontScale = 1.0f)
-            ) {
-                composable()
-            }
-        }
-        composeTestRule.runOnIdle {
-            val content = composeTestRule.activity.findViewById<ViewGroup>(android.R.id.content)
-            val composeView = content.getChildAt(0) as ComposeView
-            try {
-                val widthSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-
-                composeView.measure(widthSpec, heightSpec)
-                composeView.layout(0, 0, composeView.measuredWidth, composeView.measuredHeight)
-
-                future.complete(composeView.drawToBitmap())
-            } catch (e: Exception) {
-                future.completeExceptionally(e)
-            }
-        }
-        return future.get(5, TimeUnit.SECONDS)
-    }
-
-    protected fun assertGoldenImage(bitmap: Bitmap, goldenName: String) {
-        screenshotTestRule
-            .createScreenshotAsserter(
-                ScreenshotAsserterConfig(
-                    matcher = PixelPerfectMatcher(),
-                    captureStrategy = { bitmap },
-                )
-            )
-            .assertGoldenImage(goldenName)
     }
 
     data class PaletteParams(

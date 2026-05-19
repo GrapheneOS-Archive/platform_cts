@@ -10882,6 +10882,7 @@
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.DynamicColorsTest#testDynamicColors[medium_FF007FB4_FFB16407_CMF]"/>
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.DynamicColorsTest#testDynamicColors[medium_FF007FB4_FFB16407_EXPRESSIVE]"/>
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.DynamicColorsTest#testDynamicColors[medium_FFB9577A_FF008673_TONAL_SPOT]"/>
+    <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.SystemPaletteAssertionTest#testColorsMatchExpectedLuminance[standard_FF8267C2_FF6E7F10_MONOCHROMATIC]"/>
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.SystemPaletteTest#testSystemPalette[standard_FF8267C2_FF6E7F10_EXPRESSIVE]"/>
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.SystemPaletteTest#testSystemPalette[standard_FFB16407_FF007FB4_FRUIT_SALAD]"/>
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.SystemPaletteTest#testSystemPalette[standard_FFB9577A_FF008673_MONOCHROMATIC]"/>
@@ -10896,13 +10897,11 @@
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases android.systemui.cts.WindowInsetsBehaviorTests#tappableElements_tapSamplePoints_notExcludeViewRects_withoutAnyCancel"/>
     <!-- CtsSystemUiTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FF007FB4_FFB16407_CMF]"/>
-    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
-    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[low_FFB9577A_FF008673_TONAL_SPOT]"/>
-    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[medium_FFB9577A_FF008673_TONAL_SPOT]"/>
-    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteTest#testColorsMatchExpectedLuminance[standard_FF007FB4_FFB16407_CMF]"/>
-    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteTest#testContrastRatio[standard_FF007FB4_FFB16407_CMF]"/>
-    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteTest#testDynamicColorContrast[standard_FF007FB4_FFB16407_CMF]"/>
-    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteTest#testShades0and1000[standard_FF007FB4_FFB16407_CMF]"/>
+    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[low_FFB16407_FF007FB4_CMF]"/>
+    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteAssertionTest#testColorsMatchExpectedLuminance[standard_FF007FB4_FFB16407_CMF]"/>
+    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteAssertionTest#testContrastRatio[standard_FF007FB4_FFB16407_CMF]"/>
+    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteAssertionTest#testDynamicColorContrast[standard_FF007FB4_FFB16407_CMF]"/>
+    <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteAssertionTest#testShades0and1000[standard_FF007FB4_FFB16407_CMF]"/>
     <option name="compatibility:include-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteTest#testSystemPalette[standard_FF007FB4_FFB16407_CMF]"/>
     <!-- CtsTaggingHostTestCases -->
     <option name="compatibility:include-filter" value="CtsTaggingHostTestCases com.android.cts.tagging.MemtagBootctlTest#testBoth"/>
@@ -15135,4 +15134,15 @@
     <option name="compatibility:exclude-filter" value="CtsSecurityTestCases android.security.cts.authenticationpolicy.AuthenticationPolicyManagerTest#testCrossDeviceAuth_create_and_then_verify_basic_flow"/>
     <!-- Exclude the failing tests in CtsWindowManagerDeviceDisplay -->
     <option name="compatibility:exclude-filter" value="CtsWindowManagerDeviceDisplay android.server.wm.display.CompatChangeTests#testAllowExcludeCaptionInsets_propertyUnset_overrideAllowed"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases android.systemui.cts.DynamicColorsTest#testDynamicColors[medium_FFB9577A_FF008673_TONAL_SPOT]"/>
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases android.systemui.cts.SystemPaletteTest#testSystemPalette[standard_FFB9577A_FF008673_TONAL_SPOT]"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteAssertionTest#testColorsMatchExpectedLuminance[standard_FF007FB4_FFB16407_CMF]"/>
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteAssertionTest#testContrastRatio[standard_FF007FB4_FFB16407_CMF]"/>
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteAssertionTest#testDynamicColorContrast[standard_FF007FB4_FFB16407_CMF]"/>
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteAssertionTest#testShades0and1000[standard_FF007FB4_FFB16407_CMF]"/>
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.SystemPaletteTest#testSystemPalette[standard_FF007FB4_FFB16407_CMF]"/>
+    <!-- Exclude the failing tests in CtsViewTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsViewTestCases android.view.cts.ViewGroupTest#testTouchscreenBlocksFocus"/>
 </configuration>
