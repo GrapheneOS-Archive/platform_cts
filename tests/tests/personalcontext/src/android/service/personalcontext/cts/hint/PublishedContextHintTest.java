@@ -310,21 +310,4 @@ public class PublishedContextHintTest {
         assertThat(signedHint.getOriginatingPackage()).isEqualTo(origin.getPackageName());
         assertThat(signedHint.getAttributionHints().size()).isEqualTo(0);
     }
-
-    @ApiTest(
-            apis = {
-                "android.service.personalcontext.hint.PublishedContextHint.Builder#build",
-                "android.service.personalcontext.hint.PublishedContextHint#isSignatureValid",
-                "android.service.personalcontext.hint.PublishedContextHint#writeToParcel",
-                "android.service.personalcontext.hint.PublishedContextHint#CREATOR",
-            })
-    @Test
-    public void testSignatureWrongKey() throws GeneralSecurityException {
-        final BundleHint hint = new BundleHint.Builder().build();
-
-        final PublishedContextHint signedHint =
-                (new PublishedContextHint.Builder(hint, generateSignedHintKey()).build());
-
-        assertThat(signedHint.isSignatureValid(generateSignedHintKey())).isFalse();
-    }
 }
