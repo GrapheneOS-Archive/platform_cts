@@ -56,6 +56,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -244,6 +245,95 @@ class BluetoothLeScanTest {
         assertScanResultsNotEmpty(gotResults)
     }
 
+    /**
+     * Verifies that tracking scans utilizing FIRST_MATCH callbacks populate the remote hardware
+     * address correctly rather than dropping into a zeroed-out address state.
+     *
+     * Note: This test is environment-dependent. It performs an initial baseline scan to detect
+     * nearby active BLE peripherals broadcasting either valid GATT Service UUIDs or Proximity
+     * Beacon signatures utilizing Manufacturer Specific Data). If no trackable devices are found in
+     * the immediate vicinity, the test will gracefully halt execution via an assumption block
+     * without marking a failure.
+     */
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
+    @MediumTest
+    @Test
+    @Ignore("b/513997334: Currently broken and awaiting fix")
+    fun firstMatchFoundScan() = runBlocking {
+        val baselineResults = scan()
+        assertScanResultsNotEmpty(baselineResults)
+
+        // Extract trackable Service UUIDs
+        val targetUuids =
+            baselineResults
+                .mapNotNull { result -> result.scanRecord?.serviceUuids?.firstOrNull() }
+                .distinct()
+                .take(3)
+
+        // Extract trackable Manufacturer IDs (e.g., 0x004C for Beacons)
+        val targetManufacturerIds =
+            baselineResults
+                .mapNotNull { result ->
+                    result.scanRecord?.manufacturerSpecificData?.takeIf { it.size() > 0 }?.keyAt(0)
+                }
+                .distinct()
+                .take(3)
+
+        assumeTrue(
+            "No nearby beacons (GATT Services or Proximity Beacons) are trackable",
+            targetUuids.isNotEmpty() || targetManufacturerIds.isNotEmpty(),
+        )
+
+        val trackingFilters = mutableListOf<ScanFilter>()
+
+        targetUuids.forEach { uuid ->
+            trackingFilters.add(ScanFilter.Builder().setServiceUuid(uuid).build())
+        }
+
+        targetManufacturerIds.forEach { manufacturerId ->
+            trackingFilters.add(
+                ScanFilter.Builder()
+                    .setManufacturerData(manufacturerId, byteArrayOf(), byteArrayOf())
+                    .build()
+            )
+        }
+
+        val trackingSettings =
+            ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setCallbackType(
+                    ScanSettings.CALLBACK_TYPE_FIRST_MATCH or ScanSettings.CALLBACK_TYPE_MATCH_LOST
+                )
+                .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
+                .setNumOfMatches(ScanSettings.MATCH_NUM_ONE_ADVERTISEMENT)
+                .build()
+
+        val trackingCallback = TrackingScanCallback()
+
+        Log.v(TAG, "Tracking scan for UUIDs: $targetUuids and MfgrIds: $targetManufacturerIds")
+        scanner.startScan(trackingFilters, trackingSettings, trackingCallback)
+
+        delay(MIN_SCAN_DURATION) // Required so we do not want to hit `isScanningTooFrequently`
+
+        val firstMatchResult =
+            withTimeoutOrNull(MAX_SCAN_DURATION) { trackingCallback.awaitFirstMatch() }
+
+        scanner.stopScan(trackingCallback)
+
+        delay(SCAN_STOP_TIMEOUT)
+
+        assertWithMessage("Tracking scan timed out waiting for CALLBACK_TYPE_FIRST_MATCH")
+            .that(firstMatchResult)
+            .isNotNull()
+
+        val deviceAddress = firstMatchResult!!.device.address
+        Log.v(TAG, "Tracking scan matched device address identity: $deviceAddress")
+
+        assertWithMessage("Stack returned a zeroed out fallback address (00:00:00:00:00:00)!")
+            .that(deviceAddress)
+            .isNotEqualTo("00:00:00:00:00:00")
+    }
+
     private suspend fun scan(settings: ScanSettings? = null, filters: List<ScanFilter>? = null) =
         performScan { callback ->
             if (settings != null && filters != null) {
@@ -378,6 +468,26 @@ class BluetoothLeScanTest {
         fun getScanResults() = resultsFlow.value
 
         fun getBatchScanResults() = batchResultsFlow.value
+    }
+
+    private class TrackingScanCallback : ScanCallback() {
+        private val TRACKING_TAG = "$TAG.TrackingScanCallback"
+        private val firstMatchDeferred = CompletableDeferred<ScanResult>()
+
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            if (callbackType == ScanSettings.CALLBACK_TYPE_FIRST_MATCH) {
+                Log.v(TRACKING_TAG, "Received FIRST_MATCH for address: ${result.device?.address}")
+                firstMatchDeferred.complete(result)
+            }
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            Log.e(TRACKING_TAG, "Failed with error code: $errorCode")
+        }
+
+        suspend fun awaitFirstMatch(): ScanResult {
+            return firstMatchDeferred.await()
+        }
     }
 
     companion object {
