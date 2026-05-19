@@ -232,7 +232,7 @@ specs {
     required_values {
       key: "primary_camera_resolution"
       value {
-        long_value: 5000000
+        long_value: 4915200
       }
     }
     required_values {
@@ -250,7 +250,7 @@ specs {
     spec_values {
       key: "primary_camera_resolution_mp"
       value {
-        int_value: 5
+        double_value: 4.9152
       }
     }
     spec_values {
@@ -284,7 +284,7 @@ specs {
     required_values {
       key: "primary_camera_resolution"
       value {
-        long_value: 5000000
+        long_value: 4915200
       }
     }
     required_values {
@@ -302,7 +302,7 @@ specs {
     spec_values {
       key: "primary_camera_resolution_mp"
       value {
-        int_value: 5
+        double_value: 4.9152
       }
     }
     spec_values {
