@@ -161,7 +161,14 @@ public class MeteredDataRestrictionTest extends BaseDeviceAdminTest {
                 + ", oldMeteredState=" + oldMeteredState + ", activeNetworkInfo=" + networkInfo);
         if (networkInfo == null) {
             fail("Active network is not available");
-        } else if (networkInfo.getType() != ConnectivityManager.TYPE_WIFI) {
+        }
+
+        if (oldMeteredState) {
+            Log.i(TAG, "Active network is already metered: " + networkInfo);
+            return;
+        }
+
+        if (networkInfo.getType() != ConnectivityManager.TYPE_WIFI) {
             fail("Active network doesn't support setting metered status: " + networkInfo);
         }
 
