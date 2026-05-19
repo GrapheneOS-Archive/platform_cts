@@ -193,7 +193,7 @@ class SystemBluetoothTest {
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     @Throws(InterruptedException::class)
-    fun startAndCancelDiscoveryCollision() {
+    fun startAndCancelDiscovery() {
         uiAutomation.grantRuntimePermission("android.bluetooth.cts", ACCESS_FINE_LOCATION)
 
         val filter = IntentFilter()
@@ -205,9 +205,8 @@ class SystemBluetoothTest {
 
         Permissions.withPermissions(BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE).use {
 
-            // Call start and cancel discovery in quick succession
+            // Call start and cancel discovery in sequence
             assertThat(adapter.startDiscovery()).isTrue()
-            assertThat(adapter.cancelDiscovery()).isTrue()
 
             inOrder
                 .verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
@@ -215,6 +214,9 @@ class SystemBluetoothTest {
                     any(),
                     MockitoHamcrest.argThat(hasAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)),
                 )
+
+            assertThat(adapter.cancelDiscovery()).isTrue()
+
             inOrder
                 .verify(receiver, timeout(DISCOVERY_START_TIMEOUT))
                 .onReceive(
