@@ -26,6 +26,7 @@ import android.util.Log;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
+import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.PollingCheck;
 
 // @AppModeFull // TODO(Instant) Should clip board data be visible?
@@ -49,8 +50,13 @@ public class ClipboardManagerListenerTest
         UiDevice uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         uiDevice.pressHome();
         uiDevice.waitForIdle();
-        uiDevice.pressBack();
-        uiDevice.waitForIdle();
+        // Skip pressBack on TV devices, as pressing Back on the Home screen can
+        // trigger the screensaver on some Android TV targets, preventing the test
+        // activity from gaining focus.
+        if (!FeatureUtil.isTV()) {
+            uiDevice.pressBack();
+            uiDevice.waitForIdle();
+        }
 
         mActivity = getActivity();
         mListener = new CountingClipChangedListener();
