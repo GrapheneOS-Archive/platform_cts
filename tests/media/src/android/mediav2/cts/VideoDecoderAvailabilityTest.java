@@ -374,7 +374,9 @@ public class VideoDecoderAvailabilityTest extends CodecDecoderTestBase {
                 GLOBAL_AVBL_RESOURCES, String.format(Locale.getDefault(),
                         "getRequiredResources() failed in %s state \n", CodecState.CONFIGURED)
                         + mTestEnv + mTestConfig);
+        int currResourceChangeCbCount = asyncHandleResource.getResourceChangeCbCount();
         mCodec.start();
+        asyncHandleResource.waitOnResourceChange(currResourceChangeCbCount);
         validateGetCodecResources(List.of(Pair.create(mCodec, CodecState.RUNNING)),
                 GLOBAL_AVBL_RESOURCES, String.format(Locale.getDefault(),
                         "getRequiredResources() failed in %s state \n", CodecState.RUNNING)

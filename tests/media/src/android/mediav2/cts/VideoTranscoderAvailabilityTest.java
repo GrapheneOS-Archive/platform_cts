@@ -154,6 +154,8 @@ public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase
     @ApiTest(apis = {"android.media.MediaCodec#getGloballyAvailableResources",
             "android.media.MediaCodec#getRequiredResources"})
     public void testSimpleDecodeEncodeFromSurface() throws IOException, InterruptedException {
+        mAsyncHandleEncoder = new CodecAsyncHandlerResource();
+        mAsyncHandleDecoder = new CodecAsyncHandlerResource();
         mOutputBuff = new OutputManager();
         mOutputBuff.reset();
         setUpSource(mTestFile);
@@ -176,13 +178,21 @@ public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase
                 String.format(Locale.getDefault(),
                         "getRequiredResources() failed, encoder in %s state, decoder in %s state\n",
                         CodecState.CONFIGURED, CodecState.CONFIGURED) + mTestEnv + mTestConfig);
+        int currResourceChangeCbCountEnc =
+                ((CodecAsyncHandlerResource) mAsyncHandleEncoder).getResourceChangeCbCount();
         mEncoder.start();
+        ((CodecAsyncHandlerResource) mAsyncHandleEncoder)
+                .waitOnResourceChange(currResourceChangeCbCountEnc);
         validateGetCodecResources(List.of(Pair.create(mEncoder, CodecState.RUNNING),
                         Pair.create(mDecoder, CodecState.CONFIGURED)), GLOBAL_AVBL_RESOURCES,
                 String.format(Locale.getDefault(),
                         "getRequiredResources() failed, encoder in %s state, decoder in %s state\n",
                         CodecState.RUNNING, CodecState.CONFIGURED) + mTestEnv + mTestConfig);
+        int currResourceChangeCbCountDec =
+                ((CodecAsyncHandlerResource) mAsyncHandleDecoder).getResourceChangeCbCount();
         mDecoder.start();
+        ((CodecAsyncHandlerResource) mAsyncHandleDecoder)
+                .waitOnResourceChange(currResourceChangeCbCountDec);
         validateGetCodecResources(List.of(Pair.create(mEncoder, CodecState.RUNNING),
                         Pair.create(mDecoder, CodecState.RUNNING)), GLOBAL_AVBL_RESOURCES,
                 String.format(Locale.getDefault(),

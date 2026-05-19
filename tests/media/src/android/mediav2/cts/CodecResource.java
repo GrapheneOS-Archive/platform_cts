@@ -289,19 +289,20 @@ class CodecResourceUtils {
                     || codecAndState.second == CodecState.RELEASED);
             Assert.assertEquals(msg, shouldThrowException, seenException);
         }
-        if (!shouldThrowException) {
-            List<CodecResource> currAvblResources = getCurrentGlobalCodecResources();
-            StringBuilder logs = new StringBuilder();
-            for (Pair<MediaCodec, CodecState> codecAndState : codecsAndStates) {
-                if (codecAndState.second != CodecState.CONFIGURED) {
-                    List<MediaCodec.InstanceResourceInfo> instanceResources =
-                            codecAndState.first.getRequiredResources();
-                    addResources(instanceResources, currAvblResources, false);
-                }
+        List<CodecResource> currAvblResources = getCurrentGlobalCodecResources();
+        StringBuilder logs = new StringBuilder();
+        // add resources used by the codec(s) in executing state to the globally available resources
+        for (Pair<MediaCodec, CodecState> codecAndState : codecsAndStates) {
+            if (codecAndState.second == CodecState.FLUSHED
+                    || codecAndState.second == CodecState.RUNNING
+                    || codecAndState.second == CodecState.EOS) {
+                List<MediaCodec.InstanceResourceInfo> instanceResources =
+                        codecAndState.first.getRequiredResources();
+                addResources(instanceResources, currAvblResources, false);
             }
-            int result = compareResources(refResources, currAvblResources, logs);
-            Assert.assertEquals(logs.toString(), RESOURCE_EQ, result);
         }
+        int result = compareResources(refResources, currAvblResources, logs);
+        Assert.assertEquals(logs.toString(), RESOURCE_EQ, result);
     }
 
     /**
