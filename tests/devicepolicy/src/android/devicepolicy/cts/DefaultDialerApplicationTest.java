@@ -47,7 +47,7 @@ import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.enterprise.policies.DefaultDialerApplication;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.NeneException;
-import com.android.bedstead.nene.utils.Retry;
+import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.remotedpc.RemotePolicyManager;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppInstance;
@@ -168,20 +168,13 @@ public final class DefaultDialerApplicationTest {
     }
 
     private void setDefaultDialerApplication(RemoteDevicePolicyManager dpm, String packageName) {
-        Retry.logic(() -> {
+        Poll.forValue("Default dialer application", () -> {
             TestApis.logcat().clear();
-
             dpm.setDefaultDialerApplication(packageName);
-
-            var logcat = TestApis.logcat()
-                    .dump(l -> l.contains("Error calling onAddRoleHolder()"));
-
-            if (!logcat.isEmpty()) {
-                // Error adding role holder - could be due to busy broadcast queue
-                Thread.sleep(10_000);
-                throw new IllegalStateException(
-                        "Error setting default dialer application. Relevant logcat: " + logcat);
-            }
-        }).timeout(Duration.ofMinutes(4)).runAndWrapException();
+            return TestApis.logcat().dump(l -> l.contains("Error calling onAddRoleHolder()")).isEmpty();
+        }).toBeEqualTo(true)
+        .timeout(Duration.ofSeconds(30))
+        .errorOnFail("Error setting default dialer application")
+        .await();
     }
 }
