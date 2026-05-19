@@ -116,8 +116,8 @@ import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.UiDevice;
 
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.compatibility.common.util.ScreenUtils;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.modules.utils.build.SdkLevel;
@@ -134,9 +134,12 @@ import org.junit.runner.RunWith;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Tests zen/dnd related logic in NotificationManager.
@@ -694,6 +697,49 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         return createRule(name, INTERRUPTION_FILTER_PRIORITY);
     }
 
+    /**
+     * Used by "rule-merging" tests to verify that the device actually supports multiple zen rules
+     * being active at the same time. Checks the list of {@code expectedActiveRuleIds} against the
+     * set of current active {@link AutomaticZenRule} instances. There are two valid states:
+     *
+     * <ol>
+     *   <li>All the supplied rules are active. This means the device supports multiple concurrent
+     *       zen rules (the AOSP default) and the test will proceed.
+     *   <li>Only the <em>last</em> of the presumed active rules is really active. This means the
+     *       device uses a "mutex" model (some OEMs do) and the test will stop -- but not fail.
+     * </ol>
+     *
+     * <p>If neither of these happens then the test will fail because something is wrong with the
+     * setup.
+     */
+    private void assumeMultipleActiveRules(List<String> expectedActiveRuleIds) {
+        Set<String> actualActiveRuleIds =
+                mNotificationManager.getAutomaticZenRules().keySet().stream()
+                        .filter(
+                                id ->
+                                        mNotificationManager.getAutomaticZenRuleState(id)
+                                                == STATE_TRUE)
+                        .collect(Collectors.toSet());
+
+        if (actualActiveRuleIds.equals(new HashSet<>(expectedActiveRuleIds))) {
+            return; // Everything as we expected, no mutex.
+        }
+
+        if (actualActiveRuleIds.size() == 1
+                && Objects.equals(
+                        Iterables.getLast(expectedActiveRuleIds),
+                        Iterables.getOnlyElement(actualActiveRuleIds))) {
+            // Device seems to be using mutex, so this test should stop (but not fail).
+            assumeTrue(false);
+        }
+
+        throw new IllegalStateException(
+                String.format(
+                        "Expected active modes to be %s but were actually %s. This is wrong even if"
+                                + " the device is using mutually-exclusive Zen Rules.",
+                        expectedActiveRuleIds, actualActiveRuleIds));
+    }
+
     // TESTS START
 
     @Test
@@ -886,6 +932,8 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
             mNotificationManager.setAutomaticZenRuleState(id2, onCondition2);
 
             Thread.sleep(300); // wait for rules to be applied - it's done asynchronously
+
+            assumeMultipleActiveRules(List.of(id1, id2));
 
             assertExpectedDndState(INTERRUPTION_FILTER_PRIORITY);
 
@@ -1313,6 +1361,8 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         Condition secondCondition =
                 new Condition(secondRuleToCreate.getConditionId(), "summary", Condition.STATE_TRUE);
         mNotificationManager.setAutomaticZenRuleState(secondId, secondCondition);
+
+        assumeMultipleActiveRules(List.of(id, secondId));
 
         // the second rule has a 'more silent' DND filter, so the system wide DND should be
         // using its filter
@@ -2792,6 +2842,9 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
 
         mNotificationManager.setAutomaticZenRuleState(withGrayscaleId,
                 new Condition(withGrayscale.getConditionId(), "gs", Condition.STATE_TRUE));
+
+        assumeMultipleActiveRules(List.of(withDisableAmbientDisplayId, withGrayscaleId));
+
         Thread.sleep(ZEN_EFFECTS_WAIT_MS); // Effects are applied asynchronously.
         assertThat(isPowerManagerAmbientDisplaySuppressed()).isTrue();
         assertThat(isColorDisplayManagerSaturationActivated()).isTrue();
