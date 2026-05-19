@@ -500,6 +500,24 @@ def _click_jca_settings_button(dut):
   dut.ui(res=SETTINGS_BUTTON_RESOURCE_ID).click()
 
 
+def _click_jca_video_stabilization_settings(dut):
+  """Click Video Stabilization settings in JCA settings menu.
+  Args:
+    dut: An Android controller device object.
+  """
+  scrollable_menu = dut.ui(scrollable=True)
+  if not scrollable_menu.exists:
+    # Fallback to generic scrollable if container not found
+    scrollable_menu = dut.ui(scrollable=True)
+
+  # Try scrolling down
+  found = scrollable_menu.scroll.down(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID)
+  if not found and not dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).exists:
+    raise AssertionError('Video Stabilization button not found even after scrolling!')
+
+  dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).click()
+
+
 def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
   """Change video stabilization mode using the UI.
 
@@ -523,16 +541,7 @@ def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
     when the video stabilization mode is OFF
   """
   _click_jca_settings_button(dut)
-  dut.ui(scrollable=True).scroll.down(
-      res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID)
-  if not dut.ui(text=SETTINGS_VIDEO_STABILIZATION_MODE_TEXT).wait.exists(
-      UI_OBJECT_WAIT_TIME_SECONDS):
-    dut.take_screenshot(
-        log_path, prefix='failed_to_find_video_stabilization_settings')
-    raise AssertionError(
-        'Set Video Stabilization settings not found!'
-        'Make sure you have the latest JCA app.'
-    )
+  _click_jca_video_stabilization_settings(dut)
 
   # Ensure that the stabilzation options are enabled.
   # They will be disabled if the camera does not support stabilization
