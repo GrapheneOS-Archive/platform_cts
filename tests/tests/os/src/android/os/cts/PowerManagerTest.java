@@ -122,6 +122,7 @@ public class PowerManagerTest {
 
     @After
     public void tearDown() {
+        BatteryUtils.runDumpsysBatteryReset();
         SystemUtil.runWithShellPermissionIdentity(() -> {
             ContentResolver resolver = getContext().getContentResolver();
 
