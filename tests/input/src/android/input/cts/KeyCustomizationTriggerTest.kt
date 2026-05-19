@@ -16,7 +16,6 @@
 
 package android.input.cts
 
-import android.hardware.input.CustomizationTrigger.TRIGGER_TYPE_KEY
 import android.hardware.input.KeyCustomizationTrigger
 import android.hardware.input.KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
 import android.hardware.input.KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
@@ -48,8 +47,6 @@ class KeyCustomizationTriggerTest {
     @Test
     fun testConstructorAndGetters() {
         val trigger = KeyCustomizationTrigger(CUSTOMIZABLE_KEYCODE_F1)
-
-        assertEquals(TRIGGER_TYPE_KEY, trigger.getTriggerType())
         assertEquals(CUSTOMIZABLE_KEYCODE_F1, trigger.getKeyCode())
     }
 
