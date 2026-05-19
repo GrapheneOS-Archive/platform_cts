@@ -2624,7 +2624,7 @@ public class ImageDecoderTest {
 
     @Test(expected = NullPointerException.class)
     public void testNullByteArray() {
-        ImageDecoder.createSource(null, 0, 0);
+        ImageDecoder.createSource((byte[]) null, 0, 0);
     }
 
     @Test(expected = NullPointerException.class)
