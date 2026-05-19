@@ -19,6 +19,7 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
+import android.app.people.Constants;
 import android.app.people.Expression;
 import android.app.people.Feature;
 import android.app.people.FeatureSpec;
@@ -66,9 +67,10 @@ public class FeatureSpecTest {
     @Test
     public void testFeatureSpec_valid() {
         Expression formula =
-                new Expression.Builder(Operand.key("foo"))
+                new Expression.Builder(Operand.key(Constants.CONTACT_IS_STARRED))
                         .addBinaryOperation(
-                                new Operator.Builder(Operator.EQ).build(), Operand.key("bar"))
+                                new Operator.Builder(Operator.EQ).build(),
+                                Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY))
                         .build();
 
         FeatureSpec spec = new FeatureSpec.Builder(formula).setDefaultValue(null).build();

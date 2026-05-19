@@ -19,6 +19,7 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
+import android.app.people.Constants;
 import android.app.people.Expression;
 import android.app.people.Operand;
 import android.app.people.Operator;
@@ -29,10 +30,8 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -45,18 +44,20 @@ public class ExpressionTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    private static final int MAX_RECURSION_DEPTH = 256;
+
     @Test
     public void testExpression_emptyOperators() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new Expression.Builder(Operand.key("foo")).build());
+                () -> new Expression.Builder(Operand.key(Constants.CONTACT_IS_STARRED)).build());
     }
 
     @Test
     public void testExpression_invalidParcel_emptyOperators() throws Exception {
         Parcel parcel = Parcel.obtain();
         parcel.writeTypedList(Collections.emptyList());
-        parcel.writeTypedList(Arrays.asList(Operand.key("foo")));
+        parcel.writeTypedList(Arrays.asList(Operand.key(Constants.CONTACT_IS_STARRED)));
         parcel.setDataPosition(0);
 
         assertThrows(
@@ -75,8 +76,27 @@ public class ExpressionTest {
     }
 
     @Test
+    public void testExpression_invalidParcel_recursionDepthExceededLimit() throws Exception {
+        Operator operator = new Operator.Builder(Operator.IDENTITY).build();
+        Operand operand = Operand.key(1001);
+        Expression expression = new Expression.Builder(operand).addUnaryOperation(operator).build();
+        int rep = MAX_RECURSION_DEPTH / 2;
+        for (int i = 0; i < rep; i++) {
+            operand = Operand.expression(expression);
+            expression = new Expression.Builder(operand).addUnaryOperation(operator).build();
+        }
+
+        Parcel parcel = Parcel.obtain();
+        expression.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        assertThrows(
+                IllegalStateException.class, () -> Expression.CREATOR.createFromParcel(parcel));
+    }
+
+    @Test
     public void testUnaryExpression() {
-        Operand operand = Operand.key("foo");
+        Operand operand = Operand.key(Constants.CONTACT_IS_STARRED);
         Operator operator = new Operator.Builder(Operator.PRESENT).build();
 
         Expression expression = new Expression.Builder(operand).addUnaryOperation(operator).build();
@@ -93,8 +113,8 @@ public class ExpressionTest {
 
     @Test
     public void testBinaryExpression() {
-        Operand lhs = Operand.key("foo");
-        Operand rhs = Operand.key("bar");
+        Operand lhs = Operand.key(Constants.CONTACT_IS_STARRED);
+        Operand rhs = Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY);
         Operator operator = new Operator.Builder(Operator.EQ).build();
 
         Expression expression =
@@ -112,9 +132,9 @@ public class ExpressionTest {
 
     @Test
     public void testListExpression() {
-        Operand operand1 = Operand.key("foo");
-        Operand operand2 = Operand.key("bar");
-        Operand operand3 = Operand.key("baz");
+        Operand operand1 = Operand.key(Constants.CONTACT_PINNED_POSITION);
+        Operand operand2 = Operand.key(Constants.SHORTCUT_RANK);
+        Operand operand3 = Operand.key(Constants.SHORTCUT_APP_POPULARITY);
         Operator operator = new Operator.Builder(Operator.SUM).setReduce(true).build();
 
         Expression expression =
@@ -136,12 +156,12 @@ public class ExpressionTest {
 
     @Test
     public void testExpression_comprehensive() {
-        Operand operand1 = Operand.key("x1");
-        Operand operand2 = Operand.key("x2");
-        Operand operand3 = Operand.key("x3");
-        Operand operand4 = Operand.key("x4");
-        Operand operand5 = Operand.key("x5");
-        Operand operand6 = Operand.key("x6");
+        Operand operand1 = Operand.key(Constants.CONTACT_IS_STARRED);
+        Operand operand2 = Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY);
+        Operand operand3 = Operand.key(Constants.SHORTCUT_RANK);
+        Operand operand4 = Operand.key(Constants.SHORTCUT_APP_POPULARITY);
+        Operand operand5 = Operand.key(1001);
+        Operand operand6 = Operand.key(1002);
         Operator operator1 = new Operator.Builder(Operator.SUB).build();
         Operator operator2 = new Operator.Builder(Operator.ABS).build();
         Operator operator3 = new Operator.Builder(Operator.POW).build();

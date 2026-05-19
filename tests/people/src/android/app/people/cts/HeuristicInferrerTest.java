@@ -19,6 +19,7 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
+import android.app.people.Constants;
 import android.app.people.Expression;
 import android.app.people.HeuristicInferrer;
 import android.app.people.Operand;
@@ -30,7 +31,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
-import java.util.Arrays;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -45,33 +45,40 @@ public class HeuristicInferrerTest {
 
     @Test
     public void testHeuristicInferrer_nullFilter() {
+        Expression filter = null;
+
         assertThrows(
-                NullPointerException.class, () -> new HeuristicInferrer.Builder().addFilters(null));
+                NullPointerException.class,
+                () -> new HeuristicInferrer.Builder().addFilters(filter));
     }
 
     @Test
     public void testHeuristicInferrer_nullScorer() {
+        Expression scorer = null;
+
         assertThrows(
-                NullPointerException.class, () -> new HeuristicInferrer.Builder().addScorers(null));
+                NullPointerException.class,
+                () -> new HeuristicInferrer.Builder().addScorers(scorer));
     }
 
     @Test
     public void testHeuristicInferrer_valid() {
         Expression filter1 =
-                new Expression.Builder(Operand.key("foo"))
+                new Expression.Builder(Operand.key(Constants.CONTACT_IS_STARRED))
                         .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
                         .build();
         Expression filter2 =
-                new Expression.Builder(Operand.key("foo"))
+                new Expression.Builder(Operand.key(Constants.CONTACT_IS_STARRED))
                         .addBinaryOperation(
-                                new Operator.Builder(Operator.EQ).build(), Operand.key("bar"))
+                                new Operator.Builder(Operator.EQ).build(),
+                                Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY))
                         .build();
         Expression scorer1 =
-                new Expression.Builder(Operand.key("foo"))
+                new Expression.Builder(Operand.key(Constants.CONTACT_PINNED_POSITION))
                         .addListOperation(
                                 new Operator.Builder(Operator.SUM).setReduce(true).build(),
-                                Operand.key("bar"),
-                                Operand.key("baz"))
+                                Operand.key(Constants.SHORTCUT_RANK),
+                                Operand.key(Constants.SHORTCUT_APP_POPULARITY))
                         .build();
 
         HeuristicInferrer inferrer =
