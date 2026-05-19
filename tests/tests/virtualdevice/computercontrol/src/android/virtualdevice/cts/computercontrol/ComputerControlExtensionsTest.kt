@@ -218,7 +218,11 @@ class ComputerControlExtensionsTest {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // The agent is claiming to be running on the virtual device but is not.
             val deviceContext = context.createDeviceContext(deviceSession.deviceId)
-            val extensions = ComputerControlExtensions.getInstance(deviceContext)!!
+            val extensions =
+                ComputerControlExtensions.getInstance(
+                    deviceContext,
+                    TARGET_COMPUTER_CONTROL_VERSION,
+                )!!
 
             LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
                 lockSession.setLockCredential().gotoKeyguard()
