@@ -25,6 +25,8 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiSelector
 import com.android.compatibility.common.util.ApiTest
 import com.android.cts.input.InputJsonParser
 import com.google.common.truth.Truth.assertThat
@@ -153,8 +155,10 @@ class HidApiTest {
         // Trigger two opens: verifies State.OPENING queues callbacks
         device.open(executor, receiver)
         device.open(executor, receiver)
+        acceptPermissionDialog()
 
         latch.await(5, TimeUnit.SECONDS)
+        // We only expect one permission dialog because the service queues the open requests.
         assertWithMessage("Both concurrent callbacks should have succeeded")
             .that(successCount.get()).isEqualTo(2)
 
@@ -170,6 +174,7 @@ class HidApiTest {
             override fun onResult(res: HidDevice) = latch.countDown()
             override fun onError(e: Exception) = latch.countDown()
         })
+        acceptPermissionDialog()
         assertTrue("Device failed to open in time", latch.await(5, TimeUnit.SECONDS))
         device.close()
         assertFalse(device.isOpen)
@@ -199,6 +204,7 @@ class HidApiTest {
             override fun onResult(result: HidDevice) = latch.countDown()
             override fun onError(e: Exception) = latch.countDown()
         })
+        acceptPermissionDialog()
         return latch.await(5, TimeUnit.SECONDS) && device.isOpen
     }
 
@@ -471,6 +477,7 @@ class HidApiTest {
                 }
             },
         )
+        acceptPermissionDialog()
 
         if (openLatch.await(5, TimeUnit.SECONDS) && openError.get() == null) {
             try {
@@ -503,10 +510,24 @@ class HidApiTest {
       return expectedReports
     }
 
+    private fun acceptPermissionDialog() {
+        val uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val allowButton = uiDevice.findObject(
+            UiSelector()
+                .packageName("com.android.systemui")
+                .resourceId("com.android.systemui:id/hid_device_dialog_allow_only_this_time_button")
+        )
+        assertTrue(
+            "Permission dialog allow button not found in time",
+            allowButton.waitForExists(DIALOG_WAIT_MS)
+        )
+        allowButton.click()
+    }
     companion object {
       private const val MAX_POLL_ITERATIONS = 50
       private const val POLL_INTERVAL_MS = 100L
       private const val UHID_OUTPUT: Byte = 6
       private const val UHID_SET_REPORT: Byte = 13
+      private const val DIALOG_WAIT_MS = 5000L
     }
 }
