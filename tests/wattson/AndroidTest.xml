@@ -19,6 +19,7 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
+    <option name="config-descriptor:metadata" key="test-type" value="performance" />
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="TouchLatency.apk" />
@@ -73,10 +74,23 @@
         <option name="set-secure-setting" key="system_navigation_keys_enabled" value="0" />
     </target_preparer>
 
-    <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
-        <option name="directory-keys" value="/data/misc/perfetto-traces" />
-        <option name="collect-on-run-ended-only" value="false" />
+    <metrics_collector class="com.android.tradefed.device.metric.PerfettoPullerMetricCollector">
+        <option name="trace-processor-binary" value="trace_processor_shell"/>
+        <option name="trace-processor-timeout" value="120000"/>
+        <option name="perfetto-v1-metrics" value="false"/>
+        <option name="perfetto-v2-metrics" value="true"/>
+        <option name="perfetto-v2-metrics-ids" value="wattson_rail_period_dur,wattson_rail_estimated_mws,wattson_rail_estimated_mw"/>
+        <option name="summary-spec-file-name" value="wattson_rail_power.textproto"/>
+        <option name="pull-pattern-keys" value="^perfetto_file_path(_\d+)?$"/>
+        <option name="clean-up" value="true"/>
+        <option name="collect-on-run-ended-only" value="false"/>
     </metrics_collector>
+
+    <metric_post_processor class="com.android.tradefed.postprocessor.PerfettoGenericPostProcessor">
+        <option name="perfetto-proto-file-prefix" value="metric_v2_"/>
+        <option name="perfetto-metric-filter-regex" value="wattson_rail.*"/>
+        <option name="enable-dimensional-metrics" value="true"/>
+    </metric_post_processor>
 
     <test class="com.android.compatibility.common.tradefed.testtype.JarHostTest" >
         <option name="jar" value="CtsWattsonTestCases.jar" />

@@ -204,10 +204,13 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
         File traceHostFile = mDevice.pullFile(REMOTE_TRACE_PATH);
         Assert.assertNotNull("Unable to pull trace file from device", traceHostFile);
 
-        // Rename on device for FilePullerLogCollector to pick up unique files
+        // Rename to have an identifiable and unique filename
         String uniqueRemoteName = String.format("%s/%s_iter%d.perfetto-trace",
                 REMOTE_TRACE_DIR, testName, iteration);
         mDevice.executeShellV2Command(String.format("mv %s %s", REMOTE_TRACE_PATH, uniqueRemoteName));
+
+        // Add metric for PerfettoPullerMetricCollector to pick up
+        mMetrics.addTestMetric("perfetto_file_path_" + iteration, uniqueRemoteName);
 
         return traceHostFile.getPath();
     }
