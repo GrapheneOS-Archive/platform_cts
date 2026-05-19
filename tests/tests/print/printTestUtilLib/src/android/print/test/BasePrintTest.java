@@ -121,12 +121,15 @@ public abstract class BasePrintTest {
     private static final int CURRENT_USER_ID = -2; // Mirrors UserHandle.USER_CURRENT
     private static final String PRINTSPOOLER_PACKAGE = "com.android.printspooler";
     private static final long GET_UIAUTOMATION_TIMEOUT_MS = 60000;
+    private static final String HEADS_UP_NOTIFICATIONS_ENABLED = "heads_up_notifications_enabled";
+    private static final String NOTIFICATION_SETTING_DISABLED = "0";
 
     private static final AtomicInteger sLastTestID = new AtomicInteger();
     private int mTestId;
     private PrintDocumentActivity mActivity;
 
     private static String sDisabledPrintServicesBefore;
+    private static String sOldNotificationSetting;
 
     private static final SparseArray<BasePrintTest> sIdToTest = new SparseArray<>();
 
@@ -216,6 +219,7 @@ public abstract class BasePrintTest {
         Log.d(LOG_TAG, "disablePrintServices()");
         sDisabledPrintServicesBefore = disablePrintServices(instrumentation.getTargetContext()
                 .getPackageName());
+        sOldNotificationSetting = setNotificationPopups(NOTIFICATION_SETTING_DISABLED);
 
         // Workaround for dexmaker bug: https://code.google.com/p/dexmaker/issues/detail?id=2
         // Dexmaker is used by mockito.
@@ -271,6 +275,32 @@ public abstract class BasePrintTest {
         SystemUtil.runShellCommand(getInstrumentation(),
                 "settings put secure " + Settings.Secure.DISABLED_PRINT_SERVICES + " "
                         + servicesToEnable);
+    }
+
+    /**
+     * Enable or disable heads-up notifications.
+     *
+     * @param newSetting "1" for enabled, "0" for disabled, "null" for restoring the default.
+     * @return the previous value of the setting.
+     */
+    protected static @NonNull String setNotificationPopups(@NonNull String newSetting)
+            throws IOException {
+        Instrumentation instrumentation = getInstrumentation();
+        String oldSetting =
+                SystemUtil.runShellCommand(
+                                instrumentation,
+                                "settings get global " + HEADS_UP_NOTIFICATIONS_ENABLED)
+                        .trim();
+
+        if (newSetting.equals("null")) {
+            SystemUtil.runShellCommand(
+                    instrumentation, "settings delete global " + HEADS_UP_NOTIFICATIONS_ENABLED);
+        } else {
+            SystemUtil.runShellCommand(
+                    instrumentation,
+                    "settings put global " + HEADS_UP_NOTIFICATIONS_ENABLED + " " + newSetting);
+        }
+        return oldSetting;
     }
 
     @Before
@@ -340,6 +370,9 @@ public abstract class BasePrintTest {
 
         SystemUtil.runShellCommand(instrumentation, "settings put secure "
                     + Settings.Secure.DISABLED_PRINT_SERVICES + " null");
+
+        Log.d(LOG_TAG, "setNotificationPopups()");
+        setNotificationPopups(sOldNotificationSetting);
 
         Log.d(LOG_TAG, "tearDownClass() done");
     }
