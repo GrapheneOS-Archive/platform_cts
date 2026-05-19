@@ -16,8 +16,10 @@
 
 package android.input.cts
 
+import android.Manifest.permission.HARDWARE_TEST
 import android.app.AppOpsManager.MODE_ALLOWED
 import android.app.AppOpsManager.MODE_DEFAULT
+import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.hardware.input.KeyCustomizationTrigger
 import android.hardware.input.SystemAction
@@ -41,6 +43,7 @@ import com.android.cts.input.UinputKeyboard
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
+import java.security.MessageDigest
 import org.hamcrest.Matchers.allOf
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
@@ -72,23 +75,47 @@ class PeripheralCustomizationTest {
 
     private lateinit var activity: CaptureEventActivity
     private lateinit var verifier: BlockingQueueEventVerifier
-    private lateinit var inputManager: InputManager
 
     companion object {
         private const val OPSTR_MANAGE_PERIPHERAL = "android:manage_peripheral_customization"
-        private val context = InstrumentationRegistry.getInstrumentation().targetContext
-        private val PACKAGE_NAME = context.packageName
+        private val instrumentation = InstrumentationRegistry.getInstrumentation()
+        private val context = instrumentation.targetContext
+        private val packageName = context.packageName
+        private val inputManager = context.getSystemService(InputManager::class.java)
+
+        private fun getOwnSignatureDigest(): ByteArray {
+            val pm = context.packageManager
+            val packageInfo = pm.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+            )
+            val signingInfo =
+              packageInfo.signingInfo ?: throw IllegalStateException("No signing info")
+            val apkContentsSigners =
+              signingInfo.apkContentsSigners ?: throw IllegalStateException("No signers")
+            val cert = apkContentsSigners[0].toByteArray()
+            val md = MessageDigest.getInstance("SHA-256")
+            return md.digest(cert)
+        }
 
         @JvmStatic
         @BeforeClass
         fun setUpClass() {
-            AppOpsUtils.setOpMode(PACKAGE_NAME, OPSTR_MANAGE_PERIPHERAL, MODE_ALLOWED)
+            AppOpsUtils.setOpMode(packageName, OPSTR_MANAGE_PERIPHERAL, MODE_ALLOWED)
+            instrumentation.uiAutomation.adoptShellPermissionIdentity(HARDWARE_TEST)
+            inputManager.addAllowedPeripheralApp(
+                0x18d1,
+                packageName,
+                getOwnSignatureDigest()
+            )
         }
 
         @JvmStatic
         @AfterClass
         fun tearDownClass() {
-            AppOpsUtils.setOpMode(PACKAGE_NAME, OPSTR_MANAGE_PERIPHERAL, MODE_DEFAULT)
+            inputManager.removeAllowedPeripheralApp(0x18d1, packageName)
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+            AppOpsUtils.setOpMode(packageName, OPSTR_MANAGE_PERIPHERAL, MODE_DEFAULT)
         }
     }
 
@@ -102,7 +129,6 @@ class PeripheralCustomizationTest {
             UserHelper().isVisibleBackgroundUser()
         )
         rule.scenario.onActivity {
-            inputManager = requireNotNull(it.getSystemService(InputManager::class.java))
             activity = it
             verifier = activity.verifier
         }
