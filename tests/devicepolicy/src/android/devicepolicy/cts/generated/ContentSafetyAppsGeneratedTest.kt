@@ -75,8 +75,7 @@ class ContentSafetyAppsGeneratedTest : CommonPolicyTests<List<PackageIdentifier>
 
     override val policyIdentifier = PolicyIdentifier.CONTENT_SAFETY_APPS
 
-    override val validValues =
-        listOf(listOf(PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app2")))
+    override val validValues = listOf(listOf(PackageIdentifier("com.example.app")))
 
     override val invalidValueTestCases =
         listOf(

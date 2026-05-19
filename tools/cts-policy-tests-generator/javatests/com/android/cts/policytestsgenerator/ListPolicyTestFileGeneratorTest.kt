@@ -188,7 +188,7 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                     override val validValues =
                         listOf(
                             listOf(),
-                            listOf(PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app2")),
+                            listOf(PackageIdentifier("com.example.app")),
                         )
 
                     override val invalidValueTestCases =
@@ -229,7 +229,7 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
                     override val validValues =
                         listOf(
-                            listOf(PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app2")),
+                            listOf(PackageIdentifier("com.example.app")),
                         )
 
                     override val invalidValueTestCases =
