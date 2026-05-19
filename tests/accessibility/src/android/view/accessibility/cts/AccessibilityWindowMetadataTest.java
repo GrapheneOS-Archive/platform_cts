@@ -87,8 +87,10 @@ public class AccessibilityWindowMetadataTest extends StsExtraBusinessLogicTestCa
 
     @After
     public void tearDown() {
-        mUiAutomation.performGlobalAction(
-                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+        if (mUiAutomation != null) {
+            mUiAutomation.performGlobalAction(
+                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+        }
     }
 
     @Test
