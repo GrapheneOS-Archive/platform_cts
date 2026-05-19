@@ -427,16 +427,16 @@ public class AudioTrackOffloadTest {
             } catch (IllegalArgumentException e) {
                 // expected, cannot flush from 0 exactly as it is already played.
             }
-            assertThat(
-                            track.flushWrittenFramesFromPosition(
-                                    targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT))
-                    .isGreaterThan(0);
+            totalFramesWritten =
+                    track.flushWrittenFramesFromPosition(
+                            targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT);
+            assertThat(totalFramesWritten).isGreaterThan(0);
 
             assertWithMessage(
                             "getWrittenFramesCount() equals "
                                     + "successful return from flushWrittenFramesFromPosition()")
                     .that(track.getWrittenFramesCount())
-                    .isGreaterThan(targetPosition);
+                    .isEqualTo(totalFramesWritten);
 
             // case 2:
             targetPosition = timestamp.framePosition - 1;
@@ -451,16 +451,16 @@ public class AudioTrackOffloadTest {
             } catch (IllegalArgumentException e) {
                 // expected, cannot flush exactly from a position that is already played.
             }
-            assertThat(
-                            track.flushWrittenFramesFromPosition(
-                                    targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT))
-                    .isAtLeast(timestamp.framePosition);
+            totalFramesWritten =
+                    track.flushWrittenFramesFromPosition(
+                            targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT);
+            assertThat(totalFramesWritten).isAtLeast(timestamp.framePosition);
 
             assertWithMessage(
                             "getWrittenFramesCount() equals "
                                     + "successful return from flushWrittenFramesFromPosition()")
                     .that(track.getWrittenFramesCount())
-                    .isGreaterThan(targetPosition);
+                    .isEqualTo(totalFramesWritten);
 
             // case 3: (position greater than total frames written).
             targetPosition = totalFramesWritten + 1;
