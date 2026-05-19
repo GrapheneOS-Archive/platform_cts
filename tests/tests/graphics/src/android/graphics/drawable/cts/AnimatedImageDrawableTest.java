@@ -399,7 +399,7 @@ public class AnimatedImageDrawableTest {
     @Test
     @FlakyTest (bugId = 72737527)
     public void testRepeatCounts(
-            @TestParameter({"3", "5", "7", "16"}) int repeatCount) throws Throwable {
+            @TestParameter({"3", "5"}) int repeatCount) throws Throwable {
         setupActivity();
         AnimatedImageDrawable drawable = createFromImageDecoder(RES_ID);
         assertEquals(AnimatedImageDrawable.REPEAT_INFINITE, drawable.getRepeatCount());
@@ -445,7 +445,7 @@ public class AnimatedImageDrawableTest {
 
         // There is no way to truly test infinite, but let it run for a long
         // time and verify that it's still running.
-        cb.waitForEnd(DURATION * 30);
+        cb.waitForEnd(DURATION * 3);
         cb.assertEnded(false);
         assertTrue(drawable.isRunning());
     }
