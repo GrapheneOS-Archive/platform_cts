@@ -158,6 +158,22 @@ public class AudioVolumeTestRule extends ExternalResource {
             } catch (IOException e) {
                 Log.e(TAG, "Failed to toggle notification policy access", e);
             }
+
+            // Recover the volume and the ringer mode that the test may have overwritten.
+            for (Map.Entry<Integer, Integer> e : mOriginalStreamVolumes.entrySet()) {
+                mAudioManager.setStreamVolume(
+                        e.getKey(), e.getValue(), AudioManager.FLAG_ALLOW_RINGER_MODES);
+            }
+
+            for (Map.Entry<Integer, Boolean> e : mOriginalStreamMutes.entrySet()) {
+                if (mAudioManager.isStreamMute(e.getKey()) != e.getValue()) {
+                    mAudioManager.adjustStreamVolume(
+                            e.getKey(),
+                            e.getValue() ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE,
+                            /* flags= */ 0);
+                }
+            }
+
             if (mOriginalRingerMode != mAudioManager.getRingerMode()) {
                 mAudioManager.setRingerMode(mOriginalRingerMode);
             }
@@ -170,27 +186,12 @@ public class AudioVolumeTestRule extends ExternalResource {
             for (String ruleId : rules.keySet()) {
                 mNm.removeAutomaticZenRule(ruleId);
             }
-
-            // Recover the volume and the ringer mode that the test may have overwritten.
-            for (Map.Entry<Integer, Integer> e : mOriginalStreamVolumes.entrySet()) {
-                mAudioManager.setStreamVolume(
-                        e.getKey(), e.getValue(), AudioManager.FLAG_ALLOW_RINGER_MODES);
-            }
         } finally {
             try {
                 Utils.toggleNotificationPolicyAccess(
                         mContext.getPackageName(), instrumentation, false);
             } catch (IOException e) {
                 Log.e(TAG, "Failed to toggle notification policy access", e);
-            }
-        }
-
-        for (Map.Entry<Integer, Boolean> e : mOriginalStreamMutes.entrySet()) {
-            if (mAudioManager.isStreamMute(e.getKey()) != e.getValue()) {
-                mAudioManager.adjustStreamVolume(
-                        e.getKey(),
-                        e.getValue() ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE,
-                        /* flags= */ 0);
             }
         }
     }
