@@ -43,6 +43,7 @@ import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppInstance;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.BitmapUtils;
+import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.ClassRule;
 import org.junit.Ignore;
@@ -61,7 +62,14 @@ public final class WallpaperTest {
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final Bitmap sOriginalWallpaper = TestApis.wallpaper().getBitmap();
+    private static Bitmap sOriginalWallpaper;
+
+    static {
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    sOriginalWallpaper = TestApis.wallpaper().getBitmap();
+                });
+    }
 
     private static final TestApp sTestApp = testApps(sDeviceState).any();
 
