@@ -115,6 +115,54 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
     }
 
     @Test
+    fun listOfStringPolicy_maxListLength_generatesTestClass() {
+        val metadata =
+            listPolicyMetadata(
+                "MY_LIST_POLICY_WITH_MAX_LENGTH",
+                stringListType,
+                ListPolicyMetadata.newBuilder()
+                    .setEmptyListAllowed(true)
+                    .setMaxListLength(1)
+                    .setStringMetadata(
+                        StringPolicyMetadata.newBuilder().setEmptyStringAllowed(true)
+                    ),
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyListPolicyWithMaxLengthGeneratedTest : CommonPolicyTests<List<String>>() {
+
+                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY_WITH_MAX_LENGTH
+
+                    override val validValues =
+                        listOf(
+                            listOf(),
+                            listOf(""),
+                        )
+
+                    override val invalidValueTestCases =
+                        listOf(
+                            InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
+                            InvalidValueTestCase(listOf("value \n value"), expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(listOf("\r\n\t"), expectedError="Pure whitespace or unprintable characters are not allowed"),
+                            InvalidValueTestCase(listOf("", ""), expectedError="List length exceeds max list length"),
+                        )
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
     fun listOfEnumPolicy_generatesTestClass() {
         val metadata =
             listPolicyMetadata(
@@ -232,6 +280,50 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                         listOf(
                             InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
                             InvalidValueTestCase(listOf(), expectedError="Empty list is not allowed"),
+                        )
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun listOfPackagePolicy_maxListLength_generatesTestClass() {
+        val metadata =
+            listPolicyMetadata(
+                "MY_LIST_POLICY_WITH_MAX_LENGTH",
+                packageListType,
+                ListPolicyMetadata.newBuilder()
+                    .setEmptyListAllowed(true)
+                    .setMaxListLength(1)
+                    .setPackageMetadata(PackagePolicyMetadata.newBuilder()),
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyListPolicyWithMaxLengthGeneratedTest : CommonPolicyTests<List<PackageIdentifier>>() {
+
+                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY_WITH_MAX_LENGTH
+
+                    override val validValues =
+                        listOf(
+                            listOf(),
+                            listOf(PackageIdentifier("com.example.app")),
+                        )
+
+                    override val invalidValueTestCases =
+                        listOf(
+                            InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
+                            InvalidValueTestCase(listOf(PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app")), expectedError="List length exceeds max list length"),
                         )
 
                     override fun getDeviceState() = deviceState
