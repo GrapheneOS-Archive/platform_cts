@@ -696,7 +696,9 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
 
         int subId = SubscriptionManager.getSubscriptionId(slotId);
         sEsosSubId = subId;
-        assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue(
+                "Subscription ID should be valid",
+                subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         logd(TAG, "setUpHybridConnectManualTestEnvironment: subId=" + subId);
         disableNtnOnlySubscription(sEsosSubId);
         assumeTrue("Skip the test because the subId is not active.",
@@ -804,7 +806,10 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
                         });
                 logd(TAG, "cleanUpAndRemoveInsertedSim: CarrierConfig is cleared successfully.");
             } catch (Throwable e) {
-                logd(TAG, "cleanUpAndRemoveInsertedSim: CarrierConfig failed to clear in time: " + e.getMessage());
+                logd(
+                        TAG,
+                        "cleanUpAndRemoveInsertedSim: CarrierConfig failed to clear in time: "
+                                + e.getMessage());
             }
         } else {
             logd(TAG, "cleanUpAndRemoveInsertedSim: subId:" + subId + " is not active.");
@@ -1074,7 +1079,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             @CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_TYPE int connectType)
             throws Exception {
         logd(TAG, "enableDefaultSupportedServicesForCarrier subId:" + subId);
-        assumeTrue(isActiveSubId(subId));
+        assumeTrue("Subscription should be active", isActiveSubId(subId));
 
         int[] defaultSupportedServices = {
             NetworkRegistrationInfo.SERVICE_TYPE_SMS,
@@ -1252,7 +1257,9 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         }
 
         sEsosSubId = SubscriptionManager.getSubscriptionId(eSosSlotId);
-        assumeTrue(sEsosSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue(
+                "Subscription ID should be valid",
+                sEsosSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         logd(TAG, "setUpManualConnectTestEnvironment: sEsosSubId=" + sEsosSubId);
         disableNtnOnlySubscription(sEsosSubId);
         assumeTrue(
@@ -2289,7 +2296,9 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         TimeUnit.MILLISECONDS.sleep(TIMEOUT);
         moveSimToInService(slotId, simProfileId);
         sNtnOnlySubId = SubscriptionManager.getSubscriptionId(slotId);
-        assumeTrue(sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue(
+                "NTN only SubId is INVALID_SUBSCRIPTION_ID",
+                sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         disableNtnOnlySubscription(sNtnOnlySubId);
         logd(TAG, "setUpNtnOnlyTestEnvironment: sNtnOnlySubId=" + sNtnOnlySubId);
         assumeTrue("Skip the test because the NTN only subId is not active.",

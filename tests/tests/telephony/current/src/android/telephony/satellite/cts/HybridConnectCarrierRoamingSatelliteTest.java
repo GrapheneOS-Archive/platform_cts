@@ -31,6 +31,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.notification.StatusBarNotification;
 import android.telephony.satellite.SatelliteManager;
+import android.telephony.satellite.cts.SatelliteManagerTestBase.SatelliteModemStateCallbackTest;
 import android.telephony.satellite.stub.SatelliteModemState;
 import android.telephony.satellite.stub.SatelliteResult;
 
@@ -42,7 +43,6 @@ import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.notifications.NotificationListener;
 import com.android.bedstead.nene.notifications.NotificationListenerQuery;
 import com.android.bedstead.nene.utils.Poll;
-import com.android.internal.R;
 import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
@@ -130,8 +130,12 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                 true,
                 true,
                 shouldMoveToInService);
-        assumeTrue(shouldTestManualConnectCarrierRoaming());
-        assumeTrue(sMockSatelliteServiceManager != null);
+        assumeTrue(
+                "This test requires manual connect carrier roaming.",
+                shouldTestManualConnectCarrierRoaming());
+        assumeTrue(
+                "MockSatelliteServiceManager should not be null.",
+                sMockSatelliteServiceManager != null);
 
         addCtsPackageToSupportedSmsApps(sEsosSubId);
 
@@ -159,7 +163,9 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
      */
     public void tearDown_ManualConnect() throws Exception {
         if (!shouldTestManualConnectCarrierRoaming()) return;
-        assumeTrue(sMockSatelliteServiceManager != null);
+        assumeTrue(
+                "MockSatelliteServiceManager should not be null.",
+                sMockSatelliteServiceManager != null);
 
         assertTrue(
                 "Failed to reset satellite ignore cellular service state",
@@ -293,7 +299,7 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             // Clean up
             listener.clearModeChanges();
             moveSatelliteToOffState();
-            assertTrue("Timed out waiting for modem to power off", callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         } finally {
             sTelephonyManager.unregisterTelephonyCallback(listener);

@@ -152,8 +152,8 @@ public class ImsServiceTestOnMockModem {
     public void beforeTest() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "beforeTest");
 
-        assumeTrue(ImsUtils.shouldTestImsService());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS Service not supported", ImsUtils.shouldTestImsService());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
     }
 
     @After
@@ -184,8 +184,7 @@ public class ImsServiceTestOnMockModem {
         if (!ImsUtils.shouldTestImsService()) {
             return;
         }
-
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         // Connect to device ImsService with MmTelFeature
         triggerFrameworkConnectToCarrierImsService(0);
@@ -198,8 +197,12 @@ public class ImsServiceTestOnMockModem {
         sServiceConnector.getCarrierService().getImsRegistration().waitForLatchCountDown(
                 LATCH_TRIGGER_DEREGISTRATION_BY_RADIO, WAIT_UPDATE_TIMEOUT_MS);
 
-        assertTrue("Deregistration should be triggered by radio", sServiceConnector.getCarrierService()
-                .getImsRegistration().isDeregistrationTriggeredByRadio());
+        assertTrue(
+                "Deregistration should be triggered by radio",
+                sServiceConnector
+                        .getCarrierService()
+                        .getImsRegistration()
+                        .isDeregistrationTriggeredByRadio());
         assertEquals(REASON_SIM_REFRESH,
                 sServiceConnector.getCarrierService()
                         .getImsRegistration().getDeregistrationTriggeredByRadioReason());

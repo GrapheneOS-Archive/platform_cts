@@ -46,8 +46,8 @@ import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 import static android.telephony.satellite.SatelliteManager.EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_SOS;
 import static android.telephony.satellite.SatelliteManager.EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911;
-import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 import static com.android.internal.telephony.satellite.SatelliteController.TIMEOUT_TYPE_EMERGENCY_CALL_MONITORING_DURATION_MILLIS;
 
 import static org.junit.Assert.assertFalse;
@@ -237,7 +237,8 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeFalse(supportDomainSelection);
+        assumeFalse(
+                "Domain selection is supported, expected not supported", supportDomainSelection);
 
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         TestTelephonyCallbackForCallStateChange testCb =
@@ -345,7 +346,8 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeFalse(supportDomainSelection);
+        assumeFalse(
+                "Domain selection is supported, expected not supported", supportDomainSelection);
 
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         TestTelephonyCallbackForCallStateChange testCb =
@@ -441,7 +443,8 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeFalse(supportDomainSelection);
+        assumeFalse(
+                "Domain selection is supported, expected not supported", supportDomainSelection);
 
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         TestTelephonyCallbackForCallStateChange testCb =
@@ -547,7 +550,8 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeFalse(supportDomainSelection);
+        assumeFalse(
+                "Domain selection is supported, expected not supported", supportDomainSelection);
 
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         TestTelephonyCallbackForCallStateChange testCb =
@@ -1701,7 +1705,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue(supportDomainSelection);
+        assumeTrue("Domain selection not supported", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -1719,10 +1723,12 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
             setUpImsCallingTestEnvironment(SLOT_ID_0);
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
 
             int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
-            assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             mmTelManager = imsManager.getImsMmTelManager(subId);
             sVoLteEnabled =
                     ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -1771,7 +1777,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
             testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(LOG_TAG, "testE911ToT911Handover_AutoConnect_Concierge_DS: bind to InCallService");
             bindImsService(SLOT_ID_0);
@@ -1790,15 +1798,22 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
             assertTrue(
+                    "Timed out waiting for emergency message connection event",
                     callingTestLatchCountdown(
                             LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> defaultSmsApp = getDefaultSmsApp();
@@ -1814,7 +1829,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
             call.disconnect();
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(
@@ -1854,7 +1871,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue(supportDomainSelection);
+        assumeTrue("Domain selection not supported", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -1871,10 +1888,12 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
             setUpImsCallingTestEnvironment(SLOT_ID_0);
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
 
             int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
-            assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             mmTelManager = imsManager.getImsMmTelManager(subId);
             sVoLteEnabled =
                     ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -1919,7 +1938,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
             testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(
                     LOG_TAG,
@@ -1941,15 +1962,22 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
             assertTrue(
+                    "Timed out waiting for emergency message connection event",
                     callingTestLatchCountdown(
                             LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> defaultSmsApp = getDefaultSmsApp();
@@ -1965,7 +1993,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
             call.disconnect();
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(
@@ -2004,7 +2034,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue(supportDomainSelection);
+        assumeTrue("Domain selection not supported", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -2021,10 +2051,12 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
             setUpImsCallingTestEnvironment(SLOT_ID_0);
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
 
             int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
-            assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             mmTelManager = imsManager.getImsMmTelManager(subId);
             sVoLteEnabled =
                     ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -2069,7 +2101,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
             testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(
                     LOG_TAG,
@@ -2090,15 +2124,22 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
             assertTrue(
+                    "Timed out waiting for emergency message connection event",
                     callingTestLatchCountdown(
                             LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> defaultSmsApp = getDefaultSmsApp();
@@ -2114,7 +2155,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
             call.disconnect();
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(
@@ -2152,7 +2195,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue(supportDomainSelection);
+        assumeTrue("Domain selection not supported", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -2169,10 +2212,12 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
             setUpImsCallingTestEnvironment(SLOT_ID_0);
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
 
             int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
-            assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             mmTelManager = imsManager.getImsMmTelManager(subId);
             sVoLteEnabled =
                     ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -2217,7 +2262,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
             testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(
                     LOG_TAG,
@@ -2238,15 +2285,22 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
             assertTrue(
+                    "Timed out waiting for emergency message connection event",
                     callingTestLatchCountdown(
                             LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> eSosApp = readSatelliteHandoverAppFromOverlayConfig();
@@ -2263,7 +2317,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
             call.disconnect();
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(

@@ -30,6 +30,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
+import android.annotation.NonNull;
 import android.content.Context;
 import android.content.Intent;
 import android.os.CancellationSignal;
@@ -51,8 +52,6 @@ import android.telephony.satellite.SatelliteSubscriberInfo;
 import android.telephony.satellite.SatelliteSubscriberProvisionStatus;
 import android.telephony.satellite.SelectedNbIotSatelliteSubscriptionCallback;
 import android.util.Log;
-
-import android.annotation.NonNull;
 
 import com.android.internal.telephony.flags.Flags;
 
@@ -104,12 +103,19 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 long registerError = sSatelliteManager.registerForProvisionStateChanged(
                         getContext().getMainExecutor(), satelliteProvisionStateCallback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
+                assertTrue(
+                        "Timed out waiting for provision state change",
+                        satelliteProvisionStateCallback.waitUntilResult(1));
 
                 provisioned = provisionSatellite();
                 if (provisioned) {
                     sIsProvisionable = true;
-                    assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
-                    assertTrue(satelliteProvisionStateCallback.isProvisioned);
+                    assertTrue(
+                            "Timed out waiting for provision state change",
+                            satelliteProvisionStateCallback.waitUntilResult(1));
+                    assertTrue(
+                            "Satellite should be provisioned",
+                            satelliteProvisionStateCallback.isProvisioned);
                 }
                 sSatelliteManager.unregisterForProvisionStateChanged(
                         satelliteProvisionStateCallback);
@@ -123,12 +129,14 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 long registerResult = sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
                 requestSatelliteEnabled(true);
 
-                assertTrue(callback.waitUntilModemIdleOrNotConnected());
-                assertTrue(isSatelliteEnabled());
+                assertTrue(
+                        "Timed out waiting for modem to be idle or not connected",
+                        callback.waitUntilModemIdleOrNotConnected());
+                assertTrue("Satellite should be enabled", isSatelliteEnabled());
                 sSatelliteManager.unregisterForModemStateChanged(callback);
             }
         }
@@ -149,15 +157,17 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 long registerResult = sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
                 requestSatelliteEnabled(sOriginalIsSatelliteEnabled);
 
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
                 assertEquals(sOriginalIsSatelliteEnabled
                         ? SatelliteManager.SATELLITE_MODEM_STATE_IDLE :
                         SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-                assertTrue(isSatelliteEnabled() == sOriginalIsSatelliteEnabled);
+                assertTrue(
+                        "Satellite enabled state should be restored",
+                        isSatelliteEnabled() == sOriginalIsSatelliteEnabled);
                 sSatelliteManager.unregisterForModemStateChanged(callback);
             }
 
@@ -167,20 +177,29 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             long registerError = sSatelliteManager.registerForProvisionStateChanged(
                     getContext().getMainExecutor(), satelliteProvisionStateCallback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
+            assertTrue(
+                    "Timed out waiting for provision state change",
+                    satelliteProvisionStateCallback.waitUntilResult(1));
 
             if (sOriginalIsSatelliteProvisioned) {
                 if (!isSatelliteProvisioned()) {
                     boolean provisioned = provisionSatellite();
                     if (provisioned) {
                         sIsProvisionable = true;
-                        assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
-                        assertTrue(satelliteProvisionStateCallback.isProvisioned);
+                        assertTrue(
+                                "Timed out waiting for provision state change",
+                                satelliteProvisionStateCallback.waitUntilResult(1));
+                        assertTrue(
+                                "Satellite should be provisioned",
+                                satelliteProvisionStateCallback.isProvisioned);
                     }
                 }
             } else {
                 if (isSatelliteProvisioned()) {
-                    assertTrue(deprovisionSatellite());
-                    assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
+                    assertTrue("Failed to deprovision satellite", deprovisionSatellite());
+                    assertTrue(
+                            "Timed out waiting for provision state change",
+                            satelliteProvisionStateCallback.waitUntilResult(1));
                     assertFalse(satelliteProvisionStateCallback.isProvisioned);
                 }
             }
@@ -278,7 +297,9 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 Log.d(TAG, "testProvisionSatelliteService: deprovisionSatellite failed");
                 return;
             }
-            assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for satellite deprovisioning callback",
+                    satelliteProvisionStateCallback.waitUntilResult(1));
             assertFalse(satelliteProvisionStateCallback.isProvisioned);
         }
 
@@ -306,10 +327,14 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             assertFalse(satelliteProvisionStateCallback.isProvisioned);
             assertFalse(isSatelliteProvisioned());
 
-            assertTrue(provisionSatellite());
-            assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
-            assertTrue(satelliteProvisionStateCallback.isProvisioned);
-            assertTrue(isSatelliteProvisioned());
+            assertTrue("Failed to provision satellite", provisionSatellite());
+            assertTrue(
+                    "Timed out waiting for provision state change",
+                    satelliteProvisionStateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Satellite should be provisioned",
+                    satelliteProvisionStateCallback.isProvisioned);
+            assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
         }
         sSatelliteManager.unregisterForProvisionStateChanged(satelliteProvisionStateCallback);
     }
@@ -406,11 +431,15 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
         builder.setEmergencyMode(false);
         EnableRequestAttributes attributes = builder.build();
-        assertTrue(attributes.isEnabled());
+        assertTrue(
+                "Expected EnableRequestAttributes to be enabled (true), but was false",
+                attributes.isEnabled());
         assertEquals(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC, attributes.getConnectType());
         assertEquals(SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER,
                 attributes.getSatelliteEnablementRequestReason());
-        assertTrue(attributes.isPrioritizedScanningRequired());
+        assertTrue(
+                "Expected prioritized scanning to be required (true), but was false",
+                attributes.isPrioritizedScanningRequired());
     }
 
     @Test
@@ -419,9 +448,13 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         int[] requestReasons = {SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER};
         EnableResponse response = new EnableResponse(true, true, true, requestReasons);
 
-        assertTrue(response.isEnabled());
-        assertTrue(response.isEmergencyMode());
-        assertTrue(response.isDemoMode());
+        assertTrue("Expected response to be enabled (true), but was false", response.isEnabled());
+        assertTrue(
+                "Expected response to be in emergency mode (true), but was false",
+                response.isEmergencyMode());
+        assertTrue(
+                "Expected response to be in demo mode (true), but was false",
+                response.isDemoMode());
         assertEquals(Arrays.toString(requestReasons), Arrays.toString(response.getSatelliteEnablementRequestReasons()));
     }
 
@@ -615,42 +648,56 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             long registerResult =
                     sSatelliteManager.registerForModemStateChanged(
                             getContext().getMainExecutor(), callback);
-            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertEquals(
+                    "registerForModemStateChanged should be successful",
+                    SatelliteManager.SATELLITE_RESULT_SUCCESS,
+                    registerResult);
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             requestSatelliteEnabled(false);
 
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
         }
         if (!registerCallback) {
             long registerResult =
                     sSatelliteManager.registerForModemStateChanged(
                             getContext().getMainExecutor(), callback);
-            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertEquals(
+                    "registerForModemStateChanged should be successful",
+                    SatelliteManager.SATELLITE_RESULT_SUCCESS,
+                    registerResult);
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         }
 
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilModemIdleOrNotConnected());
-        assertTrue(isSatelliteEnabled());
+        assertTrue(
+                "Timed out waiting for modem to be idle or not connected",
+                callback.waitUntilModemIdleOrNotConnected());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         SatelliteModemStateCallbackTest callback1 = new SatelliteModemStateCallbackTest();
         long registerResult =
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback1);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback1.waitUntilResult(1));
-        assertTrue(SatelliteManager.SATELLITE_MODEM_STATE_IDLE == callback1.modemState
-                || SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED == callback1.modemState);
+        assertEquals(
+                "registerForModemStateChanged should be successful",
+                SatelliteManager.SATELLITE_RESULT_SUCCESS,
+                registerResult);
+        assertTrue("Timed out waiting for modem state change", callback1.waitUntilResult(1));
+        assertTrue(
+                "Modem state should be IDLE or NOT_CONNECTED",
+                SatelliteManager.SATELLITE_MODEM_STATE_IDLE == callback1.modemState
+                        || SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED
+                                == callback1.modemState);
         sSatelliteManager.unregisterForModemStateChanged(callback);
 
         if (!originalEnabledState) {
             // Restore original modem enabled state.
             requestSatelliteEnabled(false);
 
-            assertTrue(callback1.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback1.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
         }
         sSatelliteManager.unregisterForModemStateChanged(callback1);
@@ -1040,7 +1087,9 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             sSatelliteManager.unregisterForNtnSignalStrengthChanged(callback);
             fail("Expected IllegalArgumentException or SecurityException");
         } catch (IllegalArgumentException | SecurityException ex) {
-            assertTrue(ex instanceof IllegalArgumentException || ex instanceof SecurityException);
+            assertTrue(
+                    "Expected IllegalArgumentException or SecurityException, but got: " + ex,
+                    ex instanceof IllegalArgumentException || ex instanceof SecurityException);
             logd(ex.toString());
         }
     }
@@ -1282,7 +1331,9 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             sSatelliteManager.unregisterForSatelliteDisallowedReasonsChanged(callback);
             fail("Expected IllegalArgumentException or SecurityException");
         } catch (IllegalArgumentException | SecurityException ex) {
-            assertTrue(ex instanceof IllegalArgumentException || ex instanceof SecurityException);
+            assertTrue(
+                    "Expected IllegalArgumentException or SecurityException, but got: " + ex,
+                    ex instanceof IllegalArgumentException || ex instanceof SecurityException);
             logd(ex.toString());
         }
     }
@@ -1331,7 +1382,7 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 containsCtsApp = true;
             }
         }
-        assertTrue(containsCtsApp);
+        assertTrue("Expected the CTS app to be present, but it was not found", containsCtsApp);
     }
 
     /**

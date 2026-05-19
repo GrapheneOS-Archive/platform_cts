@@ -246,8 +246,10 @@ public class MmTelFeatureTestOnMockModem {
 
     @Before
     public void beforeTest() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY));
-        assumeTrue(ImsUtils.shouldTestImsService());
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY",
+                hasFeature(PackageManager.FEATURE_TELEPHONY));
+        assumeTrue("IMS Service not supported", ImsUtils.shouldTestImsService());
 
         if (sMockModemManager != null) {
             sMockModemManager.clearImsTrafficState();
@@ -273,7 +275,9 @@ public class MmTelFeatureTestOnMockModem {
     public void testSetTerminalBasedCallWaitingNotSupported() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testSetTerminalBasedCallWaitingNotSupported");
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (!ImsUtils.shouldTestImsService()) {
             return;
@@ -302,7 +306,9 @@ public class MmTelFeatureTestOnMockModem {
     public void testSetTerminalBasedCallWaiting() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testSetTerminalBasedCallWaiting");
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (!ImsUtils.shouldTestImsService()) {
             return;
@@ -371,7 +377,9 @@ public class MmTelFeatureTestOnMockModem {
     public void testNotifySrvccState() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testNotifySrvccState");
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (!ImsUtils.shouldTestImsService()) {
             return;
@@ -396,13 +404,15 @@ public class MmTelFeatureTestOnMockModem {
     public void testTriggerEpsFallback() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testTriggerEpsFallback");
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (!ImsUtils.shouldTestImsService()) {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         // Connect to device ImsService with MmTelFeature
         triggerFrameworkConnectToCarrierImsService(0);
@@ -437,7 +447,7 @@ public class MmTelFeatureTestOnMockModem {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         sMockModemManager.blockStartImsTrafficResponse(sTestSlot, true);
 
@@ -620,7 +630,7 @@ public class MmTelFeatureTestOnMockModem {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         sMockModemManager.blockStartImsTrafficResponse(sTestSlot, true);
 

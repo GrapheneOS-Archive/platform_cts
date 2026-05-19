@@ -256,24 +256,26 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), listener);
         try {
             // Get NTN mode immediately after registering
-            assertTrue(listener.waitForModeChanged(1));
-            assertTrue(listener.getNtnMode());
+            assertTrue("Timed out waiting for NTN mode change", listener.waitForModeChanged(1));
+            assertTrue("Failed to verify NTN mode is enabled", listener.getNtnMode());
             listener.clearModeChanges();
 
             // Satellite network is lost, no callback as hysteresis timeout is not expired
             sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
-            assertFalse(listener.waitForModeChanged(1));
+            assertFalse(
+                    "Unexpectedly received NTN mode changed before hysteresis timeout expired",
+                    listener.waitForModeChanged(1));
             listener.clearModeChanges();
 
             // Callback is received after hysteresis timeout
-            assertTrue(listener.waitForModeChanged(1));
-            assertFalse(listener.getNtnMode());
+            assertTrue("Timed out waiting for NTN mode change", listener.waitForModeChanged(1));
+            assertFalse("Failed to verify NTN mode is enabled", listener.getNtnMode());
 
             // Move back to satellite in service mode
             sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT,
                     true);
-            assertTrue(listener.waitForModeChanged(1));
-            assertTrue(listener.getNtnMode());
+            assertTrue("Timed out waiting for NTN mode change", listener.waitForModeChanged(1));
+            assertTrue("Failed to verify NTN mode is enabled", listener.getNtnMode());
             listener.clearModeChanges();
         } finally {
             sTelephonyManager.unregisterTelephonyCallback(listener);
@@ -378,8 +380,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), ntnListener);
 
         try {
-            assertTrue(ntnListener.waitForModeChanged(1));
-            assertTrue(ntnListener.getNtnMode());
+            assertTrue("Timed out waiting for NTN mode change", ntnListener.waitForModeChanged(1));
+            assertTrue("Failed to verify NTN mode is enabled", ntnListener.getNtnMode());
             ntnListener.clearModeChanges();
 
             SmsMmsBroadcastReceiver sendReceiver = registerSmsMmsBroadcastReceiver(SMS_SEND_ACTION);
@@ -395,7 +397,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                                 sendPendingIntent,
                                 null);
 
-                assertTrue(sendReceiver.waitForBroadcast(1));
+                assertTrue(
+                        "Timeout waiting for SMS send result broadcast",
+                        sendReceiver.waitForBroadcast(1));
                 Assert.assertEquals(resultCode, sendReceiver.getResultCode());
 
             } finally {
@@ -418,8 +422,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), ntnListener);
 
         try {
-            assertTrue(ntnListener.waitForModeChanged(1));
-            assertTrue(ntnListener.getNtnMode());
+            assertTrue("Timed out waiting for NTN mode change", ntnListener.waitForModeChanged(1));
+            assertTrue("Failed to verify NTN mode is enabled", ntnListener.getNtnMode());
             ntnListener.clearModeChanges();
 
             SmsMmsBroadcastReceiver receiveReceiver =
@@ -431,7 +435,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                         "Failed to trigger incoming SMS",
                         sMockModemManager.triggerIncomingSms(SLOT_ID_0));
 
-                assertTrue(receiveReceiver.waitForBroadcast(1));
+                assertTrue(
+                        "Timeout waiting for incoming SMS broadcast",
+                        receiveReceiver.waitForBroadcast(1));
 
             } finally {
                 getContext().unregisterReceiver(receiveReceiver);
@@ -495,6 +501,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         if (!shouldTestSatelliteWithMockService()) return;
 
         assumeTrue(
+                "Failed to override satellite entitlement query conditions",
                 sMockSatelliteServiceManager.overrideSatelliteEntilementQueryConditions(
                         true, true));
         try {
@@ -628,6 +635,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY,
                             validThresholds));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: valid values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP,
                             pollIntArrayFromCarrierConfig(
@@ -644,6 +652,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY,
                             boundaryThresholds));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: boundary values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP,
                             pollIntArrayFromCarrierConfig(
@@ -660,6 +669,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY,
                             outOfBoundsLower));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: out-of-bounds lower values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP,
                             pollIntArrayFromCarrierConfig(
@@ -676,6 +686,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY,
                             outOfBoundsUpper));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: out-of-bounds upper values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRP,
                             pollIntArrayFromCarrierConfig(
@@ -723,6 +734,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY,
                             validThresholds));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: valid values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSSINR,
                             pollIntArrayFromCarrierConfig(
@@ -739,6 +751,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY,
                             boundaryThresholds));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: boundary values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSSINR,
                             pollIntArrayFromCarrierConfig(
@@ -755,6 +768,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY,
                             outOfBoundsLower));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: out-of-bounds lower values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSSINR,
                             pollIntArrayFromCarrierConfig(
@@ -771,6 +785,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY,
                             outOfBoundsUpper));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: out-of-bounds upper values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSSINR,
                             pollIntArrayFromCarrierConfig(
@@ -818,6 +833,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY,
                             validThresholds));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: valid values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRQ,
                             pollIntArrayFromCarrierConfig(
@@ -834,6 +850,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY,
                             boundaryThresholds));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: boundary values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRQ,
                             pollIntArrayFromCarrierConfig(
@@ -850,6 +867,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY,
                             outOfBoundsLower));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: out-of-bounds lower values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRQ,
                             pollIntArrayFromCarrierConfig(
@@ -866,6 +884,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY,
                             outOfBoundsUpper));
             assertTrue(
+                    "NTN 5G NR SSRSRP thresholds validation failed for: out-of-bounds upper values",
                     validateThresholds(
                             SignalThresholdInfo.SIGNAL_MEASUREMENT_TYPE_SSRSRQ,
                             pollIntArrayFromCarrierConfig(
@@ -894,8 +913,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), listener);
         try {
             // Get NTN mode immediately after registering
-            assertTrue(listener.waitForModeChanged(1));
-            assertTrue(listener.getNtnMode());
+            assertTrue("Timed out waiting for NTN mode changed", listener.waitForModeChanged(1));
+            assertTrue("Failed to verify NTN mode is enabled", listener.getNtnMode());
 
             ImsManager imsManager = getContext().getSystemService(ImsManager.class);
             ImsMmTelManager imsMmTelManager = imsManager.getImsMmTelManager(subId);
@@ -925,7 +944,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), listener);
         try {
             // Get NTN available services immediately after registering
-            assertTrue(listener.waitForNtnAvailableServicesChanged(1));
+            assertTrue(
+                    "Timed out waiting for NTN available services changed after config override",
+                    listener.waitForNtnAvailableServicesChanged(1));
             listener.clearModeChanges();
 
             PersistableBundle bundle = new PersistableBundle();
@@ -944,7 +965,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                     plmnBundle);
             overrideCarrierConfig(subId, bundle);
 
-            assertTrue(listener.waitForNtnAvailableServicesChanged(1));
+            assertTrue(
+                    "Timed out waiting for NTN available services changed after config override",
+                    listener.waitForNtnAvailableServicesChanged(1));
 
             PlmnSatelliteConfig config = sSatelliteManager.getPlmnSatelliteConfig(subId, "123411");
             Assert.assertEquals(setIntArray1, config.getSupportedServices());
@@ -1063,7 +1086,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), listener);
         try {
             // Get NTN available services immediately after registering
-            assertTrue(listener.waitForNtnAvailableServicesChanged(1));
+            assertTrue(
+                    "Timed out waiting for NTN available services changed after config override",
+                    listener.waitForNtnAvailableServicesChanged(1));
             listener.clearModeChanges();
 
             PersistableBundle bundle = new PersistableBundle();
@@ -1078,7 +1103,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                     plmnBundle);
             overrideCarrierConfig(subId, bundle);
 
-            assertTrue(listener.waitForNtnAvailableServicesChanged(1));
+            assertTrue(
+                    "Timed out waiting for NTN available services changed after config override",
+                    listener.waitForNtnAvailableServicesChanged(1));
 
             int[] availableServices =
                     sSatelliteManager.getCarrierRoamingNtnAvailableServices(subId);
@@ -1137,6 +1164,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             List<NetworkInfo> expectedAllowedNetworkInfoList = List.of(expectedNetworkInfo);
 
             assertTrue(
+                    "Configured allowed NetworkInfo list does not match the expected list",
                     areNetworkInfoListsTheSame(
                             expectedAllowedNetworkInfoList, configuredAllowedNetworkInfoList));
 
@@ -1168,6 +1196,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                     "configuredDisallowedSatelliteNetworkInfoList:"
                             + logNetworkInfoList(configuredDisallowedSatelliteNetworkInfoList));
             assertTrue(
+                    "Configured disallowed satellite NetworkInfo list does not match the expected"
+                            + " list",
                     areNetworkInfoListsTheSame(
                             expectedDisallowedSatelliteNetworkInfoList,
                             configuredDisallowedSatelliteNetworkInfoList));
@@ -1187,8 +1217,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         if (!shouldTestSatelliteWithMockService()) return;
 
         assumeTrue(
-            sMockSatelliteServiceManager.overrideSatelliteEntilementQueryConditions(
-                true, true));
+                "Failed to override satellite entitlement query conditions",
+                sMockSatelliteServiceManager.overrideSatelliteEntilementQueryConditions(
+                        true, true));
         try {
             int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
             clearCarrierRoamingEventsInMockServiceManagers();
@@ -1506,7 +1537,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                 assertTrue(
                         "NTN mode should be active for full-service registration",
                         listener.waitForModeChanged(1));
-                assertTrue(listener.getNtnMode());
+                assertTrue("Failed to verify NTN mode is enabled", listener.getNtnMode());
 
                 // Verify notification IS posted
                 Poll.forValue(

@@ -119,12 +119,14 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
                 sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
 
         // Enable CTS mode to ignore the requests from SG-APK and real Pointing UI app.
-        assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+        assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
         sMockSatelliteServiceManager.setDatagramControllerBooleanConfig(
                 false,
                 DatagramController.BOOLEAN_TYPE_WAIT_FOR_DEVICE_ALIGNMENT_IN_DEMO_DATAGRAM,
                 true);
-        assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
+        assertTrue(
+                "Failed to override satellite pointing UI class name",
+                sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
         setUpSatelliteAccessAllowedAtDefaultTestLocation();
         revokeSatellitePermission();
     }
@@ -146,18 +148,20 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
                     sSatelliteManager.registerForModemStateChanged(
                             getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             if (isSatelliteEnabled()) {
                 logd("Disable satellite");
                 // Disable satellite modem to clean up all pending resources and reset telephony
                 // states.
                 requestSatelliteEnabled(false);
-                assertTrue(callback.waitUntilModemOff());
+                assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
                 assertFalse(isSatelliteEnabled());
             }
 
-            assertTrue(sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
+            assertTrue(
+                    "Failed to restore satellite service package name",
+                    sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
             waitFor(2000);
             sSatelliteManager.unregisterForModemStateChanged(callback);
             resetSatelliteAccessControlOverlayConfigs();
@@ -166,11 +170,15 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
             restoreDeviceProvisionedState();
             restoreNtnOnlySubscriptions();
             assertTrue(
+                    "Failed to set satellite communication allowed cache",
                     sMockSatelliteServiceManager
                             .setIsSatelliteCommunicationAllowedForCurrentLocationCache("enable"));
             // Disable CTS mode to accept the requests from SG-APK and real Pointing UI app.
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(false));
-            assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
+            assertTrue(
+                    "Failed to disable CTS mode", sMockSatelliteServiceManager.setCtsMode(false));
+            assertTrue(
+                    "Failed to restore satellite pointing UI class name",
+                    sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
             cleanUpNtnOnlyTestEnvironment(NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID);
             revokeSatellitePermission();
         }
@@ -192,9 +200,14 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
 
         sMockSatelliteServiceManager.executeTelephonyDebugServiceDumpsys(
                 "--clearatoms", "--saveFileImmediately");
-        assertTrue(sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(true));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteTnScanningSupport(false, false, true));
         assertTrue(
+                "Failed to set satellite ignore cellular service state",
+                sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(true));
+        assertTrue(
+                "Failed to set satellite TN scanning support",
+                sMockSatelliteServiceManager.setSatelliteTnScanningSupport(false, false, true));
+        assertTrue(
+                "Failed to set support disable satellite while enable in progress",
                 sMockSatelliteServiceManager.setSupportDisableSatelliteWhileEnableInProgress(
                         false, true));
 
@@ -214,7 +227,9 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
 
         SatelliteModeRadiosUpdater satelliteRadiosModeUpdater =
                 new SatelliteModeRadiosUpdater(getContext());
-        assertTrue(satelliteRadiosModeUpdater.setSatelliteModeRadios(""));
+        assertTrue(
+                "Failed to set satellite mode radios",
+                satelliteRadiosModeUpdater.setSatelliteModeRadios(""));
         setUpNtnOnlySubscription();
 
         grantSatellitePermission();
@@ -226,7 +241,7 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
                     sSatelliteManager.registerForModemStateChanged(
                             getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             int i = 0;
             while (requestSatelliteEnabledWithResult(true, EXTERNAL_DEPENDENT_TIMEOUT)
@@ -237,8 +252,10 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
                 logd("requestSatelliteEnabledWithResult failed, retrying, iteration=" + i);
             }
 
-            assertTrue(callback.waitUntilModemIdleOrNotConnected());
-            assertTrue(isSatelliteEnabled());
+            assertTrue(
+                    "Timed out waiting for modem to be idle or not connected",
+                    callback.waitUntilModemIdleOrNotConnected());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             sSatelliteManager.unregisterForModemStateChanged(callback);
             // Set initial mIsEnabled to match the actual satellite state
             mIsEnabled = true;
@@ -265,9 +282,14 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
 
-        assertTrue(sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(false));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteTnScanningSupport(true, false, false));
         assertTrue(
+                "Failed to reset satellite ignore cellular service state",
+                sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(false));
+        assertTrue(
+                "Failed to reset satellite TN scanning support",
+                sMockSatelliteServiceManager.setSatelliteTnScanningSupport(true, false, false));
+        assertTrue(
+                "Failed to reset support disable satellite while enable in progress",
                 sMockSatelliteServiceManager.setSupportDisableSatelliteWhileEnableInProgress(
                         true, false));
 
