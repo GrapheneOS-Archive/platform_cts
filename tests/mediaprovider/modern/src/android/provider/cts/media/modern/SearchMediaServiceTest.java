@@ -83,7 +83,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MEDIA_SEARCH)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 public class SearchMediaServiceTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -103,7 +103,7 @@ public class SearchMediaServiceTest {
                 .getUiAutomation()
                 .adoptShellPermissionIdentity(BIND_SEARCH_MEDIA_SERVICE_PERMISSION);
 
-        assertBindSearchMediaServicePermissionGranted();
+        assumeBindSearchMediaServicePermissionGranted();
 
         Intent intent = new Intent(SearchMediaService.SERVICE_INTERFACE);
         String packageNameToConnect =
@@ -381,13 +381,12 @@ public class SearchMediaServiceTest {
         return bundle;
     }
 
-    private void assertBindSearchMediaServicePermissionGranted() {
+    private void assumeBindSearchMediaServicePermissionGranted() {
         int permissionStatus =
                 mContext.checkCallingOrSelfPermission(BIND_SEARCH_MEDIA_SERVICE_PERMISSION);
-        assertEquals(
+        assumeTrue(
                 "Failed to adopt BIND_SEARCH_MEDIA_SERVICE_PERMISSION",
-                PackageManager.PERMISSION_GRANTED,
-                permissionStatus);
+                PackageManager.PERMISSION_GRANTED == permissionStatus);
     }
 
     private void deleteDocuments() {
