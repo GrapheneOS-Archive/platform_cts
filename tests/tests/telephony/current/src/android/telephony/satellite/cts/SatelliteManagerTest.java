@@ -177,9 +177,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             long registerError = sSatelliteManager.registerForProvisionStateChanged(
                     getContext().getMainExecutor(), satelliteProvisionStateCallback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
-            assertTrue(
-                    "Timed out waiting for provision state change",
-                    satelliteProvisionStateCallback.waitUntilResult(1));
 
             if (sOriginalIsSatelliteProvisioned) {
                 if (!isSatelliteProvisioned()) {

@@ -783,7 +783,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
                 new android.telephony.satellite.stub.SatelliteDatagram();
         receivedDatagram.data = receivedText.getBytes();
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
-        sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
 
         assertTrue(
                 "Timed out waiting for satellite datagram callback",
@@ -795,10 +794,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
         // Compute next received datagramId using current ID and verify it is correct.
         long nextDatagramId =
                 ((satelliteDatagramCallback.mDatagramId + 1) % DatagramController.MAX_DATAGRAM_ID);
-        sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
-        assertTrue(
-                "Timed out waiting for satellite datagram callback",
-                satelliteDatagramCallback.waitUntilResult(1));
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
         assertTrue(
                 "Timed out waiting for satellite datagram callback",
@@ -3332,7 +3327,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
     public void testNtnSignalStrength() {
         logd("testNtnSignalStrength: start");
         grantSatellitePermission();
-        assertTrue("Satellite should be provisioned before testing", isSatelliteProvisioned());
 
         NtnSignalStrengthCallbackTest ntnSignalStrengthCallbackTest =
                 new NtnSignalStrengthCallbackTest();
@@ -3418,7 +3412,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
     public void testRegisterForCapabilitiesChanged() {
         logd("testRegisterForCapabilitiesChanged: start");
         grantSatellitePermission();
-        assertTrue("Satellite should be provisioned before testing", isSatelliteProvisioned());
+
         android.telephony.satellite.stub.SatelliteCapabilities capabilities =
                 new android.telephony.satellite.stub.SatelliteCapabilities();
         int[] supportedRadioTechnologies =

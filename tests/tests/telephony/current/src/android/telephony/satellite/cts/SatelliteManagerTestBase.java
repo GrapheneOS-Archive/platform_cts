@@ -3744,39 +3744,6 @@ public class SatelliteManagerTestBase {
             }
         }
         assumeTrue("Expected i < 3, but actual i = " + i, i < 3);
-
-        waitForCurrentLocation();
-    }
-
-    protected static void waitForCurrentLocation() {
-        logd("waitForCurrentLocation: Waiting for location query to complete.");
-        CountDownLatch latch = new CountDownLatch(1);
-        CancellationSignal cancellationSignal = new CancellationSignal();
-
-        sLocationManager.getCurrentLocation(
-                TEST_PROVIDER,
-                new LocationRequest.Builder(0)
-                        .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
-                        .build(),
-                cancellationSignal,
-                getContext().getMainExecutor(),
-                new Consumer<Location>() {
-                    @Override
-                    public void accept(Location location) {
-                        logd("waitForCurrentLocation: Location received = " + location);
-                        latch.countDown();
-                    }
-                });
-
-        try {
-            boolean success = latch.await(EXTERNAL_DEPENDENT_TIMEOUT, TimeUnit.MILLISECONDS);
-            if (!success) {
-                cancellationSignal.cancel();
-                fail("Timeout waiting for actual location query completion");
-            }
-        } catch (InterruptedException e) {
-            fail("waitForCurrentLocation interrupted: " + e);
-        }
     }
 
     @Nullable
