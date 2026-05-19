@@ -17,6 +17,31 @@
 package com.android.cts.splitapp;
 
 import android.app.Activity;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.os.Process;
+import android.util.Log;
+import android.view.Gravity;
+import android.widget.TextView;
 
-public class MyActivity extends Activity {
+public final class MyActivity extends Activity {
+
+    private static final String TAG = MyActivity.class.getSimpleName();
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        var user = Process.myUserHandle();
+        Log.i(TAG, "onCreate(): " + user);
+
+        TextView text = new TextView(this);
+        text.setText(user.toString());
+        text.setBackgroundColor(Color.WHITE);
+        text.setTextColor(Color.BLACK);
+        text.setTextSize(32);
+        text.setGravity(Gravity.CENTER);
+
+        setContentView(text);
+    }
 }

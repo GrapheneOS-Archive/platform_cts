@@ -108,6 +108,8 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Before
     public void setUp() throws Exception {
+        assumeSupportedDevice();
+        assumeSupportsFBE();
         assertNotNull(getAbi());
         assertNotNull(getBuild());
         assertNetworkConnectivity();
@@ -146,13 +148,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void resumeOnReboot_ManagedProfile_Success() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-
-        if (!getDevice().hasFeature("android.software.managed_users")) {
-            CLog.v(TAG, "Device doesn't support managed users; skipping test");
-            return;
-        }
+        assumeHasManagedUsersFeature();
 
         int[] users = prepareUsers(1);
         int initialUser = users[0];
@@ -188,8 +184,6 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void resumeOnReboot_TwoUsers_SingleUserUnlock_Success() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
         assumeSupportsSecondaryUsers();
 
         int[] users = prepareUsers(2);
@@ -235,8 +229,6 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void resumeOnReboot_TwoUsers_BothUserUnlock_Success() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
         assumeSupportsSecondaryUsers();
 
         int[] users = prepareUsers(2);
@@ -284,9 +276,6 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void resumeOnReboot_SingleUser_ServerBased_Success() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-
         int[] users = prepareUsers(1);
         int initialUser = users[0];
 
@@ -316,9 +305,6 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void resumeOnReboot_SingleUser_MultiClient_ClientASuccess() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-
         int[] users = prepareUsers(1);
         int initialUser = users[0];
 
@@ -355,9 +341,6 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void resumeOnReboot_SingleUser_MultiClient_ClientBSuccess() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-
         int[] users = prepareUsers(1);
         int initialUser = users[0];
 
@@ -642,7 +625,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
         }
     }
 
-    private boolean isSupportedSDevice() throws Exception {
+    private boolean isSupportedSDevice() throws DeviceNotAvailableException {
         // The following tests targets API level >= S.
         boolean isAtleastS =
                 ApiLevelUtil.isAfter(getDevice(), 30 /* BUILD.VERSION_CODES.R */)
@@ -651,8 +634,22 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
         return isAtleastS && getDevice().hasFeature(FEATURE_SECURE_LOCK_SCREEN);
     }
 
-    private boolean supportFileBasedEncryption() throws Exception {
+    private boolean supportFileBasedEncryption() throws DeviceNotAvailableException {
         return "file".equals(getDevice().getProperty("ro.crypto.type"));
+    }
+
+    private void assumeHasManagedUsersFeature() throws DeviceNotAvailableException {
+        assumeTrue(
+                "Device doesn't support managed users",
+                getDevice().hasFeature("android.software.managed_users"));
+    }
+
+    private void assumeSupportedDevice() throws DeviceNotAvailableException {
+        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
+    }
+
+    private void assumeSupportsFBE() throws DeviceNotAvailableException {
+        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
     }
 
     private class InstallMultiple extends BaseInstallMultiple<InstallMultiple> {
