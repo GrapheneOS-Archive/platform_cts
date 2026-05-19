@@ -2925,7 +2925,7 @@ public class ImsCallingTest extends ImsCallingBase {
         addOutgoingCalls();
 
         // Initiate a Consultative Transfer
-        mCallSession2.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFERRED);
+        mCallSession1.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFERRED);
         mCall2.transfer(mCall1);
 
 
@@ -2939,19 +2939,19 @@ public class ImsCallingTest extends ImsCallingBase {
 
                     @Override
                     public Object actual() {
-                        return mCallSession2.isTransferResultNotified();
+                        return mCallSession1.isTransferResultNotified();
                     }
                 }, WAIT_FOR_CALL_STATE_ACTIVE, "Notify IMS call session transfer result");
 
         // Verify if both the calls are disconnected from Transferor point of view.
-        isCallDisconnected(mCall2, mCallSession2);
+        isCallDisconnected(mCall1, mCallSession1);
         assertTrue(
                 "Call removed latch countdown failed",
                 callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
-        mCallSession1.terminate(ImsReasonInfo.CODE_USER_TERMINATED);
+        mCallSession2.terminate(ImsReasonInfo.CODE_USER_TERMINATED);
 
-        isCallDisconnected(mCall1, mCallSession1);
+        isCallDisconnected(mCall2, mCallSession2);
         assertTrue(
                 "Call removed latch countdown failed",
                 callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
@@ -2975,7 +2975,7 @@ public class ImsCallingTest extends ImsCallingBase {
         addOutgoingCalls();
 
         // Initiate a Consultative Transfer
-        mCallSession2.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFER_FAILED);
+        mCallSession1.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFER_FAILED);
         mCall2.transfer(mCall1);
 
 
@@ -2989,7 +2989,7 @@ public class ImsCallingTest extends ImsCallingBase {
 
                     @Override
                     public Object actual() {
-                        return mCallSession2.isTransferResultNotified();
+                        return mCallSession1.isTransferResultNotified();
                     }
                 }, WAIT_FOR_CALL_STATE_ACTIVE, "Notify IMS call session transfer result");
 
