@@ -36,13 +36,11 @@ import static org.junit.Assume.assumeNotNull;
 import android.annotation.SuppressLint;
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
-import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -184,7 +182,6 @@ public class AudioFocusWithVdmTest {
                 hasPermission, hasExternalPlaybackSession);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_AUDIO_FOCUS_ENVIRONMENTS)
     @Parameters({"false, false", "true, false", "false, true", "true, true"})
     @Test
     public void testAudioFocusRequestsWithMultiplePlayersAndPermission(
@@ -198,7 +195,6 @@ public class AudioFocusWithVdmTest {
      * Test cleanup of audio focus requests when the associated VirtualDevice/context is closed,
      * confirming environment destruction.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_AUDIO_FOCUS_ENVIRONMENTS)
     @Parameters({"false, false", "true, false", "false, true", "true, true"})
     @Test
     public void testAudioFocusEnvironmentCleanupOnVdmCloseAndPermission(
