@@ -749,90 +749,73 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     }
 
     /**
-     * Inject Stylus events on top of focused editor and verify Handwriting is started and then
-     * inject events on navbar to swipe to home and make sure motionEvents are consumed by
-     * Handwriting window.
+     * Initiate a handwriting gesture, then perform a navigation gesture with a stylus and ensure
+     * the motion events are consumed by the handwriting window instead of triggering the gesture.
      */
     @Test
     public void testStylusSession_stylusWouldNotTriggerNavbarGestures() throws Exception {
-        assumeTrue(sGestureNavRule.isGestureMode());
-        final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
-            final ImeEventStream stream = imeSession.openEventStream();
-
-            final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
-            final EditText editText = launchTestActivity(marker);
-
-            addVirtualStylusIdForTestSession();
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(TIMEOUT * 2));
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            notExpectEvent(
-                    stream,
-                    editorMatcher("onStartInputView", marker),
-                    NOT_EXPECT_TIMEOUT);
-
-            addVirtualStylusIdForTestSession();
-
-            injectStylusEventToEditorAndVerify(editText, stream, imeSession, marker,
-                    true /* verifyHandwritingStart */,
-                    false /* verifyHandwritingWindowShown */,
-                    false /* verifyHandwritingWindowNotShown */);
-
-            // Inject stylus swipe up on navbar.
-            TestUtils.injectNavBarToHomeGestureEvents(
-                    ((Activity) editText.getContext()), MotionEvent.TOOL_TYPE_STYLUS);
-
-            // Handwriting is finished if navigation gesture is executed.
-            // Make sure handwriting isn't finished.
-            notExpectEvent(stream, editorMatcher("onFinishStylusHandwriting", marker), TIMEOUT);
-        }
+        testStylusSession_performNavigationGesture(/* performGestureWithStylus= */ true);
     }
 
     /**
-     * Inject Stylus events on top of focused editor and verify Handwriting is started and then
-     * inject finger touch events on navbar to swipe to home and make sure user can swipe to home.
+     * Initiate a handwriting gesture, then perform a navigation gesture with a finger and ensure it
+     * is triggered.
      */
     @Test
     public void testStylusSession_fingerTriggersNavbarGestures() throws Exception {
-        assumeTrue(sGestureNavRule.isGestureMode());
+        testStylusSession_performNavigationGesture(/* performGestureWithStylus= */ false);
+    }
 
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
+    private void testStylusSession_performNavigationGesture(boolean performGestureWithStylus)
+            throws Exception {
+        assumeTrue(sGestureNavRule.isGestureMode());
+        final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        InstrumentationRegistry.getInstrumentation().getContext(),
+                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                        new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
 
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
 
             expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            notExpectEvent(
-                    stream,
-                    editorMatcher("onStartInputView", marker),
-                    NOT_EXPECT_TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
 
             addVirtualStylusIdForTestSession();
-            injectStylusEventToEditorAndVerify(editText, stream, imeSession, marker,
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> imm.setStylusWindowIdleTimeoutForTest(TIMEOUT * 2));
+            injectStylusEventToEditorAndVerify(
+                    editText,
+                    stream,
+                    imeSession,
+                    marker,
                     true /* verifyHandwritingStart */,
                     false /* verifyHandwritingWindowShown */,
                     false /* verifyHandwritingWindowNotShown */);
 
-            // Inject finger swipe up on navbar.
+            // Inject swipe up on navbar.
             TestUtils.injectNavBarToHomeGestureEvents(
-                    ((Activity) editText.getContext()), MotionEvent.TOOL_TYPE_FINGER);
+                    ((Activity) editText.getContext()),
+                    performGestureWithStylus
+                            ? MotionEvent.TOOL_TYPE_STYLUS
+                            : MotionEvent.TOOL_TYPE_FINGER);
 
-            // Handwriting is finished if navigation gesture is executed.
-            // Make sure handwriting is finished to ensure swipe to home works.
-            expectEvent(
-                    stream,
-                    editorMatcher("onFinishStylusHandwriting", marker),
-                    // BlastSyncEngine has a 5s timeout when launcher fails to sync its
-                    // transaction, exceeding it avoids flakes when that happens.
-                    TIMEOUT_6_S);
+            if (performGestureWithStylus) {
+                // Handwriting is finished if navigation gesture is executed.
+                // Make sure handwriting isn't finished.
+                notExpectEvent(stream, editorMatcher("onFinishStylusHandwriting", marker), TIMEOUT);
+            } else {
+                // Handwriting is finished if navigation gesture is executed.
+                // Make sure handwriting is finished to ensure swipe to home works.
+                expectEvent(
+                        stream,
+                        editorMatcher("onFinishStylusHandwriting", marker),
+                        // BlastSyncEngine has a 5s timeout when launcher fails to sync its
+                        // transaction, exceeding it avoids flakes when that happens.
+                        TIMEOUT_6_S);
+            }
         }
     }
 
