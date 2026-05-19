@@ -10562,18 +10562,6 @@
     <option name="compatibility:include-filter" value="CtsPreferenceTestCases[instant] android.preference.cts.PreferenceFragmentTest#testGetPreferenceScreen"/>
     <option name="compatibility:include-filter" value="CtsPreferenceTestCases[instant] android.preference.cts.PreferenceWithHeadersTest#testOnIsHidingHeaders"/>
     <!-- CtsProfilingModuleTests -->
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogGlobalListenerRegister"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingBackgroundTraceState"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingRateLimiterCheck"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingRateLimiterStorageFailure"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingRequest"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingRequest_nullParams"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingResultCallbackSent"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingStopped"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingTriggerCallbackStatus"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingTriggerRegister"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingTriggerSent"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.LoggingHelperTests#testLogProfilingTriggerSent_userSpecified"/>
     <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingAppTriggeredTests#testAnrTrigger"/>
     <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingAppTriggeredTests#testAppFullyDrawnTrigger"/>
     <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingAppTriggeredTests#testAppRequestRunningTraceTrigger"/>
@@ -10604,101 +10592,6 @@
     <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingFrameworkTests#testSystemTriggeredProfilingAddAll"/>
     <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingFrameworkTests#testSystemTriggeredProfilingRequestRunningTrace"/>
     <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingMemoryLimiterTests#testMemoryAnomalyTrigger"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testActiveTracesCleanup"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAddAllProfilingTriggers_PackageNameNotAssociatedWithCaller_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAddProfilingTriggers_InvalidTriggerType"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAddProfilingTriggers_PackageNameNotAssociatedWithCaller_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAddTriggers"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAppTriggersPersist_BadPersistFile"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAppTriggersPersist_EmptyPersistFile"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAppTriggersPersist_NoPersistFile"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAppTriggersPersist_PersistAndRestore"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAreAnyTracesRunning_False"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testAreAnyTracesRunning_True"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testBinderSpamAnomaly_correctlyTagged"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testClearProfilingTriggers_PackageNameNotAssociatedWithCaller_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testCollectAnomalyProfile_failSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testIsTriggerRegistered_failSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testMemoryLimiterAnomalyRateLimiter"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testMemoryLimiterAnomaly_bundling"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testMemoryLimiterAnomaly_execution"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testNotifyResultDelivered_CopiedFile_AdvancesState"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testNotifyResultDelivered_ErrorOccurred_AdvancesState"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testNotifyResultDelivered_WrongState_DoesNotAdvance"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testProcessAppRequestTrigger_PackageNameNotAssociatedWithCaller_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testProcessTrigger_CallerNotSystem_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testProcessTrigger_GeneratesKey"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testProcessTrigger_appLevelRateLimit_allow"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testProcessTrigger_appLevelRateLimit_deny"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testProcessTrigger_systemLevelRateLimit_allow"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testProcessTrigger_systemLevelRateLimit_deny"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuePersist_BadPersistFile"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuePersist_EmptyPersistFile"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuePersist_NoPersistFile"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuePersist_PersistAndRestore"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuePersist_RespectFrequency"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuePersist_Scheduling"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_AlreadyCopied"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_Cleanup"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_ErrorOccurred"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_GeneralListenerAdded"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_GeneralListenerCallbackRegistered"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_InvalidState"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_NotifiedRequester"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_OverMaxRetries"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_ProfilingFinished"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_ProfilingFinished_NoTraceData_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_RequestSpecificListener"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_StackSampling_RedactionEnabled"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_TraceRedacted"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testQueuedResult_TraceUnredacted"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_BadFile_RemediateFailure"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_BadFile_RemediateSuccess"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_EmptyPersistFile"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_ExhaustQuotaAndRefresh"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_NoPersistFile"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_PersistAndRestore"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_RequestAllow"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_RequestDeny_ProcessDay"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_RequestDeny_ProcessHour"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_RequestDeny_ProcessWeek"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_RequestDeny_SystemDay"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_RequestDeny_SystemHour"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_RequestDeny_SystemWeek"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_TriggerDeny"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_TriggeredAllow"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_verifyDailyQuota"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_verifyHourlyQuota"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRateLimiter_verifyWeeklyQuota"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRegisterAnomalyCallbacks_failSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRegisterResultCallback"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRemoveProfilingTriggers_PackageNameNotAssociatedWithCaller_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestCancel_NotRunning"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestProfiling_Allowed_PerfettoPermissions_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestProfiling_InvalidRequest_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestProfiling_MultipleCallbackTriggered"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestProfiling_OnlyRequestingProcessCallbackTriggered"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestProfiling_PackageNameNotAssociatedWithCaller_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestProfiling_PackageNameNotFound_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestProfiling_ProfilingRunning_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testRequestProfiling_RateLimitBlocked_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testResultCallbacksCleanup"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testSendAnomalyProfile_failSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testSendAnomalyProfile_setsStartTime"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testSessionState_AdvanceBackwardsFails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testSessionState_AdvanceForwardSucceeds"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testSessionState_AdvanceNullFails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testStartSystemTriggeredTrace_debugPackageName"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testStartSystemTriggeredTrace_nullDebugPackageName"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testStopActiveProfiling_CallerNotSystem_Fails"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testStopActiveProfiling_NoMatchingSession"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testStopActiveProfiling_Success"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testStopActiveProfiling_TriggerTypeUnsupported"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testSystemTriggeredProfiling_AddTriggerAll"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testSystemTriggeredProfiling_GetTriggerDataObject"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testSystemTriggeredProfiling_Scheduling"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testTemporaryDirectoryCleanup_inActiveSession"/>
-    <option name="compatibility:include-filter" value="CtsProfilingModuleTests android.profiling.cts.ProfilingServiceTests#testTemporaryDirectoryCleanup_inQueuedSession"/>
     <!-- CtsProtectedPackagesTestCases -->
     <option name="compatibility:include-filter" value="CtsProtectedPackagesTestCases com.android.tests.protectedpackages.ProtectedPackagesTest#testSetApplicationHiddenApi"/>
     <!-- CtsProtoTestCases -->
