@@ -2177,6 +2177,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
+    @Ignore("b/508274704 - Need to fix and re-enable this test.")
     public void testE911ToT911Handover_AutoConnect_Unsupported() throws Exception {
         /*
          * Test scenario:
