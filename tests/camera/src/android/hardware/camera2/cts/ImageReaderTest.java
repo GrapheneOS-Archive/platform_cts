@@ -1846,8 +1846,7 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
         SimpleCaptureCallback listener = new SimpleCaptureCallback();
         startCapture(request, /* repeating */false, listener, mHandler);
 
-        mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
-        img = mReader.acquireNextImage();
+        img = mListener.getNextImage(CAPTURE_WAIT_TIMEOUT_MS);
         Plane firstPlane = img.getPlanes()[0];
         ByteBuffer buffer = firstPlane.getBuffer();
         img.close();
@@ -2359,7 +2358,16 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
     }
 
     private final class SimpleImageListener implements ImageReader.OnImageAvailableListener {
+        // Signals when a new image is available.
         private final ConditionVariable imageAvailable = new ConditionVariable();
+
+        // Protects handoffImage and shouldHandoff. Waiters wait on this lock to be notified when
+        // the handoffImage is available.
+        private final Object handoffLock = new Object();
+        // true when a thread is waiting to receive the next image in handoffImage.
+        private boolean shouldHandoff = false;
+        private Image handoffImage = null;
+
         @Override
         public void onImageAvailable(ImageReader reader) {
             if (mReader != reader) {
@@ -2367,7 +2375,38 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
             }
 
             if (VERBOSE) Log.v(TAG, "new image available");
-            imageAvailable.open();
+
+            synchronized (handoffLock) {
+                if (!shouldHandoff) {
+                    if (VERBOSE) { Log.v(TAG, "new image available: no waiter active, signaling"); }
+                    imageAvailable.open();
+                    return;
+                }
+
+                // If the waiter is active, we need to handoff the image to the waiter.
+                try {
+                    Image image = reader.acquireNextImage();
+                    if (VERBOSE) Log.v(TAG, "new image available: handoff");
+
+                    if (image == null) {
+                        if (VERBOSE) { Log.v(TAG, "handoff: no image available"); }
+                        return;
+                    }
+
+
+                    if (handoffImage != null) {
+                        if (VERBOSE) Log.v(TAG, "handoff: closing previous image " + handoffImage);
+                        handoffImage.close();
+                    }
+
+                    if (VERBOSE) Log.v(TAG, "handoff: handing off image " + image);
+                    handoffImage = image;
+                    handoffLock.notifyAll();
+                } catch (IllegalStateException e) {
+                    // Expected if reader is closed
+                    if (VERBOSE) Log.v(TAG, "Error acquiring next image", e);
+                }
+            }
         }
 
         public void waitForAnyImageAvailable(long timeout) {
@@ -2386,7 +2425,71 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
             return false;
         }
 
+        /**
+         * Get the next image from the ImageReader.
+         *
+         * @param timeoutMs The timeout in milliseconds to wait for the next image.
+         * @return The next image. or fails if the timeout is reached.
+         */
+        public Image getNextImage(long timeoutMs) {
+            synchronized (handoffLock) {
+                shouldHandoff = true;
+                try {
+                    // Close the condition variable to prevent mistriggering
+                    // waitForAnyImageAvailable.
+                    imageAvailable.close();
+                    // Quick check in case the onImageAvailable callback came in before this method
+                    // was called.
+                    Image image = mReader.acquireNextImage();
+                    if (image != null) {
+                        if (VERBOSE) {
+                            Log.v(TAG, "getNextImage: ImageReader returned an image immediately.");
+                        }
+                        return image;
+                    }
+
+                    long currentTime = SystemClock.uptimeMillis();
+                    long endTime = currentTime + timeoutMs;
+                    while (currentTime < endTime && handoffImage == null) {
+                        // Object.wait(0) waits indefinitely, so we defensively wait for at least
+                        // 1ms.
+                        handoffLock.wait(Math.max(1, endTime - currentTime));
+                        currentTime = SystemClock.uptimeMillis();
+                    }
+
+                    if (handoffImage == null) {
+                        fail("getNextImage: timed out after " + timeoutMs + "ms");
+                        return null;
+                    }
+
+                    if (VERBOSE) {
+                        Log.v(TAG, "getNextImage: fetched image " + handoffImage +
+                                " from handoff queue");
+                    }
+
+                    Image ret = this.handoffImage;
+                    handoffImage = null;
+                    return ret;
+                } catch (InterruptedException e) {
+                    fail("interrupted while waiting for image");
+                    return null;
+                } finally {
+                    if (handoffImage != null) {
+                        handoffImage.close();
+                        handoffImage = null;
+                    }
+                    shouldHandoff = false;
+                }
+            }
+        }
+
         public void closePendingImages() {
+            synchronized (handoffLock) {
+                if (handoffImage != null) {
+                    handoffImage.close();
+                }
+                handoffImage = null;
+            }
             Image image = mReader.acquireLatestImage();
             if (image != null) {
                 image.close();
@@ -2408,8 +2511,8 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
         while (numImageVerified < captureCount) {
             assertNotNull("Image listener is null", mListener);
             if (VERBOSE) Log.v(TAG, "Waiting for an Image");
-            mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
             if (repeating) {
+                mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
                 /**
                  * Acquire the latest image in case the validation is slower than
                  * the image producing rate.
@@ -2425,7 +2528,7 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
                     continue;
                 }
             } else {
-                img = mReader.acquireNextImage();
+                img = mListener.getNextImage(CAPTURE_WAIT_TIMEOUT_MS);
             }
             assertNotNull("Unable to acquire the latest image", img);
             if (VERBOSE) Log.v(TAG, "Got the latest image");
@@ -2459,15 +2562,15 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
         assertNotNull("Image listener is null", mListener);
         while (numImageVerified < captureCount) {
             if (VERBOSE) Log.v(TAG, "Waiting for an Image");
-            mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
             if (repeating) {
+                mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
                 img = mReader.acquireNextImage();
                 if (img == null && retryCount < MAX_RETRY_COUNT) {
                     retryCount++;
                     continue;
                 }
             } else {
-                img = mReader.acquireNextImage();
+                img = mListener.getNextImage(CAPTURE_WAIT_TIMEOUT_MS);
             }
             assertNotNull("Unable to acquire the latest image", img);
             if (VERBOSE) {
