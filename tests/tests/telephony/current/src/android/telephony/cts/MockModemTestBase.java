@@ -151,7 +151,7 @@ public class MockModemTestBase {
     }
 
     @After
-    public void afterTest() {
+    public void afterTest() throws Exception {
         if (VDBG) Log.d(TAG, "afterTest");
     }
 

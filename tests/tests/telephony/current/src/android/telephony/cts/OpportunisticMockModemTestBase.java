@@ -125,13 +125,15 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
     }
 
     @After
-    public void afterTest() {
-        super.afterTest();
+    public void afterTest() throws Exception {
         if (mHandlerThread != null) {
+            setPreferredOpptDataSubWithShellPermissions(
+                    DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
             mHandlerThread.quitSafely();
             mHandlerThread = null;
             mHandler = null;
         }
+        super.afterTest();
     }
 
     protected int getPreferredOpptDataSubWithShellPermissions() {

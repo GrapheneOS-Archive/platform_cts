@@ -199,7 +199,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     }
 
     @After
-    public void afterTest() {
+    public void afterTest() throws Exception {
         super.afterTest();
         if (mResetCarrierStatusInfo) {
             try {
