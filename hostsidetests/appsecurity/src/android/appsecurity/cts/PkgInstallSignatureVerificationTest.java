@@ -101,7 +101,6 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
         Utils.prepareSingleUser(getDevice());
         uninstallPackage();
         uninstallCompanionPackages();
-        installDeviceTestPkg();
     }
 
     @After
@@ -1996,9 +1995,9 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
         }
     }
 
-    private void installDeviceTestPkg() throws Exception {
-        assertInstallFromBuildSucceeds(DEVICE_TESTS_APK);
-    }
+
+
+
 
     private void assertInstallFromBuildSucceeds(String apkName) throws Exception {
         assertInstallOnDeviceFromBuildSucceeds(apkName, getDevice(), getBuild());
@@ -2080,9 +2079,9 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
                 .orElse(null);
     }
 
-    private String uninstallDeviceTestPackage() throws DeviceNotAvailableException {
-        return getDevice().uninstallPackage(DEVICE_TESTS_PKG);
-    }
+
+
+
 
     private void uninstallServicePackages() throws DeviceNotAvailableException {
         getDevice().uninstallPackage(SERVICE_PKG);
@@ -2092,7 +2091,6 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
     private void uninstallPackages() throws DeviceNotAvailableException {
         uninstallPackage();
         uninstallCompanionPackages();
-        uninstallDeviceTestPackage();
         uninstallServicePackages();
     }
 

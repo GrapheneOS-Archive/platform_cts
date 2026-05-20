@@ -39,6 +39,7 @@
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="KeyStoreManagerTestGranteeApp.apk" />
         <option name="test-file-name" value="KeyStoreManagerTestGranterApp.apk" />
+        <option name="test-file-name" value="CtsV3SigningSchemeRotationTest.apk" />
         <option name="force-install-mode" value="FULL" />
     </target_preparer>
 
