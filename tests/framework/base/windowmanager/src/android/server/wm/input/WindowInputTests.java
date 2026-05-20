@@ -726,11 +726,11 @@ public class WindowInputTests {
         mView.getLocationOnScreen(location);
         final int x = location[0] + mView.getWidth() + 5;
         final int y = location[1] + mView.getHeight() + 5;
-        mTouchScreen.touchDown(x, y);
-
-        PollingCheck.waitFor(TOUCH_EVENT_PROPAGATION_TIMEOUT, () -> events.size() == 1);
-        MotionEvent event = events.iterator().next();
-        assertEquals(MotionEvent.ACTION_OUTSIDE, event.getAction());
+        try (var pointer = mTouchScreen.touchDown(x, y)) {
+            PollingCheck.waitFor(TOUCH_EVENT_PROPAGATION_TIMEOUT, () -> events.size() == 1);
+            MotionEvent event = events.iterator().next();
+            assertEquals(MotionEvent.ACTION_OUTSIDE, event.getAction());
+        }
     }
 
     @Test
