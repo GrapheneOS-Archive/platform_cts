@@ -299,6 +299,7 @@ public class SteadyTimestampCodec implements AutoCloseable {
         };
 
         MediaFormat format = MediaFormat.createVideoFormat(MIMETYPE, mWidth, mHeight);
+        format.setInteger(MediaFormat.KEY_FRAME_RATE, mFps);
 
         MediaCodec decoder = createDecoderByType();
         if (decoder == null) {
