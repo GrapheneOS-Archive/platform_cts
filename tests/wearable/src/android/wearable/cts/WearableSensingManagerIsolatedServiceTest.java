@@ -224,7 +224,10 @@ public class WearableSensingManagerIsolatedServiceTest {
         bindToIsolatedWearableSensingService();
         getInstrumentation()
                 .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE);
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE,
+                        Manifest.permission.REQUEST_COMPANION_SELF_MANAGED,
+                        Manifest.permission.USE_COMPANION_TRANSPORTS);
         resetIsolatedWearableSensingServiceStates();
         if (Flags.enableConcurrentWearableConnections()) {
             mWearableSensingManager.removeAllConnections();
@@ -316,12 +319,7 @@ public class WearableSensingManagerIsolatedServiceTest {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONCURRENT_WEARABLE_CONNECTIONS)
     public void provideConnection_otherEndAttachedToCdm_canReceiveDataInWss(
             boolean isForConcurrentApi) throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE,
-                        Manifest.permission.REQUEST_COMPANION_SELF_MANAGED,
-                        Manifest.permission.USE_COMPANION_TRANSPORTS);
+
         mCdmAssociationId0 = attachTransportToCdm(mSocketPair0[0]).mAssociationId;
         byte[] dataToWrite = DATA_TO_WRITE_0.getBytes(StandardCharsets.UTF_8);
         CountDownLatch statusCodeLatch = new CountDownLatch(1);
@@ -347,12 +345,7 @@ public class WearableSensingManagerIsolatedServiceTest {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONCURRENT_WEARABLE_CONNECTIONS)
     public void provideConnection_otherEndAttachedToCdm_canReceiveDataFromWss(
             boolean isForConcurrentApi) throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE,
-                        Manifest.permission.REQUEST_COMPANION_SELF_MANAGED,
-                        Manifest.permission.USE_COMPANION_TRANSPORTS);
+
         CdmSecureChannelContext cdmSecureChannelContext = attachTransportToCdm(mSocketPair0[0]);
         CountDownLatch statusCodeLatch = new CountDownLatch(1);
 
@@ -373,12 +366,7 @@ public class WearableSensingManagerIsolatedServiceTest {
             })
     public void provideConnection_wearableStreamClosedThenSendDataFromWss_restartWssProcess()
             throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE,
-                        Manifest.permission.REQUEST_COMPANION_SELF_MANAGED,
-                        Manifest.permission.USE_COMPANION_TRANSPORTS);
+
         CountDownLatch statusLatch = new CountDownLatch(1);
         mCdmAssociationId0 = attachTransportToCdm(mSocketPair0[0]).mAssociationId;
 
@@ -392,9 +380,16 @@ public class WearableSensingManagerIsolatedServiceTest {
         mSocketPair0[0].close();
         sendDataToWearableFromWss(DATA_TO_WRITE_0);
 
-        // wait until the RemoteWearableSensingService is notified of the Binder/process death
-        // plus some time to satisfy minimum uptime of the recovered service.
-        SystemClock.sleep((RESPONSE_TIMEOUT_SECONDS * 1000) + MIN_REQUIRED_UPTIME_MS);
+        // Poll until the RemoteWearableSensingService is notified of the Binder/process death
+        // and restarts, indicated by verifyBooleanStateInWss(false) succeeding.
+        pollUntil("verifyBooleanStateInWss(false) succeeds", () -> {
+            try {
+                verifyBooleanStateInWss(false);
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }, RESPONSE_TIMEOUT_SECONDS + 5);
         // This indirectly verifies that the process is restarted
         verifyBooleanStateInWss(false);
     }
@@ -409,12 +404,7 @@ public class WearableSensingManagerIsolatedServiceTest {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONCURRENT_WEARABLE_CONNECTIONS)
     public void provideConnection_wssStreamClosed_channelErrorStatus(boolean isForConcurrentApi)
             throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE,
-                        Manifest.permission.REQUEST_COMPANION_SELF_MANAGED,
-                        Manifest.permission.USE_COMPANION_TRANSPORTS);
+
         AtomicInteger statusCodeRef = new AtomicInteger(WearableSensingManager.STATUS_UNKNOWN);
         CountDownLatch successStatusLatch = new CountDownLatch(1);
         // Count down twice because we expect a success status followed by a channel error
@@ -470,9 +460,16 @@ public class WearableSensingManagerIsolatedServiceTest {
         assertThat(statusCodeLatch2.await(3, SECONDS)).isTrue();
         assertThat(statusCodeRef2.get()).isEqualTo(WearableSensingManager.STATUS_SUCCESS);
 
-        // wait for minimum required uptime to be reached. requests prior to this will be
-        // rejected.
-        SystemClock.sleep(7000 * HW_TIMEOUT_MULTIPLIER);
+        // Poll until the minimum required uptime is reached and process is restarted,
+        // indicated by verifyBooleanStateInWss(false) succeeding.
+        pollUntil("verifyBooleanStateInWss(false) succeeds", () -> {
+            try {
+                verifyBooleanStateInWss(false);
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }, 10 * HW_TIMEOUT_MULTIPLIER);
 
         // This indirectly verifies that the process is restarted
         verifyBooleanStateInWss(false);
@@ -545,12 +542,7 @@ public class WearableSensingManagerIsolatedServiceTest {
             })
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONCURRENT_WEARABLE_CONNECTIONS)
     public void provideConnection_allowConcurrent_canReceiveDataFromWss() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE,
-                        Manifest.permission.REQUEST_COMPANION_SELF_MANAGED,
-                        Manifest.permission.USE_COMPANION_TRANSPORTS);
+
         CdmSecureChannelContext cdmSecureChannelContext0 = attachTransportToCdm(mSocketPair0[1]);
         CdmSecureChannelContext cdmSecureChannelContext1 = attachTransportToCdm(mSocketPair1[1]);
         CdmSecureChannelContext cdmSecureChannelContext2 = attachTransportToCdm(mSocketPair2[1]);
@@ -577,12 +569,7 @@ public class WearableSensingManagerIsolatedServiceTest {
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONCURRENT_WEARABLE_CONNECTIONS)
     public void provideMultipleConcurrentConnections_closeOne_othersCanStillBeUsed()
             throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE,
-                        Manifest.permission.REQUEST_COMPANION_SELF_MANAGED,
-                        Manifest.permission.USE_COMPANION_TRANSPORTS);
+
         provideThreeConcurrentConnectionsAndVerifySuccess();
         reset(mMockStatusConsumer0);
         reset(mMockStatusConsumer1);
@@ -803,9 +790,15 @@ public class WearableSensingManagerIsolatedServiceTest {
 
         mWearableSensingManager.removeConnection(mWearableConnection0);
 
-        // Sleep to make sure the system finishes closing the connection PFD
-        SystemClock.sleep(2000);
-        sendDataFromWssAndVerifyException(/* connectionId= */ 0);
+        // Poll to make sure the system finishes closing the connection PFD
+        pollUntil("sendDataFromWssAndVerifyException passes", () -> {
+            try {
+                sendDataFromWssAndVerifyException(0);
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }, 5);
     }
 
     @Test
@@ -862,11 +855,17 @@ public class WearableSensingManagerIsolatedServiceTest {
 
         mWearableSensingManager.removeAllConnections();
 
-        // Sleep to make sure the system finishes closing the connection PFD
-        SystemClock.sleep(2000);
-        sendDataFromWssAndVerifyException(/* connectionId= */ 0);
-        sendDataFromWssAndVerifyException(/* connectionId= */ 1);
-        sendDataFromWssAndVerifyException(/* connectionId= */ 2);
+        // Poll to make sure the system finishes closing the connection PFD
+        pollUntil("all sendDataFromWssAndVerifyException pass", () -> {
+            try {
+                sendDataFromWssAndVerifyException(0);
+                sendDataFromWssAndVerifyException(1);
+                sendDataFromWssAndVerifyException(2);
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }, 5);
     }
 
     @Test
@@ -1136,12 +1135,7 @@ public class WearableSensingManagerIsolatedServiceTest {
     @Test
     @ApiTest(apis = {"android.app.wearable.WearableSensingManager#provideDataStream"})
     public void provideDataStream_binderDied_receivesServiceUnavailableStatus() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.MANAGE_WEARABLE_SENSING_SERVICE,
-                        Manifest.permission.REQUEST_COMPANION_SELF_MANAGED,
-                        Manifest.permission.USE_COMPANION_TRANSPORTS);
+
 
         AtomicInteger dataStreamStatus = new AtomicInteger(WearableSensingManager.STATUS_UNKNOWN);
         CountDownLatch dataStreamSuccessLatch = new CountDownLatch(1);
@@ -1186,9 +1180,15 @@ public class WearableSensingManagerIsolatedServiceTest {
                                 PersistableBundle.EMPTY,
                                 EXECUTOR,
                                 mMockStatusConsumer0));
-        // Sleep to make sure async calls are complete
-        SystemClock.sleep(2000);
-        verifyNoReadOnlyPfdProvidedToWss();
+        // Poll to make sure async calls are complete
+        pollUntil("verifyNoReadOnlyPfdProvidedToWss succeeds", () -> {
+            try {
+                verifyNoReadOnlyPfdProvidedToWss();
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }, 5);
     }
 
     @Test
@@ -1209,9 +1209,15 @@ public class WearableSensingManagerIsolatedServiceTest {
                 () ->
                         mWearableSensingManager.provideReadOnlyParcelFileDescriptor(
                                 pipe[1], PersistableBundle.EMPTY, EXECUTOR, mMockStatusConsumer0));
-        // Sleep to make sure async calls are complete
-        SystemClock.sleep(2000);
-        verifyNoReadOnlyPfdProvidedToWss();
+        // Poll to make sure async calls are complete
+        pollUntil("verifyNoReadOnlyPfdProvidedToWss succeeds", () -> {
+            try {
+                verifyNoReadOnlyPfdProvidedToWss();
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }, 5);
     }
 
     @Test
@@ -1264,9 +1270,15 @@ public class WearableSensingManagerIsolatedServiceTest {
                                 PersistableBundle.EMPTY,
                                 EXECUTOR,
                                 mMockStatusConsumer0));
-        // Sleep to make sure async calls are complete
-        SystemClock.sleep(2000);
-        verifyNoReadOnlyPfdProvidedToWss();
+        // Poll to make sure async calls are complete
+        pollUntil("verifyNoReadOnlyPfdProvidedToWss succeeds", () -> {
+            try {
+                verifyNoReadOnlyPfdProvidedToWss();
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }, 5);
     }
 
     @Test
@@ -1334,7 +1346,26 @@ public class WearableSensingManagerIsolatedServiceTest {
 
         mWearableSensingManager.provideData(killCommand, null, EXECUTOR, status -> {});
 
-        SystemClock.sleep(RESPONSE_TIMEOUT_SECONDS * 1000);
+        // Poll until service returns STATUS_SERVICE_UNAVAILABLE
+        pollUntil("service returns STATUS_SERVICE_UNAVAILABLE", () -> {
+            CountDownLatch latch = new CountDownLatch(1);
+            AtomicInteger statusRef = new AtomicInteger(WearableSensingManager.STATUS_UNKNOWN);
+            mWearableSensingManager.provideData(
+                    new PersistableBundle(),
+                    null,
+                    EXECUTOR,
+                    status -> {
+                        statusRef.set(status);
+                        latch.countDown();
+                    });
+            try {
+                latch.await(1, SECONDS);
+                return statusRef.get() == WearableSensingManager.STATUS_SERVICE_UNAVAILABLE;
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, RESPONSE_TIMEOUT_SECONDS);
+
         CountDownLatch firstLatch = new CountDownLatch(1);
         AtomicInteger firstStatusRef = new AtomicInteger(WearableSensingManager.STATUS_UNKNOWN);
         mWearableSensingManager.provideData(
@@ -1350,7 +1381,29 @@ public class WearableSensingManagerIsolatedServiceTest {
         assertThat(firstStatusRef.get())
                 .isEqualTo(WearableSensingManager.STATUS_SERVICE_UNAVAILABLE);
 
-        SystemClock.sleep(MIN_REQUIRED_UPTIME_MS);
+        // Poll until service returns STATUS_SUCCESS
+        pollUntil("service returns STATUS_SUCCESS", () -> {
+            CountDownLatch latch = new CountDownLatch(1);
+            AtomicInteger statusRef = new AtomicInteger(WearableSensingManager.STATUS_UNKNOWN);
+            PersistableBundle validCommand = new PersistableBundle();
+            validCommand.putString(
+                    CtsIsolatedWearableSensingService.BUNDLE_ACTION_KEY,
+                    CtsIsolatedWearableSensingService.ACTION_SET_BOOLEAN_STATE);
+            mWearableSensingManager.provideData(
+                    validCommand,
+                    null,
+                    EXECUTOR,
+                    status -> {
+                        statusRef.set(status);
+                        latch.countDown();
+                    });
+            try {
+                latch.await(1, SECONDS);
+                return statusRef.get() == WearableSensingManager.STATUS_SUCCESS;
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, 10);
 
         CountDownLatch secondLatch = new CountDownLatch(1);
         AtomicInteger secondStatusRef = new AtomicInteger(WearableSensingManager.STATUS_UNKNOWN);
@@ -1703,5 +1756,16 @@ public class WearableSensingManagerIsolatedServiceTest {
         CdmSecureChannelContext(int associationId) {
             this.mAssociationId = associationId;
         }
+    }
+
+    private void pollUntil(String message, java.util.function.BooleanSupplier condition, int timeoutSeconds) throws Exception {
+        long endTime = System.currentTimeMillis() + timeoutSeconds * 1000;
+        while (System.currentTimeMillis() < endTime) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            SystemClock.sleep(100);
+        }
+        throw new AssertionError("Timed out waiting for: " + message);
     }
 }
