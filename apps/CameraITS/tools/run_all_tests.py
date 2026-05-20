@@ -256,9 +256,6 @@ _EXTENSION_NAMES = (
     'hdr',
     'low_light',
 )
-_RESULTSTORE_UPLOAD_KEYWORDS = [
-    'zoom', 'feature_combination', 'test_default_jca_ip', 'test_jca_jpegr_ip'
-]
 _DST_SCENE_DIR = '/sdcard/Download/'
 _DST_ROOT_DIR = '/sdcard/'
 _SUB_CAMERA_LEVELS = 2
@@ -1045,6 +1042,9 @@ def main():
       results[s][PERFORMANCE_KEY] = []
       results[s][FEATURE_QUERY_KEY] = []
       results[s][FEATURE_QUERY_PATH_KEY] = []
+      requested_upload = (
+          test_params_content.get('resultstore_upload') == 'True'
+      )
 
       # unit is millisecond for execution time record in CtsVerifier
       scene_start_time = int(round(time.time() * 1000))
@@ -1124,8 +1124,6 @@ def main():
       num_marginal_passing = 0
       num_fail = 0
       for test in scene_test_list:
-        is_uploadable_test = any(
-            keyword in test for keyword in _RESULTSTORE_UPLOAD_KEYWORDS)
         # Handle repeated test
         if 'tests/' in test:
           cmd = [
@@ -1142,8 +1140,6 @@ def main():
               f'{new_yml_file_name}'
           ]
         return_string = ''
-        requested_upload = test_params_content.get(
-            'resultstore_upload') == 'True'
         for num_try in range(NUM_TRIES):
           # Saves to mobly test summary file
           # print only messages for manual lighting control testing
@@ -1201,9 +1197,6 @@ def main():
             for one_line in lines:
               if 'root_output_path:' in one_line:
                 root_output_path = one_line.split(':')[1].strip()
-                if requested_upload and is_uploadable_test and root_output_path:
-                  logging.info('Uploading results to ResultStore for %s', test)
-                  _upload_results_to_resultstore(root_output_path)
             # Find feature combination query proto
             for one_line in lines:
               # regular expression pattern must match in ItsTestActivity.java.
@@ -1316,6 +1309,9 @@ def main():
         results[s][SUMMARY_KEY] = scene_test_summary_path
         results[s][TIME_KEY_START] = scene_start_time
         results[s][TIME_KEY_END] = scene_end_time
+        if requested_upload:
+          logging.info('Uploading results to ResultStore for %s', s)
+          _upload_results_to_resultstore(mobly_scene_output_logs_path)
       else:
         logging.info('%s compatibility score: 0/100\n')
 
