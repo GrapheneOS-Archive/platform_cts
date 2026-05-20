@@ -17,6 +17,10 @@
 id: "5.6/H-3-3"
 group: GROUP_MEDIA
 name: "USB Audio Input Channels"
+specification:
+  "MUST support at least {{.max_input_channel_count}} input channels for USB "
+  "audio devices."
+abbreviated_spec: "≥{{.max_input_channel_count}} input channels for USB audio"
 comment:
   "The test may not test up to the maximum number supported but it will "
   "always test at least the required value."
@@ -25,7 +29,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification: "MUST support at least 4 input channels for USB audio devices."
     required_values {
       key: "tested_input_channel_count"
       value {
