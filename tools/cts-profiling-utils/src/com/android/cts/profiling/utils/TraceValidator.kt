@@ -198,6 +198,79 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
         }
     }
 
+    fun validateCpuWorkItemsVariance(
+        trace: TraceParser.ParsedTrace,
+        allowedVariancePercent: Double,
+    ) {
+        val cpuWorkItemDurations =
+            trace.workItemData.cpuWorkItemDurations.filter { it.value.size > 10 }
+        if (cpuWorkItemDurations.isEmpty()) {
+            errorCollector.addError(
+                Throwable("No CPUs with more than 10 work items found in trace")
+            )
+            return
+        }
+
+        for ((cpuId, items) in cpuWorkItemDurations) {
+            val shortest = items.minOrNull()
+            val longest = items.maxOrNull()
+            val durations = items.toMutableList()
+            if (shortest != null) {
+                durations.remove(shortest)
+            }
+            if (longest != null) {
+                durations.remove(longest)
+            }
+
+            val mean = durations.map { it.toDouble() }.average()
+            val variance = durations.map { (it - mean) * (it - mean) }.average()
+            val stdev = kotlin.math.sqrt(variance)
+            val cvPercent = (stdev / mean) * 100.0
+
+            errorCollector.checkThat(
+                "CPU $cpuId work items variance exceeded allowed percent. " +
+                    "Mean: $mean, Stdev: $stdev, " +
+                    "Variance: $cvPercent%, Allowed: $allowedVariancePercent%",
+                cvPercent,
+                lessThan(allowedVariancePercent),
+            )
+        }
+    }
+
+    fun validateGpuWorkItemsVariance(
+        trace: TraceParser.ParsedTrace,
+        allowedVariancePercent: Double,
+    ) {
+        val durations = trace.workItemData.gpuWorkItemDurations.toMutableList()
+        if (durations.size <= 10) {
+            errorCollector.addError(Throwable("Less than 10 GPU work items found in trace"))
+            return
+        }
+
+        val shortest = durations.minOrNull()
+        val longest = durations.maxOrNull()
+
+        if (shortest != null) {
+            durations.remove(shortest)
+        }
+        if (longest != null) {
+            durations.remove(longest)
+        }
+
+        val mean = durations.map { it.toDouble() }.average()
+        val variance = durations.map { (it - mean) * (it - mean) }.average()
+        val stdev = kotlin.math.sqrt(variance)
+        val cvPercent = (stdev / mean) * 100.0
+
+        errorCollector.checkThat(
+            "GPU work items variance exceeded allowed percent. " +
+                "Mean: $mean, Stdev: $stdev, " +
+                "Variance: $cvPercent%, Allowed: $allowedVariancePercent%",
+            cvPercent,
+            lessThan(allowedVariancePercent),
+        )
+    }
+
     /**
      * Creates an error message summarizing the counters present in the trace vs those that were
      * initially requested.

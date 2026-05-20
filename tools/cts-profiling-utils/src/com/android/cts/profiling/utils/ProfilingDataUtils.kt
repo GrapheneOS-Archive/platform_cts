@@ -32,6 +32,7 @@ const val STAGES_SOURCE_NAME = "gpu.renderstages"
 const val FTRACE_SOURCE_NAME = "linux.ftrace"
 const val GPU_FREQ_FTRACE = "power/gpu_frequency"
 const val CPU_FREQ_FTRACE = "power/cpu_frequency"
+const val CPU_SCHED_FTRACE = "sched/sched_switch"
 const val TRACE_BUFFER_SIZE_KB = 131072 // 1024 * 128
 const val APP_BUFFER_SIZE_KB = 65536 // 1024 * 64
 const val APP_PAGE_SIZE_KB = 32
@@ -260,11 +261,12 @@ fun List<GpuCounterValue>.containsThreeConsecutiveZeroes(): Boolean {
 fun buildConfig(
     app: String,
     traceDuration: Duration,
-    counterIds: Set<Int>,
-    counterPeriod: Duration,
-    withRenderStages: Boolean,
-    withGpuFrequency: Boolean,
-    withCpuFrequency: Boolean,
+    counterIds: Set<Int> = emptySet(),
+    counterPeriod: Duration = Duration.ofMillis(1),
+    withRenderStages: Boolean = false,
+    withGpuFrequency: Boolean = false,
+    withCpuFrequency: Boolean = false,
+    withCpuScheduling: Boolean = false,
 ): TraceConfig {
     val config = TraceConfig.newBuilder().setDurationMs(traceDuration.toMillis().toInt())
     config.addBuffersBuilder().setSizeKb(TRACE_BUFFER_SIZE_KB)
@@ -289,12 +291,17 @@ fun buildConfig(
             .setName(FTRACE_SOURCE_NAME)
             .ftraceConfigBuilder
             .addAtraceApps(app)
+    ftraceConfig.compactSchedBuilder.setEnabled(false)
     if (withGpuFrequency) {
         ftraceConfig.addFtraceEvents(GPU_FREQ_FTRACE)
     }
 
     if (withCpuFrequency) {
         ftraceConfig.addFtraceEvents(CPU_FREQ_FTRACE)
+    }
+
+    if (withCpuScheduling) {
+        ftraceConfig.addFtraceEvents(CPU_SCHED_FTRACE)
     }
 
     if (withRenderStages) {
