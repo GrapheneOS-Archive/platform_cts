@@ -123,6 +123,10 @@ public class MainlineFeaturesImpl implements Features {
 
             // Features which are supported on Baklava+ devices only.
             case Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG:
+                // fall through
+            case Features.SCHEMA_EMBEDDING_APPROXIMATE_NEAREST_NEIGHBOR:
+                // fall through
+            case Features.SCHEMA_EMBEDDING_PRE_QUANTIZED_DATA:
                 return isAtLeastBaklava();
             case Features.ISOLATED_STORAGE:
                 return Flags.enableIsolatedStorage()
