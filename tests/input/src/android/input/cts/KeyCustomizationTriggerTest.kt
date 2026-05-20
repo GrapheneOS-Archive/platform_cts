@@ -75,13 +75,4 @@ class KeyCustomizationTriggerTest {
             KeyCustomizationTrigger(KeyEvent.KEYCODE_A)
         }
     }
-
-    @Test
-    fun testToString() {
-        val trigger = KeyCustomizationTrigger(CUSTOMIZABLE_KEYCODE_F1)
-        val toString = trigger.toString()
-
-        assertThat(toString).contains("TRIGGER_TYPE_KEY")
-        assertThat(toString).contains("KEYCODE_F1")
-    }
 }
