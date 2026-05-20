@@ -523,32 +523,31 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         assertTrue("Failed to wait for the embedded window to be composited", success);
     }
 
-    private String getTouchableRegionFromDump() {
-        final String output = runCommandAndPrintOutput("dumpsys window windows");
-        boolean foundWindow = false;
-        for (String line : output.split("\\n")) {
-            if (line.contains("SurfaceControlViewHostTests$TestActivity")) {
-                foundWindow = true;
-            }
-            if (foundWindow && line.contains("touchable region")) {
-                return line;
-            }
-        }
-        return null;
+    private Region getTouchableRegion(Supplier<IBinder> windowTokenSupplier)
+            throws InterruptedException {
+        Region[] region = new Region[1];
+        waitForWindowInfo(
+                windowInfo -> {
+                    region[0] = new Region(windowInfo.touchableRegion);
+                    return true;
+                },
+                Duration.ofSeconds(WAIT_TIMEOUT_S),
+                windowTokenSupplier,
+                mDisplayId);
+        assertNotNull("Failed to get touchable region", region[0]);
+        return region[0];
     }
 
-    private boolean waitForTouchableRegionChanged(String originalTouchableRegion) {
-        int retries = 0;
-        while (retries < 50) {
-            if (getTouchableRegionFromDump() != originalTouchableRegion) {
-                return true;
-            }
-            try {
-                Thread.sleep(100);
-            } catch (Exception e) {
-            }
-        }
-        return false;
+    private void waitForTouchableRegionChanged(
+            Supplier<IBinder> windowTokenSupplier, Region originalRegion)
+            throws InterruptedException {
+        assertTrue(
+                "Touchable region never changed from " + originalRegion,
+                waitForWindowInfo(
+                        windowInfo -> !Objects.equals(windowInfo.touchableRegion, originalRegion),
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        windowTokenSupplier,
+                        mDisplayId));
     }
 
     public static boolean waitForViewFocus(final View view, boolean hasViewFocus) {
@@ -1671,21 +1670,13 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mInstrumentation.waitForIdleSync();
         ((ClickableButton) mEmbeddedView).assertNotClicked();
 
-        String originalRegion = getTouchableRegionFromDump();
+        Region originalRegion = getTouchableRegion(mSurfaceView::getWindowToken);
 
         mActivityRule.runOnUiThread(() -> {
             mSurfaceView.getRootSurfaceControl().setTouchableRegion(new Region(0, 0, 1, 1));
         });
         mInstrumentation.waitForIdleSync();
-        // ViewRootImpl sends the touchable region to the WM via a one-way call, which is great
-        // for performance...however not so good for testability, we have no way
-        // to verify it has arrived! It doesn't make so much sense to bloat
-        // the system image size with a completion callback for just this one test
-        // so we settle for some inelegant spin-polling on the WM dump.
-        // In the future when we revisit WM/Client interface and transactionalize
-        // everything, we should have a standard way to wait on the completion of async
-        // operations
-        waitForTouchableRegionChanged(originalRegion);
+        waitForTouchableRegionChanged(mSurfaceView::getWindowToken, originalRegion);
 
         globalTapOnViewCenter(mSurfaceView);
         ((ClickableButton) mEmbeddedView).assertClicked();
