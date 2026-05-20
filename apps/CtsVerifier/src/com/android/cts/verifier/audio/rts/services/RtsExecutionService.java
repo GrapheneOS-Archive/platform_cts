@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.cts.verifier.audio.sts.services;
+package com.android.cts.verifier.audio.rts.services;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -27,21 +27,21 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
-import com.android.cts.audiosts.proto.StsTestResult;
+import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.R;
-import com.android.cts.verifier.audio.sts.StsTestActivity;
-import com.android.cts.verifier.audio.sts.base.StsBaseTest;
+import com.android.cts.verifier.audio.rts.RtsTestActivity;
+import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 
 /**
- * Foreground Service process acting as the isolated background execution scheduling engine for STS
+ * Foreground Service process acting as the isolated background execution scheduling engine for RTS
  * test units.
  */
-public class StsExecutionService extends Service {
-    private static final String TAG = "StsExecutionService";
-    private static final String CHANNEL_ID = "StsExecutionServiceChannel";
+public class RtsExecutionService extends Service {
+    private static final String TAG = "RtsExecutionService";
+    private static final String CHANNEL_ID = "RtsExecutionServiceChannel";
     private static final int NOTIFICATION_ID = 1;
 
     private Thread mTestThread;
@@ -52,7 +52,7 @@ public class StsExecutionService extends Service {
         NotificationChannel channel =
                 new NotificationChannel(
                         CHANNEL_ID,
-                        "Subsystem Automation STS Test Engine",
+                        "Subsystem Automation RTS Test Engine",
                         NotificationManager.IMPORTANCE_DEFAULT);
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(channel);
@@ -63,13 +63,13 @@ public class StsExecutionService extends Service {
         Notification notification =
                 new Notification.Builder(this, CHANNEL_ID)
                         .setContentTitle("CTS Verifier")
-                        .setContentText("Executing Subsystem STS Automated Test...")
+                        .setContentText("Executing Subsystem RTS Automated Test...")
                         .setSmallIcon(R.drawable.icon)
                         .build();
 
         startForeground(NOTIFICATION_ID, notification);
 
-        String testName = intent.getStringExtra(StsTestActivity.EXTRA_TEST_NAME);
+        String testName = intent.getStringExtra(RtsTestActivity.EXTRA_TEST_NAME);
 
         if (mTestThread != null && mTestThread.isAlive()) {
             Log.w(
@@ -91,7 +91,7 @@ public class StsExecutionService extends Service {
                                     className = testName; // Direct FQCN string mapping support
                                 } else {
                                     className =
-                                            "com.android.cts.verifier.audio.sts.tests."
+                                            "com.android.cts.verifier.audio.rts.tests."
                                                     + testName; // Backward compatible fallback
                                 }
                                 Log.i(
@@ -102,7 +102,7 @@ public class StsExecutionService extends Service {
                                 Constructor<?> constructor =
                                         testClass.getConstructor(Context.class);
 
-                                StsBaseTest.TestListener listener =
+                                RtsBaseTest.TestListener listener =
                                         (result, message) -> {
                                             Log.i(
                                                     TAG,
@@ -112,22 +112,22 @@ public class StsExecutionService extends Service {
                                                             + message);
                                             Intent broadcastIntent =
                                                     new Intent(
-                                                            StsTestActivity
-                                                                    .ACTION_STS_TEST_FINISHED);
+                                                            RtsTestActivity
+                                                                    .ACTION_RTS_TEST_FINISHED);
                                             broadcastIntent.setPackage(getPackageName());
                                             broadcastIntent.putExtra(
-                                                    StsTestActivity.EXTRA_TEST_NAME, testName);
+                                                    RtsTestActivity.EXTRA_TEST_NAME, testName);
                                             broadcastIntent.putExtra(
-                                                    StsTestActivity.EXTRA_TEST_RESULT,
+                                                    RtsTestActivity.EXTRA_TEST_RESULT,
                                                     result.getNumber());
                                             broadcastIntent.putExtra(
-                                                    StsTestActivity.EXTRA_TEST_MESSAGE, message);
+                                                    RtsTestActivity.EXTRA_TEST_MESSAGE, message);
                                             sendBroadcast(broadcastIntent);
                                             stopSelf(startId);
                                         };
 
-                                StsBaseTest test =
-                                        (StsBaseTest)
+                                RtsBaseTest test =
+                                        (RtsBaseTest)
                                                 constructor.newInstance(getApplicationContext());
                                 test.setTestConfig(intent.getExtras());
                                 test.setTestListener(listener);
@@ -182,12 +182,12 @@ public class StsExecutionService extends Service {
     }
 
     private void sendFailureBroadcast(String testName, String message, int startId) {
-        Intent broadcastIntent = new Intent(StsTestActivity.ACTION_STS_TEST_FINISHED);
+        Intent broadcastIntent = new Intent(RtsTestActivity.ACTION_RTS_TEST_FINISHED);
         broadcastIntent.setPackage(getPackageName());
-        broadcastIntent.putExtra(StsTestActivity.EXTRA_TEST_NAME, testName);
+        broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_NAME, testName);
         broadcastIntent.putExtra(
-                StsTestActivity.EXTRA_TEST_RESULT, StsTestResult.TEST_RESULT_FAILED_VALUE);
-        broadcastIntent.putExtra(StsTestActivity.EXTRA_TEST_MESSAGE, message);
+                RtsTestActivity.EXTRA_TEST_RESULT, RtsTestResult.TEST_RESULT_FAILED_VALUE);
+        broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_MESSAGE, message);
         sendBroadcast(broadcastIntent);
         stopSelf(startId);
     }

@@ -2,7 +2,7 @@
 """Client and server classes corresponding to protobuf-defined services."""
 import grpc
 
-import audio_sts_api_pb2 as audio__sts__api__pb2
+import audio_rts_api_pb2 as audio__rts__api__pb2
 
 
 class TestSyncServiceStub(object):
@@ -19,14 +19,14 @@ class TestSyncServiceStub(object):
             channel: A grpc.Channel.
         """
         self.StartTest = channel.unary_unary(
-                '/audio_sts.TestSyncService/StartTest',
-                request_serializer=audio__sts__api__pb2.StartTestRequest.SerializeToString,
-                response_deserializer=audio__sts__api__pb2.StartTestResponse.FromString,
+                '/audio_rts.TestSyncService/StartTest',
+                request_serializer=audio__rts__api__pb2.StartTestRequest.SerializeToString,
+                response_deserializer=audio__rts__api__pb2.StartTestResponse.FromString,
                 _registered_method=True)
         self.EndTest = channel.unary_unary(
-                '/audio_sts.TestSyncService/EndTest',
-                request_serializer=audio__sts__api__pb2.EndTestRequest.SerializeToString,
-                response_deserializer=audio__sts__api__pb2.EndTestResponse.FromString,
+                '/audio_rts.TestSyncService/EndTest',
+                request_serializer=audio__rts__api__pb2.EndTestRequest.SerializeToString,
+                response_deserializer=audio__rts__api__pb2.EndTestResponse.FromString,
                 _registered_method=True)
 
 
@@ -54,19 +54,19 @@ def add_TestSyncServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'StartTest': grpc.unary_unary_rpc_method_handler(
                     servicer.StartTest,
-                    request_deserializer=audio__sts__api__pb2.StartTestRequest.FromString,
-                    response_serializer=audio__sts__api__pb2.StartTestResponse.SerializeToString,
+                    request_deserializer=audio__rts__api__pb2.StartTestRequest.FromString,
+                    response_serializer=audio__rts__api__pb2.StartTestResponse.SerializeToString,
             ),
             'EndTest': grpc.unary_unary_rpc_method_handler(
                     servicer.EndTest,
-                    request_deserializer=audio__sts__api__pb2.EndTestRequest.FromString,
-                    response_serializer=audio__sts__api__pb2.EndTestResponse.SerializeToString,
+                    request_deserializer=audio__rts__api__pb2.EndTestRequest.FromString,
+                    response_serializer=audio__rts__api__pb2.EndTestResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'audio_sts.TestSyncService', rpc_method_handlers)
+            'audio_rts.TestSyncService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('audio_sts.TestSyncService', rpc_method_handlers)
+    server.add_registered_method_handlers('audio_rts.TestSyncService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
@@ -91,9 +91,9 @@ class TestSyncService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/audio_sts.TestSyncService/StartTest',
-            audio__sts__api__pb2.StartTestRequest.SerializeToString,
-            audio__sts__api__pb2.StartTestResponse.FromString,
+            '/audio_rts.TestSyncService/StartTest',
+            audio__rts__api__pb2.StartTestRequest.SerializeToString,
+            audio__rts__api__pb2.StartTestResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -118,9 +118,9 @@ class TestSyncService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/audio_sts.TestSyncService/EndTest',
-            audio__sts__api__pb2.EndTestRequest.SerializeToString,
-            audio__sts__api__pb2.EndTestResponse.FromString,
+            '/audio_rts.TestSyncService/EndTest',
+            audio__rts__api__pb2.EndTestRequest.SerializeToString,
+            audio__rts__api__pb2.EndTestResponse.FromString,
             options,
             channel_credentials,
             insecure,

@@ -18,13 +18,13 @@ package {
 
 // Generates Python sources from the .proto file
 genrule {
-    name: "audio_sts_api_proto_py_gen",
+    name: "audio_rts_api_proto_py_gen",
     srcs: [
-        "audio_sts_api.proto",
+        "audio_rts_api.proto",
     ],
     out: [
-        "audio_sts_api_pb2.py",
-        "audio_sts_api_pb2_grpc.py",
+        "audio_rts_api_pb2.py",
+        "audio_rts_api_pb2_grpc.py",
     ],
     tools: [
         "aprotoc",
@@ -40,16 +40,16 @@ genrule {
 
 // Compiles the generated Python sources into a library
 python_library_host {
-    name: "audio_sts_api_proto_py",
-    srcs: [":audio_sts_api_proto_py_gen"],
+    name: "audio_rts_api_proto_py",
+    srcs: [":audio_rts_api_proto_py_gen"],
 }
 
 // Generates Java sources (messages and gRPC stubs) from the .proto file
 java_genrule {
-    name: "audio_sts_api_proto_java_gen",
+    name: "audio_rts_api_proto_java_gen",
     host_supported: true,
-    srcs: ["audio_sts_api.proto"],
-    out: ["audio_sts_api_proto.srcjar"],
+    srcs: ["audio_rts_api.proto"],
+    out: ["audio_rts_api_proto.srcjar"],
     tools: [
         "aprotoc",
         "protoc-gen-grpc-java-plugin",
@@ -65,9 +65,9 @@ java_genrule {
 }
 
 java_library {
-    name: "audio_sts_api_proto_java",
+    name: "audio_rts_api_proto_java",
     host_supported: true,
-    srcs: [":audio_sts_api_proto_java_gen"],
+    srcs: [":audio_rts_api_proto_java_gen"],
     libs: [
         "javax_annotation-api_1.3.2",
     ],
