@@ -7543,7 +7543,10 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         assertTrue("Wi-Fi 7 is not enabled in the profile", wifi7Network.isWifi7Enabled());
 
         try (PermissionContext p =
-                TestApis.permissions().withPermission("android.permission.OVERRIDE_WIFI_CONFIG")) {
+                TestApis.permissions()
+                        .withPermission(
+                                "android.permission.OVERRIDE_WIFI_CONFIG",
+                                "android.permission.NETWORK_SETTINGS")) {
             // Connect to the Wi-Fi 7 network
             sWifiManager.disconnect();
             waitForDisconnection();
