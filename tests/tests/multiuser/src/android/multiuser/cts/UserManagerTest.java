@@ -1323,6 +1323,7 @@ public final class UserManagerTest {
     }
 
     @Test
+    @AppModeFull
     @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
     @RequireRunOnInitialUser
     @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
@@ -1355,6 +1356,7 @@ public final class UserManagerTest {
     }
 
     @Test
+    @AppModeFull
     @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
     @RequireRunOnInitialUser
     @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
@@ -1389,6 +1391,7 @@ public final class UserManagerTest {
     }
 
     @Test
+    @AppModeFull
     @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
     @RequireRunOnInitialUser
     @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
@@ -1417,6 +1420,7 @@ public final class UserManagerTest {
     }
 
     @Test
+    @AppModeFull
     @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
     @RequireRunOnInitialUser
     @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
