@@ -1731,6 +1731,25 @@ public class TelephonyManagerTest {
         }
     }
 
+    @Test
+    public void testGetSystemSelectionChannels_noPermission_shouldThrowException() {
+        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeFalse(hasFeature(PackageManager.FEATURE_WATCH));
+
+        assertThrows(SecurityException.class, () -> mTelephonyManager.getSystemSelectionChannels());
+    }
+
+    @Test
+    public void testSetSystemSelectionChannels_noPermission_shouldThrowException() {
+        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeFalse(hasFeature(PackageManager.FEATURE_WATCH));
+
+        assertThrows(SecurityException.class, () -> mTelephonyManager.setSystemSelectionChannels(
+                Collections.singletonList(
+                        new RadioAccessSpecifier(TelephonyManager.NETWORK_TYPE_LTE,
+                                new int[] {1}, new int[] {}))));
+    }
+
     private List<RadioAccessSpecifier> tryGetSystemSelectionChannels() {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
