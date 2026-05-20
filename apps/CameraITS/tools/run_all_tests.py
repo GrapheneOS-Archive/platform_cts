@@ -263,6 +263,8 @@ _DST_SCENE_DIR = '/sdcard/Download/'
 _DST_ROOT_DIR = '/sdcard/'
 _SUB_CAMERA_LEVELS = 2
 MOBLY_TEST_SUMMARY_TXT_FILE = 'test_mobly_summary.txt'
+TEST_TIMES_DECIMAL_PLACES = 2
+TEST_TIMES_TXT_FILE = 'test_times.txt'
 
 
 def report_result(device_id, camera_id, tablet_name, results):
@@ -921,6 +923,7 @@ def main():
   for camera_id in camera_id_combos:
     test_params_content['camera'] = camera_id
     results = {}
+    test_times = {}
     unav_cameras = []
     # Get the list of unavailable cameras in current device state.
     # These camera_ids should not be tested in current device state.
@@ -1225,6 +1228,21 @@ def main():
                 # each test can add multiple metrics
                 results[s][PERFORMANCE_KEY].append(perf_test_metrics)
 
+            # Parse test_log.DEBUG for execution time
+            if root_output_path:
+              test_log_path = os.path.join(root_output_path, 'test_log.DEBUG')
+              if os.path.exists(test_log_path):
+                with open(test_log_path, 'r') as log_file:
+                  log_content = log_file.read()
+                  time_match = re.search(
+                      r'Total time elapsed ([\d\.]+)s', log_content)
+                  if time_match:
+                    elapsed_time = float(time_match.group(1))
+                    if s not in test_times:
+                      test_times[s] = {}
+                    test_times[s][test] = round(
+                        elapsed_time, TEST_TIMES_DECIMAL_PLACES)
+
             if 'Test skipped' in content:
               return_string = 'SKIP '
               num_skip += 1
@@ -1279,6 +1297,7 @@ def main():
             not testing_flash_with_controller):
           print('Turn lights ON in rig and press <ENTER> to continue.')
 
+      print(f'{s} test time: {sum(test_times[s].values())}')
       # unit is millisecond for execution time record in CtsVerifier
       scene_end_time = int(round(time.time() * 1000))
       skip_string = ''
@@ -1322,6 +1341,26 @@ def main():
       # Delete temporary yml file after scene run.
       new_yaml_file_path = os.path.join(YAML_FILE_DIR, new_yml_file_name)
       os.remove(new_yaml_file_path)
+
+    # Write test times summary
+    test_times_path = os.path.join(mobly_output_logs_path, TEST_TIMES_TXT_FILE)
+    with open(test_times_path, 'w') as f:
+      grand_total = 0.0
+      scenes_executed = []
+      for scene, tests in test_times.items():
+        scenes_executed.append(scene)
+        f.write(f'{scene}:\n')
+        scene_total = 0.0
+        for test_file, elapsed in tests.items():
+          f.write(f'{test_file}: {elapsed} seconds\n')
+          scene_total += elapsed
+        f.write(f'{scene} took {scene_total} seconds\n\n')
+        grand_total += scene_total
+
+      scenes_str = ', '.join(scenes_executed)
+      f.write(f'{scenes_str} took {grand_total} seconds\n')
+    print(f'All scenes took {grand_total} seconds\n')
+
     # Log results per camera
     if num_testbeds is None or testbed_index == _MAIN_TESTBED:
       logging.info('Reporting camera %s ITS results to CtsVerifier', camera_id)
