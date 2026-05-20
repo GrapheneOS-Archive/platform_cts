@@ -6421,6 +6421,25 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     /**
      * Tests {@link WifiManager#notifyMinimumRequiredWifiSecurityLevelChanged(int)}
+     * with {@link DevicePolicyManager#WIFI_SECURITY_PERSONAL_WPA} raise security exception
+     * without permission, and does not throw IllegalArgumentException.
+     */
+    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_DPM_SECURITY_LEVEL_WPA_ONLY)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    @Test
+    public void testNotifyMinimumRequiredWifiSecurityLevelChangedPersonalWpaWithoutPermission()
+            throws Exception {
+        if (!WifiFeature.isWifiSupported(sContext)) {
+            // skip the test if WiFi is not supported.
+            return;
+        }
+        assertThrows(SecurityException.class,
+                () -> sWifiManager.notifyMinimumRequiredWifiSecurityLevelChanged(
+                        DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA));
+    }
+
+    /**
+     * Tests {@link WifiManager#notifyMinimumRequiredWifiSecurityLevelChanged(int)}
      * raise security exception without permission.
      */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
