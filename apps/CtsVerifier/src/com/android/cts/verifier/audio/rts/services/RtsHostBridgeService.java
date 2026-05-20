@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.cts.verifier.audio.sts.services;
+package com.android.cts.verifier.audio.rts.services;
 
 import android.app.Service;
 import android.content.Intent;
@@ -22,7 +22,7 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.util.Log;
 
-import com.android.cts.audiosts.proto.TestSyncServiceGrpc;
+import com.android.cts.audiorts.proto.TestSyncServiceGrpc;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -32,8 +32,8 @@ import io.grpc.ManagedChannelBuilder;
  * the host workstation gRPC server environment. Optimized to support safe mid-run dynamic port
  * hot-swaps.
  */
-public class StsHostBridgeService extends Service {
-    private static final String TAG = "StsHostBridgeService";
+public class RtsHostBridgeService extends Service {
+    private static final String TAG = "RtsHostBridgeService";
 
     private final IBinder mBinder = new LocalBinder();
     private ManagedChannel mChannel;
@@ -43,8 +43,8 @@ public class StsHostBridgeService extends Service {
     private int mActivePort = -1;
 
     public class LocalBinder extends Binder {
-        public StsHostBridgeService getService() {
-            return StsHostBridgeService.this;
+        public RtsHostBridgeService getService() {
+            return RtsHostBridgeService.this;
         }
     }
 

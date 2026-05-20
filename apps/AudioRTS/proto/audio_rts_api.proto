@@ -1,10 +1,10 @@
 syntax = "proto3";
 
-package audio_sts;
+package audio_rts;
 
-option java_package = "com.android.cts.audiosts.proto";
+option java_package = "com.android.cts.audiorts.proto";
 option java_multiple_files = true;
-option java_outer_classname = "AudioStsServiceProto";
+option java_outer_classname = "AudioRtsServiceProto";
 
 // ----------- Test Synchronization Service -----------
 // Service for notifying the host when a test starts or ends.
@@ -25,7 +25,7 @@ message StartTestResponse {
 
 message EndTestRequest {
   string test_name = 1;
-  StsTestResult result = 2;
+  RtsTestResult result = 2;
   string failure_message = 3;
 }
 
@@ -33,7 +33,7 @@ message EndTestResponse {
   bool acknowledged = 1;
 }
 
-enum StsTestResult {
+enum RtsTestResult {
   TEST_RESULT_UNKNOWN = 0;
   TEST_RESULT_PASSED = 1;
   TEST_RESULT_FAILED = 2;

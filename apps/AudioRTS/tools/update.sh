@@ -29,7 +29,7 @@ echo "Proto directory: ${PROTO_DIR}"
 
 # --- Build the correct aprotoc target from Android.bp ---
 echo "Building protobuf files..."
-if ! m -j audio_sts_api_proto_py_gen; then
+if ! m -j audio_rts_api_proto_py_gen; then
     echo "ERROR: Build failed. See errors above."
     exit 1
 fi
@@ -37,7 +37,7 @@ echo "Build successful."
 
 # --- Find the generated files ---
 echo "Searching for generated protobuf directory..."
-GEN_DIR=$(find "${ANDROID_BUILD_TOP}/out/soong/.intermediates/cts/apps/AudioSTS/proto" -type d -name "audio_sts_api_proto_py_gen" | head -n 1)
+GEN_DIR=$(find "${ANDROID_BUILD_TOP}/out/soong/.intermediates/cts/apps/AudioRTS/proto" -type d -name "audio_rts_api_proto_py_gen" | head -n 1)
 
 if [[ -z "${GEN_DIR}" ]]; then
     echo "ERROR: Build succeeded, but could not find the intermediate directory for generated files."
@@ -45,8 +45,8 @@ if [[ -z "${GEN_DIR}" ]]; then
 fi
 echo "Found intermediate directory: ${GEN_DIR}"
 
-PB2_FILE="${GEN_DIR}/gen/audio_sts_api_pb2.py"
-PB2_GRPC_FILE="${GEN_DIR}/gen/audio_sts_api_pb2_grpc.py"
+PB2_FILE="${GEN_DIR}/gen/audio_rts_api_pb2.py"
+PB2_GRPC_FILE="${GEN_DIR}/gen/audio_rts_api_pb2_grpc.py"
 
 # --- Check for generated files ---
 if ! [[ -f "${PB2_FILE}" ]]; then

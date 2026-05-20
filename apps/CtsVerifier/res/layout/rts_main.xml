@@ -27,14 +27,14 @@
         android:layout_width="match_parent"
         android:scrollbars="vertical" />
     <TextView
-        android:id="@+id/sts_progress"
+        android:id="@+id/rts_progress"
         android:gravity="top"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:layout_width="match_parent"
         android:padding="1dp"
         android:scrollbars="vertical"
-        android:text="@string/sts_test_progress"
+        android:text="@string/rts_test_progress"
         android:textSize="16sp" />
     <TextView
         android:id="@+id/test_instructions"

@@ -1,4 +1,4 @@
-# Ignore files that are created as a result of running the STS tests.
+# Ignore files that are created as a result of running the Audio RTS tests.
 
 *.json
 *.yuv

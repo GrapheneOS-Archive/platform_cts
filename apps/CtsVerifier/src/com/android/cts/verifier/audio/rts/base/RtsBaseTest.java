@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.cts.verifier.audio.sts.base;
+package com.android.cts.verifier.audio.rts.base;
 
 import android.content.Context;
 import android.os.Bundle;
@@ -22,7 +22,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import com.android.cts.audiosts.proto.StsTestResult;
+import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.TestListActivity;
@@ -34,14 +34,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Universal abstract framework template class extended by individual automated Subsystem Test Suite
- * (STS) items. Governs isolated execution worker threads, time-bounded lifecycle blocks, and
+ * (RTS) items. Governs isolated execution worker threads, time-bounded lifecycle blocks, and
  * thread-safe teardown consolidations.
  */
-public abstract class StsBaseTest {
-    private static final String TAG = "StsBaseTest";
+public abstract class RtsBaseTest {
+    private static final String TAG = "RtsBaseTest";
 
     private final AtomicBoolean mIsFinished = new AtomicBoolean(false);
-    private StsHostConnection mHostConnection;
+    private RtsHostConnection mHostConnection;
     private Thread mTestThread;
     private final Handler mMainHandler;
 
@@ -52,11 +52,11 @@ public abstract class StsBaseTest {
     protected CtsVerifierReportLog mReportLog;
 
     private final CountDownLatch mLifecycleLatch = new CountDownLatch(1);
-    private StsTestResult mFinalResult = StsTestResult.TEST_RESULT_UNKNOWN;
+    private RtsTestResult mFinalResult = RtsTestResult.TEST_RESULT_UNKNOWN;
     private String mFinalMessage = "";
 
     public interface TestListener {
-        void onTestFinished(StsTestResult result, String message);
+        void onTestFinished(RtsTestResult result, String message);
     }
 
     public void onServiceConnected() {
@@ -73,25 +73,25 @@ public abstract class StsBaseTest {
                                 if (mHostConnection != null) {
                                     mHostConnection.startTest(getTestId());
                                 } else {
-                                    mFinalResult = StsTestResult.TEST_RESULT_FAILED;
+                                    mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
                                     mFinalMessage = "Host connection not available";
                                     mLifecycleLatch.countDown();
                                 }
                             } catch (Exception e) {
                                 Log.e(TAG, "Failed to submit remote host handshake: ", e);
-                                mFinalResult = StsTestResult.TEST_RESULT_FAILED;
+                                mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
                                 mFinalMessage =
                                         "Host bridge connection handshake failed during setup";
                                 mLifecycleLatch.countDown();
                             }
 
-                            if (mFinalResult != StsTestResult.TEST_RESULT_FAILED) {
+                            if (mFinalResult != RtsTestResult.TEST_RESULT_FAILED) {
                                 try {
                                     runTestLogic();
                                 } catch (Exception e) {
                                     Log.e(TAG, "Unhandled exception inside runTestLogic: ", e);
                                     finishTest(
-                                            StsTestResult.TEST_RESULT_FAILED,
+                                            RtsTestResult.TEST_RESULT_FAILED,
                                             "Runtime Exception inside logic: " + e.toString());
                                 }
                             }
@@ -103,7 +103,7 @@ public abstract class StsBaseTest {
                             try {
                                 Log.d(
                                         TAG,
-                                        "StsBaseTest Loop: Entering time-bounded lifecycle latch"
+                                        "RtsBaseTest Loop: Entering time-bounded lifecycle latch"
                                             + " sleep state (timeout="
                                                 + timeoutSec
                                                 + "s)...");
@@ -112,9 +112,9 @@ public abstract class StsBaseTest {
                                 if (!completedInTime) {
                                     Log.w(
                                             TAG,
-                                            "StsBaseTest Loop: Test execution timed out! Forcing"
+                                            "RtsBaseTest Loop: Test execution timed out! Forcing"
                                                 + " failure result.");
-                                    mFinalResult = StsTestResult.TEST_RESULT_FAILED;
+                                    mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
                                     mFinalMessage =
                                             "Framework execution timeout after "
                                                     + timeoutSec
@@ -123,14 +123,14 @@ public abstract class StsBaseTest {
                             } catch (InterruptedException e) {
                                 Log.w(TAG, "Framework lifecycle thread interrupted.");
                                 Thread.currentThread().interrupt();
-                                mFinalResult = StsTestResult.TEST_RESULT_FAILED;
+                                mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
                                 mFinalMessage = "Framework lifecycle thread execution interrupted.";
                             }
 
                             // Centralized, safe framework thread consolidation!
                             Log.d(
                                     TAG,
-                                    "StsBaseTest Loop: Thread context ready, processing final"
+                                    "RtsBaseTest Loop: Thread context ready, processing final"
                                         + " consolidations...");
                             reportTestMetrics();
                             onTestCleanup();
@@ -156,7 +156,7 @@ public abstract class StsBaseTest {
                                         }
                                     });
                         },
-                        "StsTestThread_" + getTestId());
+                        "RtsTestThread_" + getTestId());
         mTestThread.start();
     }
 
@@ -166,24 +166,24 @@ public abstract class StsBaseTest {
             Log.i(TAG, "Interrupting running test worker thread due to link connection failure.");
             mTestThread.interrupt();
         }
-        finishTest(StsTestResult.TEST_RESULT_FAILED, "Remote host connection dropped unexpectedly");
+        finishTest(RtsTestResult.TEST_RESULT_FAILED, "Remote host connection dropped unexpectedly");
     }
 
-    public StsBaseTest(Context context) {
+    public RtsBaseTest(Context context) {
         mContext = context;
         mMainHandler = new Handler(Looper.getMainLooper());
         mHostConnection =
-                new StsHostConnection(
+                new RtsHostConnection(
                         context,
-                        new StsHostConnection.Listener() {
+                        new RtsHostConnection.Listener() {
                             @Override
                             public void onServiceConnected() {
-                                StsBaseTest.this.onServiceConnected();
+                                RtsBaseTest.this.onServiceConnected();
                             }
 
                             @Override
                             public void onServiceDisconnected() {
-                                StsBaseTest.this.onServiceDisconnected();
+                                RtsBaseTest.this.onServiceDisconnected();
                             }
                         });
     }
@@ -225,7 +225,7 @@ public abstract class StsBaseTest {
     /** Triggers host connection binding. */
     public void runTest() {
         mIsFinished.set(false);
-        mFinalResult = StsTestResult.TEST_RESULT_UNKNOWN;
+        mFinalResult = RtsTestResult.TEST_RESULT_UNKNOWN;
         mFinalMessage = "";
         String host = getConfigString("host", "localhost");
         int port = getConfigInt("port", 8080);
@@ -250,7 +250,7 @@ public abstract class StsBaseTest {
                         PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME, reportSectionName);
     }
 
-    protected void finishTest(StsTestResult result, String message) {
+    protected void finishTest(RtsTestResult result, String message) {
         if (!mIsFinished.compareAndSet(false, true)) {
             return;
         }

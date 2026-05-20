@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.cts.verifier.audio.sts.base;
+package com.android.cts.verifier.audio.rts.base;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -23,20 +23,20 @@ import android.content.ServiceConnection;
 import android.os.IBinder;
 import android.util.Log;
 
-import com.android.cts.audiosts.proto.EndTestRequest;
-import com.android.cts.audiosts.proto.StartTestRequest;
-import com.android.cts.audiosts.proto.StsTestResult;
-import com.android.cts.audiosts.proto.TestSyncServiceGrpc;
-import com.android.cts.verifier.audio.sts.services.StsHostBridgeService;
+import com.android.cts.audiorts.proto.EndTestRequest;
+import com.android.cts.audiorts.proto.StartTestRequest;
+import com.android.cts.audiorts.proto.RtsTestResult;
+import com.android.cts.audiorts.proto.TestSyncServiceGrpc;
+import com.android.cts.verifier.audio.rts.services.RtsHostBridgeService;
 
 /**
  * Android-style connection proxy class that orchestrates bindings to the remote bridge service,
  * passing dynamic intent endpoints parameters continuously between distinct runs.
  */
-public class StsHostConnection {
-    private static final String TAG = "StsHostConnection";
+public class RtsHostConnection {
+    private static final String TAG = "RtsHostConnection";
 
-    private StsHostBridgeService mHostBridgeService;
+    private RtsHostBridgeService mHostBridgeService;
     private boolean mIsBound = false;
     private final Context mContext;
     private final Listener mListener;
@@ -50,7 +50,7 @@ public class StsHostConnection {
         void onServiceDisconnected();
     }
 
-    public StsHostConnection(Context context, Listener listener) {
+    public RtsHostConnection(Context context, Listener listener) {
         mContext = context.getApplicationContext();
         mListener = listener;
     }
@@ -62,7 +62,7 @@ public class StsHostConnection {
         if (mIsBound) {
             Log.d(
                     TAG,
-                    "Already bound to StsHostBridgeService. Triggering direct connection"
+                    "Already bound to RtsHostBridgeService. Triggering direct connection"
                         + " re-initialization.");
             if (mHostBridgeService != null) {
                 mHostBridgeService.initializeChannel(mTargetHost, mTargetPort);
@@ -75,8 +75,8 @@ public class StsHostConnection {
 
         Log.d(
                 TAG,
-                "Binding active connection tether to StsHostBridgeService: " + host + ":" + port);
-        Intent intent = new Intent(mContext, StsHostBridgeService.class);
+                "Binding active connection tether to RtsHostBridgeService: " + host + ":" + port);
+        Intent intent = new Intent(mContext, RtsHostBridgeService.class);
         mContext.bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
     }
 
@@ -98,7 +98,7 @@ public class StsHostConnection {
         return (mHostBridgeService != null) ? mHostBridgeService.getTestSyncStub() : null;
     }
 
-    public void reportTestResult(String testId, StsTestResult result) {
+    public void reportTestResult(String testId, RtsTestResult result) {
         TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
         if (stub != null) {
             EndTestRequest request =
@@ -123,8 +123,8 @@ public class StsHostConnection {
                             TAG,
                             "onServiceConnected: Binder connection confirmed. Dynamic configuring"
                                 + " target channels...");
-                    StsHostBridgeService.LocalBinder binder =
-                            (StsHostBridgeService.LocalBinder) service;
+                    RtsHostBridgeService.LocalBinder binder =
+                            (RtsHostBridgeService.LocalBinder) service;
                     mHostBridgeService = binder.getService();
                     mIsBound = true;
 

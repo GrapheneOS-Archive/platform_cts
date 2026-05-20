@@ -5087,17 +5087,17 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="overlay_view_text">Overlay View Placeholder Text</string>
     <string name="custom_rating">Example of input app specific custom rating.</string>
 
-    <!-- Audio STS Test -->
-    <string name="sts_test">Audio STS Test</string>
-    <string name="sts_test_info">
+    <!-- Audio RTS Test -->
+    <string name="rts_test">Audio RTS Test</string>
+    <string name="rts_test_info">
         1. Connect your Android device to a computer with adb installed via a USB cable.
-        \n\n2. Setup the AudioSTS test environment by following the setup instructions in the
-        README file found in the AudioSTS directory included in the CTS Verifier bundle
-        (cd AudioSTS; source build/envsetup.sh;).
-        \n\n3. Setup the test scene described in the AudioSTS README file.
+        \n\n2. Setup the AudioRTS test environment by following the setup instructions in the
+        README file found in the AudioRTS directory included in the CTS Verifier bundle
+        (cd AudioRTS; source build/envsetup.sh;).
+        \n\n3. Setup the test scene described in the AudioRTS README file.
     </string>
-    <string name="sts_test_progress">Audio STS test progress will be shown here.\n</string>
-    <string-array name="audio_sts_tests"></string-array>
+    <string name="rts_test_progress">Audio RTS test progress will be shown here.\n</string>
+    <string-array name="audio_rts_tests"></string-array>
 
     <!-- A list of fully-qualified test classes that should not be run. -->
     <string-array name="disabled_tests">
