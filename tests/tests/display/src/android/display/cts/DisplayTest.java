@@ -44,7 +44,6 @@ import static org.junit.Assume.assumeTrue;
 import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityOptions;
-import android.app.Flags;
 import android.app.Presentation;
 import android.app.UiAutomation;
 import android.app.UiModeManager;
@@ -422,10 +421,8 @@ public class DisplayTest extends TestBase {
     @Test
     public void testContextDisplay() {
         int expectedDisplay = DEFAULT_DISPLAY;
-        if (Flags.enableDynamicDisplayRetrieval()) {
-            if (USER_HELPER.isVisibleBackgroundUser()) {
-                expectedDisplay = USER_HELPER.getMainDisplayId();
-            }
+        if (USER_HELPER.isVisibleBackgroundUser()) {
+            expectedDisplay = USER_HELPER.getMainDisplayId();
         }
         assertEquals(expectedDisplay, mContext.getDisplayId());
     }
