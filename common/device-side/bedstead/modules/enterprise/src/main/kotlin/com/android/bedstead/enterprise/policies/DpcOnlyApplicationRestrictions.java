@@ -18,7 +18,6 @@ package com.android.bedstead.enterprise.policies;
 
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_IN_BACKGROUND;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED;
@@ -27,20 +26,20 @@ import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATI
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
 /**
- * setting application restrictions as a DPC. DPC vs non-DPC matters when fetching restrictions 
+ * setting application restrictions as a DPC. DPC vs non-DPC matters when fetching restrictions
  * using {@link android.os.UserManager#getApplicationRestrictions}.
  *
- * <p>This is used by methods such as
- * {@code DevicePolicyManager#setApplicationRestrictions(ComponentName, String, Bundle)} and
- * {@code DevicePolicyManager#getApplicationRestrictions(ComponentName, String)}.
+ * <p>This is used by methods such as {@code
+ * DevicePolicyManager#setApplicationRestrictions(ComponentName, String, Bundle)} and {@code
+ * DevicePolicyManager#getApplicationRestrictions(ComponentName, String)}.
  */
 @EnterprisePolicy(
         dpc = {
-            APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER | APPLIES_IN_BACKGROUND
-                    | CAN_BE_DELEGATED | CANNOT_BE_APPLIED_BY_ROLE_HOLDER,
-            APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
-                    | CAN_BE_DELEGATED},
-        delegatedScopes = DELEGATION_APP_RESTRICTIONS
-        )
-public final class DpcOnlyApplicationRestrictions {
-}
+            APPLIED_BY_DEVICE_OWNER
+                    | APPLIES_TO_OWN_USER
+                    | CAN_BE_DELEGATED
+                    | CANNOT_BE_APPLIED_BY_ROLE_HOLDER,
+            APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER | CAN_BE_DELEGATED
+        },
+        delegatedScopes = DELEGATION_APP_RESTRICTIONS)
+public final class DpcOnlyApplicationRestrictions {}

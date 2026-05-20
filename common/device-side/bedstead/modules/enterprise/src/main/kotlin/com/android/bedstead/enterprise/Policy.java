@@ -28,24 +28,18 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SYSTEM_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_IN_BACKGROUND;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_AFFILIATED_OTHER_USERS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_PARENT;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_UNAFFILIATED_CHILD_PROFILES_WITHOUT_INHERITANCE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_UNAFFILIATED_OTHER_USERS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedDeviceOwnerSecondaryUserKt.includeRunOnAffiliatedDeviceOwnerSecondaryUser;
-import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnBackgroundDeviceOwnerUserKt.includeRunOnBackgroundDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideManagedProfileKt.includeRunOnCloneProfileAlongsideManagedProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideManagedProfileUsingParentInstanceKt.includeRunOnCloneProfileAlongsideManagedProfileUsingParentInstance;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideOrganizationOwnedProfileKt.includeRunOnCloneProfileAlongsideOrganizationOwnedProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideOrganizationOwnedProfileUsingParentInstanceKt.includeRunOnCloneProfileAlongsideOrganizationOwnedProfileUsingParentInstance;
-import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderProfileKt.includeRunOnDevicePolicyManagementRoleHolderProfile;
-import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderSecondaryUserKt.includeRunOnDevicePolicyManagementRoleHolderSecondaryUser;
-import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUserKt.includeRunOnDevicePolicyManagementRoleHolderUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUserKt.includeRunOnFinancedDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideManagedProfileKt.includeRunOnPrivateProfileAlongsideManagedProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideManagedProfileUsingParentInstanceKt.includeRunOnPrivateProfileAlongsideManagedProfileUsingParentInstance;
@@ -164,19 +158,6 @@ public final class Policy {
                                             /* isPrimary= */ true))
                             .put(
                                     APPLIED_BY_SYSTEM_DEVICE_OWNER
-                                            | APPLIES_TO_OWN_USER
-                                            | APPLIES_IN_BACKGROUND,
-                                    singleAnnotation(includeRunOnBackgroundDeviceOwnerUser()))
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER
-                                            | APPLIES_TO_OWN_USER
-                                            | APPLIES_IN_BACKGROUND
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnBackgroundDeviceOwnerUser(),
-                                            /* isPrimary= */ true))
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER
                                             | APPLIES_TO_UNAFFILIATED_OTHER_USERS,
                                     singleAnnotation(
                                             includeRunOnUnaffiliatedDeviceOwnerSecondaryUser()))
@@ -209,20 +190,6 @@ public final class Policy {
                                     generateDelegateAnnotation(
                                             includeRunOnSingleDeviceOwnerUser(),
                                             /* isPrimary= */ true))
-                            .put(
-                                    APPLIED_BY_SINGLE_DEVICE_OWNER
-                                            | APPLIES_TO_OWN_USER
-                                            | APPLIES_IN_BACKGROUND,
-                                    singleAnnotation(includeRunOnBackgroundDeviceOwnerUser()))
-                            .put(
-                                    APPLIED_BY_SINGLE_DEVICE_OWNER
-                                            | APPLIES_TO_OWN_USER
-                                            | APPLIES_IN_BACKGROUND
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnBackgroundDeviceOwnerUser(),
-                                            /* isPrimary= */ true))
-
                             .put(
                                     APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER | APPLIES_TO_OWN_USER,
                                     singleAnnotation(
@@ -380,27 +347,13 @@ public final class Policy {
                             .put(
                                     APPLIED_BY_SYSTEM_DEVICE_OWNER,
                                     (policy, canSet) ->
-                                            policy.hasDpcWithFlag(
-                                                            APPLIED_BY_SYSTEM_DEVICE_OWNER
-                                                                    | APPLIES_IN_BACKGROUND)
-                                                    ? singleAnnotation(
-                                                                    includeRunOnBackgroundDeviceOwnerUser())
-                                                            .apply(policy)
-                                                    : singleAnnotation(
-                                                                    includeRunOnSystemDeviceOwnerUser())
-                                                            .apply(policy))
+                                            singleAnnotation(includeRunOnSystemDeviceOwnerUser())
+                                                    .apply(policy))
                             .put(
                                     APPLIED_BY_SINGLE_DEVICE_OWNER,
                                     (policy, canSet) ->
-                                            policy.hasDpcWithFlag(
-                                                            APPLIED_BY_SINGLE_DEVICE_OWNER
-                                                                    | APPLIES_IN_BACKGROUND)
-                                                    ? singleAnnotation(
-                                                                    includeRunOnBackgroundDeviceOwnerUser())
-                                                            .apply(policy)
-                                                    : singleAnnotation(
-                                                                    includeRunOnSingleDeviceOwnerUser())
-                                                            .apply(policy))
+                                            singleAnnotation(includeRunOnSingleDeviceOwnerUser())
+                                                    .apply(policy))
                             .put(
                                     APPLIED_BY_AFFILIATED_PROFILE_OWNER,
                                     (flags, canSet) ->
@@ -447,7 +400,6 @@ public final class Policy {
                                             singleAnnotation(
                                                             includeRunOnParentOfProfileOwnerUsingParentInstance())
                                                     .apply(flags))
-
                             .build();
 
     private static final Map<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>

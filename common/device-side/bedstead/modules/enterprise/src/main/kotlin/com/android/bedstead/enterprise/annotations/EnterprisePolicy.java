@@ -168,23 +168,6 @@ public @interface EnterprisePolicy {
     /** Internal use only. Do not use */
     // This is to be used to mark specific annotations as not generating PolicyDoesNotApply tests
     int DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS = 1 << 19;
-
-
-    /**
-     * A policy which applies even when the user is not in the foreground.
-     *
-     * <p>Note that lacking this flag does not mean a policy does not apply - to indicate that use
-     * {@link DOES_NOT_APPLY_IN_BACKGROUND}. */
-    int APPLIES_IN_BACKGROUND = 1 << 22 | (DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS);
-    /**
-     * A policy which does not apply when the user is not in the foreground.
-     *
-     * <p>At present this does not generate any additional tests but may do in future.
-     *
-     * <p>Note that lacking this flag does not mean a policy does apply - to indicate that use
-     * {@link APPLIES_IN_BACKGROUND}. */
-    int DOES_NOT_APPLY_IN_BACKGROUND = 1 << 23;
-
     /**
      * A policy which can be applied by a delegate.
      *
