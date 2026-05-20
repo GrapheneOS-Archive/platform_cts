@@ -19,8 +19,8 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
+import android.app.people.Constants;
 import android.app.people.Expression;
-import android.app.people.Feature;
 import android.app.people.FeatureSpec;
 import android.app.people.HeuristicInferrer;
 import android.app.people.Operand;
@@ -33,7 +33,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -46,46 +45,23 @@ import org.junit.runner.RunWith;
 @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PWM_SERVICE)
 @RunWith(AndroidJUnit4.class)
 public class RankingSpecTest {
-
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    @Test
-    public void testRankingSpec_parcelNullFeatureKey() {
-        int featureSize = 1;
-        String featureKey = null;
-        FeatureSpec featureSpec =
-                new FeatureSpec.Builder(
-                                new Expression.Builder(Operand.key("foo"))
-                                        .addUnaryOperation(
-                                                new Operator.Builder(Operator.IDENTITY).build())
-                                        .build())
-                        .build();
-        List<HeuristicInferrer> heuristicInferrers = Collections.emptyList();
-
-        Parcel parcel = Parcel.obtain();
-        parcel.writeString(null); // mPredefinedSpecName
-        parcel.writeInt(featureSize);
-        parcel.writeString(featureKey);
-        parcel.writeTypedObject(featureSpec, 0);
-        parcel.writeTypedList(heuristicInferrers);
-        parcel.setDataPosition(0);
-
-        assertThrows(
-                IllegalArgumentException.class, () -> RankingSpec.CREATOR.createFromParcel(parcel));
-    }
+    private static final int MAX_COLLECTION_SIZE = 2048;
 
     @Test
     public void testRankingSpec_parcelNullFeatureSpec() {
+        String predefinedSpecName = null;
         int featureSize = 1;
-        String featureKey = "foo";
+        int featureKey = 1001;
         FeatureSpec featureSpec = null;
         List<HeuristicInferrer> heuristicInferrers = Collections.emptyList();
 
         Parcel parcel = Parcel.obtain();
-        parcel.writeString(null); // mPredefinedSpecName
+        parcel.writeString(predefinedSpecName);
         parcel.writeInt(featureSize);
-        parcel.writeString(featureKey);
+        parcel.writeInt(featureKey);
         parcel.writeTypedObject(featureSpec, 0);
         parcel.writeTypedList(heuristicInferrers);
         parcel.setDataPosition(0);
@@ -95,26 +71,58 @@ public class RankingSpecTest {
     }
 
     @Test
+    public void testRankingSpec_parcelTooManyFeatureSpecs() {
+        String predefinedSpecName = null;
+        int featureSize = MAX_COLLECTION_SIZE + 1;
+        FeatureSpec featureSpec =
+                new FeatureSpec.Builder(
+                                new Expression.Builder(Operand.key(1001))
+                                        .addUnaryOperation(
+                                                new Operator.Builder(Operator.IDENTITY).build())
+                                        .build())
+                        .build();
+        List<HeuristicInferrer> heuristicInferrers = Collections.emptyList();
+
+        Parcel parcel = Parcel.obtain();
+        parcel.writeString(predefinedSpecName);
+        parcel.writeInt(featureSize);
+        for (int i = 0; i < featureSize; i++) {
+            parcel.writeInt(i);
+            parcel.writeTypedObject(featureSpec, 0);
+        }
+        parcel.writeTypedList(heuristicInferrers);
+        parcel.setDataPosition(0);
+
+        assertThrows(
+                IllegalStateException.class, () -> RankingSpec.CREATOR.createFromParcel(parcel));
+    }
+
+    @Test
     public void testRankingSpec_valid() {
-        Operand feature1 = Operand.key("feature1");
-        Operand feature2 = Operand.key("feature2");
+        int previousScoreKey = -1;
+        int featureKey1 = 1001;
+        int featureKey2 = 1002;
         FeatureSpec featureSpec1 =
                 new FeatureSpec.Builder(
-                                new Expression.Builder(feature1)
+                                new Expression.Builder(
+                                                Operand.key(Constants.SHORTCUT_APP_POPULARITY))
                                         .addUnaryOperation(
                                                 new Operator.Builder(Operator.SGN).build())
                                         .build())
                         .build();
         FeatureSpec featureSpec2 =
                 new FeatureSpec.Builder(
-                                new Expression.Builder(feature2)
+                                new Expression.Builder(
+                                                Operand.key(Constants.CONTACT_PINNED_POSITION))
                                         .addUnaryOperation(
                                                 new Operator.Builder(Operator.SIGMOID).build())
                                         .build())
                         .build();
-        Map<String, FeatureSpec> features = new HashMap<>();
-        features.put("feature1", featureSpec1);
-        features.put("feature2", featureSpec2);
+        Map<Integer, FeatureSpec> features = new HashMap<>();
+        features.put(featureKey1, featureSpec1);
+        features.put(featureKey2, featureSpec2);
+        Operand feature1 = Operand.key(featureKey1);
+        Operand feature2 = Operand.key(featureKey2);
         Expression filter1 =
                 new Expression.Builder(feature1)
                         .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
@@ -128,7 +136,7 @@ public class RankingSpecTest {
                         .addBinaryOperation(new Operator.Builder(Operator.SUB).build(), feature2)
                         .build();
         Expression scorer2 =
-                new Expression.Builder(Operand.key("previous_score"))
+                new Expression.Builder(Operand.key(previousScoreKey))
                         .addListOperation(
                                 new Operator.Builder(Operator.PRODUCT).setReduce(true).build(),
                                 feature1,
@@ -154,7 +162,7 @@ public class RankingSpecTest {
         RankingSpec parcelled = RankingSpec.CREATOR.createFromParcel(parcel);
 
         assertThat(rankingSpec.getFeatures())
-                .containsExactly("feature1", featureSpec1, "feature2", featureSpec2);
+                .containsExactly(featureKey1, featureSpec1, featureKey2, featureSpec2);
         assertThat(rankingSpec.getHeuristicInferrers()).containsExactly(inferrer);
         assertThat(parcelled).isNotSameInstanceAs(rankingSpec);
         assertThat(parcelled).isEqualTo(rankingSpec);

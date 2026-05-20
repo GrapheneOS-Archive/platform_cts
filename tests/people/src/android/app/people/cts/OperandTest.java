@@ -19,6 +19,7 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
+import android.app.people.Constants;
 import android.app.people.Expression;
 import android.app.people.Feature;
 import android.app.people.Operand;
@@ -44,11 +45,6 @@ public class OperandTest {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
-    public void testOperand_key_null() {
-        assertThrows(NullPointerException.class, () -> Operand.key(null));
-    }
-
-    @Test
     public void testOperand_constant_null() {
         assertThrows(NullPointerException.class, () -> Operand.constant(null));
     }
@@ -56,19 +52,6 @@ public class OperandTest {
     @Test
     public void testOperand_expression_null() {
         assertThrows(NullPointerException.class, () -> Operand.expression(null));
-    }
-
-    @Test
-    public void testOperand_key_invalidParcel() {
-        int type = Operand.TYPE_KEY;
-        String value = null;
-
-        Parcel parcel = Parcel.obtain();
-        parcel.writeInt(type);
-        parcel.writeString(value);
-        parcel.setDataPosition(0);
-
-        assertThrows(NullPointerException.class, () -> Operand.CREATOR.createFromParcel(parcel));
     }
 
     @Test
@@ -113,16 +96,14 @@ public class OperandTest {
 
     @Test
     public void testOperand_key() {
-        String key = "foo";
-
-        Operand operand = Operand.key(key);
+        Operand operand = Operand.key(Constants.CONTACT_IS_STARRED);
         Parcel parcel = Parcel.obtain();
         operand.writeToParcel(parcel, 0);
         parcel.setDataPosition(0);
         Operand parcelled = Operand.CREATOR.createFromParcel(parcel);
 
         assertThat(operand.getType()).isEqualTo(Operand.TYPE_KEY);
-        assertThat(operand.getKey()).isEqualTo(key);
+        assertThat(operand.getKey()).isEqualTo(Constants.CONTACT_IS_STARRED);
         assertThat(operand.getConstant()).isNull();
         assertThat(operand.getExpression()).isNull();
         assertThat(parcelled).isNotSameInstanceAs(operand);
@@ -140,7 +121,7 @@ public class OperandTest {
         Operand parcelled = Operand.CREATOR.createFromParcel(parcel);
 
         assertThat(operand.getType()).isEqualTo(Operand.TYPE_CONSTANT);
-        assertThat(operand.getKey()).isNull();
+        assertThat(operand.getKey()).isEqualTo(Integer.MIN_VALUE);
         assertThat(operand.getConstant()).isEqualTo(constant);
         assertThat(operand.getExpression()).isNull();
         assertThat(parcelled).isNotSameInstanceAs(operand);
@@ -150,9 +131,10 @@ public class OperandTest {
     @Test
     public void testOperand_expression() {
         Expression expression =
-                new Expression.Builder(Operand.key("foo"))
+                new Expression.Builder(Operand.key(Constants.CONTACT_DISPLAY_NAME))
                         .addBinaryOperation(
-                                new Operator.Builder(Operator.EQ).build(), Operand.key("bar"))
+                                new Operator.Builder(Operator.EQ).build(),
+                                Operand.key(Constants.CONTACT_FIRST_NAME))
                         .build();
 
         Operand operand = Operand.expression(expression);
@@ -162,7 +144,7 @@ public class OperandTest {
         Operand parcelled = Operand.CREATOR.createFromParcel(parcel);
 
         assertThat(operand.getType()).isEqualTo(Operand.TYPE_EXPRESSION);
-        assertThat(operand.getKey()).isNull();
+        assertThat(operand.getKey()).isEqualTo(Integer.MIN_VALUE);
         assertThat(operand.getConstant()).isNull();
         assertThat(operand.getExpression()).isEqualTo(expression);
         assertThat(parcelled).isNotSameInstanceAs(operand);
