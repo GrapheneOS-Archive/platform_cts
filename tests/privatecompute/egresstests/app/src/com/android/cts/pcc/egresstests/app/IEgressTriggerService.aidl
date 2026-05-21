@@ -16,6 +16,12 @@
 
 package com.android.cts.pcc.egresstests.app;
 
+import com.android.cts.pcc.egresstests.app.IEgressTriggerCallback;
+
+/** AIDL service interface to trigger PCC egress flows from the CTS test runner package. */
 interface IEgressTriggerService {
     int getEgressResponseCode();
+    oneway void triggerAssistantEgressFlow(
+            String queryId, String queryString, String sessionId,
+            IEgressTriggerCallback callback);
 }
