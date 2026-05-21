@@ -225,6 +225,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     private Context mOtherUserContext;
     private UsageStatsManager mOtherUsageStats;
     private WindowManagerStateHelper mWMStateHelper;
+    private final ArrayList<Activity> mStartedActivities = new ArrayList<>();
 
     @Before
     public void setUp() throws Exception {
@@ -253,6 +254,15 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
                     getSetting(Settings.Global.APP_TIME_LIMIT_USAGE_SOURCE))) {
             setUsageSourceSetting(mCachedUsageSourceSetting);
         }
+        synchronized (mStartedActivities) {
+            for (Activity activity : mStartedActivities) {
+                if (!activity.isFinishing()) {
+                    activity.finish();
+                }
+            }
+            mStartedActivities.clear();
+        }
+
         // Force stop test package to avoid any running test code from carrying over to the next run
         if (mAm != null) {
             SystemUtil.runWithShellPermissionIdentity(() -> mAm.forceStopPackage(TEST_APP_PKG));
@@ -343,12 +353,23 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     }
 
     private void launchSubActivity(Class<? extends Activity> clazz, int windowingMode) {
+        final Instrumentation instr = InstrumentationRegistry.getInstrumentation();
+        final Instrumentation.ActivityMonitor monitor =
+                instr.addMonitor(clazz.getName(), null, false);
+
         final Intent intent = new Intent(Intent.ACTION_MAIN);
         intent.setClassName(mTargetPackage, clazz.getName());
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
         final ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchWindowingMode(windowingMode);
         mContext.startActivity(intent, options.toBundle());
+
+        final Activity activity = monitor.waitForActivityWithTimeout(TIMEOUT);
+        assertNotNull("Activity " + clazz.getName() + " was not started", activity);
+        synchronized (mStartedActivities) {
+            mStartedActivities.add(activity);
+        }
+        instr.removeMonitor(monitor);
         mUiDevice.wait(Until.hasObject(By.clazz(clazz)), TIMEOUT);
     }
 
