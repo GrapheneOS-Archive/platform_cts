@@ -52,7 +52,6 @@ import org.mockito.MockitoAnnotations;
 
 @RunWith(AndroidJUnit4.class)
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
-@SuppressLint("MissingCheckFlagsRule") // TODO: b/463342925 - remove once fixed
 @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_THERMAL_STATUS)
 public class VirtualDeviceThermalTest {
 

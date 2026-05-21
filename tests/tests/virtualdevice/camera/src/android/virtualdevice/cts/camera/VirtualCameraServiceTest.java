@@ -68,7 +68,6 @@ import java.util.List;
 
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 @RunWith(AndroidJUnit4.class)
-@SuppressLint("MissingCheckFlagsRule") // TODO: b/463342925 - remove once fixed
 public class VirtualCameraServiceTest {
 
     private static final long TIMEOUT_MILLIS = 5000L;

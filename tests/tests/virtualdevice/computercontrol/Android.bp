@@ -62,8 +62,4 @@ android_test {
         ":CtsComputerControlTestApp2WithoutLauncher",
         ":CtsVirtualDeviceSessionApp",
     ],
-
-    lint: {
-        baseline_filename: "lint-baseline.xml",
-    },
 }
