@@ -215,8 +215,17 @@ public class SharedConnectivityManagerTest {
 
         registerCallback(manager, mClientCallback);
 
-        verify(mContext).registerReceiver(any(BroadcastReceiver.class),
-                mIntentFilterCaptor.capture());
+        if (android.os.Flags.fixMainThreadBlockingOnFirstUnlock()) {
+            verify(mContext)
+                    .registerReceiver(
+                            any(BroadcastReceiver.class),
+                            mIntentFilterCaptor.capture(),
+                            any(),
+                            any());
+        } else {
+            verify(mContext)
+                    .registerReceiver(any(BroadcastReceiver.class), mIntentFilterCaptor.capture());
+        }
         IntentFilter intentFilter = mIntentFilterCaptor.getValue();
         assertThat(intentFilter.getAction(0)).isEqualTo(Intent.ACTION_USER_UNLOCKED);
     }
