@@ -22,15 +22,41 @@ import com.android.bedstead.nene.utils.ShellCommand
 /** Entrance point to USB TestAPIs. */
 object Usb {
 
-    private val usbManager =
-        TestApis.context().instrumentedContext().getSystemService(UsbManager::class.java)!!
+    private val usbManager: UsbManager? by lazy {
+        TestApis.context().instrumentedContext().getSystemService(UsbManager::class.java)
+    }
 
     /**
      * True if this device has an active USB connection.
      */
     fun isConnected(): Boolean {
-        return ShellCommand.builder("dumpsys usb")
-                .executeAndParseOutput { it.contains("connected=true") }
+        return try {
+            ShellCommand.builder("dumpsys usb")
+                    .executeAndParseOutput { it.contains("connected=true") }
+        } catch (e: Exception) {
+            try {
+                val state = ShellCommand.builder("cat /sys/class/android_usb/android0/state")
+                        .execute()
+                        .trim()
+                state == "CONNECTED" || state == "CONFIGURED"
+            } catch (e2: Exception) {
+                try {
+                    val controller = ShellCommand.builder("getprop sys.usb.controller")
+                            .execute()
+                            .trim()
+                    if (controller.isNotEmpty()) {
+                        val state = ShellCommand.builder("cat /sys/class/udc/$controller/state")
+                                .execute()
+                                .trim()
+                        state == "configured"
+                    } else {
+                        true
+                    }
+                } catch (e3: Exception) {
+                    true
+                }
+            }
+        }
     }
 }
 
