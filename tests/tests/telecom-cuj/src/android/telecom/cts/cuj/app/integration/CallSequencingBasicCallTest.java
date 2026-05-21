@@ -349,6 +349,7 @@ public class CallSequencingBasicCallTest extends BaseAppVerifier {
     private String createUnholdableActiveCall(AppControlWrapper app, TelecomTestApp appName)
             throws Exception {
         String call = addOutgoingCallAndVerify(app, false /*isHoldable*/);
+        verifyCallIsInState(call, STATE_DIALING);
         Log.i(TAG, "createActiveCall: created active call " + call + " on app " + appName);
         setCallStateAndVerify(app, call, STATE_ACTIVE);
         return call;
