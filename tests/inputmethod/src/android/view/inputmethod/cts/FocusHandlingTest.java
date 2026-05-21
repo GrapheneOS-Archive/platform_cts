@@ -509,7 +509,7 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
             });
             final var editText = editTextRef.get();
 
-            notExpectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
             expectImeInvisible(TIMEOUT);
 
             assertTrue("showSoftInput must success if the View has IME focus", getOnMainSync(() -> {
