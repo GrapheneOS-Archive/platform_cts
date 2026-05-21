@@ -140,8 +140,6 @@ class NumFacesTest(its_base_test.ItsBaseTest):
       logging.debug('active array size: %s', str(a))
       file_name_stem = os.path.join(self.log_path, _NAME)
 
-      cam.do_3a(mono_camera=mono_camera)
-
       for fd_mode in fd_modes:
         logging.debug('face detection mode: %d', fd_mode)
         if not _FD_MODE_OFF <= fd_mode <= _FD_MODE_FULL:
@@ -150,7 +148,8 @@ class NumFacesTest(its_base_test.ItsBaseTest):
         req = capture_request_utils.auto_capture_request()
         req['android.statistics.faceDetectMode'] = fd_mode
         fmt = {'format': 'yuv', 'width': _W, 'height': _H}
-        caps = cam.do_capture([req]*_NUM_TEST_FRAMES, fmt)
+        cam.do_3a(mono_camera=mono_camera, out_surfaces=fmt)
+        caps = cam.do_capture([req]*_NUM_TEST_FRAMES, fmt, reuse_session=True)
         for i, cap in enumerate(caps):
           fd_mode_cap = cap['metadata']['android.statistics.faceDetectMode']
           if fd_mode_cap != fd_mode:
