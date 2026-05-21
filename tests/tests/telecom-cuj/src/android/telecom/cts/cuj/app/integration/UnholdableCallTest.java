@@ -27,6 +27,7 @@ import static android.telecom.cts.apps.TelecomTestApp.TransactionalVoipAppMain;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.fail;
 
 import android.net.Uri;
 import android.os.Bundle;
@@ -343,7 +344,8 @@ public class UnholdableCallTest extends BaseAppVerifier {
     @Test
     public void answerIncoming_dropsOngoing_TxVoipToTxVoip() throws Exception {
         verifyAnswerIncomingWithOngoingUnholdableCall(
-                TransactionalVoipAppMain, TransactionalVoipAppMain);
+                TransactionalVoipAppMain, TransactionalVoipAppMain,
+                true /*expectOngoingToDisconnect*/);
     }
 
     /**
@@ -353,59 +355,164 @@ public class UnholdableCallTest extends BaseAppVerifier {
     @Test
     public void answerIncoming_dropsOngoing_LegacyVoipToLegacyVoip() throws Exception {
         verifyAnswerIncomingWithOngoingUnholdableCall(
-                ConnectionServiceVoipAppMain, ConnectionServiceVoipAppMain);
+                ConnectionServiceVoipAppMain, ConnectionServiceVoipAppMain,
+                true /*expectOngoingToDisconnect*/);
+    }
+
+    /**
+     * Tests that answering an incoming call from a Transactional VoIP App via InCallService does
+     * NOT disconnect an ongoing, unholdable Managed call.
+     */
+    @Test
+    public void testAnswerIncoming_DoesNotDisconnect_ManagedToTxVoip() throws Exception {
+        verifyAnswerIncomingWithOngoingUnholdableCall(
+                ManagedConnectionServiceApp,
+                TransactionalVoipAppMain,
+                false /*expectOngoingToDisconnect*/);
+    }
+
+    /**
+     * Tests that answering an incoming call from a Legacy VoIP App via InCallService does NOT
+     * disconnect an ongoing, unholdable Managed call.
+     */
+    @Test
+    public void testAnswerIncoming_DoesNotDisconnect_ManagedToCsVoip() throws Exception {
+        verifyAnswerIncomingWithOngoingUnholdableCall(
+                ManagedConnectionServiceApp,
+                ConnectionServiceVoipAppMain,
+                false /*expectOngoingToDisconnect*/);
+    }
+
+    /**
+     * Tests that answering an incoming call from a Managed App via InCallService successfully
+     * disconnects an ongoing, unholdable Transactional VoIP call.
+     */
+    @Test
+    public void testAnswerIncoming_DropsOngoingTxVoip_TxVoipToManaged() throws Exception {
+        verifyAnswerIncomingWithOngoingUnholdableCall(
+                TransactionalVoipAppMain,
+                ManagedConnectionServiceApp,
+                true /*expectOngoingToDisconnect*/);
+    }
+
+    /**
+     * Tests that answering an incoming call from a Managed App via InCallService successfully
+     * disconnects an ongoing, unholdable Legacy VoIP call.
+     */
+    @Test
+    public void testAnswerIncoming_DropsOngoingCsVoip_CsVoipToManaged() throws Exception {
+        verifyAnswerIncomingWithOngoingUnholdableCall(
+                ConnectionServiceVoipAppMain,
+                ManagedConnectionServiceApp,
+                true /*expectOngoingToDisconnect*/);
+    }
+
+    /**
+     * Tests that answering an incoming call from a Legacy VoIP App via InCallService successfully
+     * disconnects an ongoing, unholdable Transactional VoIP call.
+     */
+    @Test
+    public void testAnswerIncoming_DropsOngoingTxVoip_TxVoipToCsVoip() throws Exception {
+        verifyAnswerIncomingWithOngoingUnholdableCall(
+                TransactionalVoipAppMain,
+                ConnectionServiceVoipAppMain,
+                true /*expectOngoingToDisconnect*/);
+    }
+
+    /**
+     * Tests that answering an incoming call from a Transactional VoIP App via InCallService
+     * successfully disconnects an ongoing, unholdable Legacy VoIP call.
+     */
+    @Test
+    public void testAnswerIncoming_DropsOngoingCsVoip_CsVoipToTxVoip() throws Exception {
+        verifyAnswerIncomingWithOngoingUnholdableCall(
+                ConnectionServiceVoipAppMain,
+                TransactionalVoipAppMain,
+                true /*expectOngoingToDisconnect*/);
     }
 
     /*********************************************************************************************
      *                           Helpers
      * /******************************************************************************************/
 
+    /**
+     * Verifies the Telecom system's behavior when attempting to answer a new incoming call while
+     * there is already an active, unholdable ongoing call.
+     *
+     * @param ongoingApp The app managing the active, unholdable call.
+     * @param incomingApp The app receiving the new incoming call.
+     * @param expectOngoingToDisconnect If true, verifies that answering the incoming call
+     *     successfully disconnects the ongoing call. If false, verifies that the ongoing call
+     *     remains active and the incoming call does not drop it.
+     */
     private void verifyAnswerIncomingWithOngoingUnholdableCall(
-            TelecomTestApp ongoingApp, TelecomTestApp incomingApp) throws Exception {
+            TelecomTestApp ongoingApp,
+            TelecomTestApp incomingApp,
+            boolean expectOngoingToDisconnect)
+            throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
 
         AppControlWrapper ongoingAppWrapper = null;
         AppControlWrapper incomingAppWrapper = null;
+        String ongoingCallId = null;
+        String incomingCallId = null;
         boolean isHoldable = false;
 
         try {
             // 1. Set up the ongoing, unholdable call
             ongoingAppWrapper = bindToApp(ongoingApp);
-            String ongoingCallId = addOutgoingCallAndVerify(ongoingAppWrapper, isHoldable);
+            ongoingCallId = addOutgoingCallAndVerify(ongoingAppWrapper, isHoldable);
 
             verifyCallIsInState(ongoingCallId, STATE_DIALING);
             setCallStateAndVerify(ongoingAppWrapper, ongoingCallId, STATE_ACTIVE);
 
             // 2. Set up the incoming call wrapper
-            incomingAppWrapper =
-                    ongoingApp.equals(incomingApp) ? ongoingAppWrapper : bindToApp(incomingApp);
-
-            String incomingCallId = addIncomingCallAndVerify(incomingAppWrapper, isHoldable);
+            incomingAppWrapper = ongoingApp.equals(incomingApp) ?
+                    ongoingAppWrapper : bindToApp(incomingApp);
+            incomingCallId = addIncomingCallAndVerify(incomingAppWrapper, isHoldable);
 
             // 3. Answer the incoming call via InCallService
             answerViaInCallService(incomingCallId, android.telecom.VideoProfile.STATE_AUDIO_ONLY);
 
-            // 4. Verify the telecom system swapped the calls correctly
-            verifyCallIsInState(incomingCallId, STATE_ACTIVE);
-            verifyCallIsInState(ongoingCallId, STATE_DISCONNECTED);
+            // 4. Verify outcomes based on expected telecom behavior
+            if (expectOngoingToDisconnect) {
+                // Verify the telecom system swapped the calls correctly
+                verifyCallIsInState(incomingCallId, STATE_ACTIVE);
+                verifyCallIsInState(ongoingCallId, STATE_DISCONNECTED);
+                setCallStateAndVerify(incomingAppWrapper, incomingCallId, STATE_DISCONNECTED);
+            } else {
+                // Wait for 2 seconds and check the incoming call state to ensure it didn't
+                // disconnect
+                android.os.SystemClock.sleep(2000);
 
-            // 5. Clean up the active call
-            setCallStateAndVerify(incomingAppWrapper, incomingCallId, STATE_DISCONNECTED);
+                int state = getCallState(incomingCallId);
+                if (state == STATE_DISCONNECTED || state == -1) {
+                    fail("Incoming call " + incomingCallId
+                            + " moved to DISCONNECTED state unexpectedly.");
+                }
+
+                // The ongoing call should still be ACTIVE since the incoming call didn't drop it
+                verifyCallIsInState(ongoingCallId, STATE_ACTIVE);
+                setCallStateAndVerify(ongoingAppWrapper, ongoingCallId, STATE_DISCONNECTED);
+                setCallStateAndVerify(incomingAppWrapper, incomingCallId, STATE_DISCONNECTED);
+            }
 
         } finally {
-            // Tear down incoming app if it was distinctly bound
+            // 5. Tear down apps
             if (incomingAppWrapper != null && incomingAppWrapper != ongoingAppWrapper) {
                 tearDownApp(incomingAppWrapper);
             }
-            // Always tear down the ongoing app
             if (ongoingAppWrapper != null) {
                 tearDownApp(ongoingAppWrapper);
             }
         }
     }
 
+    /**
+     * Helper method to verify that a request to place an unholdable call on hold fails.
+     */
     private void verifyHoldFails_ConnectionService(AppControlWrapper appControlWrapper)
             throws Exception {
         String mo = addOutgoingCallAndVerify(appControlWrapper, false /* isHoldable */);

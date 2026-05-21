@@ -914,6 +914,17 @@ public class BaseAppVerifierImpl {
             .dropShellPermissionIdentity();
     }
 
+    public int getCallState(String id) {
+        waitForInCallServiceBinding(mVerifierMethods);
+        List<Call> calls = mVerifierMethods.getOngoingCalls();
+        for (Call call : calls) {
+            if (call.getDetails().getId().equals(id)) {
+                return call.getState();
+            }
+        }
+        return -1;
+    }
+
     private Call findTargetCall(String id) {
         waitForInCallServiceBinding(mVerifierMethods);
         List<Call> calls = mVerifierMethods.getOngoingCalls();

@@ -512,6 +512,10 @@ public class BaseAppVerifier {
         return mBaseAppVerifierImpl.isCallHoldable(id);
     }
 
+    public int getCallState(String id) {
+        return mBaseAppVerifierImpl.getCallState(id);
+    }
+
     public CallException setCallStateButExpectOnError(AppControlWrapper appControl,
                                                       String id,
                                                       int targetCallState)
