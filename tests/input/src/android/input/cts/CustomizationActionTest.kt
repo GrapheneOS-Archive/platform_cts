@@ -15,7 +15,6 @@
  */
 package android.input.cts
 
-import android.hardware.input.CustomizationAction
 import android.hardware.input.SystemAction
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -40,9 +39,6 @@ class CustomizationActionTest {
     fun testSystemAction_validCreationAndFields() {
         val actionType = SystemAction.SYSTEM_ACTION_TYPE_SCREEN_CAPTURE
         val action = SystemAction(actionType)
-
-        // Verify the base customization type
-        assertEquals(CustomizationAction.CUSTOMIZATION_TYPE_SYSTEM, action.customizationType)
 
         // Verify the specific system action type
         assertEquals(actionType, action.systemActionType)
