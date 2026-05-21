@@ -73,11 +73,11 @@ class TestAppAgent(private val context: Context, private val session: ComputerCo
         }
     }
 
-    fun launchApplication(intent: Intent, options: Bundle? = null) {
-        Log.d("TestAppAgent", "Launching application with intent: $intent")
+    fun startActivity(intent: Intent, options: Bundle? = null) {
+        Log.d("TestAppAgent", "Started an activity with intent: $intent")
         actAndWaitForStable {
-            session.launchApplication(intent, options)
-            Log.d("TestAppAgent", "Launched application with intent: $intent")
+            session.startActivity(intent, options)
+            Log.d("TestAppAgent", "Started an activity with intent: $intent")
         }
     }
 
