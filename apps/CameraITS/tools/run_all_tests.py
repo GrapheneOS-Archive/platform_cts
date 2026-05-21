@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import concurrent.futures
 import glob
 import json
 import logging
@@ -46,6 +47,7 @@ PLACEHOLDER_DEVICE_TEXT = '<device-id>'
 PLACEHOLDER_TABLET_TEXT = '<tablet-id>'
 ACTIVITY_START_WAIT = 1.5  # seconds
 MERGE_RESULTS_TIMEOUT = 3600  # seconds
+_RESULTSTORE_UPLOAD_TIMEOUT = 300  # seconds
 
 NUM_TRIES = 2
 RESULT_PASS = 'PASS'
@@ -767,6 +769,8 @@ def main():
   camera_id_combos = []
   testbed_index = None
   num_testbeds = None
+  upload_futures = []
+  executor = concurrent.futures.ThreadPoolExecutor()
 
   # Override camera, scenes and testbed with cmd line values if available
   for s in list(sys.argv[1:]):
@@ -1330,7 +1334,10 @@ def main():
         results[s][TIME_KEY_END] = scene_end_time
         if requested_upload:
           logging.info('Uploading results to ResultStore for %s', s)
-          _upload_results_to_resultstore(mobly_scene_output_logs_path)
+          future = executor.submit(
+              _upload_results_to_resultstore, mobly_scene_output_logs_path
+          )
+          upload_futures.append(future)
       else:
         logging.info('%s compatibility score: 0/100\n')
 
@@ -1423,6 +1430,17 @@ def main():
     else:
       with open(f'testbed_{testbed_index}_completed.tmp', 'w') as _:
         pass
+
+  if upload_futures:
+    print('Waiting for background ResultStore uploads to complete...')
+    _, not_done = concurrent.futures.wait(
+        upload_futures, timeout=_RESULTSTORE_UPLOAD_TIMEOUT
+    )
+    if not_done:
+      print(f'Timeout of {_RESULTSTORE_UPLOAD_TIMEOUT} seconds reached '
+            'while waiting for background uploads.',
+      )
+  executor.shutdown(wait=False)
 
 if __name__ == '__main__':
   main()
