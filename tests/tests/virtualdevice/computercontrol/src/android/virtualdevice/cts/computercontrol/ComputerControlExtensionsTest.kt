@@ -25,6 +25,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
+import android.platform.test.annotations.RequiresFlagsDisabled
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.LockScreenSession
 import android.server.wm.WindowManagerStateHelper
@@ -41,7 +42,6 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
-import org.junit.Ignore
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -287,7 +287,7 @@ class ComputerControlExtensionsTest {
         }
     }
 
-    @Ignore("b/498966834")
+    @RequiresFlagsDisabled(Flags.FLAG_COMPUTER_CONTROL_PER_APP_CONSENT)
     @Test
     fun testRequestSession_failWithPermissionDenied() {
         try {
