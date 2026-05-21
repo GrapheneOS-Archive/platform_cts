@@ -661,6 +661,9 @@ public class RingerTest extends BaseAppVerifier {
                     "DND mode should be restored to the original state",
                     originalInterruptionFilter,
                     restoredInterruptionFilter);
+
+            // Release music audio focus
+            releaseAudioFocusForMusic();
         }
     }
 
