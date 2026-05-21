@@ -16,14 +16,28 @@
 
 package com.android.cts.pcc.egresstests.app;
 
-import android.app.Service;
-import android.content.Intent;
-import android.os.IBinder;
+import android.app.privatecompute.AssistantQueryRequest;
+import android.app.privatecompute.AssistantQueryResponse;
+import android.app.privatecompute.EgressReceiverService;
+import android.app.privatecompute.PccEgressException;
+import android.os.OutcomeReceiver;
 
-/** Temporary Service stub to satisfy manifest action BIND verification in Pair 1. */
-public class EgressTestService extends Service {
+import androidx.annotation.NonNull;
+
+/** Mock Assistant Egress Receiver Service implementing abstract AOSP EgressReceiverService. */
+public class EgressTestService extends EgressReceiverService {
     @Override
-    public IBinder onBind(Intent intent) {
-        return null;
+    public void onQueryReceived(
+            @NonNull AssistantQueryRequest request,
+            @NonNull OutcomeReceiver<AssistantQueryResponse, PccEgressException> callback) {
+        final String queryId = request.getQuery().getQueryId();
+
+        final String responsePayload = "mock_response_for_" + queryId;
+        final AssistantQueryResponse response =
+                new AssistantQueryResponse.Builder()
+                        .setQueryId(queryId)
+                        .setQueryResponse(responsePayload)
+                        .build();
+        callback.onResult(response);
     }
 }
