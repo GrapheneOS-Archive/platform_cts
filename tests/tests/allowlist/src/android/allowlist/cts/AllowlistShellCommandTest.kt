@@ -46,10 +46,10 @@ import org.junit.Test
 @AppModeFull(reason = "AllowlistManager cannot be accessed by instant apps")
 @SuppressLint("MissingPermission")
 class AllowlistShellCommandTest {
-    private val testPackage1 = SignedPackage("test.package.1", byteArrayOf(0x1))
-    private val testPackage2 = SignedPackage("test.package.2", byteArrayOf(0x2))
-    private val testTarget1 = "test.target.1"
-    private val testTarget2 = "test.target.2"
+    private val testPackage1 = SignedPackage("test.package1", byteArrayOf(0x1))
+    private val testPackage2 = SignedPackage("test.package2", byteArrayOf(0x2))
+    private val testTarget1 = "test.target1"
+    private val testTarget2 = "test.target2"
     private val hexFormat = HexFormat.of()
 
     private val context = InstrumentationRegistry.getInstrumentation().context
@@ -249,7 +249,7 @@ class AllowlistShellCommandTest {
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
         assertThat(output)
-            .contains("SignedPackage{packageName=test.package.1, certificateDigest=01}")
+            .contains("SignedPackage{packageName=test.package1, certificateDigest=01}")
 
         runShellCommand(
             "cmd allowlist clear-shell-allowlist " +
@@ -279,7 +279,7 @@ class AllowlistShellCommandTest {
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
         assertThat(output)
-            .contains("SignedPackage{packageName=test.package.1, certificateDigest=01}")
+            .contains("SignedPackage{packageName=test.package1, certificateDigest=01}")
     }
 
     @Test
@@ -295,11 +295,11 @@ class AllowlistShellCommandTest {
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
         assertThat(output)
-            .contains("SignedPackage{packageName=test.package.2, certificateDigest=02}")
+            .contains("SignedPackage{packageName=test.package2, certificateDigest=02}")
         assertThat(output)
-            .contains("SignedPackage{packageName=test.target.1, certificateDigest=null}")
+            .contains("SignedPackage{packageName=test.target1, certificateDigest=null}")
         assertThat(output)
-            .contains("SignedPackage{packageName=test.target.2, certificateDigest=null}")
+            .contains("SignedPackage{packageName=test.target2, certificateDigest=null}")
     }
 
     @Test
@@ -320,7 +320,7 @@ class AllowlistShellCommandTest {
 
         setTestProviderResponse(context, customResponse)
 
-        val testPackage3 = SignedPackage("test.package.3", byteArrayOf(0x3))
+        val testPackage3 = SignedPackage("test.package3", byteArrayOf(0x3))
         val request = createRequest(arrayListOf(testPackage1, testPackage2, testPackage3))
         val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
         assertThat(allowedPackages).containsExactly(testPackage1, testPackage2)
