@@ -5,11 +5,13 @@
       "file_patterns": ["CtsWindowInfoUtils\\.java"]
     },
     {
-      "name": "CtsInputTestCases",
-      "file_patterns": ["CtsWindowInfoUtils\\.java"]
-    },
-    {
       "name": "CtsSurfaceControlTests",
+      "file_patterns": ["CtsWindowInfoUtils\\.java"]
+    }
+  ],
+  "presubmit-large": [
+    {
+      "name": "CtsInputTestCases",
       "file_patterns": ["CtsWindowInfoUtils\\.java"]
     }
   ]
