@@ -3530,6 +3530,44 @@ public class ViewTest {
 
     @UiThreadTest
     @Test
+    @RequiresFlagsEnabled("android.view.accessibility.fix_focus_scrolling_offsets")
+    public void testOnFocusChanged_withScrollOffsets_cancelsScrollOffsets() throws Throwable {
+        ViewGroup viewGroup = (ViewGroup) mActivity.findViewById(R.id.viewlayout_root);
+        MockView view = new MockView(mActivity);
+        MockViewGroupParent parent = new MockViewGroupParent(mActivity);
+        MockViewGroupParent grandparent = new MockViewGroupParent(mActivity);
+
+        parent.addView(view);
+        grandparent.addView(parent);
+        viewGroup.addView(grandparent);
+
+        view.setFocusable(true);
+        view.layout(10, 20, 110, 120); // child.mTop = 20, child.mLeft = 10
+        view.scrollTo(30, 40); // mScrollX = 30, mScrollY = 40
+
+        parent.reset();
+        grandparent.reset();
+        view.requestFocus();
+
+        assertTrue(view.hasCalledOnFocusChanged());
+        assertTrue(view.hasFocus());
+
+        // The direct parent receives the request in the child's local coordinate space,
+        // which corresponds to the child's drawing bounds: (mScrollX, mScrollY, mScrollX + width,
+        // mScrollY + height).
+        Rect parentRect = parent.getLastRequestedChildRectOnScreen();
+        assertEquals(new Rect(30, 40, 130, 140), parentRect);
+
+        // The grandparent receives the translated coordinates: child.mScrollY + (child.mTop -
+        // child.mScrollY) = child.mTop.
+        // Under getDrawingRect(r), this cancels out internal scroll offsets and maps to the child's
+        // physical bounds.
+        Rect grandparentRect = grandparent.getLastRequestedChildRectOnScreen();
+        assertEquals(new Rect(10, 20, 110, 120), grandparentRect);
+    }
+
+    @UiThreadTest
+    @Test
     public void testRestoreDefaultFocus() {
         MockView view = new MockView(mActivity);
         view.restoreDefaultFocus();
