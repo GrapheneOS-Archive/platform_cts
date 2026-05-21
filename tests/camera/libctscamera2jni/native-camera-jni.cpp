@@ -4517,6 +4517,9 @@ class AvailabilityContext {
 
         camera_status_t initialize();
         int getAcessCallbackCountAndReset();
+        int getUnavailableCount();
+        int getAvailableCount();
+        void resetCounts();
 
     private:
         std::unique_ptr<ACameraManager> mCameraManager;
@@ -4563,6 +4566,20 @@ int AvailabilityContext::getAcessCallbackCountAndReset() {
     auto ret = mServiceListener->getCameraAccessPrioritiesChangedCount();
     mServiceListener->resetCount();
     return ret;
+}
+
+int AvailabilityContext::getUnavailableCount() {
+    auto ret = mServiceListener->getUnavailableCount();
+    return ret;
+}
+
+int AvailabilityContext::getAvailableCount() {
+    auto ret = mServiceListener->getAvailableCount();
+    return ret;
+}
+
+void AvailabilityContext::resetCounts() {
+    mServiceListener->resetCount();
 }
 
 AvailabilityContext::~AvailabilityContext() {
@@ -4620,6 +4637,72 @@ releaseAvailabilityCallbacksNative(
 
     AvailabilityContext* ctx = reinterpret_cast<AvailabilityContext*>(context);
     delete ctx;
+}
+
+extern "C" jlong Java_android_hardware_multiprocess_camera_cts_CameraFrozenStateNativeTestService_\
+initializeAvailabilityCallbacksNative(JNIEnv* env, jclass /*clazz*/) {
+    ALOGV("%s", __FUNCTION__);
+
+    AvailabilityContext* ctx = new AvailabilityContext();
+
+    auto rc = ctx->initialize();
+    if (rc != ACAMERA_OK) {
+        delete ctx;
+        LOG_ERROR(errorString, "Availability context initialization failed: %d", rc);
+        return 0;
+    }
+
+    return (jlong)ctx;
+}
+
+extern "C" void Java_android_hardware_multiprocess_camera_cts_CameraFrozenStateNativeTestService_\
+releaseAvailabilityCallbacksNative(JNIEnv* env, jclass /*clazz*/, jlong context) {
+    ALOGV("%s", __FUNCTION__);
+
+    if (context == 0) {
+        return;
+    }
+
+    AvailabilityContext* ctx = reinterpret_cast<AvailabilityContext*>(context);
+    delete ctx;
+}
+
+extern "C" jint Java_android_hardware_multiprocess_camera_cts_CameraFrozenStateNativeTestService_\
+getAvailableCountNative(JNIEnv* env, jclass /*clazz*/, jlong context) {
+    ALOGV("%s", __FUNCTION__);
+
+    if (context == 0) {
+        LOG_ERROR(errorString, "Invalid availability context");
+        return 0;
+    }
+
+    AvailabilityContext* ctx = reinterpret_cast<AvailabilityContext*>(context);
+    return ctx->getAvailableCount();
+}
+
+extern "C" jint Java_android_hardware_multiprocess_camera_cts_CameraFrozenStateNativeTestService_\
+getUnavailableCountNative(JNIEnv* env, jclass /*clazz*/, jlong context) {
+    ALOGV("%s", __FUNCTION__);
+
+    if (context == 0) {
+        LOG_ERROR(errorString, "Invalid availability context");
+        return 0;
+    }
+
+    AvailabilityContext* ctx = reinterpret_cast<AvailabilityContext*>(context);
+    return ctx->getUnavailableCount();
+}
+
+extern "C" void Java_android_hardware_multiprocess_camera_cts_CameraFrozenStateNativeTestService_\
+resetCountsNative(JNIEnv* env, jclass /*clazz*/, jlong context) {
+    ALOGV("%s", __FUNCTION__);
+
+    if (context == 0) {
+        return;
+    }
+
+    AvailabilityContext* ctx = reinterpret_cast<AvailabilityContext*>(context);
+    ctx->resetCounts();
 }
 
 extern "C" jboolean

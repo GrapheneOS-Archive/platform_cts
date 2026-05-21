@@ -72,6 +72,12 @@
             android:exported="false">
         </service>
 
+        <service android:name="android.hardware.multiprocess.camera.cts.CameraFrozenStateTestService"
+            android:process=":camera2FrozenStateProcess" />
+
+        <service android:name="android.hardware.multiprocess.camera.cts.CameraFrozenStateNativeTestService"
+            android:process=":camera2FrozenStateNativeProcess" />
+
         <activity android:name="android.hardware.multiprocess.camera.cts.Camera1Activity"
             android:label="RemoteCamera1Activity"
             android:screenOrientation="locked"
