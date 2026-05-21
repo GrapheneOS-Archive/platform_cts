@@ -33,6 +33,7 @@ import static android.view.inputmethod.cts.util.TestUtils.runOnMainSync;
 import static android.view.inputmethod.cts.util.TestUtils.waitOnMainUntil;
 
 import static com.android.cts.mockime.ImeEventStreamTestUtils.EventFilterMode.CHECK_EXIT_EVENT_ONLY;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.NOT_EXPECT_TIMEOUT;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.WindowLayoutInfoParcelable;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.eventMatcher;
@@ -48,6 +49,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static com.google.common.truth.TruthJUnit.assume;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -76,6 +78,7 @@ import android.server.wm.WindowManagerStateHelper;
 import android.server.wm.settings.SettingsSession;
 import android.text.TextUtils;
 import android.view.Display;
+import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.View;
@@ -1221,30 +1224,164 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @ApiTest(apis = {
-            "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent"})
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent",
+                "android.inputmethodservice.AbstractInputMethodService#onShouldVerifyKeyEvent"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_VERIFY_KEY_EVENT)
-    public void testOnShouldVerifyKeyEvent() throws Exception {
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
-            ensureImeRunning();
+    public void testOnShouldVerifyKeyEvent_callSuper() throws Exception {
+        runOnShouldVerifyKeyEventTest(
+                ImeSettings.VerifyKeyEventBehavior.CALL_SUPER,
+                /* forgeAndDelayKey= */ false,
+                stream -> {
+                    // ACTION_DOWN
+                    expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    expectEvent(stream, eventMatcher("onKeyDown"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                    // ACTION_UP
+                    expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    expectEvent(stream, eventMatcher("onKeyUp"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                });
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent",
+                "android.inputmethodservice.AbstractInputMethodService#onShouldVerifyKeyEvent"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VERIFY_KEY_EVENT)
+    public void testOnShouldVerifyKeyEvent_returnTrue() throws Exception {
+        runOnShouldVerifyKeyEventTest(
+                ImeSettings.VerifyKeyEventBehavior.RETURN_TRUE,
+                /* forgeAndDelayKey= */ false,
+                stream -> {
+                    // ACTION_DOWN
+                    ImeEvent verifyEventDown =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertTrue(verifyEventDown.getReturnBooleanValue());
+                    expectEvent(stream, eventMatcher("onKeyDown"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                    // ACTION_UP
+                    ImeEvent verifyEventUp =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertTrue(verifyEventUp.getReturnBooleanValue());
+                    expectEvent(stream, eventMatcher("onKeyUp"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                });
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent",
+                "android.inputmethodservice.AbstractInputMethodService#onShouldVerifyKeyEvent"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VERIFY_KEY_EVENT)
+    public void testOnShouldVerifyKeyEvent_returnFalse_forged() throws Exception {
+        runOnShouldVerifyKeyEventTest(
+                ImeSettings.VerifyKeyEventBehavior.RETURN_FALSE,
+                /* forgeAndDelayKey= */ true,
+                stream -> {
+                    // ACTION_DOWN
+                    ImeEvent verifyEventDown =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertFalse(verifyEventDown.getReturnBooleanValue());
+                    expectEvent(stream, eventMatcher("onKeyDown"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                    // ACTION_UP
+                    ImeEvent verifyEventUp =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertFalse(verifyEventUp.getReturnBooleanValue());
+                    expectEvent(stream, eventMatcher("onKeyUp"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                });
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent",
+                "android.inputmethodservice.AbstractInputMethodService#onShouldVerifyKeyEvent"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VERIFY_KEY_EVENT)
+    public void testOnShouldVerifyKeyEvent_returnTrue_forged_drops() throws Exception {
+        runOnShouldVerifyKeyEventTest(
+                ImeSettings.VerifyKeyEventBehavior.RETURN_TRUE,
+                /* forgeAndDelayKey= */ true,
+                stream -> {
+                    // ACTION_DOWN
+                    ImeEvent verifyEventDown =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertTrue(verifyEventDown.getReturnBooleanValue());
+                    notExpectEvent(stream, eventMatcher("onKeyDown"), NOT_EXPECT_TIMEOUT);
+                    // ACTION_UP
+                    ImeEvent verifyEventUp =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertTrue(verifyEventUp.getReturnBooleanValue());
+                    notExpectEvent(stream, eventMatcher("onKeyUp"), NOT_EXPECT_TIMEOUT);
+                });
+    }
+
+    private ImeEvent expectOnShouldVerifyKeyEvent(ImeEventStream stream, int expectedKeyCode)
+            throws Exception {
+        ImeEvent event =
+                expectEvent(
+                        stream,
+                        eventMatcher("onShouldVerifyKeyEvent"),
+                        CHECK_EXIT_EVENT_ONLY,
+                        TIMEOUT);
+        KeyEvent receivedEvent = event.getArguments().getParcelable("keyEvent", KeyEvent.class);
+        assertNotNull(receivedEvent);
+        assertEquals(expectedKeyCode, receivedEvent.getKeyCode());
+        return event;
+    }
+
+    private interface StreamVerifier {
+        void verify(ImeEventStream stream) throws Exception;
+    }
+
+    private void runOnShouldVerifyKeyEventTest(
+            @ImeSettings.VerifyKeyEventBehavior int behavior,
+            boolean forgeAndDelayKey,
+            StreamVerifier verifier)
+            throws Exception {
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        InstrumentationRegistry.getInstrumentation().getContext(),
+                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                        new ImeSettings.Builder().setVerifyKeyEventBehavior(behavior))) {
+
+            TestActivity.startSync(
+                    activity -> {
+                        final EditText editText =
+                                new EditText(activity) {
+                                    @Override
+                                    public boolean dispatchKeyEventPreIme(KeyEvent event) {
+                                        // The framework drops unverified events that are older
+                                        // than a system-defined threshold, which defaults to 100ms
+                                        // (IInputMethodSessionWrapper.KEY_EVENT_ALLOW_PERIOD_MS).
+                                        // Sleep for 1s to ensure this is long enough to verify
+                                        // that stale and forged events are dropped.
+                                        if (forgeAndDelayKey) {
+                                            SystemClock.sleep(1000);
+                                            event.setSource(InputDevice.SOURCE_MOUSE);
+                                            event.setDisplayId(event.getDisplayId() + 1);
+                                        }
+                                        return super.dispatchKeyEventPreIme(event);
+                                    }
+                                };
+                        editText.setPrivateImeOptions(mMarker);
+                        editText.requestFocus();
+                        activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                        return editText;
+                    });
+
             final ImeEventStream stream = imeSession.openEventStream();
 
             expectEvent(stream, eventMatcher("onCreate"), TIMEOUT);
             expectEvent(stream, eventMatcher("bindInput"), TIMEOUT);
-            expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
 
-            final int injectedKeyCode = KeyEvent.KEYCODE_1;
-            injectKeyEvent(injectedKeyCode, mInstrumentation);
+            injectKeyEvent(KeyEvent.KEYCODE_1, mInstrumentation);
 
-            final Bundle arguments = expectEvent(stream,
-                    eventMatcher("onShouldVerifyKeyEvent"),
-                    TIMEOUT).getArguments();
-            KeyEvent receivedEvent = arguments.getParcelable("keyEvent", KeyEvent.class);
-            assertNotNull(receivedEvent);
-            assertEquals(receivedEvent.getKeyCode(), injectedKeyCode);
+            verifier.verify(stream);
         }
     }
 
