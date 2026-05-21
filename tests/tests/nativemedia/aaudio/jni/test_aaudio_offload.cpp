@@ -192,15 +192,22 @@ TEST_P(AAudioOffloadTest, testFlushFromFrame) {
 
     int64_t position = -1;
     // Negative position is invalid.
-    EXPECT_EQ(AAUDIO_ERROR_OUT_OF_RANGE,
+    EXPECT_EQ(AAUDIO_ERROR_ILLEGAL_ARGUMENT,
               AAudioStream_flushFromFrame(mStream, AAUDIO_FLUSH_FROM_ACCURACY_UNDEFINED,
                                           &position));
 
+    // Greater than written frames will be clamped to frames written if the accuracy is undefined.
+    // AAUDIO_ERROR_OUT_OF_RANGE will be returned if the accuracy is
+    // AAUDIO_FLUSH_FROM_FRAME_ACCURATE.
     position = framesWritten + kSampleRate;
-    // Greater than frames written is invalid.
     EXPECT_EQ(AAUDIO_ERROR_OUT_OF_RANGE,
+              AAudioStream_flushFromFrame(mStream, AAUDIO_FLUSH_FROM_FRAME_ACCURATE, &position));
+    position = framesWritten + kSampleRate;
+    EXPECT_EQ(AAUDIO_OK,
               AAudioStream_flushFromFrame(mStream, AAUDIO_FLUSH_FROM_ACCURACY_UNDEFINED,
                                           &position));
+    EXPECT_EQ(framesWritten, position);
+
     position = 0;
     aaudio_result_t result =
             AAudioStream_flushFromFrame(mStream, AAUDIO_FLUSH_FROM_FRAME_ACCURATE, &position);
