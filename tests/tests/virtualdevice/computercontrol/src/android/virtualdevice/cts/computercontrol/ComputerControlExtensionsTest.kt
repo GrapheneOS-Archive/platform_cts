@@ -16,15 +16,10 @@
 
 package android.virtualdevice.cts.computercontrol
 
-import android.app.Activity
-import android.app.Service
 import android.companion.virtual.VirtualDevice
 import android.companion.virtual.VirtualDeviceManager
 import android.companion.virtualdevice.flags.Flags
 import android.content.ComponentName
-import android.content.Intent
-import android.os.Binder
-import android.os.IBinder
 import android.platform.test.annotations.RequiresFlagsDisabled
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.LockScreenSession
@@ -100,7 +95,8 @@ class ComputerControlExtensionsTest {
     @Test
     fun testRequestSession_emptySessionName() {
         val params =
-            ComputerControlSession.Params.Builder(context)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setName("")
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
@@ -112,8 +108,8 @@ class ComputerControlExtensionsTest {
     @Test
     fun testRequestSession_multipleLiveSessionSameName() {
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
         computerControlRule.requestSession(params) { session ->
@@ -127,8 +123,8 @@ class ComputerControlExtensionsTest {
     @Test
     fun testRequestSession_closeAndReopenSessionWithSameName() {
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
         computerControlRule.requestSession(params)
@@ -140,10 +136,7 @@ class ComputerControlExtensionsTest {
     @Test
     fun testRequestSession_emptyTargetPackageNames() {
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
-                .setTargetPackageNames(listOf())
-                .build()
+            computerControlRule.createParamsBuilder(context).setTargetPackageNames(listOf()).build()
         assertThrows(IllegalArgumentException::class.java) {
             computerControlRule.requestSession(params)
         }
@@ -152,8 +145,8 @@ class ComputerControlExtensionsTest {
     @Test
     fun testRequestSession_invalidTargetPackageNames() {
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf("invalid.package.name"))
                 .build()
         assertThrows(IllegalArgumentException::class.java) {
@@ -164,8 +157,8 @@ class ComputerControlExtensionsTest {
     @Test
     fun testRequestSession_validAndInvalidTargetPackageNames() {
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME, "invalid.package.name"))
                 .build()
         assertThrows(IllegalArgumentException::class.java) {
@@ -176,8 +169,8 @@ class ComputerControlExtensionsTest {
     @Test
     fun testRequestSession_packageWithoutLauncher() {
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP2_WITHOUT_LAUNCHER_PACKAGE_NAME))
                 .build()
         assertThrows(IllegalArgumentException::class.java) {
@@ -188,15 +181,16 @@ class ComputerControlExtensionsTest {
     @Test
     fun testRequestSession_failWithSessionLimitReached() {
         val params1 =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
         computerControlRule.requestSession(params1) {
             // Request a session with the different name. It should only create one
             // session at the same time. So the second request should fail.
             val params2 =
-                ComputerControlSession.Params.Builder(context)
+                computerControlRule
+                    .createParamsBuilder(context)
                     .setName("${computerControlRule.testName}2")
                     .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                     .build()
@@ -210,8 +204,8 @@ class ComputerControlExtensionsTest {
         LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { session ->
             session.setLockCredential().gotoKeyguard()
             val params =
-                ComputerControlSession.Params.Builder(context)
-                    .setName(computerControlRule.testName)
+                computerControlRule
+                    .createParamsBuilder(context)
                     .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                     .build()
             val errorCode = computerControlRule.requestSessionAndAwaitError(params)
@@ -229,8 +223,8 @@ class ComputerControlExtensionsTest {
             LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
                 lockSession.setLockCredential().gotoKeyguard()
                 val params =
-                    ComputerControlSession.Params.Builder(deviceContext)
-                        .setName(computerControlRule.testName)
+                    computerControlRule
+                        .createParamsBuilder(deviceContext)
                         .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                         .build()
                 val errorCode = computerControlRule.requestSessionAndAwaitError(params, extensions)
@@ -243,7 +237,9 @@ class ComputerControlExtensionsTest {
     fun testRequestSession_activityOnVirtualDevice_succeedWithDeviceLocked() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // The agent has an activity running on the virtual device.
-            deviceSession.launchActivity(ComponentName(context, AgentActivity::class.java))
+            deviceSession.launchActivity(
+                ComponentName(context, ComputerControlAgentActivity::class.java)
+            )
             val deviceContext = context.createDeviceContext(deviceSession.deviceId)
             val deviceExtension =
                 ComputerControlExtensions.getInstance(
@@ -254,8 +250,8 @@ class ComputerControlExtensionsTest {
             LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
                 lockSession.setLockCredential().gotoKeyguard()
                 val params =
-                    ComputerControlSession.Params.Builder(deviceContext)
-                        .setName(computerControlRule.testName)
+                    computerControlRule
+                        .createParamsBuilder(deviceContext)
                         .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                         .build()
                 computerControlRule.requestSession(params, deviceExtension)
@@ -267,7 +263,9 @@ class ComputerControlExtensionsTest {
     fun testRequestSession_bindingFromVirtualDeviceOwner_succeedWithDeviceLocked() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // There is a service binding from the virtual device owner to the agent.
-            deviceSession.bindService(ComponentName(context, AgentService::class.java))
+            deviceSession.bindService(
+                ComponentName(context, ComputerControlAgentService::class.java)
+            )
             val deviceContext = context.createDeviceContext(deviceSession.deviceId)
             val deviceExtension =
                 ComputerControlExtensions.getInstance(
@@ -278,8 +276,8 @@ class ComputerControlExtensionsTest {
             LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
                 lockSession.setLockCredential().gotoKeyguard()
                 val params =
-                    ComputerControlSession.Params.Builder(deviceContext)
-                        .setName(computerControlRule.testName)
+                    computerControlRule
+                        .createParamsBuilder(deviceContext)
                         .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                         .build()
                 computerControlRule.requestSession(params, deviceExtension)
@@ -293,8 +291,8 @@ class ComputerControlExtensionsTest {
         try {
             SystemUtil.runShellCommand("appops set com.android.shell COMPUTER_CONTROL ignore")
             val params =
-                ComputerControlSession.Params.Builder(context)
-                    .setName(computerControlRule.testName)
+                computerControlRule
+                    .createParamsBuilder(context)
                     .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                     .build()
             val errorCode = computerControlRule.requestSessionAndAwaitError(params)
@@ -313,8 +311,11 @@ class ComputerControlExtensionsTest {
             Executors.newSingleThreadExecutor(),
             object : VirtualDeviceManager.VirtualDeviceListener {
                 override fun onVirtualDeviceCreated(deviceId: Int) {
-                    vdm.unregisterVirtualDeviceListener(this)
+
                     val device = vdm.getVirtualDevice(deviceId)!!
+                    if (device.deviceProfile != VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL)
+                        return
+                    vdm.unregisterVirtualDeviceListener(this)
                     latch.countDown()
                     assertThat(device.deviceProfile)
                         .isEqualTo(VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL)
@@ -323,20 +324,14 @@ class ComputerControlExtensionsTest {
         )
 
         val params =
-            ComputerControlSession.Params.Builder(context)
-                .setName(computerControlRule.testName)
+            computerControlRule
+                .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
         computerControlRule.requestSession(params) { session ->
             assertThat(latch.await(TestAppAgent.SESSION_CREATION_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 .isTrue()
         }
-    }
-
-    class AgentActivity : Activity()
-
-    class AgentService : Service() {
-        override fun onBind(intent: Intent?): IBinder? = Binder("AgentService")
     }
 
     companion object {

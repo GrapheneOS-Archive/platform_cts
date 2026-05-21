@@ -51,8 +51,8 @@ class ComputerControlMultiUserTest {
 
     private val params: ComputerControlSession.Params
         get() {
-            return ComputerControlSession.Params.Builder(computerControlRule.context)
-                .setName(computerControlRule.testName)
+            return computerControlRule
+                .createParamsBuilder(computerControlRule.context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
         }
