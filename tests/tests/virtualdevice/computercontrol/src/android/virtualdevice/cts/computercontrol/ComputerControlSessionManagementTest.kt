@@ -387,7 +387,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLifecycleCallback_onClosed_sessionEmpty() {
+    fun testLifecycleCallback_onClosed_callerInitiated_handOver() {
         launchTestAppAgent().use { testAppAgent ->
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
@@ -396,7 +396,7 @@ class ComputerControlSessionManagementTest {
 
             lifecycleCallback.assertInvokeOnClosed { testAppAgent.handOverApplications() }
             assertThat(lifecycleCallback.closeReason)
-                .isEqualTo(ComputerControlSession.CLOSE_REASON_SESSION_EMPTY)
+                .isEqualTo(ComputerControlSession.CLOSE_REASON_CALLER_INITIATED)
         }
     }
 
