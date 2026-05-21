@@ -737,6 +737,48 @@ public class EmbeddedPhotoPickerFeatureInfoTest {
                                 .isSelectionBarVisibleInExpandedMode());
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public void testSetLaunchTab_default_isTabUnset() {
+        final EmbeddedPhotoPickerFeatureInfo info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder().build();
+
+        assertWithMessage("Expected Launch tab is not set")
+                .that(info.getLaunchTab())
+                .isEqualTo(EmbeddedPhotoPickerFeatureInfo.TAB_UNSET);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public void testSetLaunchTab_valueSet_returnsSetTab() {
+        EmbeddedPhotoPickerFeatureInfo info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder()
+                        .setLaunchTab(EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS)
+                        .build();
+
+        assertWithMessage("Expected launch tab is Albums tab")
+                .that(info.getLaunchTab())
+                .isEqualTo(EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS);
+
+        info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder()
+                        .setLaunchTab(EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES)
+                        .build();
+
+        assertWithMessage("Expected launch tab is Photos tab")
+                .that(info.getLaunchTab())
+                .isEqualTo(EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES);
+
+        info =
+                new EmbeddedPhotoPickerFeatureInfo.Builder()
+                        .setLaunchTab(EmbeddedPhotoPickerFeatureInfo.TAB_UNSET)
+                        .build();
+
+        assertWithMessage("Expected launch tab is not set")
+                .that(info.getLaunchTab())
+                .isEqualTo(EmbeddedPhotoPickerFeatureInfo.TAB_UNSET);
+    }
+
     private static <T extends Throwable> void assertThrows(
             Class<T> clazz, Runnable r, String message) {
         try {
