@@ -220,6 +220,36 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
+    fun testRequestSession_onVirtualDeviceWithFlagOff_failsWithPermissionDenied() {
+        VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
+            // The agent has an activity running on the virtual device.
+            deviceSession.launchActivity(
+                ComponentName(context, ComputerControlAgentActivity::class.java)
+            )
+            val deviceContext = context.createDeviceContext(deviceSession.deviceId)
+            val deviceExtension =
+                ComputerControlExtensions.getInstance(
+                    deviceContext,
+                    TARGET_COMPUTER_CONTROL_VERSION,
+                )!!
+
+            LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
+                lockSession.setLockCredential().gotoKeyguard()
+                val params =
+                    computerControlRule
+                        .createParamsBuilder(deviceContext)
+                        .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                        .build()
+                val errorCode =
+                    computerControlRule.requestSessionAndAwaitError(params, deviceExtension)
+                assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_PERMISSION_DENIED)
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
     fun testRequestSession_activityOnVirtualDevice_succeedWithDeviceLocked() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // The agent has an activity running on the virtual device.
@@ -246,6 +276,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
     fun testRequestSession_bindingFromVirtualDeviceOwner_succeedWithDeviceLocked() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // There is a service binding from the virtual device owner to the agent.
