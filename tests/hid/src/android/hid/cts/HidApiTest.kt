@@ -31,7 +31,6 @@ import com.android.compatibility.common.util.ApiTest
 import com.android.cts.input.InputJsonParser
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -302,7 +301,10 @@ class HidApiTest {
             )
             val error = errorRef.get()
             assertNotNull("Callback should have received an error", error)
-            assertTrue("Error should be IOException", error is IOException)
+            assertTrue(
+                "Error should be IllegalArgumentException",
+                error is IllegalArgumentException
+            )
         }
     }
 
