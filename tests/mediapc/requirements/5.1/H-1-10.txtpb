@@ -17,16 +17,21 @@
 id: "5.1/H-1-10"
 group: GROUP_MEDIA
 name: "Video Decoder Sessions"
+abbreviated_spec:
+  "Total 4; {{if eq .resolution 2160}}3@4K30 (incl 1 secure) + 1@1080p30; "
+  "≤2 sessions in 10-bit HDR{{else}}4 instances @ 1080p30, incl 1 secure{{end}}"
+  "{{if .frame_drops_per_sec}}; ≤{{.frame_drops_per_sec}} "
+  "dropped frame/s{{end}}"
 description: "hardware decoders, secure with non-secure hardware decoders"
+specification:
+  "MUST support 3 instances of non-secure hardware video decoder sessions "
+  "together with 1 instance of secure hardware video decoder session (4 "
+  "instances total) (AVC, HEVC, VP9, AV1 or later) in any codec "
+  "combination running concurrently at 1080p resolution@30fps."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST support 3 instances of non-secure hardware video decoder sessions "
-      "together with 1 instance of secure hardware video decoder session (4 "
-      "instances total) (AVC, HEVC, VP9, AV1 or later) in any codec "
-      "combination running concurrently at 1080p resolution@30fps."
     required_values {
       key: "concurrent_fps"
       value {
@@ -81,9 +86,9 @@ specs {
       "combination running concurrently with 3 sessions at 4K resolution@30fps "
       "which includes one secure decoder session and 1 non-secure session at "
       "1080p resolution@30fps where at most 2 sessions can be in 10-bit HDR. "
-      "For all sessions, there MUST NOT be more than 1 frame dropped per "
-      "second. _AV1 codec sessions are only required to support 1080p "
-      "resolution even when this requirement calls for 4K._"
+      "For all sessions, there MUST NOT be more than {{.frame_drops_per_sec}} "
+      "frame dropped per second. _AV1 codec sessions are only required to "
+      "support 1080p resolution even when this requirement calls for 4K._"
     required_values {
       key: "concurrent_fps"
       value {
@@ -116,9 +121,10 @@ specs {
       "combination running concurrently with 3 sessions at 4K resolution@30fps "
       "(unless AV1) which includes one secure decoder session and 1 non-secure "
       "session at 1080p resolution@30fps where at most 2 sessions can be in "
-      "10-bit HDR. For all sessions, there MUST NOT be more than 1 frame "
-      "dropped per second. AV1 codec sessions are only required to support "
-      "1080p resolution even when this requirement calls for 4K."
+      "10-bit HDR. For all sessions, there MUST NOT be more than "
+      "{{.frame_drops_per_sec}} frame dropped per second. AV1 codec sessions "
+      "are only required to support 1080p resolution even when this "
+      "requirement calls for 4K."
     required_values {
       key: "concurrent_fps"
       value {
