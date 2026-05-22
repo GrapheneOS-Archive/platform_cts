@@ -251,6 +251,20 @@ public class AccessibilityEmbeddedHierarchyTest {
         assertNodeAndEventsUseWindowId(embeddedChild, hostWindowId);
     }
 
+    @Test
+    public void testEmbeddedViews_nodesAndEventsUseHostDisplayId() throws TimeoutException {
+        final AccessibilityNodeInfo root = sUiAutomation.getRootInActiveWindow();
+        final AccessibilityNodeInfo hostWindowNode = findHostAccessibilityNodeInfo(root);
+        final int hostDisplayId = hostWindowNode.getWindow().getDisplayId();
+        assertThat(hostDisplayId).isNotEqualTo(Display.INVALID_DISPLAY);
+
+        final AccessibilityNodeInfo embeddedNode =
+                findEmbeddedAccessibilityNodeInfo(root, EMBEDDED_CONTAINER_RESOURCE_NAME);
+        assertNodeAndEventsUseDisplayId(embeddedNode, hostDisplayId);
+        final AccessibilityNodeInfo embeddedChild = embeddedNode.getChild(0);
+        assertNodeAndEventsUseDisplayId(embeddedChild, hostDisplayId);
+    }
+
     private void assertNodeAndEventsUseWindowId(AccessibilityNodeInfo node, int expectedWindowId)
             throws TimeoutException {
         assertThat(node.getWindowId()).isEqualTo(expectedWindowId);
@@ -262,6 +276,18 @@ public class AccessibilityEmbeddedHierarchyTest {
                         event -> event.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED,
                         DEFAULT_TIMEOUT_MS);
         assertThat(embeddedWindowEvent.getWindowId()).isEqualTo(expectedWindowId);
+    }
+
+    private void assertNodeAndEventsUseDisplayId(AccessibilityNodeInfo node, int expectedDisplayId)
+            throws TimeoutException {
+        assertThat(node.getWindow().getDisplayId()).isEqualTo(expectedDisplayId);
+
+        final AccessibilityEvent embeddedWindowEvent =
+                sUiAutomation.executeAndWaitForEvent(
+                        () -> node.performAction(AccessibilityNodeInfo.ACTION_CLICK),
+                        event -> event.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED,
+                        DEFAULT_TIMEOUT_MS);
+        assertThat(embeddedWindowEvent.getDisplayId()).isEqualTo(expectedDisplayId);
     }
 
     private AccessibilityNodeInfo findEmbeddedAccessibilityNodeInfo(AccessibilityNodeInfo root) {
