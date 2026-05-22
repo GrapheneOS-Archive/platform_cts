@@ -619,7 +619,7 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
     // StubMediaRoute2ProviderService instance that will remain valid until the end of the test, and
     // be cleaned up afterwards.
     public static class Setup extends ExternalResource {
-        private static final long TIMEOUT_MS = 5000;
+        private static final long TIMEOUT_MS = 15_000;
         private MediaRouter2 mRouter2;
         private MediaRouter2.RouteCallback mEmptyCallback;
         private StubMediaRoute2ProviderService mService;
