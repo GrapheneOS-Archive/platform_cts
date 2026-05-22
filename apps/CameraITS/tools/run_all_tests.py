@@ -726,22 +726,33 @@ def get_config_file_contents_for_scenes(config_file_contents, scenes):
   }
 
 
-def _upload_results_to_resultstore(artifacts_path):
+def _upload_results_to_resultstore(scene, artifacts_path, output_logs_path):
   """Upload results to ResultStore.
 
   Args:
+    scene: Name of the scene being uploaded.
     artifacts_path: Path to the artifacts directory.
+    output_logs_path: Path to the camera's mobly output logs directory.
+  Returns:
+    A tuple of (scene, url, output_logs_path).
   """
+  url = 'Link not found'
   try:
-    subprocess.run(
+    result = subprocess.run(
         f'results_uploader {artifacts_path}', check=True, shell=True,
+        capture_output=True, text=True
     )
     logging.info('Uploaded results at %s to ResultStore.', artifacts_path)
+    match = re.search(r'(https://btx\.cloud\.google\.com/\S+)', result.stdout)
+    if match:
+      url = match.group(1)
   except subprocess.CalledProcessError as e:
     logging.error('Failed to upload results to ResultStore: %s', e)
   except FileNotFoundError as e:
     logging.error('Failed to upload results to ResultStore. '
                   'Please check if results_uploader is in PATH. %s', e)
+
+  return scene, url, output_logs_path
 
 
 def main():
@@ -1335,7 +1346,10 @@ def main():
         if requested_upload:
           logging.info('Uploading results to ResultStore for %s', s)
           future = executor.submit(
-              _upload_results_to_resultstore, mobly_scene_output_logs_path
+              _upload_results_to_resultstore,
+              s,
+              mobly_scene_output_logs_path,
+              mobly_output_logs_path
           )
           upload_futures.append(future)
       else:
@@ -1433,12 +1447,23 @@ def main():
 
   if upload_futures:
     print('Waiting for background ResultStore uploads to complete...')
-    _, not_done = concurrent.futures.wait(
+    done, not_done = concurrent.futures.wait(
         upload_futures, timeout=_RESULTSTORE_UPLOAD_TIMEOUT
     )
+    for future in done:
+      try:
+        scene, url, path = future.result()
+        with open(os.path.join(path, 'resultstore_links.txt'), 'a') as f:
+          f.write(f'{scene}: {url}\n')
+      except concurrent.futures.CancelledError as e:
+        print(f'Upload task was cancelled: {e}')
+      except OSError as e:
+        print(f'Failed to write resultstore link to file: {e}')
+
     if not_done:
-      print(f'Timeout of {_RESULTSTORE_UPLOAD_TIMEOUT} seconds reached '
-            'while waiting for background uploads.',
+      print(
+          f'Timeout of {_RESULTSTORE_UPLOAD_TIMEOUT} seconds reached while '
+          'waiting for background uploads.'
       )
   executor.shutdown(wait=False)
 
