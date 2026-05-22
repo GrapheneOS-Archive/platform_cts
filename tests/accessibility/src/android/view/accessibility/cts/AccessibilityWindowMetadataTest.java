@@ -19,7 +19,6 @@ package android.view.accessibility.cts;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
-import android.accessibilityservice.cts.utils.ActivityLaunchUtils;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.Context;
@@ -35,6 +34,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
+import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -43,6 +43,7 @@ import com.android.sts.common.util.StsExtraBusinessLogicTestCase;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -55,18 +56,19 @@ import java.util.Optional;
 public class AccessibilityWindowMetadataTest extends StsExtraBusinessLogicTestCase {
     private static final String TAG = "A11yWinMetadataTest";
     private static final int DEFAULT_TIMEOUT_SECONDS = 5;
-    private static final int WINDOW_TIMEOUT_SECONDS = 10;
     private Instrumentation mInstrumentation;
     private UiAutomation mUiAutomation;
     private Context mContext;
+
+    @Rule
+    public ActivityScenarioRule<AccessibilityRequestFocusActivity> mActivityRule =
+            new ActivityScenarioRule<>(AccessibilityRequestFocusActivity.class);
 
     @Before
     public void setUp() throws Exception {
         mInstrumentation = InstrumentationRegistry.getInstrumentation();
         mUiAutomation = mInstrumentation.getUiAutomation();
         mContext = mInstrumentation.getTargetContext();
-
-        ActivityLaunchUtils.homeScreenOrBust(mContext, mUiAutomation);
 
         AccessibilityServiceInfo info = mUiAutomation.getServiceInfo();
         info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
@@ -96,10 +98,6 @@ public class AccessibilityWindowMetadataTest extends StsExtraBusinessLogicTestCa
     @Test
     public void testSetAccessibilityWindowAttributes_ownWindow_succeeds() throws Exception {
         final String uniqueTitle = "Own Title " + System.currentTimeMillis();
-
-        Intent intent = new Intent(mContext, AccessibilityRequestFocusActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        mContext.startActivity(intent);
 
         AccessibilityWindowInfo ownWindow = waitForWindowByPackageName(mContext.getPackageName());
         assertWithMessage("Could not find own window").that(ownWindow).isNotNull();
@@ -193,7 +191,6 @@ public class AccessibilityWindowMetadataTest extends StsExtraBusinessLogicTestCa
         AccessibilityWindowInfo[] result = new AccessibilityWindowInfo[1];
         TestUtils.waitUntil(
                 "Could not find window for package " + packageName,
-                WINDOW_TIMEOUT_SECONDS,
                 () -> {
                     Optional<AccessibilityWindowInfo> match =
                             mUiAutomation.getWindows().stream()
