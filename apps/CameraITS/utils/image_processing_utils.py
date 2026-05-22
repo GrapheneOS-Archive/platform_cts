@@ -54,6 +54,10 @@ MAX_LUT_SIZE = 65536
 DEFAULT_GAMMA_LUT = numpy.array([
     math.floor((MAX_LUT_SIZE-1) * math.pow(i/(MAX_LUT_SIZE-1), 1/2.2) + 0.5)
     for i in range(MAX_LUT_SIZE)])
+DEFAULT_GAMMA_LUT_8BIT = numpy.array([
+    math.floor(255.0 * math.pow(i/255.0, 1/2.2) + 0.5)
+    for i in range(256)
+], dtype=numpy.uint8)
 RGB2GRAY_WEIGHTS = (0.299, 0.587, 0.114)
 TEST_IMG_DIR = os.path.join(os.environ['CAMERA_ITS_TOP'], 'test_images')
 
@@ -968,7 +972,7 @@ def convert_y8_to_rgb_image(y_plane, w, h):
   return rgb.astype(numpy.float32) / 255.0
 
 
-def write_uint8_image(img, file_name):
+def write_uint8_image(img, file_name, apply_gamma=False):
   """Save a uint8 numpy array image to a file.
 
   Supported output formats: PNG, JPEG, & others; see PIL docs for more.
@@ -976,8 +980,11 @@ def write_uint8_image(img, file_name):
   Args:
     img: numpy.uint8 array. Can be depth 3 (RGB), 1 (Y), or 2D (grayscale).
     file_name: file name w/ path to save to; extension specifies format.
+    apply_gamma: (Optional) apply gamma to the image prior to writing it.
   """
   if img.dtype == 'uint8':
+    if apply_gamma:
+      img = DEFAULT_GAMMA_LUT_8BIT[img]
     if img.ndim == 2:  # 2D grayscale image (height, width)
       Image.fromarray(img, 'L').save(file_name)  # 'L' mode for black & white
     elif img.ndim == 3:
