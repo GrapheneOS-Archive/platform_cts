@@ -120,7 +120,7 @@ class LockedBurstTest(its_base_test.ItsBaseTest):
                 f'Spread: {spread:.4f}, THRESH: {threshold:.2f}')
       if marginal_pass_msg:
         logging.warning('%s\n %s', its_session_utils.MARGINAL_PASSING_MESSAGE,
-                          marginal_pass_msg)
+                        marginal_pass_msg)
 
 if __name__ == '__main__':
   test_runner.main()

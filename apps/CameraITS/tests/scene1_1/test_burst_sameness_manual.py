@@ -140,7 +140,7 @@ class BurstSamenessManualTest(its_base_test.ItsBaseTest):
 
       if marginal_pass_msg:
         logging.warning('%s\n %s', its_session_utils.MARGINAL_PASSING_MESSAGE,
-                          marginal_pass_msg)
+                        marginal_pass_msg)
 
 
 if __name__ == '__main__':

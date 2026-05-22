@@ -233,7 +233,7 @@ class TorchStrengthTest(its_base_test.ItsBaseTest):
     super().setup_class()
     # establish connection with lighting controller
     self.use_gen2 = (self.lighting_cntl ==
-                gen2_rig_controller_utils.DEFAULT_GEN2_LIGHTS_NAME)
+                     gen2_rig_controller_utils.DEFAULT_GEN2_LIGHTS_NAME)
     self.lighting_control_port = lighting_control_utils.lighting_control(
         self.lighting_cntl, self.lighting_ch, self.use_gen2)
 
@@ -299,8 +299,8 @@ class TorchStrengthTest(its_base_test.ItsBaseTest):
             out_surfaces = {'format': _FORMAT_NAME,
                             'width': width, 'height': height}
             # take capture and evaluate
-            caps = _take_captures(self, out_surfaces, cam,
-                img_name_prefix, ae_mode, strength
+            caps = _take_captures(
+                self, out_surfaces, cam, img_name_prefix, ae_mode, strength
             )
             formats_means.append(_get_img_patch_mean(caps, props))
 

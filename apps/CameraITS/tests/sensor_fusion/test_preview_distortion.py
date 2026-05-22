@@ -532,10 +532,10 @@ class PreviewDistortionTest(its_base_test.ItsBaseTest):
         logging.error('Failed to capture preview frames. '
                       'Exception: %s', e)
         raise AssertionError(f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}'
-                              '\n\nFailed to capture preview frames') from e
+                             '\n\nFailed to capture preview frames') from e
       if not img_name:
         raise AssertionError(f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}'
-                              '\n\nFailed to capture preview frames')
+                             '\n\nFailed to capture preview frames')
       frame_data = PreviewFrameData(img_name, capture_result, zoom)
 
       failure_msg = []
@@ -584,8 +584,8 @@ class PreviewDistortionTest(its_base_test.ItsBaseTest):
       else:
         if arc_distortion_err > _ARUCO_DIST_TOL:
           failure_msg.append('ArUco Distortion error '
-                              f'{arc_distortion_err:.3f} is greater than '
-                              f'tolerance {_ARUCO_DIST_TOL}')
+                             f'{arc_distortion_err:.3f} is greater than '
+                             f'tolerance {_ARUCO_DIST_TOL}')
           logging.debug(failure_msg[-1])
 
       if failure_msg:

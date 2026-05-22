@@ -82,7 +82,7 @@ def _assert_correct_advanced_ev_compensation(
 
   if marginal_pass_msg:
     logging.warning('%s\n %s', its_session_utils.MARGINAL_PASSING_MESSAGE,
-                          marginal_pass_msg)
+                    marginal_pass_msg)
   if failed_test:
     test_name_w_path = os.path.join(log_path, f'{_NAME}_advanced')
     for i, img in enumerate(imgs):

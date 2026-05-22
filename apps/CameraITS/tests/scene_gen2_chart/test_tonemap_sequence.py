@@ -191,9 +191,9 @@ def _do_brightness_check(
     elif (brightness_diff <= (
         threshold * its_session_utils.MARGINAL_PASS_FACTOR_FLASH)):
       marginal_pass_msg = (
-        f'Marginally passing brightness check between {tonemap_1st} and '
-        f'{tonemap_2nd}. Actual: {brightness_diff:.2f}, '
-        f'Expected: {threshold:.1f}. '
+          f'Marginally passing brightness check between {tonemap_1st} and '
+          f'{tonemap_2nd}. Actual: {brightness_diff:.2f}, '
+          f'Expected: {threshold:.1f}. '
       )
   elif comparison_type == '<=':
     if brightness_diff > threshold:
@@ -205,9 +205,9 @@ def _do_brightness_check(
     elif (brightness_diff >= (
         threshold * its_session_utils.MARGINAL_PASS_FACTOR)):
       marginal_pass_msg = (
-        f'Marginally passing brightness check between {tonemap_1st} and '
-        f'{tonemap_2nd}. Actual: {brightness_diff:.2f}, '
-        f'Expected: {threshold:.1f}. '
+          f'Marginally passing brightness check between {tonemap_1st} and '
+          f'{tonemap_2nd}. Actual: {brightness_diff:.2f}, '
+          f'Expected: {threshold:.1f}. '
       )
   else:
     e_msg = f'Invalid comparison type: {comparison_type}'
@@ -378,7 +378,7 @@ class TonemapSequence(its_base_test.ItsBaseTest):
         raise AssertionError('\n'.join(assertion_errors))
       elif marginal_pass_message:
         logging.warning('%s\n %s', its_session_utils.MARGINAL_PASSING_MESSAGE,
-                          marginal_pass_message)
+                        marginal_pass_message)
 
 if __name__ == '__main__':
   test_runner.main()

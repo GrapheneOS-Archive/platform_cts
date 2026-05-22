@@ -95,7 +95,7 @@ class NightModeIndicatorTest(its_base_test.ItsBaseTest):
     super().setup_class()
     # establish connection with lighting controller
     self.use_gen2 = (self.lighting_cntl ==
-                gen2_rig_controller_utils.DEFAULT_GEN2_LIGHTS_NAME)
+                     gen2_rig_controller_utils.DEFAULT_GEN2_LIGHTS_NAME)
     self.lighting_control_port = lighting_control_utils.lighting_control(
         self.lighting_cntl, self.lighting_ch, self.use_gen2)
 

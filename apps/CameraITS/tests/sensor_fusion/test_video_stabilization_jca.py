@@ -249,7 +249,7 @@ class VideoStabilizationJCATest(its_base_test.UiAutomatorItsBaseTest):
         # Extract frames and their resolution from video.
         frames, frame_shape = (
             video_processing_utils.extract_frames_and_frame_shape_from_video(
-            log_path, recording_path, _IMG_FORMAT))
+                log_path, recording_path, _IMG_FORMAT))
         if not frames:
           raise AssertionError('No frames extracted from video.')
 

@@ -177,8 +177,8 @@ class JcaJpegRImageParityClassTest(its_base_test.ItsBaseTest):
           not is_dut_tablet_or_desktop and
           is_primary_camera and
           (
-            first_api_level >= its_session_utils.ANDROID17_API_LEVEL or
-            cam.is_backported_issue_resolved(_KNOWN_ISSUE_398591036)
+              first_api_level >= its_session_utils.ANDROID17_API_LEVEL or
+              cam.is_backported_issue_resolved(_KNOWN_ISSUE_398591036)
           ) and
           supports_hdr and
           supports_jpeg_r
