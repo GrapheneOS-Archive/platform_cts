@@ -238,30 +238,37 @@ public class RemoteSubmixTest {
     }
 
     private boolean isRecordingBufferContinuous(ByteBuffer buffer) {
-        short[] recordArray = new short[BUFFER_SIZE_IN_BYTES / Short.BYTES];
-
-        for (int i = 0; i < recordArray.length; i++) {
-            recordArray[i] = buffer.getShort();
-        }
-
-        int recordingStartIndex = -1;
-
-        // Skip leading silence of the Recorded Audio
-        for (int i = 0; i < recordArray.length; i++) {
-            if (recordArray[i] != 0) {
-                recordingStartIndex = i;
-                break;
+        int length = BUFFER_SIZE_IN_BYTES / Short.BYTES;
+        boolean audioStarted = false;
+        int maxZeros = 0, currentConsecutiveZeros = 0;
+        for (int i = 0; i < length; i++) {
+            short sample = buffer.getShort();
+            // Skip leading silence of the recorded audio
+            if (!audioStarted) {
+                if (sample != 0) audioStarted = true;
+                continue;
+            }
+            if (sample == 0) {
+                currentConsecutiveZeros++;
+            } else {
+                if (currentConsecutiveZeros >= 2) {
+                    Log.i(TAG, "Gap found of size: " + currentConsecutiveZeros);
+                }
+                maxZeros = Math.max(maxZeros, currentConsecutiveZeros);
+                currentConsecutiveZeros = 0;
             }
         }
+        if (currentConsecutiveZeros >= 2) {
+            Log.i(TAG, "Gap found of size: " + currentConsecutiveZeros + " at the end");
+        }
+        maxZeros = Math.max(maxZeros, currentConsecutiveZeros);
+        assertFalse("No audio recorded", !audioStarted);
 
-        assertFalse("No audio recorded", recordingStartIndex == -1);
-
+        Log.i(TAG, "Max consecutive zero samples: " + maxZeros);
         // Validate that there is no continuous silence in recorded sine audio
-        for (int i = recordingStartIndex; i < recordArray.length - 1; i++) {
-            if (recordArray[i] == 0 && recordArray[i + 1] == 0) {
-                Log.i(TAG, "Discontunuity found in the Recorded Audio");
-                return false;
-            }
+        if (maxZeros >= 2) {
+            Log.w(TAG, "Discontinuity found in the Recorded Audio");
+            return false;
         }
         return true;
     }
