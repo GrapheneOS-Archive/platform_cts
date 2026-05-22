@@ -37,7 +37,6 @@ android_test {
         "sts-device-util",
         "telecom_flags_core_java_lib",
         "telephony_flags_core_java_lib",
-        "flag-junit",
         "telecom-util-lib",
         "bedstead",
     ],
