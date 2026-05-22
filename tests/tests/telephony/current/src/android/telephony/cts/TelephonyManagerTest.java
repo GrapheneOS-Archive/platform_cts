@@ -67,6 +67,7 @@ import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.DropBoxManager;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.OutcomeReceiver;
 import android.os.Parcel;
@@ -159,6 +160,8 @@ import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.PublicKey;
@@ -8031,5 +8034,48 @@ public class TelephonyManagerTest {
         } catch (SecurityException expected) {
             // Expected behavior
         }
+    }
+
+    @Test
+    public void testOverrideCarrierRoamingNtnEligibilityChanged_enforcesShell() {
+        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return;
+        }
+
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    try {
+                        // Get ITelephony binder
+                        Class<?> serviceManagerClass = Class.forName("android.os.ServiceManager");
+                        Method getServiceMethod =
+                                serviceManagerClass.getMethod("getService", String.class);
+                        IBinder binder =
+                                (IBinder) getServiceMethod.invoke(null, Context.TELEPHONY_SERVICE);
+
+                        // Get ITelephony interface
+                        Class<?> iTelephonyClass =
+                                Class.forName("com.android.internal.telephony.ITelephony");
+                        Class<?> iTelephonyStubClass =
+                                Class.forName("com.android.internal.telephony.ITelephony$Stub");
+                        Method asInterfaceMethod =
+                                iTelephonyStubClass.getMethod("asInterface", IBinder.class);
+                        Object iTelephony = asInterfaceMethod.invoke(null, binder);
+
+                        // Get target method
+                        Method overrideMethod =
+                                iTelephonyClass.getMethod(
+                                        "overrideCarrierRoamingNtnEligibilityChanged",
+                                        boolean.class,
+                                        boolean.class);
+
+                        // Invoke method
+                        overrideMethod.invoke(iTelephony, true, false);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause(); // Unwrap the exception thrown by the reflected method
+                    } catch (Exception e) {
+                        fail("Reflection failed: " + e);
+                    }
+                });
     }
 }
