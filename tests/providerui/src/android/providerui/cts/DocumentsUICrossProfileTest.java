@@ -160,23 +160,6 @@ public class DocumentsUICrossProfileTest {
         }
     }
 
-    @Test
-    @RequireRunOnPrivateProfile
-    public void testOpenDocumentsUi_excludeSelf_flagDisabled() throws Exception {
-        assumeTrue(supportsHardware());
-
-        final Intent intent = getBaseIntent();
-        intent.putExtra(
-                DocumentsContract.EXTRA_EXCLUDED_USERS,
-                new ArrayList<UserHandle>(Arrays.asList(mContext.getUser())));
-        try (PermissionContext p = TestApis.permissions().withPermission(INTERACT_ACROSS_USERS)) {
-
-            mActivity.startActivityForResult(intent, REQUEST_CODE);
-
-            assertNotNull(findByLabel(mUserManager.getProfileLabel()));
-        }
-    }
-
     private UiObject2 findByLabel(String label) {
         return mDevice.wait(Until.findObject(By.text(label)), TIMEOUT_MILLIS);
     }
