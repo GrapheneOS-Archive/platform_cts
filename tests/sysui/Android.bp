@@ -23,6 +23,7 @@ android_test {
     static_libs: [
         "Interactive",
         "androidx.test.ext.junit",
+        "android.app.flags-aconfig-java",
     ],
     srcs: ["src/**/*.kt"],
     test_suites: [
