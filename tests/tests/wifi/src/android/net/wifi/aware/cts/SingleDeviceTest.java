@@ -95,6 +95,7 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.wifi.flags.Flags;
@@ -113,6 +114,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -174,6 +176,12 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
     // used to store any WifiAwareSession allocated during tests - will clean-up after tests
     private final List<WifiAwareSession> mSessions = new ArrayList<>();
 
+    private interface Sleeper {
+        void sleep(long millis) throws InterruptedException;
+    }
+
+    private final Sleeper mSleeper = Thread::sleep;
+
     private static class WifiAwareStateBroadcastReceiver extends BroadcastReceiver {
         private final Object mLock = new Object();
         private CountDownLatch mBlocker = new CountDownLatch(1);
@@ -182,7 +190,7 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED.equals(intent.getAction())) {
-                synchronized(mLock) {
+                synchronized (mLock) {
                     mCountNumber += 1;
                     mBlocker.countDown();
                     mBlocker = new CountDownLatch(1);
@@ -878,32 +886,227 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             return;
         }
 
+        boolean originalWifiEnabled = mWifiManager.isWifiEnabled();
+        boolean isD2dSupportedWhenInfraStaDisabled = false;
+        boolean originalAllowedValue = false;
+        if (SdkLevel.isAtLeastV() && Flags.androidVWifiApi()) {
+            isD2dSupportedWhenInfraStaDisabled = mWifiManager.isD2dSupportedWhenInfraStaDisabled();
+            if (isD2dSupportedWhenInfraStaDisabled) {
+                CompletableFuture<Boolean> future = new CompletableFuture<>();
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () ->
+                                mWifiManager.queryD2dAllowedWhenInfraStaDisabled(
+                                        mContext.getMainExecutor(), future::complete));
+                originalAllowedValue = future.get(10, TimeUnit.SECONDS);
+            }
+        }
+
+        // Ensure Wi-Fi is enabled at the start of the test to establish a consistent starting state
+        if (!originalWifiEnabled) {
+            ShellIdentityUtils.invokeWithShellPermissions(() -> mWifiManager.setWifiEnabled(true));
+            PollingCheck.check(
+                    "Timeout waiting for Wi-Fi to be enabled at start of test",
+                    10000,
+                    mWifiManager::isWifiEnabled);
+            PollingCheck.check(
+                    "Timeout waiting for Wi-Fi Aware to become available at start of test",
+                    10000,
+                    mWifiAwareManager::isAvailable);
+        }
+
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED);
 
-        // 1. Disable Wi-Fi
-        WifiAwareStateBroadcastReceiver receiver1 = new WifiAwareStateBroadcastReceiver();
-        mContext.registerReceiver(receiver1, intentFilter);
-        ShellIdentityUtils.invokeWithShellPermissions(() -> mWifiManager.setWifiEnabled(false));
+        try {
+            if (isD2dSupportedWhenInfraStaDisabled) {
+                // Test Case 1: D2D allowed = false
+                // Aware should become unavailable when WiFi is disabled
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setD2dAllowedWhenInfraStaDisabled(false));
 
-        assertTrue("Timeout waiting for Wi-Fi Aware to change status",
-                receiver1.waitForStateChange());
-        // Interface down event may happen before Wifi State change. In that case, Aware available
-        // state will keep true for a short time.
-        if (mWifiAwareManager.isAvailable()) {
-            assertTrue("Timeout waiting for Wi-Fi Aware to change status",
-                    receiver1.waitForStateChange());
+                WifiAwareStateBroadcastReceiver receiver1 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver1, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setWifiEnabled(false));
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi to be disabled",
+                            10000,
+                            () -> !mWifiManager.isWifiEnabled());
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become unavailable",
+                            receiver1.waitForStateChange());
+                    assertFalse(
+                            "Wi-Fi Aware should be unavailable", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver1);
+                }
+
+                // Enable WiFi back
+                WifiAwareStateBroadcastReceiver receiver2 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver2, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setWifiEnabled(true));
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi to be enabled",
+                            10000,
+                            mWifiManager::isWifiEnabled);
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become available",
+                            receiver2.waitForStateChange());
+                    assertTrue("Wi-Fi Aware should be available", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver2);
+                }
+
+                // Test Case 2: D2D allowed = true
+                // Aware should REMAIN available when WiFi is disabled
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setD2dAllowedWhenInfraStaDisabled(true));
+
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(false));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to be disabled",
+                        10000,
+                        () -> !mWifiManager.isWifiEnabled());
+
+                // Sleep a short time to ensure no state change happens,
+                // and check it remains available
+                mSleeper.sleep(2000);
+                assertTrue(
+                        "Wi-Fi Aware should remain available when D2D is allowed",
+                        mWifiAwareManager.isAvailable());
+
+                // Enable WiFi back
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(true));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to be enabled",
+                        10000,
+                        mWifiManager::isWifiEnabled);
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi Aware to become available",
+                        10000,
+                        mWifiAwareManager::isAvailable);
+
+                // Test Case 3: D2D allowed toggle while WiFi is disabled
+                // Aware availability should dynamically follow D2D allowed state
+                // Disable WiFi first (D2D allowed is currently true, so Aware is available)
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(false));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to be disabled",
+                        10000,
+                        () -> !mWifiManager.isWifiEnabled());
+                mSleeper.sleep(2000);
+                assertTrue(
+                        "Wi-Fi Aware should remain available when D2D is allowed",
+                        mWifiAwareManager.isAvailable());
+
+                // Now toggle D2D allowed to false. Aware should become unavailable.
+                WifiAwareStateBroadcastReceiver receiver5 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver5, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setD2dAllowedWhenInfraStaDisabled(false));
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become unavailable on D2D disable",
+                            receiver5.waitForStateChange());
+                    assertFalse(
+                            "Wi-Fi Aware should be unavailable", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver5);
+                }
+
+                // Toggle D2D allowed back to true. Aware should become available.
+                WifiAwareStateBroadcastReceiver receiver6 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver6, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setD2dAllowedWhenInfraStaDisabled(true));
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become available on D2D enable",
+                            receiver6.waitForStateChange());
+                    assertTrue("Wi-Fi Aware should be available", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver6);
+                }
+
+                // Restore WiFi enabled for cleanup path
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(true));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to be enabled",
+                        10000,
+                        mWifiManager::isWifiEnabled);
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi Aware to become available",
+                        10000,
+                        mWifiAwareManager::isAvailable);
+            } else {
+                // Legacy behavior (D2D when Infra STA disabled not supported):
+                // Aware should become unavailable when WiFi is disabled
+                WifiAwareStateBroadcastReceiver receiver3 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver3, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setWifiEnabled(false));
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi to be disabled",
+                            10000,
+                            () -> !mWifiManager.isWifiEnabled());
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become unavailable",
+                            receiver3.waitForStateChange());
+                    assertFalse(
+                            "Wi-Fi Aware should be unavailable", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver3);
+                }
+
+                // Enable WiFi back
+                WifiAwareStateBroadcastReceiver receiver4 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver4, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setWifiEnabled(true));
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi to be enabled",
+                            10000,
+                            mWifiManager::isWifiEnabled);
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become available",
+                            receiver4.waitForStateChange());
+                    assertTrue("Wi-Fi Aware should be available", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver4);
+                }
+            }
+        } finally {
+            if (isD2dSupportedWhenInfraStaDisabled) {
+                boolean finalOriginalAllowedValue = originalAllowedValue;
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () ->
+                                mWifiManager.setD2dAllowedWhenInfraStaDisabled(
+                                        finalOriginalAllowedValue));
+            }
+            if (mWifiManager.isWifiEnabled() != originalWifiEnabled) {
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(originalWifiEnabled));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to reach original state in cleanup",
+                        10000,
+                        () -> mWifiManager.isWifiEnabled() == originalWifiEnabled);
+                if (originalWifiEnabled) {
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi Aware to become available in cleanup",
+                            10000,
+                            mWifiAwareManager::isAvailable);
+                }
+            }
         }
-        assertFalse("Wi-Fi Aware is available (should not be)", mWifiAwareManager.isAvailable());
-
-        // 2. Enable Wi-Fi
-        WifiAwareStateBroadcastReceiver receiver2 = new WifiAwareStateBroadcastReceiver();
-        mContext.registerReceiver(receiver2, intentFilter);
-        ShellIdentityUtils.invokeWithShellPermissions(() -> mWifiManager.setWifiEnabled(true));
-
-        assertTrue("Timeout waiting for Wi-Fi Aware to change status",
-                receiver2.waitForStateChange());
-        assertTrue("Wi-Fi Aware is not available (should be)", mWifiAwareManager.isAvailable());
     }
 
     /**
@@ -2444,16 +2647,19 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
     @Test
     public void awareParamsInvalid() {
         AwareParams params = new AwareParams();
-        assertThrows(IllegalArgumentException.class,
-            () -> params.setDiscoveryWindowWakeInterval24Ghz(-1));
-        assertThrows(IllegalArgumentException.class,
-            () -> params.setDiscoveryWindowWakeInterval5Ghz(-1));
-        assertThrows(IllegalArgumentException.class,
-            () -> params.setDiscoveryBeaconIntervalMillis(-1));
-        assertThrows(IllegalArgumentException.class,
-            () -> params.setMacRandomizationIntervalSeconds(-1));
-        assertThrows(IllegalArgumentException.class,
-            () -> params.setNumSpatialStreamsInDiscovery(-1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> params.setDiscoveryWindowWakeInterval24Ghz(-1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> params.setDiscoveryWindowWakeInterval5Ghz(-1));
+        assertThrows(
+                IllegalArgumentException.class, () -> params.setDiscoveryBeaconIntervalMillis(-1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> params.setMacRandomizationIntervalSeconds(-1));
+        assertThrows(
+                IllegalArgumentException.class, () -> params.setNumSpatialStreamsInDiscovery(-1));
     }
 
     @Test
