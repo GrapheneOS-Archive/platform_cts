@@ -59,12 +59,8 @@ def convert_cap_and_prep_img(cap, props, fmt, img_name):
   """
 
   img = image_processing_utils.convert_capture_to_rgb_image(cap, props=props)
-
-  # save image
-  image_processing_utils.write_image(img, img_name)
-
-  # convert [0, 1] image to [0, 255] and cast as uint8
   img = image_processing_utils.convert_image_to_uint8(img)
+  image_processing_utils.write_uint8_image(img, img_name)
 
   # scale to match calibration data if RAW
   if fmt == 'raw':
@@ -517,11 +513,11 @@ class MultiCameraAlignmentTest(its_base_test.ItsBaseTest):
             raise AssertionError(f'Camera {i} has no distortion matrix!')
           if not np.any(cv2_distort):
             logging.warning('Camera %s has distortion matrix of all zeroes', i)
-          image_processing_utils.write_image(
-              img/255, f'{name_with_log_path}_{fmt}_{i}.jpg')
+          image_processing_utils.write_uint8_image(
+              img, f'{name_with_log_path}_{fmt}_{i}.jpg')
           img = cv2.undistort(img, k[i], cv2_distort)
-          image_processing_utils.write_image(
-              img/255, f'{name_with_log_path}_{fmt}_correct_{i}.jpg')
+          image_processing_utils.write_uint8_image(
+              img, f'{name_with_log_path}_{fmt}_correct_{i}.jpg')
 
         # Find the circles in grayscale image
         circle[i] = opencv_processing_utils.find_circle(
