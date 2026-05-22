@@ -228,10 +228,17 @@ object ValuesGenerator {
 
     private fun generateValidLists(metadata: ListPolicyMetadata): List<String> {
         val validElementValues = generateValidListElementValues(metadata)
+        val validListValue =
+            if (metadata.hasMaxListLength()) {
+                validElementValues.take(metadata.maxListLength)
+            } else {
+                validElementValues
+            }
+
         if (metadata.emptyListAllowed) {
-            return listOf("listOf()", "listOf(${validElementValues .joinToString(", ")})")
+            return listOf("listOf()", "listOf(${validListValue.joinToString(", ")})")
         }
-        return listOf("listOf(${validElementValues .joinToString(", ")})")
+        return listOf("listOf(${validListValue.joinToString(", ")})")
     }
 
     private fun generateInvalidLists(metadata: ListPolicyMetadata): List<InvalidValueTestCase> =
@@ -244,6 +251,17 @@ object ValuesGenerator {
 
             if (!metadata.emptyListAllowed) {
                 add(InvalidValueTestCase("listOf()", "Empty list is not allowed"))
+            }
+
+            if (metadata.hasMaxListLength()) {
+                val elementValue = generateValidListElementValues(metadata).first()
+                val invalidList = List(metadata.maxListLength + 1) { elementValue }
+                add(
+                    InvalidValueTestCase(
+                        "listOf(${invalidList.joinToString(", ")})",
+                        "List length exceeds max list length",
+                    )
+                )
             }
         }
 
