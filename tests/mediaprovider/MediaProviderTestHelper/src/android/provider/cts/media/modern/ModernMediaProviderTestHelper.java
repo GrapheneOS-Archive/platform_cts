@@ -17,7 +17,7 @@
 package src.android.provider.cts.media.modern;
 
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_EXCEPTION;
-import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_URI;
+import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_URIS;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_VALUE;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.IS_CALL_SUCCESSFUL;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_GET_DB_ROW_COUNT_ARG_TRASHED;
@@ -46,7 +46,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 
-import java.util.Collections;
+import java.util.ArrayList;
 
 public class ModernMediaProviderTestHelper extends Activity {
 
@@ -117,12 +117,11 @@ public class ModernMediaProviderTestHelper extends Activity {
 
     private Intent callMarkAsFavFromMediaStore(String queryType) {
         final Intent intent = new Intent(queryType);
-        final Uri uri = getIntent().getParcelableExtra(FAV_API_URI);
+        final ArrayList<Uri> uris = getIntent().getParcelableArrayListExtra(FAV_API_URIS);
         final boolean value = getIntent().getBooleanExtra(FAV_API_VALUE, true);
 
         try {
-            MediaStore.markIsFavoriteStatus(getContentResolver(), Collections.singletonList(uri),
-                    value);
+            MediaStore.markIsFavoriteStatus(getContentResolver(), uris, value);
             intent.putExtra(IS_CALL_SUCCESSFUL, true);
         } catch (Exception ex) {
             intent.putExtra(IS_CALL_SUCCESSFUL, false);
