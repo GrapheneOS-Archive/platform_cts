@@ -16,10 +16,10 @@
 
 package com.android.interactive.steps.sysui
 
+import com.android.bedstead.nene.TestApis
+import com.android.interactive.R
 import com.android.interactive.steps.YesNoStep
 
 class IsPowerMenuVisible : YesNoStep(
-    "The Power Menu, containing actions like Power off and Restart should be visible. " +
-            "If it is, dismiss it by clicking outside of it and respond Yes. If " +
-            "it was not visible, respond No."
+  TestApis.resources().getString(R.string.IsPowerMenuVisible_instruction)
 )

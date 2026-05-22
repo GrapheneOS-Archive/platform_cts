@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="IsPowerMenuVisible_instruction">The Power Menu, containing actions like Power off and Restart should be visible. If it is, dismiss it by clicking outside of it and respond Yes. If it was not visible, respond No."</string>
+</resources>
