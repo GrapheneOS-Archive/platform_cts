@@ -20,6 +20,7 @@ import static android.autofillservice.cts.testcore.Timeouts.DATASET_PICKER_NOT_S
 import static android.autofillservice.cts.testcore.Timeouts.LONG_PRESS_MS;
 import static android.autofillservice.cts.testcore.Timeouts.SAVE_NOT_SHOWN_NAPTIME_MS;
 import static android.autofillservice.cts.testcore.Timeouts.SAVE_TIMEOUT;
+import static android.autofillservice.cts.testcore.Timeouts.SETTLING_DELAY_MS;
 import static android.autofillservice.cts.testcore.Timeouts.UI_DATASET_PICKER_TIMEOUT;
 import static android.autofillservice.cts.testcore.Timeouts.UI_SCREEN_ORIENTATION_TIMEOUT;
 import static android.autofillservice.cts.testcore.Timeouts.UI_TIMEOUT;
@@ -778,6 +779,26 @@ public class UiBot {
 
     public void assertSaveNotShowing() throws Exception {
         assertNeverShown("save UI", mSaveUiSelector, SAVE_NOT_SHOWN_NAPTIME_MS);
+    }
+
+    /**
+     * Asserts the save UI is gone, waiting up to {@link Timeouts#SAVE_TIMEOUT} for it to disappear.
+     * Use this method only AFTER the save UI was previously shown and a dismiss action was taken.
+     *
+     * <p>Introduces a small settling delay of {@link Timeouts#SETTLING_DELAY_MS} ms at the start
+     * to safeguard against transient accessibility tree state glitches.
+     *
+     * <p><b>WARNING:</b> Do not use this method for general 'never shown' or 'remains gone'
+     * assertions. Since it returns success immediately if the Save UI is not currently showing,
+     * using it as a general negative check can cause false-pass flakiness by missing cases where
+     * the dialog erroneously renders late.
+     */
+    public void assertSaveGone() {
+        SystemClock.sleep(SETTLING_DELAY_MS);
+        final boolean gone = mDevice.wait(Until.gone(mSaveUiSelector), SAVE_TIMEOUT.ms());
+        if (!gone) {
+            throw new AssertionError("Save UI should be gone but is still showing");
+        }
     }
 
     private String getSaveTypeString(int type) {
