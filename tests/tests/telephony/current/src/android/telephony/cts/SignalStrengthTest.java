@@ -19,6 +19,8 @@ import static android.telephony.NetworkRegistrationInfo.NR_STATE_CONNECTED;
 
 import static androidx.test.InstrumentationRegistry.getContext;
 
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -29,6 +31,7 @@ import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.wifi.WifiManager;
 import android.os.SystemClock;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -45,10 +48,13 @@ import android.telephony.SignalStrength;
 import android.telephony.TelephonyManager;
 import android.util.Log;
 
+import com.android.compatibility.common.util.PollingCheck;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.util.concurrent.TimeUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -64,8 +70,11 @@ public class SignalStrengthTest {
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    private static final long WAIT_UPDATE_TIMEOUT_MS = 5000;
+
     private TelephonyManager mTm;
     private PackageManager mPm;
+    private WifiManager mWm;
 
     // Check that the device is camped on a cellular cell */
     private boolean isCamped() {
@@ -84,6 +93,7 @@ public class SignalStrengthTest {
     public void setUp() throws Exception {
         mTm = (TelephonyManager) getContext().getSystemService(Context.TELEPHONY_SERVICE);
         mPm = getContext().getPackageManager();
+        mWm = (WifiManager) getContext().getSystemService(Context.WIFI_SERVICE);
     }
 
     @Test
@@ -97,6 +107,9 @@ public class SignalStrengthTest {
         }
 
         if (!isCamped()) fail("Device is not camped on cellular");
+
+        //Disable Wifi if it is on
+        disableWifi();
 
         // Detect accidental connection to Wi-Fi for data, which fails the test,
         // due to IWLAN often being enabled.
@@ -164,6 +177,21 @@ public class SignalStrengthTest {
         assertTrue("Device is connected and using non-cellular data (likely Wi-Fi)",
                 cm.getNetworkCapabilities(activeNetwork)
                         .hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR));
+    }
+
+    private void disableWifi() {
+        if (mWm != null && mWm.isWifiEnabled()) {
+            Log.d(TAG, "Disabling wifi");
+            runWithShellPermissionIdentity(() -> mWm.setWifiEnabled(false));
+            // Wait up to 5s for the state to change
+            PollingCheck.waitFor(WAIT_UPDATE_TIMEOUT_MS, () -> !mWm.isWifiEnabled());
+
+            try {
+                TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
+            } catch (InterruptedException e) {
+                Log.e(TAG, "Interrupted while waiting for wifi transition", e);
+            }
+        }
     }
 
     /** Get the CellSignalStrength class type that should be returned when using a network type */
