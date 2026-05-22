@@ -212,7 +212,6 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_NOTIFICATION_APP_PROTECTION)
     fun testScreenCaptureIsBlocked_notifyBeforeAppLaunch() {
         sendSensitiveNotification()
 
@@ -226,10 +225,7 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(
-        Flags.FLAG_SENSITIVE_NOTIFICATION_APP_PROTECTION,
-            Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS
-    )
+    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS)
     fun testScreenCaptureIsBlocked_notifyBeforeAppLaunch_withToast() {
         sendSensitiveNotification()
 
@@ -254,7 +250,6 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_NOTIFICATION_APP_PROTECTION)
     fun testScreenCaptureIsBlocked_notifyAfterAppLaunch() {
         uiAutomation.adoptShellPermissionIdentity()
         val mediaProjection = mediaProjectionRule.startMediaProjection()
@@ -268,10 +263,7 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(
-        Flags.FLAG_SENSITIVE_NOTIFICATION_APP_PROTECTION,
-            Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS
-    )
+    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS)
     fun testScreenCaptureIsBlocked_notifyAfterAppLaunch_withToast() {
         uiAutomation.adoptShellPermissionIdentity()
         val mediaProjection = mediaProjectionRule.startMediaProjection()
@@ -296,7 +288,6 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_NOTIFICATION_APP_PROTECTION)
     fun testScreenCaptureIsBlocked_notifyAppInBackground() {
         uiAutomation.adoptShellPermissionIdentity()
         val mediaProjection = mediaProjectionRule.startMediaProjection()
@@ -317,10 +308,7 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(
-        Flags.FLAG_SENSITIVE_NOTIFICATION_APP_PROTECTION,
-            Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS
-    )
+    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS)
     fun testScreenCaptureIsBlocked_notifyAppInBackground_withToast() {
         uiAutomation.adoptShellPermissionIdentity()
         val mediaProjection = mediaProjectionRule.startMediaProjection()
@@ -345,7 +333,6 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_NOTIFICATION_APP_PROTECTION)
     fun testScreenCaptureIsUnblockedAfterScreenshareEnd() {
         sendSensitiveNotification()
 
@@ -364,7 +351,6 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_NOTIFICATION_APP_PROTECTION)
     fun testScreenCaptureRemainsBlockedAfterScreenshareEnd_appSetFlagSecure() {
         sendSensitiveNotification()
 
