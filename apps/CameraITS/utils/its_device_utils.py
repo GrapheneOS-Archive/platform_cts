@@ -30,6 +30,8 @@ WAIT_TIME_SEC = 5
 CAMERA_ITS_TEST_TEXT = 'Camera ITS Test'
 NAVIGATE_UP_DESCRIPTION = 'Navigate up'
 RPC_TIMEOUT_SEC = 180
+ITS_IN_PROGRESS_RES = 'com.android.cts.verifier:id/its_progress'
+
 
 def run(cmd):
   """Replacement for os.system, with hiding of stdout+stderr messages.
@@ -157,10 +159,10 @@ def click_on_app_icon(dut, log_path, scene_name):
 
     # Check if already on the correct page.
     if dut.ui(text=text_name).wait.exists(WAIT_TIME_SEC) and \
-       dut.ui(desc=NAVIGATE_UP_DESCRIPTION).wait.exists(WAIT_TIME_SEC):
+       (dut.ui(desc=NAVIGATE_UP_DESCRIPTION).wait.exists(WAIT_TIME_SEC) or \
+        dut.ui(res=ITS_IN_PROGRESS_RES).exists):
       logging.debug('Successfully launched %s directly.', activity_name)
-      dut.ui(desc=NAVIGATE_UP_DESCRIPTION).click()
-      time.sleep(WAIT_TIME_SEC)
+      return
 
     scrollable_menu = dut.ui(scrollable=True)
     if scrollable_menu.wait.exists(WAIT_TIME_SEC):
