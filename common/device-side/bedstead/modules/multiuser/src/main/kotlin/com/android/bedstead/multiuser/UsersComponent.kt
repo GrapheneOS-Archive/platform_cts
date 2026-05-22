@@ -255,7 +255,11 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
             if (users.size < 2) {
                 createUser(resolvedUserType)
             }
-            mAdditionalUser = additionalUserOrNull()
+            mAdditionalUser = Poll.forValue("additional user") { additionalUserOrNull() }
+                .toNotBeNull()
+                .timeout(USER_TIMEOUT)
+                .errorOnFail()
+                .await()
             if (installInstrumentedApp == OptionalBoolean.TRUE) {
                 packages().find(context.getPackageName()).installExisting(mAdditionalUser)
             } else if (installInstrumentedApp == OptionalBoolean.FALSE) {
@@ -375,7 +379,7 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
             if (ephemeralUser != null) {
                 Poll.forValue("Ephemeral user exists") { ephemeralUser.exists() }
                     .toBeEqualTo(false)
-                    .timeout(Duration.ofMinutes(1))
+                    .timeout(USER_TIMEOUT)
                     .errorOnFail()
                     .await()
             }
@@ -753,6 +757,7 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
         private const val CLONE_PROFILE_TYPE_NAME: String = "android.os.usertype.profile.CLONE"
         private const val TV_PROFILE_TYPE_NAME: String = "com.android.tv.profile"
         private const val PRIVATE_PROFILE_TYPE_NAME: String = "android.os.usertype.profile.PRIVATE"
+        private val USER_TIMEOUT = Duration.ofMinutes(1)
     }
 }
 
