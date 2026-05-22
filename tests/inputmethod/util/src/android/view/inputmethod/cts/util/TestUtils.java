@@ -607,11 +607,7 @@ public final class TestUtils {
      */
     public static void injectNavBarToHomeGestureEvents(
             @NonNull Activity activity, int toolType) {
-        WindowMetrics metrics = activity.getWindowManager().getCurrentWindowMetrics();
-
-        var bounds = new Rect(metrics.getBounds());
-        bounds.inset(metrics.getWindowInsets().getInsetsIgnoringVisibility(
-                displayCutout() | systemBars() | systemGestures()));
+        var bounds = activity.getWindowManager().getMaximumWindowMetrics().getBounds();
         int startY = bounds.bottom;
         int startX = bounds.centerX();
         int endY = bounds.bottom - bounds.height() / 3; // move a third of the screen up
