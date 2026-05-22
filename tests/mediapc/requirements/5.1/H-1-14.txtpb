@@ -17,6 +17,9 @@
 id: "5.1/H-1-14"
 group: GROUP_MEDIA
 name: "AV1 Hardware Decoder"
+abbreviated_spec:
+  "AV1 Main 10, L4.1{{with .av1_film_grain}} with film grain{{end}}"
+  "{{with .av1_film_over_gpu}} over GPU{{end}}"
 description:
   "AV1 hardware decoder\n"
   "Film grain effect"
@@ -44,6 +47,13 @@ specs {
         bool_value: true
       }
     }
+    spec_values {
+      key: "av1_film_grain"
+      value {
+        bool_value: true
+      }
+    }
+    value_diff_explanation: "av1_film_grain is used for templating the specification text."
   }
 }
 specs {
@@ -65,6 +75,19 @@ specs {
         int_value: 0
       }
     }
+    spec_values {
+      key: "av1_film_grain"
+      value {
+        bool_value: true
+      }
+    }
+    spec_values {
+      key: "av1_film_over_gpu"
+      value {
+        bool_value: true
+      }
+    } 
+    value_diff_explanation: "av1_film_grain and av1_film_over_gpu are used for templating the specification text."
   }
 }
 specs {
@@ -86,6 +109,19 @@ specs {
         int_value: 0
       }
     }
+        spec_values {
+      key: "av1_film_grain"
+      value {
+        bool_value: true
+      }
+    }
+    spec_values {
+      key: "av1_film_over_gpu"
+      value {
+        bool_value: true
+      }
+    }
+    value_diff_explanation: "av1_film_grain and av1_film_over_gpu are used for templating the specification text."
   }
 }
 measurements {
