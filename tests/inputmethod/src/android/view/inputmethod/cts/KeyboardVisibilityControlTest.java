@@ -2631,7 +2631,13 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final MockImeSession imeSession = MockImeSession.create(mInstrumentation.getContext(),
                      mInstrumentation.getUiAutomation(), new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
-            final TestActivity splitPrimaryActivity = TestActivity.startSync(LinearLayout::new);
+            final Pair<EditText, EditText> editTextPair =
+                    launchTestActivity(
+                            getTestMarker(FOCUSED_EDIT_TEXT_TAG),
+                            getTestMarker(NON_FOCUSED_EDIT_TEXT_TAG),
+                            /* forceFullscreen= */ true);
+            final TestActivity splitPrimaryActivity =
+                    (TestActivity) editTextPair.first.getContext();
 
             // Launch another test activity in split-screen with
             final AtomicReference<EditText> editTextRef = new AtomicReference<>();
