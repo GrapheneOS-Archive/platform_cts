@@ -16,6 +16,7 @@
 
 import logging
 import math
+import numpy
 import os.path
 from mobly import test_runner
 
@@ -333,22 +334,22 @@ class AspectRatioAndCropTest(its_base_test.ItsBaseTest):
             logging.debug('Captured %s with %s %dx%d. Compared size: %dx%d',
                           fmt_iter, fmt_cmpr, w_iter, h_iter, w_cmpr, h_cmpr)
             img = image_processing_utils.convert_capture_to_rgb_image(cap)
-            img *= 255  # cv2 uses [0, 255].
+            img = (img * 255).astype(numpy.uint8)  # cv2 uses [0, 255].
             img_name = f'{name_with_log_path}_{fmt_iter}_with_{fmt_cmpr}_w{w_iter}_h{h_iter}.png'
             circle = opencv_processing_utils.find_circle(
                 img, img_name, image_fov_utils.CIRCLE_MIN_AREA,
                 image_fov_utils.CIRCLE_COLOR)
             opencv_processing_utils.append_circle_center_to_img(
-                circle, img, img_name, save_img=False)  # imgs saved on FAILs
+                circle, img, img_name, save_img=False)
 
             # Check pass/fail for fov coverage for all fmts in AR_CHECKED
-            img /= 255  # image_processing_utils uses [0, 1].
             if _is_checked_aspect_ratio(first_api_level, w_iter, h_iter):
               fov_chk_msg = image_fov_utils.check_fov(
                   circle, ref_fov, w_iter, h_iter)
               if fov_chk_msg:
                 failed_fov.append(fov_chk_msg)
-                image_processing_utils.write_image(img, img_name, True)
+                image_processing_utils.write_uint8_image(
+                    img, img_name, apply_gamma=True)
 
             # Check pass/fail for aspect ratio.
             ar_chk_msg = image_fov_utils.check_ar(
@@ -356,7 +357,8 @@ class AspectRatioAndCropTest(its_base_test.ItsBaseTest):
                 f'{fmt_iter} with {fmt_cmpr}')
             if ar_chk_msg:
               failed_ar.append(ar_chk_msg)
-              image_processing_utils.write_image(img, img_name, True)
+              image_processing_utils.write_uint8_image(
+                  img, img_name, apply_gamma=True)
 
             # Check pass/fail for crop.
             if run_crop_test:
@@ -365,7 +367,8 @@ class AspectRatioAndCropTest(its_base_test.ItsBaseTest):
                   f'{fmt_iter} with {fmt_cmpr}', crop_thresh_factor)
               if crop_chk_msg:
                 failed_crop.append(crop_chk_msg)
-                image_processing_utils.write_image(img, img_name, True)
+                image_processing_utils.write_uint8_image(
+                    img, img_name, apply_gamma=True)
           else:
             continue
 
