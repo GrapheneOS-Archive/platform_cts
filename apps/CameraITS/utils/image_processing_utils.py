@@ -40,8 +40,8 @@ _CMAP_SIZE = 6  # 6 inches
 _NATURAL_ORIENTATION_PORTRAIT = (90, 270)  # orientation in "normal position"
 _NUM_RAW_CHANNELS = 4  # R, Gr, Gb, B
 ORIENTATION_TAG_ID = next(
-        tag for tag, name in ExifTags.TAGS.items() if name == 'Orientation'
-  )
+    tag for tag, name in ExifTags.TAGS.items() if name == 'Orientation'
+)
 LENS_SHADING_MAP_ON = 1
 
 # The matrix is from JFIF spec
@@ -995,7 +995,7 @@ def write_uint8_image(img, file_name, apply_gamma=False):
         Image.fromarray(img.squeeze(), 'L').save(file_name)  # squeeze to 2D
       else:
         raise AssertionError(
-             f'Unsupported image type: 3D array with {chans} channels')
+            f'Unsupported image type: 3D array with {chans} channels')
     else:
       raise AssertionError(
           f'Unsupported image dimensions: {img.ndim}! Expected 2 or 3.')
@@ -1907,10 +1907,10 @@ def image_wide_gamut_percentile(wide_img, color_space):
         if px == 0 and py == 0:
             continue
         if not point_in_triangle(EXPECTED_RX_SRGB, EXPECTED_RY_SRGB,
-                                   EXPECTED_GX_SRGB, EXPECTED_GY_SRGB,
-                                   EXPECTED_BX_SRGB, EXPECTED_BY_SRGB,
-                                   px, py,
-                                   COLORSPACE_TRIANGLE_AREA_TOL):
+                                 EXPECTED_GX_SRGB, EXPECTED_GY_SRGB,
+                                 EXPECTED_BX_SRGB, EXPECTED_BY_SRGB,
+                                 px, py,
+                                 COLORSPACE_TRIANGLE_AREA_TOL):
             out_of_gamut_count += 1
     percentile = out_of_gamut_count / total_pixels
     logging.debug(f'The percentile of pixels out of sRGB range: {percentile}')
