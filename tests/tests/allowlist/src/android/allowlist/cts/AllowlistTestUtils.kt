@@ -19,6 +19,7 @@ package android.allowlist.cts
 import android.content.Context
 import android.content.Intent
 import android.os.RemoteCallback
+import android.os.UserHandle
 import android.os.allowlist.AllowlistRequest
 import android.os.allowlist.AllowlistResponse
 import com.google.common.truth.Truth.assertThat
@@ -42,7 +43,7 @@ object AllowlistTestUtils {
             putExtra(EXTRA_RESPONSE, response)
             putExtra(EXTRA_REMOTE_CALLBACK, RemoteCallback { latch.countDown() })
         }
-        context.sendBroadcast(intent)
+        context.sendBroadcastAsUser(intent, UserHandle.SYSTEM)
         assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
     }
 
@@ -53,7 +54,7 @@ object AllowlistTestUtils {
             putParcelableArrayListExtra(EXTRA_REQUESTS, requests)
             putExtra(EXTRA_REMOTE_CALLBACK, RemoteCallback { latch.countDown() })
         }
-        context.sendBroadcast(intent)
+        context.sendBroadcastAsUser(intent, UserHandle.SYSTEM)
         assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
     }
 }
