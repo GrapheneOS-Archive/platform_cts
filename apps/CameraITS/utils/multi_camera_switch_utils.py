@@ -50,8 +50,7 @@ def check_orientation_and_flip(props, img, img_name_stem, suffix):
   """
   img = image_processing_utils.mirror_preview_image_by_sensor_orientation(
       props['android.sensor.orientation'], img)
-  image_processing_utils.write_image(img / _CH_FULL_SCALE,
-                                     f'{img_name_stem}_{suffix}.png')
+  image_processing_utils.write_uint8_image(img, f'{img_name_stem}_{suffix}.png')
   return img
 
 
@@ -187,7 +186,7 @@ def extract_main_patch(corners, ids, img_rgb, img_path, suffix):
       img_rgb, corners, ids)
   patch_path = img_path.with_name(
       f'{img_path.stem}_{suffix}_patch{img_path.suffix}')
-  image_processing_utils.write_image(rectangle_patch/_CH_FULL_SCALE, patch_path)
+  image_processing_utils.write_uint8_image(rectangle_patch, patch_path)
   return rectangle_patch
 
 

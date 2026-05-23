@@ -267,7 +267,7 @@ def find_center_circle(
   radius_i = int(round(circle[2], 0))
   cv2.circle(img, center_i, radius_i, draw_color, _CV2_LINE_THICKNESS)
   if write_img:
-    image_processing_utils.write_image(img / 255.0, img_name)
+    image_processing_utils.write_uint8_image(img, img_name)
 
   return circle
 
