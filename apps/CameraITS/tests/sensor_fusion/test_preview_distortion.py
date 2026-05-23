@@ -37,7 +37,6 @@ _ARUCO_COUNT = 8
 _ARUCO_DIST_TOL = 0.15
 _ARUCO_SIZE = (3, 3)
 _ASPECT_RATIO_4_3 = 4/3
-_CH_FULL_SCALE = 255
 _CROSS_SIZE = 6
 _CROSS_THICKNESS = 1
 _FONT_SCALE = 0.3
@@ -440,7 +439,7 @@ def get_distortion_errors(props, img_name):
     arc_distortion_error, arc_chart_coverage = None, None
 
   img_name_update = add_update_to_filename(img_name)
-  image_processing_utils.write_image(image / _CH_FULL_SCALE, img_name_update)
+  image_processing_utils.write_uint8_image(image, img_name_update)
 
   return arc_distortion_error, arc_chart_coverage
 

@@ -269,7 +269,7 @@ class PreviewVideoZoomMatchTest(its_base_test.ItsBaseTest):
               preview_img = (
                   image_processing_utils.mirror_preview_image_by_sensor_orientation(
                       props['android.sensor.orientation'], preview_img))
-              image_processing_utils.write_image(preview_img / 255, img_name)
+              image_processing_utils.write_uint8_image(preview_img, img_name)
             else:
               img_name_stem = os.path.join(log_path, 'rear_preview')
 
