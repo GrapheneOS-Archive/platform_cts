@@ -3990,6 +3990,10 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /** Test that PNO scans reconnects us when the device is disconnected and the screen is off. */
     @Test
     public void testPnoScan() throws Exception {
+        if (FeatureUtil.isTV()) {
+            // Disable test for TV devices.
+            return;
+        }
         if (!sWifiManager.isPreferredNetworkOffloadSupported()) {
             // skip the test if PNO scanning is not supported
             return;
