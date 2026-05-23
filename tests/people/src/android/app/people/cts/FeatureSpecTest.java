@@ -53,11 +53,11 @@ public class FeatureSpecTest {
     @Test
     public void testFeatureSpec_invalidParcel() {
         Expression formula = null;
-        Feature defaultValue = Feature.booleanFeature(Arrays.asList(true));
+        Feature defaultFeature = Feature.booleanFeature(Arrays.asList(true));
 
         Parcel parcel = Parcel.obtain();
         parcel.writeTypedObject(formula, 0);
-        parcel.writeTypedObject(defaultValue, 0);
+        parcel.writeTypedObject(defaultFeature, 0);
         parcel.setDataPosition(0);
 
         assertThrows(
@@ -73,14 +73,14 @@ public class FeatureSpecTest {
                                 Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY))
                         .build();
 
-        FeatureSpec spec = new FeatureSpec.Builder(formula).setDefaultValue(null).build();
+        FeatureSpec spec = new FeatureSpec.Builder(formula).setDefaultFeature(null).build();
         Parcel parcel = Parcel.obtain();
         spec.writeToParcel(parcel, 0);
         parcel.setDataPosition(0);
         FeatureSpec parcelled = FeatureSpec.CREATOR.createFromParcel(parcel);
 
         assertThat(spec.getFormula()).isEqualTo(formula);
-        assertThat(spec.getDefaultValue()).isNull();
+        assertThat(spec.getDefaultFeature()).isNull();
         assertThat(parcelled).isNotSameInstanceAs(spec);
         assertThat(parcelled).isEqualTo(spec);
     }
