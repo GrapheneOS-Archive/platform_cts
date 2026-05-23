@@ -385,6 +385,22 @@ public class AudioTrackOffloadTest {
 
             // Playback should start after buffer is filled.
 
+            // Using negative requested position triggers IllegalArgumentException.
+            try {
+                track.flushWrittenFramesFromPosition(
+                        -1 /*positionInFrames*/, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+                fail("Must not be able to flush from -1");
+            } catch (IllegalArgumentException e) {
+                // expected, cannot flush from -1 as it is an invalid request.
+            }
+            try {
+                track.flushWrittenFramesFromPosition(
+                        -1 /*positionInFrames*/, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT);
+                fail("Must not be able to flush from -1");
+            } catch (IllegalArgumentException e) {
+                // expected, cannot flush from -1 as it is an invalid request.
+            }
+
             // See if we can flush the last 4 frames from the end of the written count.
             long targetPosition = totalFramesWritten - 4;
             totalFramesWritten =
@@ -424,7 +440,7 @@ public class AudioTrackOffloadTest {
                 track.flushWrittenFramesFromPosition(
                         targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
                 fail("Must not be able to flush from 0 exactly after playing");
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalStateException e) {
                 // expected, cannot flush from 0 exactly as it is already played.
             }
             totalFramesWritten =
@@ -448,7 +464,7 @@ public class AudioTrackOffloadTest {
                                 + targetPosition
                                 + " exactly after playing to "
                                 + timestamp.framePosition);
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalStateException e) {
                 // expected, cannot flush exactly from a position that is already played.
             }
             totalFramesWritten =
@@ -472,7 +488,7 @@ public class AudioTrackOffloadTest {
                                 + targetPosition
                                 + " exactly after playing only "
                                 + totalFramesWritten);
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalStateException e) {
                 // expected, cannot flush exactly from a position that is never sent.
             }
             assertThat(
