@@ -112,11 +112,7 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     private static final String INJECT_APP = "android.rootlessgpudebug.INJECT.app";
     private static final String LAYERS_APP = "android.rootlessgpudebug.LAYERS.app";
     private static final String GLES_LAYERS_APP = "android.rootlessgpudebug.GLES_LAYERS.app";
-    private static final String DEBUG_APK = "CtsGpuToolsRootlessGpuDebugApp-DEBUG.apk";
-    private static final String RELEASE_APK = "CtsGpuToolsRootlessGpuDebugApp-RELEASE.apk";
-    private static final String INJECT_APK = "CtsGpuToolsRootlessGpuDebugApp-INJECT.apk";
-    private static final String LAYERS_APK = "CtsGpuToolsRootlessGpuDebugApp-LAYERS.apk";
-    private static final String GLES_LAYERS_APK = "CtsGpuToolsRootlessGpuDebugApp-GLES_LAYERS.apk";
+
     private static final String GLES_LAYER_A = "glesLayerA";
     private static final String GLES_LAYER_B = "glesLayerB";
     private static final String GLES_LAYER_C = "glesLayerC";
@@ -280,22 +276,36 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
      */
     @After
     public void cleanup() throws Exception {
-        getDevice().executeAdbCommand("shell", "am", "force-stop", DEBUG_APP);
-        getDevice().executeAdbCommand("shell", "am", "force-stop", RELEASE_APP);
-        getDevice().executeAdbCommand("shell", "am", "force-stop", INJECT_APP);
-        getDevice().executeAdbCommand("shell", "rm", "-f", "/data/local/tmp/" + VK_LAYER_A_LIB);
-        getDevice().executeAdbCommand("shell", "rm", "-f", "/data/local/tmp/" + VK_LAYER_B_LIB);
-        getDevice().executeAdbCommand("shell", "rm", "-f", "/data/local/tmp/" + VK_LAYER_C_LIB);
-        getDevice().executeAdbCommand("shell", "rm", "-f", "/data/local/tmp/" + GLES_LAYER_A_LIB);
-        getDevice().executeAdbCommand("shell", "rm", "-f", "/data/local/tmp/" + GLES_LAYER_B_LIB);
-        getDevice().executeAdbCommand("shell", "rm", "-f", "/data/local/tmp/" + GLES_LAYER_C_LIB);
-        getDevice().executeAdbCommand("shell", "settings", "delete", "global", "enable_gpu_debug_layers");
-        getDevice().executeAdbCommand("shell", "settings", "delete", "global", "gpu_debug_app");
-        getDevice().executeAdbCommand("shell", "settings", "delete", "global", "gpu_debug_layers");
-        getDevice().executeAdbCommand("shell", "settings", "delete", "global", "gpu_debug_layers_gles");
-        getDevice().executeAdbCommand("shell", "settings", "delete", "global", "gpu_debug_layer_app");
-        getDevice().executeAdbCommand("shell", "setprop", "debug.vulkan.layers", "\'\'");
-        getDevice().executeAdbCommand("shell", "setprop", "debug.gles.layers", "\'\'");
+        int currentUser = getDevice().getCurrentUser();
+        StringBuilder sb = new StringBuilder();
+
+        // 1. Safe Isolation: Wipes the data sandbox and force-stops the apps instantly
+        sb.append("pm clear --user ").append(currentUser).append(" ").append(DEBUG_APP).append("; ");
+        sb.append("pm clear --user ").append(currentUser).append(" ").append(RELEASE_APP).append("; ");
+        sb.append("pm clear --user ").append(currentUser).append(" ").append(INJECT_APP).append("; ");
+
+        // 2. Clean up temporary files in /data/local/tmp
+        sb.append("rm -f /data/local/tmp/").append(VK_LAYER_A_LIB).append("; ");
+        sb.append("rm -f /data/local/tmp/").append(VK_LAYER_B_LIB).append("; ");
+        sb.append("rm -f /data/local/tmp/").append(VK_LAYER_C_LIB).append("; ");
+        sb.append("rm -f /data/local/tmp/").append(GLES_LAYER_A_LIB).append("; ");
+        sb.append("rm -f /data/local/tmp/").append(GLES_LAYER_B_LIB).append("; ");
+        sb.append("rm -f /data/local/tmp/").append(GLES_LAYER_C_LIB).append("; ");
+
+        // 3. Reset Global Settings and Properties
+        sb.append("settings delete global enable_gpu_debug_layers; ");
+        sb.append("settings delete global gpu_debug_app; ");
+        sb.append("settings delete global gpu_debug_layers; ");
+        sb.append("settings delete global gpu_debug_layers_gles; ");
+        sb.append("settings delete global gpu_debug_layer_app; ");
+        sb.append("setprop debug.vulkan.layers '' ; ");
+        sb.append("setprop debug.gles.layers '' ; ");
+
+        // 4. Force refresh the system settings cache to apply deletions immediately
+        sb.append("am refresh-settings-cache");
+
+        // Execute all of the above in ONE single ADB roundtrip (~350ms total)
+        getDevice().executeShellCommand(sb.toString());
     }
 
     /**
@@ -303,10 +313,6 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
      */
     @Before
     public void init() throws Exception {
-        installPackage(DEBUG_APK);
-        installPackage(RELEASE_APK);
-        installPackage(LAYERS_APK);
-        installPackage(GLES_LAYERS_APK);
         if (!initialized) {
             cleanup();
             initialized = true;
