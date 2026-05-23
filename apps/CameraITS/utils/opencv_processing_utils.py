@@ -443,8 +443,8 @@ class Chart(object):
       self.xnorm = (top_left[0]) / scene.shape[1]
       self.ynorm = (top_left[1]) / scene.shape[0]
       patch = image_processing_utils.get_image_patch(
-          scene_uint8, self.xnorm, self.ynorm, self.wnorm, self.hnorm) / 255
-      image_processing_utils.write_image(
+          scene_uint8, self.xnorm, self.ynorm, self.wnorm, self.hnorm)
+      image_processing_utils.write_uint8_image(
           patch, os.path.join(log_path, 'template_scene.jpg'))
 
 
@@ -641,7 +641,7 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
           break
 
   if num_circles == 0:
-    image_processing_utils.write_image(img/255, img_name, True)
+    image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
     if not use_adaptive_threshold:
       return find_circle(
           img, img_name, min_area, color, use_adaptive_threshold=True)
@@ -650,12 +650,12 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
                            'Please take pictures according to instructions.')
 
   if num_circles > 1:
-    image_processing_utils.write_image(img/255, img_name, True)
+    image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
     cv2.drawContours(img, circle_contours, -1, CV2_RED,
                      CV2_LINE_THICKNESS)
     img_name_parts = img_name.split('.')
-    image_processing_utils.write_image(
-        img/255, f'{img_name_parts[0]}_contours.{img_name_parts[1]}', True)
+    image_processing_utils.write_uint8_image(
+        img, f'{img_name_parts[0]}_contours.{img_name_parts[1]}', apply_gamma=True)
     if not use_adaptive_threshold:
       return find_circle(
           img, img_name, min_area, color, use_adaptive_threshold=True)
@@ -720,7 +720,7 @@ def append_circle_center_to_img(circle, img, img_name, save_img=True):
   cv2.putText(img, 'image center', (text_imgct_x, text_imgct_y),
               cv2.FONT_HERSHEY_SIMPLEX, font_size, CV2_RED, line_width)
   if save_img:
-    image_processing_utils.write_image(img/255, img_name, True)  # [0, 1] values
+    image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
 
 
 def is_circle_cropped(circle, size):
@@ -1088,7 +1088,6 @@ def find_aruco_markers(
   """
   corners, ids, rejected_params = version_agnostic_detect_markers(input_img)
   ids = [] if ids is None else ids
-  normalized_input_img = input_img / CH_FULL_SCALE
   if len(ids) >= aruco_marker_count:
     logging.debug(
         'Expected at least %d ArUco markers detected with original image. '
@@ -1097,7 +1096,7 @@ def find_aruco_markers(
     )
     cv2.aruco.drawDetectedMarkers(input_img, corners, ids)
     if save_images:
-      image_processing_utils.write_image(normalized_input_img, output_img_path)
+      image_processing_utils.write_uint8_image(input_img, output_img_path)
   # Try with high-contrast greyscale to see if more markers are detected
   logging.debug('Trying ArUco marker detection with greyscale image.')
   bw_img = convert_image_to_high_contrast_black_white(input_img)
@@ -1111,12 +1110,12 @@ def find_aruco_markers(
     ids, corners, rejected_params = bw_ids, bw_corners, bw_rejected_params
     cv2.aruco.drawDetectedMarkers(bw_img, corners, ids)
     if save_images:
-      image_processing_utils.write_image(
-          bw_img / CH_FULL_SCALE, output_img_path)
+      image_processing_utils.write_uint8_image(
+          bw_img, output_img_path)
   # Handle case where not enough markers are not found
   if len(ids) < aruco_marker_count:
     if save_images:
-      image_processing_utils.write_image(normalized_input_img, output_img_path)
+      image_processing_utils.write_uint8_image(input_img, output_img_path)
     raise AssertionError('Not enough markers detected. Check setup & scene. '
                          f'Found: {len(ids)}, Expected: {aruco_marker_count}.')
   # Log and save results
@@ -1237,7 +1236,7 @@ def get_chart_boundary_from_aruco_markers(
       input_img,
       (top_x + rect_w * 3, top_y), bottom_right,
       CV2_YELLOW, CV2_LINE_THICKNESS)
-  image_processing_utils.write_image(input_img/255, output_img_path)
+  image_processing_utils.write_uint8_image(input_img, output_img_path)
   logging.debug('ArUco marker top_left: %s', top_left)
   logging.debug('ArUco marker bottom_right: %s', bottom_right)
   return top_left, top_right, bottom_right, bottom_left
@@ -1501,7 +1500,7 @@ def extract_main_patch(corners, ids, img_rgb, img_path, suffix):
       img_rgb, corners, ids)
   patch_path = img_path.with_name(
       f'{img_path.stem}_{suffix}_patch{img_path.suffix}')
-  image_processing_utils.write_image(rectangle_patch/CH_FULL_SCALE, patch_path)
+  image_processing_utils.write_uint8_image(rectangle_patch, patch_path)
   return rectangle_patch
 
 

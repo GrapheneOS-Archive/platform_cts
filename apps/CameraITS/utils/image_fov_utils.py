@@ -268,10 +268,10 @@ def find_fov_reference(cam, req, props, raw_bool, ref_img_name_stem):
   w = size[1]
   h = size[0]
   img_name = f'{ref_img_name_stem}_{fmt_type}_w{w}_h{h}.jpg'
-  image_processing_utils.write_image(img, img_name, True)
+  img = (img * 255).astype(np.uint8)
+  image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
 
   # Find circle.
-  img *= 255  # cv2 needs images between [0,255].
   circle = opencv_processing_utils.find_circle(
       img, img_name, CIRCLE_MIN_AREA, CIRCLE_COLOR)
   opencv_processing_utils.append_circle_center_to_img(circle, img, img_name)

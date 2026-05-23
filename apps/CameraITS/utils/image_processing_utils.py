@@ -1779,7 +1779,7 @@ def check_orientation_and_flip(props, img, img_name_stem):
   """
   img = mirror_preview_image_by_sensor_orientation(
       props['android.sensor.orientation'], img)
-  write_image(img / _CH_FULL_SCALE, f'{img_name_stem}.png')
+  write_uint8_image(img, f'{img_name_stem}.png')
   return img
 
 
@@ -1809,14 +1809,14 @@ def get_four_quadrant_patches(img, img_path, suffix, patch_margin):
       patch_path = img_path.with_name(
           f'{img_path.stem}_{suffix}_patch_'
           f'{i}_{j}{img_path.suffix}')
-      write_image(patch/_CH_FULL_SCALE, patch_path)
+      write_uint8_image(patch, patch_path)
       cropped_patch = patch[patch_margin:-patch_margin,
                             patch_margin:-patch_margin]
       four_quadrant_patches.append(cropped_patch)
       cropped_patch_path = img_path.with_name(
           f'{img_path.stem}_{suffix}_cropped_patch_'
           f'{i}_{j}{img_path.suffix}')
-      write_image(cropped_patch/_CH_FULL_SCALE, cropped_patch_path)
+      write_uint8_image(cropped_patch, cropped_patch_path)
   return four_quadrant_patches
 
 
