@@ -32,6 +32,7 @@ import android.os.ParcelUuid
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.flags.Flags
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
@@ -407,8 +408,12 @@ class ScanFilterTest {
                 .build()
 
         val scanFilter =
-            Permissions.withPermissions(BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED).use {
+            if (Flags.removeScanFilterBuilderException()) {
                 filterBuilder.setTransportBlockFilter(transportBlockFilter).build()
+            } else {
+                Permissions.withPermissions(BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED).use {
+                    filterBuilder.setTransportBlockFilter(transportBlockFilter).build()
+                }
             }
         val returnedTransportBlockFilter = scanFilter.transportBlockFilter
         assertThat(returnedTransportBlockFilter).isNotNull()
