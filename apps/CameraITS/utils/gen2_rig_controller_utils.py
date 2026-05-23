@@ -650,5 +650,5 @@ def setup_gen2_rig_with_cam(self, cam):
       rotate(self.motor_port, self.motor_channel)
       logging.debug('Successfully configured and rotated the gen2 rig.')
       rotate_to_orthogonal_position(
-            cam, self.log_path, self.motor_port, self.motor_channel)
+          cam, self.log_path, self.motor_port, self.motor_channel)
 
