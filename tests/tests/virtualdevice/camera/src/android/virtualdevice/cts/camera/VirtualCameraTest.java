@@ -59,6 +59,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
@@ -1150,6 +1151,7 @@ public class VirtualCameraTest {
         mCameraManager.openCamera(FRONT_CAMERA_ID, mExecutor, mCameraStateCallback);
         verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
                 .onOpened(mCameraDeviceCaptor.capture());
+        verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS)).onOpenCamera();
         CameraDevice cameraDevice = mCameraDeviceCaptor.getValue();
 
         try (ImageReader reader = createImageReader(YUV_420_888)) {
@@ -1181,6 +1183,15 @@ public class VirtualCameraTest {
             // Verify that the camera device is still available in the cameras list
             verify(mCameraStateCallback, never()).onDisconnected(eq(cameraDevice));
             assertThat(mCameraManager.getCameraIdList()).asList().contains(FRONT_CAMERA_ID);
+
+            // Simulates client closing the camera device after receiving error notification
+            cameraDevice.close();
+
+            // Wait a moment to ensure background close processing runs through completely
+            verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS)).onClosed(eq(cameraDevice));
+
+            // Verify the stream close callback is NOT triggered a second time
+            verifyNoMoreInteractions(mVirtualCameraCallback);
         }
     }
 
@@ -1224,6 +1235,7 @@ public class VirtualCameraTest {
         mCameraManager.openCamera(FRONT_CAMERA_ID, mExecutor, mCameraStateCallback);
         verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
                 .onOpened(mCameraDeviceCaptor.capture());
+        verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS)).onOpenCamera();
         CameraDevice cameraDevice = mCameraDeviceCaptor.getValue();
 
         try (ImageReader reader1 =
@@ -1249,6 +1261,8 @@ public class VirtualCameraTest {
                             mSessionStateCallback);
 
             cameraDevice.createCaptureSession(sessionConfiguration);
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    .onConfigureSession(any(VirtualCameraSessionConfig.class), any());
 
             ArgumentCaptor<Integer> streamIdCaptor = ArgumentCaptor.forClass(Integer.class);
             verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS).times(2))
@@ -1274,8 +1288,14 @@ public class VirtualCameraTest {
                 verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
                         .onStreamClosed(eq(streamId));
             }
+
+            // Simulates client closing the camera device after receiving error notification
+            cameraDevice.close();
+            verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS)).onClosed(eq(cameraDevice));
+
+            // Verify the stream close callbacks are NOT triggered a second time
+            verifyNoMoreInteractions(mVirtualCameraCallback);
         }
-        cameraDevice.close();
     }
 
     private VirtualCamera createDefaultCameraWithMetadata(boolean perFrameMetadata) {
