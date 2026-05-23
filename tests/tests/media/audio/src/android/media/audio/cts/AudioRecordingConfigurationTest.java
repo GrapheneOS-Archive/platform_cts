@@ -261,7 +261,7 @@ public class AudioRecordingConfigurationTest extends CtsAndroidTestCase {
 
     private static boolean deviceMatch(AudioDeviceInfo devJoe, AudioDeviceInfo devJeff) {
         return ((devJoe.getId() == devJeff.getId()
-                && (devJoe.getAddress() == devJeff.getAddress())
+                && (devJoe.getAddress().equals(devJeff.getAddress()))
                 && (devJoe.getType() == devJeff.getType())));
     }
 
