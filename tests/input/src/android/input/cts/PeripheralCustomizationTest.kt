@@ -45,6 +45,7 @@ import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
 import java.security.MessageDigest
 import org.hamcrest.Matchers.allOf
+import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -103,17 +104,11 @@ class PeripheralCustomizationTest {
         fun setUpClass() {
             AppOpsUtils.setOpMode(packageName, OPSTR_MANAGE_PERIPHERAL, MODE_ALLOWED)
             instrumentation.uiAutomation.adoptShellPermissionIdentity(HARDWARE_TEST)
-            inputManager.addAllowedPeripheralApp(
-                0x18d1,
-                packageName,
-                getOwnSignatureDigest()
-            )
         }
 
         @JvmStatic
         @AfterClass
         fun tearDownClass() {
-            inputManager.removeAllowedPeripheralApp(0x18d1, packageName)
             instrumentation.uiAutomation.dropShellPermissionIdentity()
             AppOpsUtils.setOpMode(packageName, OPSTR_MANAGE_PERIPHERAL, MODE_DEFAULT)
         }
@@ -121,6 +116,11 @@ class PeripheralCustomizationTest {
 
     @Before
     fun setUp() {
+        inputManager.addAllowedPeripheralApp(
+            0x18d1,
+            packageName,
+            getOwnSignatureDigest()
+        )
         // TODO(b/454344508): Consider making InputManagerService multi-user aware.
         assumeFalse(
             "InputManagerService only tracks the current user. " +
@@ -133,6 +133,11 @@ class PeripheralCustomizationTest {
             verifier = activity.verifier
         }
         WindowUtil.waitForFocus(activity)
+    }
+
+    @After
+    fun tearDown() {
+        inputManager.removeAllowedPeripheralApp(0x18d1, packageName)
     }
 
     @Test
