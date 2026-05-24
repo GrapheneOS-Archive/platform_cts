@@ -137,6 +137,9 @@ public class SubscriptionManagerTest {
     private static final int DOWNLINK_KBPS = 2000;
     private static final int UPLINK_KBPS = 1000;
 
+    private static final long DATA_LIMIT_BYTES = 2_000_000_000L;
+    private static final long DATA_USAGE_BYTES = 200_000_000L;
+
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
@@ -1079,7 +1082,7 @@ public class SubscriptionManagerTest {
                 .createNonrecurring(ZonedDateTime.now().minusDays(14),
                         ZonedDateTime.now().minusDays(7))
                 .setTitle("CTS")
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
                 .build());
 
         // Plan with undefined limit can't override
@@ -1094,13 +1097,13 @@ public class SubscriptionManagerTest {
                 .createNonrecurring(ZonedDateTime.now().minusDays(14),
                         ZonedDateTime.now().minusDays(7))
                 .setTitle("CTS")
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
                 .build();
         final SubscriptionPlan newer = SubscriptionPlan.Builder
                 .createNonrecurring(ZonedDateTime.now().minusDays(7),
                         ZonedDateTime.now().plusDays(7))
                 .setTitle("CTS")
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
                 .build();
         assertOverrideSuccess(older, newer);
     }
@@ -1154,8 +1157,8 @@ public class SubscriptionManagerTest {
                         Period.ofMonths(1))
                 .setTitle("CTS")
                 .setNetworkTypes(new int[] {TelephonyManager.NETWORK_TYPE_LTE})
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
-                .setDataUsage(500_000_000, time)
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataUsage(DATA_USAGE_BYTES, time)
                 .resetNetworkTypes();
 
         builder.setSubscriptionStatus(SubscriptionPlan.SUBSCRIPTION_STATUS_ACTIVE);
@@ -2260,8 +2263,8 @@ public class SubscriptionManagerTest {
     private static SubscriptionPlan buildValidSubscriptionPlanCommon(
             SubscriptionPlan.Builder builder, long dataUsageTime) {
         builder.setTitle("CTS")
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
-                .setDataUsage(500_000_000, dataUsageTime);
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataUsage(DATA_USAGE_BYTES, dataUsageTime);
 
         builder.setSubscriptionStatus(SubscriptionPlan.SUBSCRIPTION_STATUS_ACTIVE);
 
