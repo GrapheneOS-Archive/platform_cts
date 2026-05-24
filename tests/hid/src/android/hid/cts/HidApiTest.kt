@@ -16,6 +16,7 @@
 package android.hid.cts
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.hid.HidDevice
 import android.hardware.hid.HidManager
 import android.hardware.hid.Report
@@ -46,6 +47,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -70,6 +72,9 @@ class HidApiTest {
 
     @Before
     fun setUp() {
+        val packageManager = mContext.packageManager
+        // TODO: b/516106219 - Do not run on watch till wear sysui changes land.
+        assumeFalse(packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH))
         mHidManager = mContext.getSystemService(HidManager::class.java)
         mFakeButtonpad = FakeButtonpad(mInstrumentation, null)
     }
@@ -488,7 +493,12 @@ class HidApiTest {
                 device.close()
             }
         } else {
-            fail("Failed to open device ${device.name} for testing: ${openError.get()?.message}")
+            val error = openError.get()
+            if (error != null) {
+                fail("Failed to open device ${device.name} for testing: $error")
+            } else {
+                fail("Failed to open device ${device.name} for testing: Timeout")
+            }
         }
     }
 
