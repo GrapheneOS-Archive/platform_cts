@@ -29,7 +29,7 @@ import android.bluetooth.BluetoothVolumeControl
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
 import android.bluetooth.test_utils.TestUtil
-import android.content.pm.PackageManager.FEATURE_BLUETOOTH
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -69,7 +69,7 @@ class BluetoothVolumeControlTest {
 
     @Before
     fun setUp() {
-        assumeTrue(context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH))
+        assumeTrue(context.hasBluetooth())
 
         /* If Le Audio is supported then Volume Control shall be supported */
         assertThat(

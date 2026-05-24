@@ -27,8 +27,8 @@ import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.bluetooth.test_utils.TestUtil.isBleSupported
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -41,6 +41,7 @@ import java.util.UUID
 import kotlin.test.assertFailsWith
 import org.junit.After
 import org.junit.Assume
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -66,8 +67,6 @@ class BluetoothGattOffloadTest {
     private val adapter = BlockingBluetoothAdapter.adapter
     private val manager = BlockingBluetoothAdapter.manager
     private val context = InstrumentationRegistry.getInstrumentation().context
-    private val hasBluetooth =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
 
     private lateinit var bluetoothDevice: BluetoothDevice
     private lateinit var bluetoothGatt: BluetoothGatt
@@ -76,7 +75,7 @@ class BluetoothGattOffloadTest {
 
     @Before
     fun setUp() {
-        Assume.assumeTrue(context.isBleSupported())
+        assumeTrue(context.isBleSupported())
 
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
         bluetoothDevice = adapter.getRemoteDevice(TEST_DEVICE_ADDRESS)
@@ -116,8 +115,8 @@ class BluetoothGattOffloadTest {
     @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
     fun offloadGattClientCharacteristics_verifyPermissions() {
-        Assume.assumeTrue(hasBluetooth)
-        Assume.assumeTrue(isGattClientOffloadSupported())
+        assumeTrue(context.hasBluetooth())
+        assumeTrue(isGattClientOffloadSupported())
         // Get gatt service through gatt server because gatt client can't set attribute handles
         // without real connection.
         createGattService()
@@ -150,8 +149,8 @@ class BluetoothGattOffloadTest {
     @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
     fun offloadGattServerCharacteristics_verifyPermissions() {
-        Assume.assumeTrue(hasBluetooth)
-        Assume.assumeTrue(isGattServerOffloadSupported())
+        assumeTrue(context.hasBluetooth())
+        assumeTrue(isGattServerOffloadSupported())
         createGattService()
         assertThat(bluetoothGattService.characteristics).isNotNull()
         Permissions.enforceEachPermissions(

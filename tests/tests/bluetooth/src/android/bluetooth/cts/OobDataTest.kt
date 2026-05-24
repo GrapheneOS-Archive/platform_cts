@@ -17,14 +17,15 @@
 package android.bluetooth.cts
 
 import android.bluetooth.OobData
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.bluetooth.test_utils.TestUtil.isBleSupported
-import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.Assume
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +37,7 @@ class OobDataTest {
 
     @Before
     fun setUp() {
-        Assume.assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH))
+        assumeTrue(context.hasBluetooth())
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])

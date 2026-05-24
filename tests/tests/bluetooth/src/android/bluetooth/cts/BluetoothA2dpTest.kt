@@ -32,7 +32,7 @@ import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.content.pm.PackageManager.FEATURE_BLUETOOTH
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -70,7 +70,7 @@ class BluetoothA2dpTest {
 
     @Before
     fun setUp() {
-        assumeTrue(context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH))
+        assumeTrue(context.hasBluetooth())
         assumeTrue(BluetoothProperties.isProfileA2dpSourceEnabled().orElse(false))
 
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()

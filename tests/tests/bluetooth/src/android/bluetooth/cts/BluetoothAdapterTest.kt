@@ -38,10 +38,10 @@ import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcel
@@ -82,14 +82,12 @@ class BluetoothAdapterTest {
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().context
-    private val hasBluetooth =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
 
     private lateinit var adapter: BluetoothAdapter
 
     @Before
     fun setUp() {
-        if (hasBluetooth) {
+        if (context.hasBluetooth()) {
             adapter = BlockingBluetoothAdapter.adapter
             assertThat(adapter).isNotNull()
             assertThat(BlockingBluetoothAdapter.enable()).isTrue()
@@ -103,7 +101,7 @@ class BluetoothAdapterTest {
          * Note: If the target doesn't support Bluetooth at all, then
          * this method should return null.
          */
-        if (hasBluetooth) {
+        if (context.hasBluetooth()) {
             assertThat(BluetoothAdapter.getDefaultAdapter()).isNotNull()
         } else {
             assertThat(BluetoothAdapter.getDefaultAdapter()).isNull()
@@ -157,7 +155,7 @@ class BluetoothAdapterTest {
     @Test
     @PlatinumTest(focusArea = "bluetooth")
     fun enableDisable() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         for (i in 0 until 5) {
             assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
@@ -167,7 +165,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getAddress() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertFailsWith<SecurityException> { adapter.address }
 
@@ -178,7 +176,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun setName_getName() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
         val setNameTimeout = Duration.ofSeconds(5)
         val genericName = "Generic Device 1"
 
@@ -221,7 +219,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getBondedDevices() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertFailsWith<SecurityException> { adapter.bondedDevices }
 
@@ -233,7 +231,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getProfileConnectionState() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         Permissions.with(BLUETOOTH_CONNECT).use {
             assertThat(adapter.getProfileConnectionState(BluetoothProfile.A2DP))
@@ -253,7 +251,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getRemoteDevice() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         // getRemoteDevice() should work even with Bluetooth disabled
         assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
@@ -277,7 +275,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getRemoteLeDevice() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         // getRemoteLeDevice() should work even with Bluetooth disabled
         assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
@@ -305,14 +303,14 @@ class BluetoothAdapterTest {
 
     @Test
     fun isLeAudioSupported() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertThat(adapter.isLeAudioSupported).isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
     }
 
     @Test
     fun isLeAudioBroadcastSourceSupported() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertThat(adapter.isLeAudioBroadcastSourceSupported)
             .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
@@ -320,7 +318,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun isLeAudioBroadcastAssistantSupported() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertThat(adapter.isLeAudioBroadcastAssistantSupported)
             .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
@@ -328,7 +326,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun isLeCocSocketOffloadSupported() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertFailsWith<SecurityException> { adapter.isLeCocSocketOffloadSupported }
 
@@ -339,7 +337,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun isRfcommSocketOffloadSupported() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertFailsWith<SecurityException> { adapter.isRfcommSocketOffloadSupported }
 
@@ -350,7 +348,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun isDistanceMeasurementSupported() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         Permissions.with(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
             assertThat(adapter.isDistanceMeasurementSupported)
@@ -361,7 +359,7 @@ class BluetoothAdapterTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_OVER_HDT_PHY_API)
     fun isLeHighDataThroughputPhySupported() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertThat(adapter.isLeHighDataThroughputPhySupported)
             .isNotEqualTo(BluetoothStatusCodes.ERROR_UNKNOWN)
@@ -369,7 +367,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getMaxConnectedAudioDevices() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
         assertFailsWith<SecurityException> { adapter.maxConnectedAudioDevices }
 
         Permissions.with(BLUETOOTH_CONNECT).use {
@@ -380,7 +378,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun listenUsingRfcommWithServiceRecord() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         val socket: BluetoothServerSocket? =
             Permissions.with(BLUETOOTH_CONNECT).use {
@@ -396,7 +394,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun discoverableTimeout() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         val minutes = Duration.ofMinutes(2)
 
@@ -419,7 +417,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getConnectionState() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         // Verify return value if Bluetooth is not enabled
         assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
@@ -428,7 +426,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getMostRecentlyConnectedDevices() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         // Verify throws SecurityException without permission.BLUETOOTH_PRIVILEGED
         assertFailsWith<SecurityException> { adapter.mostRecentlyConnectedDevices }
@@ -440,7 +438,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getUuids() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         Permissions.enforce(BLUETOOTH_CONNECT, adapter::getUuidsList)
         assertFailsWith<SecurityException> { adapter.uuidsList }
@@ -475,7 +473,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun registerBluetoothConnectionCallback() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         val executor = mock<Executor>()
         val callback = object : BluetoothAdapter.BluetoothConnectionCallback() {}
@@ -492,7 +490,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun requestControllerActivityEnergyInfo() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         val executor = mock<Executor>()
         val callback = mock<BluetoothAdapter.OnBluetoothActivityEnergyInfoCallback>()
@@ -531,7 +529,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun clearBluetooth() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         Permissions.enforce(
             listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
@@ -549,7 +547,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun BluetoothProfile_getConnectionStateName() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertConnectionStateName(STATE_DISCONNECTED, "STATE_DISCONNECTED")
         assertConnectionStateName(STATE_CONNECTED, "STATE_CONNECTED")
@@ -600,7 +598,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun autoOnApi() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertFailsWith<SecurityException> { adapter.isAutoOnSupported }
         assertFailsWith<SecurityException> { adapter.isAutoOnEnabled }
@@ -620,7 +618,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getSetBluetoothHciSnoopLoggingMode() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertFailsWith<SecurityException> {
             adapter.setBluetoothHciSnoopLoggingMode(BT_SNOOP_LOG_MODE_FULL)
@@ -648,7 +646,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun setPreferredAudioProfiles_getPreferredAudioProfiles() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         val deviceAddress = "00:11:22:AA:BB:CC"
         val device = adapter.getRemoteDevice(deviceAddress)
@@ -690,7 +688,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun preferredAudioProfileCallbacks() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         val executor = context.mainExecutor
         val callback = mock<BluetoothAdapter.PreferredAudioProfilesChangedCallback>()
@@ -726,7 +724,7 @@ class BluetoothAdapterTest {
     // In order to trigger the callbacks, there is no alternative to a direct call on mock
     @Test
     fun fakePreferredAudioProfilesCallbackCoverage() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
         val deviceAddress = "00:11:22:AA:BB:CC"
         val device = adapter.getRemoteDevice(deviceAddress)
 
@@ -736,7 +734,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun bluetoothQualityReportReadyCallbacks() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         val deviceAddress = "00:11:22:AA:BB:CC"
         val device = adapter.getRemoteDevice(deviceAddress)
@@ -763,7 +761,7 @@ class BluetoothAdapterTest {
     // In order to trigger the callbacks, there is no alternative to a direct call on mock
     @Test
     fun fakeQualityReportCallbackCoverage() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
         val deviceAddress = "00:11:22:AA:BB:CC"
         val device = adapter.getRemoteDevice(deviceAddress)
 
@@ -784,7 +782,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun notifyActiveDeviceChangeApplied() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         val deviceAddress = "00:11:22:AA:BB:CC"
         val device = adapter.getRemoteDevice(deviceAddress)
@@ -795,7 +793,7 @@ class BluetoothAdapterTest {
 
     @Test
     fun getAdapterProxy() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
         val listener = mock<BluetoothProfile.ServiceListener>()
 
         assertThat(adapter.getProfileProxy(null, listener, BluetoothProfile.A2DP)).isFalse()
@@ -815,7 +813,7 @@ class BluetoothAdapterTest {
     @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
     fun getSupportedGattOffloadCapabilities() {
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         assertFailsWith<SecurityException> { adapter.supportedGattOffloadCapabilities }
 
