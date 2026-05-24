@@ -88,6 +88,9 @@ public class ModernMediaProviderTestHelper extends Activity {
             returnIntent.putExtra(MEDIA_PROVIDER_INTENT_EXCEPTION, ex);
         }
         sendBroadcast(returnIntent);
+        // Finish the activity to ensure it terminates and is not
+        // incorrectly reused in subsequent tests on some devices.
+        finish();
     }
 
     private Intent callQueryDeletedFiles(String queryType) {
