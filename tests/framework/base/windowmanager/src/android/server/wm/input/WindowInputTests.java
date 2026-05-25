@@ -35,9 +35,14 @@ import static android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
+import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withFlags;
+import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withMotionAction;
+
 import static junit.framework.Assert.assertFalse;
 import static junit.framework.Assert.assertTrue;
 
+import static org.hamcrest.CoreMatchers.allOf;
+import static org.hamcrest.CoreMatchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
@@ -59,10 +64,10 @@ import android.server.wm.CtsWindowInfoUtils;
 import android.server.wm.WindowManagerStateHelper;
 import android.server.wm.app.Components;
 import android.server.wm.settings.SettingsSession;
-import android.util.ArraySet;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.InputDevice;
+import android.view.InputEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
@@ -76,6 +81,7 @@ import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
+import com.android.cts.input.BlockingQueueEventVerifier;
 import com.android.cts.input.UinputTouchScreen;
 
 import org.junit.After;
@@ -86,10 +92,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Random;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
@@ -128,7 +134,6 @@ public class WindowInputTests {
     private final Random mRandom = new Random(1);
 
     private volatile int mClickCount = 0;
-    private static final long EVENT_FLAGS_WAIT_TIME = 10L * HW_TIMEOUT_MULTIPLIER;
     private final UserHelper mUserHelper = new UserHelper(getInstrumentation().getContext());
 
     @Before
@@ -352,16 +357,15 @@ public class WindowInputTests {
     // delivered to the bottom window, and the FLAG_WINDOW_IS_OBSCURED should not be set.
     @Test
     public void testFilterTouchesWhenObscuredByWindowFromSameUid() throws Throwable {
-        final AtomicBoolean touchReceived = new AtomicBoolean(false);
-        final CompletableFuture<Integer> eventFlags = new CompletableFuture<>();
+        final BlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
 
         // Set up a touchable window.
         mView = addActivityWindow((view, lp) -> {
             view.setFilterTouchesWhenObscured(true);
             view.setOnClickListener((v) -> mClickCount++);
             view.setOnTouchListener((v, ev) -> {
-                touchReceived.set(true);
-                eventFlags.complete(ev.getFlags());
+                events.add(MotionEvent.obtain(ev)); // Copy to avoid reused objects
                 return false;
             });
         });
@@ -374,14 +378,15 @@ public class WindowInputTests {
 
         mTouchScreen.tapOnViewCenter(mView);
 
-        PollingCheck.waitFor(
-                TOUCH_EVENT_PROPAGATION_TIMEOUT,
-                () -> touchReceived.get(),
-                "Did not receive any touch input");
-        assertEquals(
-                0,
-                eventFlags.get(EVENT_FLAGS_WAIT_TIME, TimeUnit.SECONDS)
-                        & MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        verifier.assertReceivedMotion(
+                allOf(
+                        withMotionAction(MotionEvent.ACTION_DOWN),
+                        not(withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED))));
+        verifier.assertReceivedMotion(
+                allOf(
+                        withMotionAction(MotionEvent.ACTION_UP),
+                        not(withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED))));
+
         PollingCheck.waitFor(() -> mClickCount == 1, "Wrong number of clicks");
     }
 
@@ -428,15 +433,14 @@ public class WindowInputTests {
         assumeFalse("XR device uses a custom window occlusion check tested via CTS Verifier.",
                 FeatureUtil.isXrHeadset());
 
-        final AtomicBoolean touchReceived = new AtomicBoolean(false);
-        final CompletableFuture<Integer> eventFlags = new CompletableFuture<>();
+        final BlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
 
         // Set up a touchable window
         mView = addActivityWindow((view, lp) -> {
             view.setOnClickListener((v) -> mClickCount++);
             view.setOnTouchListener((v, ev) -> {
-                touchReceived.set(true);
-                eventFlags.complete(ev.getFlags());
+                events.add(MotionEvent.obtain(ev)); // Copy to avoid reused objects
                 return false;
             });
         });
@@ -452,30 +456,29 @@ public class WindowInputTests {
         try (var overlay = addForeignOverlayWindow(overlayConfig)) {
             mTouchScreen.tapOnViewCenter(mView);
 
-            PollingCheck.waitFor(
-                    TOUCH_EVENT_PROPAGATION_TIMEOUT,
-                    () -> touchReceived.get(),
-                    "Did not receive any touch input");
-            assertEquals(
-                    "Window was not obscured",
-                    MotionEvent.FLAG_WINDOW_IS_OBSCURED,
-                    eventFlags.get(EVENT_FLAGS_WAIT_TIME, TimeUnit.SECONDS)
-                            & MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_DOWN),
+                            withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED)));
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_UP),
+                            withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED)));
+
             PollingCheck.waitFor(() -> mClickCount == 1, "Wrong number of clicks");
         }
     }
 
     @Test
     public void testDoNotFlagTouchesWhenObscuredByZeroOpacityWindow() throws Throwable {
-        final AtomicBoolean touchReceived = new AtomicBoolean(false);
-        final CompletableFuture<Integer> eventFlags = new CompletableFuture<>();
+        final BlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
 
         // Set up a touchable window
         mView = addActivityWindow((view, lp) -> {
             view.setOnClickListener((v) -> mClickCount++);
             view.setOnTouchListener((v, ev) -> {
-                touchReceived.set(true);
-                eventFlags.complete(ev.getFlags());
+                events.add(MotionEvent.obtain(ev)); // Copy to avoid reused objects
                 return false;
             });
         });
@@ -490,14 +493,15 @@ public class WindowInputTests {
         try (var overlay = addForeignOverlayWindow(overlayConfig)) {
             mTouchScreen.tapOnViewCenter(mView);
 
-            PollingCheck.waitFor(
-                    TOUCH_EVENT_PROPAGATION_TIMEOUT,
-                    () -> touchReceived.get(),
-                    "Did not receive any touch input");
-            assertEquals(
-                    0,
-                    eventFlags.get(EVENT_FLAGS_WAIT_TIME, TimeUnit.SECONDS)
-                            & MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_DOWN),
+                            not(withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED))));
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_UP),
+                            not(withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED))));
+
             PollingCheck.waitFor(() -> mClickCount == 1, "Wrong number of clicks");
         }
     }
@@ -508,15 +512,14 @@ public class WindowInputTests {
         assumeFalse("XR device uses a custom window occlusion check tested via CTS Verifier.",
                 FeatureUtil.isXrHeadset());
 
-        final CompletableFuture<Integer> eventFlags = new CompletableFuture<>();
-        final AtomicBoolean touchReceived = new AtomicBoolean(false);
+        final BlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
 
         // Set up a touchable window
         mView = addActivityWindow((view, lp) -> {
             view.setOnClickListener((v) -> mClickCount++);
             view.setOnTouchListener((v, ev) -> {
-                touchReceived.set(true);
-                eventFlags.complete(ev.getFlags());
+                events.add(MotionEvent.obtain(ev)); // Copy to avoid reused objects
                 return false;
             });
         });
@@ -531,15 +534,15 @@ public class WindowInputTests {
         try (var overlay = addForeignOverlayWindow(overlayConfig)) {
             mTouchScreen.tapOnViewCenter(mView);
 
-            PollingCheck.waitFor(
-                    TOUCH_EVENT_PROPAGATION_TIMEOUT,
-                    () -> touchReceived.get(),
-                    "Did not receive any touch input");
-            assertEquals(
-                    "Window was not partially obscured",
-                    MotionEvent.FLAG_WINDOW_IS_OBSCURED,
-                    eventFlags.get(EVENT_FLAGS_WAIT_TIME, TimeUnit.SECONDS)
-                            & MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_DOWN),
+                            withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED)));
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_UP),
+                            withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED)));
+
             PollingCheck.waitFor(() -> mClickCount == 1, "Wrong number of clicks");
         }
     }
@@ -550,15 +553,14 @@ public class WindowInputTests {
         assumeFalse("XR device uses a custom window occlusion check tested via CTS Verifier.",
                 FeatureUtil.isXrHeadset());
 
-        final CompletableFuture<Integer> eventFlags = new CompletableFuture<>();
-        final AtomicBoolean touchReceived = new AtomicBoolean(false);
+        final BlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
 
         // Set up the touchable window
         mView = addActivityWindow((view, lp) -> {
             view.setOnClickListener((v) -> mClickCount++);
             view.setOnTouchListener((v, ev) -> {
-                touchReceived.set(true);
-                eventFlags.complete(ev.getFlags());
+                events.add(MotionEvent.obtain(ev)); // Copy to avoid reused objects
                 return false;
             });
         });
@@ -577,11 +579,15 @@ public class WindowInputTests {
         try (var overlay = addForeignOverlayWindow(overlayConfig)) {
             mTouchScreen.tapOnViewCenter(mView);
 
-            PollingCheck.waitFor(TOUCH_EVENT_PROPAGATION_TIMEOUT, () -> touchReceived.get());
-            assertEquals(
-                    MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED,
-                    eventFlags.get(EVENT_FLAGS_WAIT_TIME, TimeUnit.SECONDS)
-                            & MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED);
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_DOWN),
+                            withFlags(MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED)));
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_UP),
+                            withFlags(MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED)));
+
             PollingCheck.waitFor(() -> mClickCount == 1, "Wrong number of clicks");
         }
     }
@@ -589,15 +595,14 @@ public class WindowInputTests {
     @Test
     public void testDoNotFlagTouchesWhenPartiallyObscuredByNotTouchableZeroOpacityWindow()
             throws Throwable {
-        final CompletableFuture<Integer> eventFlags = new CompletableFuture<>();
-        final AtomicBoolean touchReceived = new AtomicBoolean(false);
+        final BlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
 
         // Set up the touchable window
         mView = addActivityWindow((view, lp) -> {
             view.setOnClickListener((v) -> mClickCount++);
             view.setOnTouchListener((v, ev) -> {
-                touchReceived.set(true);
-                eventFlags.complete(ev.getFlags());
+                events.add(MotionEvent.obtain(ev)); // Copy to avoid reused objects
                 return false;
             });
         });
@@ -614,10 +619,17 @@ public class WindowInputTests {
         try (var overlay = addForeignOverlayWindow(overlayConfig)) {
             mTouchScreen.tapOnViewCenter(mView);
 
-            PollingCheck.waitFor(TOUCH_EVENT_PROPAGATION_TIMEOUT, () -> touchReceived.get());
-            assertEquals(0, eventFlags.get(EVENT_FLAGS_WAIT_TIME, TimeUnit.SECONDS) & (
-                    MotionEvent.FLAG_WINDOW_IS_OBSCURED
-                            | MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED));
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_DOWN),
+                            not(withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED)),
+                            not(withFlags(MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))));
+            verifier.assertReceivedMotion(
+                    allOf(
+                            withMotionAction(MotionEvent.ACTION_UP),
+                            not(withFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED)),
+                            not(withFlags(MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))));
+
             PollingCheck.waitFor(() -> mClickCount == 1, "Wrong number of clicks");
         }
     }
@@ -680,7 +692,8 @@ public class WindowInputTests {
 
     @Test
     public void testTapInsideUntouchableWindowResultInOutsideTouches() throws Throwable {
-        final Set<MotionEvent> events = new ArraySet<>();
+        final BlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
 
         mView = addActivityWindow((view, lp) -> {
             lp.width = 20;
@@ -694,20 +707,13 @@ public class WindowInputTests {
 
         mTouchScreen.tapOnViewCenter(mView);
 
-        PollingCheck.waitFor(
-                TOUCH_EVENT_PROPAGATION_TIMEOUT,
-                () -> events.size() == 1,
-                "Wrong number of expected events");
-        MotionEvent event = events.iterator().next();
-        assertEquals(
-                "Expected motion event ACTION_OUTSIDE",
-                MotionEvent.ACTION_OUTSIDE,
-                event.getAction());
+        verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_OUTSIDE));
     }
 
     @Test
     public void testTapOutsideUntouchableWindowResultInOutsideTouches() throws Throwable {
-        final Set<MotionEvent> events = new ArraySet<>();
+        final BlockingQueue<InputEvent> events = new LinkedBlockingQueue<>();
+        final BlockingQueueEventVerifier verifier = new BlockingQueueEventVerifier(events);
         final int size = 20;
 
         // Set up the touchable window
@@ -727,9 +733,7 @@ public class WindowInputTests {
         final int x = location[0] + mView.getWidth() + 5;
         final int y = location[1] + mView.getHeight() + 5;
         try (var pointer = mTouchScreen.touchDown(x, y)) {
-            PollingCheck.waitFor(TOUCH_EVENT_PROPAGATION_TIMEOUT, () -> events.size() == 1);
-            MotionEvent event = events.iterator().next();
-            assertEquals(MotionEvent.ACTION_OUTSIDE, event.getAction());
+            verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_OUTSIDE));
         }
     }
 
