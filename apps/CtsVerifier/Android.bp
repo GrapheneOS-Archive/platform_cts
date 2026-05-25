@@ -62,6 +62,7 @@ android_library {
     ],
     exclude_srcs: [
         "src/com/android/cts/verifier/camera/its/*",
+        "src/com/android/cts/verifier/audio/rts/**/*",
     ],
 
     aidl: {
@@ -171,11 +172,23 @@ android_test {
     ],
 }
 
+android_library {
+    name: "CtsVerifierAudioRtsLib",
+    srcs: ["src/com/android/cts/verifier/audio/rts/**/*.java"],
+    manifest: "audio_rts/AndroidManifest.xml",
+    static_libs: [
+        "CtsVerifierLibT",
+    ],
+}
+
 android_test {
     name: "CtsVerifier",
     static_libs: [
         "CtsVerifierLibT",
-    ],
+    ] + select(release_flag("RELEASE_AUDIO_RTS_ENABLED"), {
+        true: ["CtsVerifierAudioRtsLib"],
+        default: [],
+    }),
 
     compile_multilib: "both",
 
