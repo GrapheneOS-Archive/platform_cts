@@ -27,6 +27,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.ContentProviderOperation;
@@ -625,6 +626,42 @@ public class MediaStore_FilesTest {
         } finally {
             mResolver.delete(imageUri, null);
         }
+    }
+
+    /**
+     * Verifies that staging a file in a default directory (after deletion) results in the
+     * recreation of that directory and successful file creation.
+     */
+    @Test
+    public void testDefaultFolderCreationWhenFileCreatedInDefaultFolder() throws Exception {
+        String[] defaultDirs = {Environment.DIRECTORY_DOWNLOADS, Environment.DIRECTORY_DOCUMENTS};
+
+        for (String relativePath : defaultDirs) {
+            verifyFolderCreationFlow(relativePath);
+        }
+    }
+
+    private void verifyFolderCreationFlow(String relativePath) throws Exception {
+        assumeFalse(MediaStore.VOLUME_EXTERNAL.equals(mVolumeName));
+        File volumePath = MediaProviderTestUtils.getVolumePath(mVolumeName);
+        File targetDir = new File(volumePath, relativePath);
+        String fileName = "cts_recreation_test_" + System.currentTimeMillis() + ".mp3";
+
+        // 1. Attempt to delete directory safely if it exists
+        if (targetDir.exists()) {
+            MediaProviderTestUtils.deleteContentsAndDir(targetDir);
+        }
+
+        // 2. Stage a mock raw MP3 file
+        File stagedFile = new File(targetDir, fileName);
+        MediaProviderTestUtils.stageFile(R.raw.iso88591_11, stagedFile);
+
+        // 3. Check that the file was created at the specific location
+        assertTrue("Directory was not recreated: " + relativePath, targetDir.exists());
+        assertTrue("File was not created in directory: " + fileName, stagedFile.exists());
+
+        // Cleanup
+        stagedFile.delete();
     }
 
     private long queryLong(Uri uri, String columnName) {
