@@ -23,6 +23,7 @@ import static android.autofillservice.cts.testcore.Helper.dumpStructure;
 import static android.autofillservice.cts.testcore.Helper.getActivityName;
 import static android.autofillservice.cts.testcore.Timeouts.CONNECTION_TIMEOUT;
 import static android.autofillservice.cts.testcore.Timeouts.FILL_EVENTS_TIMEOUT;
+import static android.autofillservice.cts.testcore.Timeouts.FILL_NOT_CALLED_NAPTIME_MS;
 import static android.autofillservice.cts.testcore.Timeouts.FILL_TIMEOUT;
 import static android.autofillservice.cts.testcore.Timeouts.IDLE_UNBIND_TIMEOUT;
 import static android.autofillservice.cts.testcore.Timeouts.SAVE_TIMEOUT;
@@ -732,7 +733,7 @@ public class InstrumentedAutoFillService extends AutofillService {
          * sleep for a few ms.
          */
         public void assertOnFillRequestNotCalled() {
-            SystemClock.sleep(FILL_TIMEOUT.getMaxValue());
+            SystemClock.sleep(FILL_NOT_CALLED_NAPTIME_MS);
             assertThat(mFillRequests).isEmpty();
         }
 
