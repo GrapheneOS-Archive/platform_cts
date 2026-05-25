@@ -23,10 +23,18 @@ import static android.telecom.cts.apps.TelecomTestApp.ConnectionServiceVoipAppMa
 import static android.telecom.cts.apps.TelecomTestApp.ManagedConnectionServiceApp;
 import static android.telecom.cts.apps.TelecomTestApp.TransactionalVoipAppMain;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.telecom.Call;
 import android.telecom.CallAttributes;
 import android.telecom.VideoProfile;
 import android.telecom.cts.apps.AppControlWrapper;
+import android.telecom.cts.apps.Condition;
+import android.telecom.cts.apps.WaitUntil;
 import android.telecom.cts.cuj.BaseAppVerifier;
+import android.telecom.cts.cuj.CujInCallService;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -42,20 +50,20 @@ import java.util.List;
 public class MultiCallingTest extends BaseAppVerifier {
 
     /**
-     * Test the scenario where there is an <b>MANAGED</b> ongoing call and a new
-     * <b>MANAGED</b> incoming call is answered on the <b>SAME</b> application.  The expectation is
-     * the previous active call is placed on hold through a callback and the incoming call is
-     * answered. There should never be two active calls at once.
+     * Test the scenario where there is an <b>MANAGED</b> ongoing call and a new <b>MANAGED</b>
+     * incoming call is answered on the <b>SAME</b> application. The expectation is the previous
+     * active call is placed on hold through a callback and the incoming call is answered. There
+     * should never be two active calls at once.
      */
     @Test
     public void testMultiCalling_SingleApp_ManagedApp() throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
-        CallAttributes outgoingAttributes = getDefaultAttributes(ManagedConnectionServiceApp,
-                true /*isOutgoing*/);
-        CallAttributes incomingAttributes = getDefaultAttributes(ManagedConnectionServiceApp,
-                false /*isOutgoing*/);
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, false /*isOutgoing*/);
         AppControlWrapper managedApp = null;
 
         try {
@@ -78,20 +86,20 @@ public class MultiCallingTest extends BaseAppVerifier {
 
     /**
      * Test the scenario where there is an <b>SELF-MANAGED (backed by a ConnectionService) </b>
-     * ongoing call and a new <b>SELF-MANAGED (backed by a ConnectionService) </b> incoming
-     * call is answered on the <b>SAME</b> application.  The expectation is the previous active
-     * call is placed on hold through a callback and the incoming call is answered. There should
-     * never be two active calls at once.
+     * ongoing call and a new <b>SELF-MANAGED (backed by a ConnectionService) </b> incoming call is
+     * answered on the <b>SAME</b> application. The expectation is the previous active call is
+     * placed on hold through a callback and the incoming call is answered. There should never be
+     * two active calls at once.
      */
     @Test
     public void testMultiCalling_SingleApp_ConnectionServiceVoipAppMain() throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
-        CallAttributes outgoingAttributes = getDefaultAttributes(ConnectionServiceVoipAppMain,
-                true /*isOutgoing*/);
-        CallAttributes incomingAttributes = getDefaultAttributes(ConnectionServiceVoipAppMain,
-                false /*isOutgoing*/);
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(ConnectionServiceVoipAppMain, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(ConnectionServiceVoipAppMain, false /*isOutgoing*/);
         AppControlWrapper voipCsApp = null;
         try {
             voipCsApp = bindToApp(ConnectionServiceVoipAppMain);
@@ -113,20 +121,20 @@ public class MultiCallingTest extends BaseAppVerifier {
 
     /**
      * Test the scenario where there is an <b>SELF-MANAGED (backed by a TransactionalService) </b>
-     * ongoing call and a new <b>SELF-MANAGED (backed by a TransactionalService) </b>
-     * incoming call is answered on the <b>SAME</b> application.  The expectation is the previous
-     * active call is placed on hold through a callback and the incoming call is answered. There
-     * should never be two active calls at once.
+     * ongoing call and a new <b>SELF-MANAGED (backed by a TransactionalService) </b> incoming call
+     * is answered on the <b>SAME</b> application. The expectation is the previous active call is
+     * placed on hold through a callback and the incoming call is answered. There should never be
+     * two active calls at once.
      */
     @Test
     public void testMultiCalling_SingleApp_TransactionalApp() throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
-        CallAttributes outgoingAttributes = getDefaultAttributes(TransactionalVoipAppMain,
-                true /*isOutgoing*/);
-        CallAttributes incomingAttributes = getDefaultAttributes(TransactionalVoipAppMain,
-                false /*isOutgoing*/);
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(TransactionalVoipAppMain, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(TransactionalVoipAppMain, false /*isOutgoing*/);
         AppControlWrapper transactionalApp = null;
         try {
             transactionalApp = bindToApp(TransactionalVoipAppMain);
@@ -148,24 +156,23 @@ public class MultiCallingTest extends BaseAppVerifier {
 
     /*********************************************************************************************
      *                               Multiple Apps
-     /*********************************************************************************************/
+     * *******************************************************************************************/
 
     /**
-     * Test the scenario where there is an <b>MANAGED</b>  ongoing call and a new
-     * <b>SELF-MANAGED (backed by a TransactionalService) </b> incoming call is answered on
-     * <b>DIFFERENT</b> applications.  The expectation is the previous active call is placed on
-     * hold through a callback and the incoming call is answered. There should never be two active
-     * calls at once.
+     * Test the scenario where there is an <b>MANAGED</b> ongoing call and a new <b>SELF-MANAGED
+     * (backed by a TransactionalService) </b> incoming call is answered on <b>DIFFERENT</b>
+     * applications. The expectation is the previous active call is placed on hold through a
+     * callback and the incoming call is answered. There should never be two active calls at once.
      */
     @Test
     public void testManagedAndTransactional() throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
-        CallAttributes outgoingAttributes = getDefaultAttributes(ManagedConnectionServiceApp,
-                true /*isOutgoing*/);
-        CallAttributes incomingAttributes = getDefaultAttributes(TransactionalVoipAppMain,
-                false /*isOutgoing*/);
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(TransactionalVoipAppMain, false /*isOutgoing*/);
         AppControlWrapper managedApp = null;
         AppControlWrapper transactionalApp = null;
 
@@ -192,20 +199,19 @@ public class MultiCallingTest extends BaseAppVerifier {
 
     /**
      * Test the scenario where there is an <b>SELF-MANAGED (backed by a TransactionalService) </b>
-     * ongoing call and a new <b>MANAGED</b> incoming call is answered on
-     * <b>DIFFERENT</b> applications.  The expectation is the previous active call is placed on
-     * hold through a callback and the incoming call is answered. There should never be two active
-     * calls at once.
+     * ongoing call and a new <b>MANAGED</b> incoming call is answered on <b>DIFFERENT</b>
+     * applications. The expectation is the previous active call is placed on hold through a
+     * callback and the incoming call is answered. There should never be two active calls at once.
      */
     @Test
     public void testTransactionalAndManaged() throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
-        CallAttributes outgoingAttributes = getDefaultAttributes(TransactionalVoipAppMain,
-                true /*isOutgoing*/);
-        CallAttributes incomingAttributes = getDefaultAttributes(ManagedConnectionServiceApp,
-                false /*isOutgoing*/);
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(TransactionalVoipAppMain, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, false /*isOutgoing*/);
         AppControlWrapper transactionalApp = null;
         AppControlWrapper managedApp = null;
 
@@ -231,21 +237,20 @@ public class MultiCallingTest extends BaseAppVerifier {
     }
 
     /**
-     * Test the scenario where there is an <b>MANAGED</b>  ongoing call and a new
-     * <b>SELF-MANAGED (backed by a ConnectionService) </b> incoming call is answered on
-     * <b>DIFFERENT</b> applications.  The expectation is the previous active call is placed on
-     * hold through a callback and the incoming call is answered. There should never be two active
-     * calls at once.
+     * Test the scenario where there is an <b>MANAGED</b> ongoing call and a new <b>SELF-MANAGED
+     * (backed by a ConnectionService) </b> incoming call is answered on <b>DIFFERENT</b>
+     * applications. The expectation is the previous active call is placed on hold through a
+     * callback and the incoming call is answered. There should never be two active calls at once.
      */
     @Test
     public void testManagedAndSelfManaged() throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
-        CallAttributes outgoingAttributes = getDefaultAttributes(ManagedConnectionServiceApp,
-                true /*isOutgoing*/);
-        CallAttributes incomingAttributes = getDefaultAttributes(ConnectionServiceVoipAppMain,
-                false /*isOutgoing*/);
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(ConnectionServiceVoipAppMain, false /*isOutgoing*/);
         AppControlWrapper managedApp = null;
         AppControlWrapper csApp = null;
 
@@ -272,20 +277,19 @@ public class MultiCallingTest extends BaseAppVerifier {
 
     /**
      * Test the scenario where there is a <b>SELF-MANAGED (backed by a ConnectionService) </b>
-     * ongoing call and a new <b>MANAGED</b> incoming call is answered on
-     * <b>DIFFERENT</b> applications.  The expectation is the previous active call is placed on
-     * hold through a callback and the incoming call is answered. There should never be two active
-     * calls at once.
+     * ongoing call and a new <b>MANAGED</b> incoming call is answered on <b>DIFFERENT</b>
+     * applications. The expectation is the previous active call is placed on hold through a
+     * callback and the incoming call is answered. There should never be two active calls at once.
      */
     @Test
     public void testSelfManagedAndManaged() throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
-        CallAttributes outgoingAttributes = getDefaultAttributes(ConnectionServiceVoipAppMain,
-                true /*isOutgoing*/);
-        CallAttributes incomingAttributes = getDefaultAttributes(ManagedConnectionServiceApp,
-                false /*isOutgoing*/);
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(ConnectionServiceVoipAppMain, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, false /*isOutgoing*/);
         AppControlWrapper csApp = null;
         AppControlWrapper managedApp = null;
 
@@ -306,6 +310,100 @@ public class MultiCallingTest extends BaseAppVerifier {
             List<AppControlWrapper> controls = new ArrayList<>();
             controls.add(csApp);
             controls.add(managedApp);
+            tearDownApps(controls);
+        }
+    }
+
+    /**
+     * Asserts that rejecting an incoming self-managed transactional call while another managed call
+     * is active correctly transitions the transactional call to the DISCONNECTED state and notifies
+     * the bound InCallService instead of silently destroying the call.
+     *
+     * <p>High-level steps:
+     *
+     * <ul>
+     *   <li>1. Establish an active managed call (simulates HFP/ongoing call) to keep InCallService
+     *       bound.
+     *   <li>2. Receive an incoming self-managed transactional call (simulates a VoIP app).
+     *   <li>3. Obtain the call object from InCallService and reject it via InCallService API.
+     *   <li>4. Assert that the transactional call transitions to the DISCONNECTED state.
+     *   <li>5. Assert that the transactional call is successfully removed from InCallService.
+     *   <li>6. Assert that the original managed call remains active and InCallService stays bound.
+     * </ul>
+     */
+    @Test
+    public void testRejectTransactionalCallWithActiveManagedCall() throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(TransactionalVoipAppMain, false /*isOutgoing*/);
+        AppControlWrapper managedApp = null;
+        AppControlWrapper transactionalApp = null;
+
+        try {
+            // 1. Start an ongoing Managed call (simulates HFP)
+            managedApp = bindToApp(ManagedConnectionServiceApp);
+            String mo = addCallAndVerify(managedApp, outgoingAttributes);
+            setCallStateAndVerify(managedApp, mo, STATE_ACTIVE);
+
+            // 2. Start an incoming Transactional call (simulates Meet)
+            transactionalApp = bindToApp(TransactionalVoipAppMain);
+            String mt = addCallAndVerify(transactionalApp, incomingAttributes);
+
+            // 3. Get the Call object for the transactional call from InCallService
+            Call call = CujInCallService.getLastAddedCall();
+            assertNotNull("Last added call is null", call);
+
+            // 4. Reject the transactional call
+            call.reject(true, "Intentionally rejecting the call in test");
+
+            // 5. Verify:
+            // (1) transactional call state -> DISCONNECTED
+            // (2) transactional call is removed from CujInCallService
+            // (3) managed call 'mo' remains ACTIVE (and InCallService stays bound)
+
+            WaitUntil.waitUntilConditionIsTrueOrTimeout(
+                    new Condition() {
+                        @Override
+                        public Object expected() {
+                            return STATE_DISCONNECTED;
+                        }
+
+                        @Override
+                        public Object actual() {
+                            return call.getState();
+                        }
+                    },
+                    10000,
+                    "Transactional call did not move to DISCONNECTED");
+
+            WaitUntil.waitUntilConditionIsTrueOrTimeout(
+                    new Condition() {
+                        @Override
+                        public Object expected() {
+                            return false;
+                        }
+
+                        @Override
+                        public Object actual() {
+                            return CujInCallService.sCallIdToCall.containsKey(mt);
+                        }
+                    },
+                    10000,
+                    "Transactional call was not removed from InCallService");
+
+            // Verify managed call is still active
+            verifyCallIsInState(mo, STATE_ACTIVE);
+            assertTrue("InCallService should still be bound", CujInCallService.isServiceBound());
+            setCallStateAndVerify(managedApp, mo, STATE_DISCONNECTED);
+
+        } finally {
+            List<AppControlWrapper> controls = new ArrayList<>();
+            controls.add(managedApp);
+            controls.add(transactionalApp);
             tearDownApps(controls);
         }
     }
