@@ -30,6 +30,8 @@ import android.provider.MediaStore;
 
 import com.android.cts.install.lib.TestApp;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -47,7 +49,7 @@ public class MediaStoreTestUtils {
     public static final String MEDIASTORE_MARK_FILE_AS_RESTORE_EXCEPTION =
             "tests.mediaprovider.modern.restore.file.exception";
 
-    static final String FAV_API_URI = "tests.mediaprovider.modern.is.call.fav.api.uri";
+    static final String FAV_API_URIS = "tests.mediaprovider.modern.is.call.fav.api.uris";
     static final String FAV_API_VALUE = "tests.mediaprovider.modern.is.call.fav.api.value";
     static final String MEDIA_PROVIDER_INTENT_EXCEPTION =
             "tests.mediaprovider.modern.media.provider.intent.exception";
@@ -95,10 +97,8 @@ public class MediaStoreTestUtils {
         return bundle.getLongArray(MEDIASTORE_QUERY_DELETED_FILES_VALUE);
     }
 
-    /**
-     * Makes the given {@code testApp} call {@link MediaStore#markAsFavorite API}.
-     */
-    public static Bundle markIsFavoriteStatus(TestApp testApp, Uri uri, boolean value)
+    /** Makes the given {@code testApp} call {@link MediaStore#markAsFavorite API}. */
+    public static Bundle markIsFavoriteStatus(TestApp testApp, List<Uri> uris, boolean value)
             throws Exception {
         final CountDownLatch latch = new CountDownLatch(1);
         final Bundle[] bundle = new Bundle[1];
@@ -122,7 +122,7 @@ public class MediaStoreTestUtils {
         forceStopApp(packageName);
 
         final Intent intent = new Intent(Intent.ACTION_MAIN);
-        intent.putExtra(FAV_API_URI, uri);
+        intent.putParcelableArrayListExtra(FAV_API_URIS, new ArrayList<>(uris));
         intent.putExtra(FAV_API_VALUE, value);
 
         launchTestApp(testApp, MEDIASTORE_MARK_MEDIA_AS_FAV_API_CALL, broadcastReceiver, latch,

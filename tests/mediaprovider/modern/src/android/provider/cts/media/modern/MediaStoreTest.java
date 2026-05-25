@@ -45,6 +45,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
+import android.os.SystemClock;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -73,6 +74,11 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
@@ -461,12 +467,16 @@ public class MediaStoreTest {
 
         assertFalse(isImageMarkedFavorite(uri));
 
-        Bundle response = markIsFavoriteStatus(APP_A_HAS_R_M_I, uri, /* areFavorites */ true);
+        Bundle response =
+                markIsFavoriteStatus(
+                        APP_A_HAS_R_M_I, Collections.singletonList(uri), /* areFavorites */ true);
 
         assertTrue(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertTrue(isImageMarkedFavorite(uri));
 
-        response = markIsFavoriteStatus(APP_A_HAS_R_M_I, uri, /* areFavorites */ false);
+        response =
+                markIsFavoriteStatus(
+                        APP_A_HAS_R_M_I, Collections.singletonList(uri), /* areFavorites */ false);
 
         assertTrue(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertFalse(isImageMarkedFavorite(uri));
@@ -480,12 +490,16 @@ public class MediaStoreTest {
 
         assertFalse(isImageMarkedFavorite(uri));
 
-        Bundle response = markIsFavoriteStatus(APP_C_HAS_M_E_S, uri, /* areFavorites */ true);
+        Bundle response =
+                markIsFavoriteStatus(
+                        APP_C_HAS_M_E_S, Collections.singletonList(uri), /* areFavorites */ true);
 
         assertTrue(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertTrue(isImageMarkedFavorite(uri));
 
-        response = markIsFavoriteStatus(APP_C_HAS_M_E_S, uri, /* areFavorites */ false);
+        response =
+                markIsFavoriteStatus(
+                        APP_C_HAS_M_E_S, Collections.singletonList(uri), /* areFavorites */ false);
 
         assertTrue(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertFalse(isImageMarkedFavorite(uri));
@@ -498,12 +512,71 @@ public class MediaStoreTest {
 
         assertFalse(isImageMarkedFavorite(uri));
 
-        Bundle response = markIsFavoriteStatus(APP_B_NO_PERM, uri, /* areFavorites */ true);
+        Bundle response =
+                markIsFavoriteStatus(
+                        APP_B_NO_PERM, Collections.singletonList(uri), /* areFavorites */ true);
 
         assertFalse(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertNotNull(response.getParcelable(FAV_API_EXCEPTION,
                 UnsupportedOperationException.class));
         assertFalse(isImageMarkedFavorite(uri));
+    }
+
+    /**
+     * Test to verify that multiple images can be marked as favorites and subsequently retrieved
+     * using the MATCH_ONLY filter.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MARK_IS_FAVORITE_STATUS_API)
+    public void testMarkImagesAsFavorites_bulkOperation() throws Exception {
+        final int targetCount = 10;
+        final List<Uri> stagedUris = new ArrayList<>();
+        final ContentResolver resolver = mContext.getContentResolver();
+        final File downloadsDir = MediaProviderTestUtils.stageDownloadDir(mVolumeName);
+
+        // 1. Stage images with unique names
+        for (int i = 0; i < targetCount; i++) {
+            File file = new File(downloadsDir, "a_" + SystemClock.elapsedRealtimeNanos() + ".jpg");
+            MediaProviderTestUtils.stageFile(R.raw.lg_g4_iso_800_jpg, file);
+            Uri uri = MediaProviderTestUtils.scanFile(file);
+            stagedUris.add(uri);
+        }
+
+        try {
+            // 2. Mark all staged images as favorites
+            Bundle response = markIsFavoriteStatus(APP_A_HAS_R_M_I, stagedUris, true);
+            assertTrue("Failed to mark URIs as favorite", response.getBoolean(IS_CALL_SUCCESSFUL));
+
+            // 3. Query for favorite images using the QUERY_ARG_MATCH_FAVORITE argument
+            Bundle queryArgs = new Bundle();
+            // MATCH_ONLY returns only items where IS_FAVORITE = 1
+            queryArgs.putInt(MediaStore.QUERY_ARG_MATCH_FAVORITE, MediaStore.MATCH_ONLY);
+
+            try (Cursor c = resolver.query(
+                    mExternalImages,
+                    new String[] {MediaStore.MediaColumns._ID},
+                    queryArgs,
+                    /* cancellationSignal */ null)) {
+
+                assertNotNull("Query result should not be null", c);
+                assertThat(c.getCount()).isAtLeast(targetCount);
+
+                Set<String> favoriteIds = new HashSet<>();
+                while (c.moveToNext()) {
+                    favoriteIds.add(c.getString(0));
+                }
+
+                // 4. Verify each staged URI exists in the returned favorite set
+                for (Uri uri : stagedUris) {
+                    assertThat(favoriteIds).contains(uri.getLastPathSegment());
+                }
+            }
+        } finally {
+            // 5. Cleanup: Delete staged files
+            for (Uri uri : stagedUris) {
+                resolver.delete(uri, null, null);
+            }
+        }
     }
 
     private boolean isImageMarkedFavorite(Uri uri) {
