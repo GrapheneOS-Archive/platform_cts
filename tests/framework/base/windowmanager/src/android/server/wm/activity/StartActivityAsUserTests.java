@@ -62,6 +62,7 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
     private static final boolean SUPPORTS_MULTIPLE_USERS = UserManager.supportsMultipleUsers();
 
     private static int sSecondUserId;
+    private static String sCreateUserOptions;
 
     private static final String TAG = StartActivityAsUserTests.class.getSimpleName();
 
@@ -89,13 +90,13 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
 
         // Create a CLONE profile if supported and not automotive. Otherwise create a SECONDARY
         // user.
-        final String createUserOptions =
+        sCreateUserOptions =
                 (FeatureUtil.isAutomotive() || !supportsClone)
                         ? "--user-type android.os.usertype.full.SECONDARY"
                         : "--user-type android.os.usertype.profile.CLONE --profileOf "
                                 + context.getUserId();
 
-        final String output = runShellCommand("pm create-user " + createUserOptions + " user2");
+        final String output = runShellCommand("pm create-user " + sCreateUserOptions + " user2");
 
         try {
             sSecondUserId = Integer.parseInt(output.substring(output.lastIndexOf(" ")).trim());
@@ -103,7 +104,7 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
             Log.e(
                     TAG,
                     "Failed to create user with options: "
-                            + createUserOptions
+                            + sCreateUserOptions
                             + ", output: "
                             + output,
                     e);
@@ -140,7 +141,7 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
                     "Test not supported on Automotive with visible background users",
                     userManager.isVisibleBackgroundUsersSupported());
         }
-        assertWithMessage("Failed to create a secondary user or clone profile. sSecondUserId is 0.")
+        assertWithMessage("ID of user created with options: %s", sCreateUserOptions)
                 .that(sSecondUserId)
                 .isNotEqualTo(0);
     }
