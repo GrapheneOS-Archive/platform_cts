@@ -32,7 +32,6 @@ import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
 import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
-import java.time.Duration
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -102,9 +101,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         withTestApp(MULTIPLE_ACTIVITIES_TEST_APP_PACKAGE_NAME) { multipleActivitiesTestApp ->
             withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { notEmptyTestApp ->
                 withSupervisionApps(count = 1) { (supervisionApp) ->
-                    setSupervisionEnabled(true)
-                    assertThat(supervisionApp.events().supervisionEnabled()).eventOccurred()
-
                     val policy1 =
                         PackageUsagePolicy.Builder(
                                 multipleActivitiesTestApp.packageName(),
@@ -129,12 +125,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     fun setPolicy_multipleSupervisionApps_mostRecentPolicyApplied() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 2) { apps ->
-                setSupervisionEnabled(true)
-                runBlocking {
-                    apps.forEachParallel {
-                        assertThat(it.events().supervisionEnabled()).eventOccurred()
-                    }
-                }
                 val policy1 =
                     PackageUsagePolicy.Builder(
                             testApp.packageName(),
@@ -160,13 +150,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     fun setPolicy_multipleSupervisionApps_oneSetsAllNotified() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 3) { apps ->
-                setSupervisionEnabled(true)
-                runBlocking {
-                    apps.forEachParallel {
-                        assertThat(it.events().supervisionEnabled()).eventOccurred()
-                    }
-                }
-
                 apps[0]
                     .supervisionManager()
                     .setPolicy(
@@ -188,9 +171,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     fun disableSupervision_clearsPoliciesAndUnblocksApps() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 1) { (supervisionApp) ->
-                setSupervisionEnabled(true)
-                assertThat(supervisionApp.events().supervisionEnabled()).eventOccurred()
-
                 val policy =
                     PackageUsagePolicy.Builder(
                             testApp.packageName(),
@@ -220,7 +200,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     @ApiTest(apis = ["android.app.supervision.SupervisionManager#setPolicy"])
     fun setPolicy_supervisionDisabled_throwsIllegalStateException() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
-            withSupervisionApps(count = 1) { (supervisionApp) ->
+            withSupervisionApps(count = 1, supervisionEnabled = false) { (supervisionApp) ->
                 assertThat(supervisionManager.isSupervisionEnabled()).isFalse()
 
                 val policy =
@@ -240,8 +220,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     private fun verifySetPackageUsagePolicy(type: Int) {
         withTestApp(MULTIPLE_ACTIVITIES_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 1) { (supervisionApp) ->
-                setSupervisionEnabled(true)
-                assertThat(supervisionApp.events().supervisionEnabled()).eventOccurred()
                 val policy = PackageUsagePolicy.Builder(testApp.packageName(), type).build()
                 setAndVerifyPackageUsagePolicy(policy, supervisionApp)
             }
@@ -269,7 +247,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
 
         val onPolicyChangedEvent =
             supervisionApp.events().policyChanged().wherePolicy().isEqualTo(expectedPolicy)
-        assertThat(onPolicyChangedEvent).eventOccurredWithin(Duration.ofSeconds(TIMEOUT))
+        assertThat(onPolicyChangedEvent).eventOccurredWithin(TIMEOUT)
         assertThat(supervisionApp.supervisionManager().getPolicies()).contains(expectedPolicy)
         assertThat(getApplicationEnabledState(policy.packageName)).isEqualTo(expectedEnabledState)
     }

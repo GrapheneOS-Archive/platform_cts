@@ -45,12 +45,9 @@ class SupervisionAppServiceTest : BaseSupervisionTest() {
         withSupervisionApps(count = 1) { (app) ->
             val events = app.events()
 
-            setSupervisionEnabled(true)
-            assertThat(events.serviceBound()).eventOccurred()
-            assertThat(events.supervisionEnabled()).eventOccurred()
-
             setSupervisionEnabled(false)
-            assertThat(events.supervisionDisabled()).eventOccurred()
+            assertThat(events.supervisionDisabled()).eventOccurredWithin(TIMEOUT)
+            assertThat(events.serviceUnbound()).eventOccurredWithin(TIMEOUT)
         }
     }
 
@@ -64,18 +61,11 @@ class SupervisionAppServiceTest : BaseSupervisionTest() {
     )
     fun testSupervisionAppService_witMultipleSupervisionApps() {
         withSupervisionApps(count = 2) { apps ->
-            setSupervisionEnabled(true)
-            runBlocking {
-                apps.forEachParallel {
-                    assertThat(it.events().serviceBound()).eventOccurred()
-                    assertThat(it.events().supervisionEnabled()).eventOccurred()
-                }
-            }
-
             setSupervisionEnabled(false)
             runBlocking {
                 apps.forEachParallel {
-                    assertThat(it.events().supervisionDisabled()).eventOccurred()
+                    assertThat(it.events().supervisionDisabled()).eventOccurredWithin(TIMEOUT)
+                    assertThat(it.events().serviceUnbound()).eventOccurredWithin(TIMEOUT)
                 }
             }
         }

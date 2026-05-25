@@ -37,12 +37,12 @@ import com.android.bedstead.testapp.TestAppInstance
 import com.android.bedstead.testapp.TestAppProvider
 import com.android.compatibility.common.util.SystemUtil.runShellCommand
 import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
+import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
+import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -118,7 +118,11 @@ open class BaseSupervisionTest {
      * @param count The number of supervision apps to install.
      * @param action The block of code to execute, receiving the list of [TestAppInstance]s.
      */
-    fun withSupervisionApps(count: Int = 1, action: (List<TestAppInstance>) -> Unit) {
+    fun withSupervisionApps(
+        count: Int = 1,
+        supervisionEnabled: Boolean = true,
+        action: (List<TestAppInstance>) -> Unit,
+    ) {
         val testAppProvider = TestAppProvider()
         val apps = installSupervisionApps(testAppProvider, "SupervisionApp", count)
         val packageNames = apps.map { it.packageName() }
@@ -130,7 +134,19 @@ open class BaseSupervisionTest {
                 QUERY_USERS,
                 OBSERVE_ROLE_HOLDERS,
             ) {
-                withSupervisionRoleHeld(packageNames) { action(apps) }
+                withSupervisionRoleHeld(packageNames) {
+                    if (supervisionEnabled) {
+                        setSupervisionEnabled(true)
+                        runBlocking {
+                            apps.forEachParallel {
+                                val events = it.events()
+                                assertThat(events.serviceBound()).eventOccurredWithin(TIMEOUT)
+                                assertThat(events.supervisionEnabled()).eventOccurredWithin(TIMEOUT)
+                            }
+                        }
+                    }
+                    action(apps)
+                }
             }
         } finally {
             runBlocking { apps.forEachParallel { uninstallAndWaitForBroadcast(it) } }
@@ -193,7 +209,7 @@ open class BaseSupervisionTest {
 
         try {
             action()
-            assertThat(latch.await(TIMEOUT, TimeUnit.SECONDS)).isEqualTo(true)
+            assertThat(latch.await(TIMEOUT.seconds, TimeUnit.SECONDS)).isEqualTo(true)
         } finally {
             context.unregisterReceiver(broadcastReceiver)
         }
@@ -201,7 +217,7 @@ open class BaseSupervisionTest {
 
     companion object {
         val context: Context = TestApis.context().instrumentedContext()
-        val TIMEOUT = 60.seconds.inWholeSeconds
+        val TIMEOUT = Duration.ofSeconds(60)
     }
 }
 
