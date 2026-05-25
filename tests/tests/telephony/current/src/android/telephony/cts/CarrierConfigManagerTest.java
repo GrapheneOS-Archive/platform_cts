@@ -20,6 +20,7 @@ import static android.app.AppOpsManager.MODE_ALLOWED;
 import static android.app.AppOpsManager.MODE_IGNORED;
 import static android.app.AppOpsManager.OPSTR_READ_PHONE_STATE;
 import static android.telephony.CarrierConfigManager.KEY_ALLOW_HOLD_IN_RTT_CALL_BOOL;
+import static android.telephony.CarrierConfigManager.KEY_CALL_BARRING_REQUIRES_PASSWORD_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_NAME_STRING;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_ROAMING_NTN_CONNECT_TYPE_INT;
@@ -510,6 +511,9 @@ public class CarrierConfigManagerTest {
                 assertFalse(
                         "KEY_SUPPORT_PHONE_NUMBER_SOURCE_TS43_BOOL doesn't match static default.",
                         config.getBoolean(KEY_SUPPORT_PHONE_NUMBER_SOURCE_TS43_BOOL));
+            }
+            if (Flags.allowSkipPasswordValidationForCallBarring()) {
+                assertTrue("", config.getBoolean(KEY_CALL_BARRING_REQUIRES_PASSWORD_BOOL));
             }
         }
 
