@@ -437,7 +437,7 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     @Test
     public void testDDSChange() throws Throwable {
         Log.d(TAG, "ConnectivityManagerTestOnMockModem#testDDSChange");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Device does not have APNs for CHT", hasApns(MCC_MNC_TWN_CHT));
         assumeTrue("Device does not have APNs for FET", hasApns(MCC_MNC_TWN_FET));
 

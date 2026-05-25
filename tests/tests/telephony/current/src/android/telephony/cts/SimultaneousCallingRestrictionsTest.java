@@ -311,7 +311,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Test
     public void testCellularDSDASupported_IMSNotRegistered() throws Throwable {
         Log.d(TAG, "testCellularDSDASupported_SimultaneousCallingEnabled");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: FEATURE_TELEPHONY not setup",
                 ImsUtils.shouldTestTelephony());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -335,7 +335,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Test
     public void testCellularDSDANotSupported_IMSNotRegistered() throws Throwable {
         Log.d(TAG, "testCellularDSDASupported_SimultaneousCallingEnabled");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: FEATURE_TELEPHONY not setup",
                 ImsUtils.shouldTestTelephony());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -354,7 +354,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Test
     public void testCellularDSDASupported_ImsRegisteredWWAN() throws Exception {
         Log.d(TAG, "testImsRegisteredWWANCellularDSDASupported_SimultaneousCallingEnabled");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: ImsService and/or FEATURE_TELEPHONY are not setup",
                 ImsUtils.shouldTestImsService());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -401,7 +401,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Test
     public void testCellularDSDANotSupported_ImsRegisteredWWAN() throws Exception {
         Log.d(TAG, "testImsRegisteredWWAN_SimultaneousCallingDisabled");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: ImsService and/or FEATURE_TELEPHONY are not setup",
                 ImsUtils.shouldTestImsService());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -441,7 +441,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Ignore("b/404456701")
     public void testImsRegisteredWLAN() throws Exception {
         Log.d(TAG, "testImsRegisteredWLAN");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: ImsService and/or FEATURE_TELEPHONY are not setup",
                 ImsUtils.shouldTestImsService());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
