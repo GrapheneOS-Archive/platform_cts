@@ -24,6 +24,7 @@ import android.util.Log;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.DeviceReportLog;
+import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
 
@@ -38,6 +39,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
+@FrameworkSpecificTest
 public class MediaFormatTest extends AndroidTestCase {
     private static final String TAG = "MediaFormatTest";
     private static ByteBuffer defaultByteBuffer = ByteBuffer.allocateDirect(16);
