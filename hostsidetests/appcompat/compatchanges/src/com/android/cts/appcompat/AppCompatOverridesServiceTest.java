@@ -228,7 +228,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
 
         // Now remove entry in flag and the override should be removed
-        putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + "");
+        deleteFlagValue(OVERRIDE_PKG);
 
         ctsChange = getChange(CTS_CHANGE_ID);
         assertThat(ctsChange.hasRawOverrides).isFalse();
@@ -249,7 +249,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
 
         // Now remove entry in flag and the override should be removed
-        putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + "");
+        deleteFlagValue(OVERRIDE_PKG);
         uninstallPackage(OVERRIDE_PKG, false);
         RunUtil.getDefault().sleep(WAIT_TIME_MS);
 
@@ -273,7 +273,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         // Now uninstall the app and the override should be removed
         uninstallPackage(OVERRIDE_PKG, false);
-        putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + "");
+        deleteFlagValue(OVERRIDE_PKG);
         RunUtil.getDefault().sleep(WAIT_TIME_MS);
 
         ctsChange = getChange(CTS_CHANGE_ID);
