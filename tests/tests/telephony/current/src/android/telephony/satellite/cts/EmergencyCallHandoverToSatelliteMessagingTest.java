@@ -667,7 +667,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -797,7 +797,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -921,7 +921,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -1060,7 +1060,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -1285,7 +1285,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -1425,7 +1425,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -1559,7 +1559,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -1695,7 +1695,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -1858,7 +1858,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -2018,7 +2018,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -2177,7 +2177,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
-        assumeTrue("Domain selection not supported", supportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
