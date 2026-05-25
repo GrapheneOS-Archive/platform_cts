@@ -28,7 +28,7 @@ public:
     uintptr_t getFunctionAddress(uintptr_t functionOffset);
 
 private:
-    const char* binPath;
+    std::string binPath;
     uintptr_t baseAddress;
     void* binHandle;
     static int callback(struct dl_phdr_info* info, size_t /* size */, void* data);
