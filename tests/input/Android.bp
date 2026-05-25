@@ -52,6 +52,7 @@ android_test {
         "collector-device-lib",
         "platform-screenshot-diff-core",
         "desktop-test-lib",
+        "guava-android-testlib",
     ],
     sdk_version: "test_current",
     data: [
