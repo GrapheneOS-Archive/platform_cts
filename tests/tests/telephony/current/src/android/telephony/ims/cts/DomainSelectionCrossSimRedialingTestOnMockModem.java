@@ -250,7 +250,7 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
                 hasFeature(PackageManager.FEATURE_TELEPHONY));
         assumeTrue("No ImsService should be tested", ImsUtils.shouldTestImsService());
         assumeTrue("Modem count should be grater than 1", sModemCount > 1);
-        assumeTrue("Device should support domain selection", sSupportDomainSelection);
+        assumeTrue("Device does not support DOMAIN_SELECTION", sSupportDomainSelection);
 
         if (sMockModemManager != null) {
             unsolBarringInfoChanged(sTestSlot, false, false);
