@@ -449,7 +449,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
                 shouldTestEmergencyHandoverToSatelliteMessaging());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -556,7 +556,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
                 shouldTestEmergencyHandoverToSatelliteMessaging());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -1420,7 +1420,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
                 shouldTestEmergencyHandoverToSatelliteMessaging());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -1554,7 +1554,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         assumeTrue(
                 "Device does not support emergency handover to satellite messaging",
                 shouldTestEmergencyHandoverToSatelliteMessaging());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
