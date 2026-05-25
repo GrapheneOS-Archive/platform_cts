@@ -49,12 +49,9 @@ cc_test {
                 "libgtest_ndk_c++",
                 "libgmock_ndk",
             ],
-            // Tag this module as a cts test artifact
             test_suites: [
-                "cts",
                 "mts",
                 "mts-neuralnetworks",
-                "mcts-neuralnetworks",
             ],
             test_config: "AndroidTestDevice.xml",
         },
