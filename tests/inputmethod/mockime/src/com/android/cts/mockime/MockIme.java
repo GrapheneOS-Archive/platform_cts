@@ -63,7 +63,6 @@ import android.view.inputmethod.CorrectionInfo;
 import android.view.inputmethod.CursorAnchorInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedTextRequest;
-import android.view.inputmethod.Flags;
 import android.view.inputmethod.HandwritingGesture;
 import android.view.inputmethod.InlineSuggestion;
 import android.view.inputmethod.InlineSuggestionsRequest;
@@ -1223,7 +1222,20 @@ public final class MockIme extends InputMethodService {
 
     @Override
     public boolean onShouldVerifyKeyEvent(@NonNull KeyEvent keyEvent) {
-        return getTracer().onShouldVerifyKeyEvent(keyEvent, () -> Flags.verifyKeyEvent());
+        return getTracer()
+                .onShouldVerifyKeyEvent(
+                        keyEvent,
+                        () -> {
+                            switch (mSettings.verifyKeyEventBehavior()) {
+                                case ImeSettings.VerifyKeyEventBehavior.RETURN_TRUE:
+                                    return true;
+                                case ImeSettings.VerifyKeyEventBehavior.RETURN_FALSE:
+                                    return false;
+                                case ImeSettings.VerifyKeyEventBehavior.CALL_SUPER:
+                                default:
+                                    return super.onShouldVerifyKeyEvent(keyEvent);
+                            }
+                        });
     }
 
     @Override

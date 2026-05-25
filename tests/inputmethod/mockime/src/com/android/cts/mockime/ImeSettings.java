@@ -57,6 +57,21 @@ public class ImeSettings {
     private static final String WINDOW_FLAGS = "WindowFlags";
     private static final String WINDOW_FLAGS_MASK = "WindowFlagsMask";
     private static final String FULLSCREEN_MODE_POLICY = "FullscreenModePolicy";
+    private static final String VERIFY_KEY_EVENT_BEHAVIOR = "VerifyKeyEventBehavior";
+
+    @Retention(SOURCE)
+    @IntDef(
+            value = {
+                VerifyKeyEventBehavior.CALL_SUPER,
+                VerifyKeyEventBehavior.RETURN_TRUE,
+                VerifyKeyEventBehavior.RETURN_FALSE,
+            })
+    public @interface VerifyKeyEventBehavior {
+        int CALL_SUPER = 0;
+        int RETURN_TRUE = 1;
+        int RETURN_FALSE = 2;
+    }
+
     private static final String INPUT_VIEW_SYSTEM_UI_VISIBILITY = "InputViewSystemUiVisibility";
     private static final String WATERMARK_ENABLED = "WatermarkEnabled";
     private static final String WATERMARK_GRAVITY = "WatermarkGravity";
@@ -169,6 +184,14 @@ public class ImeSettings {
     @FullscreenModePolicy
     public int fullscreenModePolicy() {
         return mBundle.getInt(FULLSCREEN_MODE_POLICY);
+    }
+
+    /**
+     * @return the behavior of the IME when receiving a key event.
+     */
+    @VerifyKeyEventBehavior
+    public int verifyKeyEventBehavior() {
+        return mBundle.getInt(VERIFY_KEY_EVENT_BEHAVIOR, VerifyKeyEventBehavior.CALL_SUPER);
     }
 
     @ColorInt
@@ -437,6 +460,17 @@ public class ImeSettings {
          */
         public Builder setFullscreenModePolicy(@FullscreenModePolicy int policy) {
             mBundle.putInt(FULLSCREEN_MODE_POLICY, policy);
+            return this;
+        }
+
+        /**
+         * Sets how MockIme reacts to {@link
+         * android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent}.
+         *
+         * @param behavior one of {@link VerifyKeyEventBehavior}
+         */
+        public Builder setVerifyKeyEventBehavior(@VerifyKeyEventBehavior int behavior) {
+            mBundle.putInt(VERIFY_KEY_EVENT_BEHAVIOR, behavior);
             return this;
         }
 
