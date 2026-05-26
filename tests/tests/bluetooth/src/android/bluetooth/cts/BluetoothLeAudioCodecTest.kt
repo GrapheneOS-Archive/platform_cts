@@ -120,18 +120,15 @@ class BluetoothLeAudioCodecTest {
         for (codecType in extendedCodecTypeArray) {
             val leAudioCodecConfig =
                 BluetoothLeAudioCodecConfig.Builder().setCodecType(codecType).build()
-
-            when (codecType) {
-                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3 ->
-                    assertThat(leAudioCodecConfig.codecName).isEqualTo("LC3")
-                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS ->
-                    assertThat(leAudioCodecConfig.codecName).isEqualTo("Opus")
-                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS_HI_RES ->
-                    assertThat(leAudioCodecConfig.codecName).isEqualTo("Opus Hi-Res")
-                BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID ->
-                    assertThat(leAudioCodecConfig.codecName).isEqualTo("INVALID CODEC")
-            }
-
+            val codecName =
+                when (codecType) {
+                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3 -> "LC3"
+                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS -> "Opus"
+                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS_HI_RES -> "Opus Hi-Res"
+                    BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_INVALID -> "INVALID CODEC"
+                    else -> "UNKNOWN"
+                }
+            assertThat(leAudioCodecConfig.codecName).isEqualTo(codecName)
             assertThat(leAudioCodecConfig.codecType).isEqualTo(codecType)
         }
     }
