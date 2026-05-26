@@ -26,7 +26,7 @@ import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.content.pm.PackageManager.FEATURE_BLUETOOTH
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -37,7 +37,7 @@ import com.google.common.truth.Truth.assertThat
 import java.time.Duration
 import kotlin.test.assertFailsWith
 import org.junit.After
-import org.junit.Assume
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -67,9 +67,9 @@ class BluetoothHidHostTest {
 
     @Before
     fun setUp() {
-        Assume.assumeTrue(SdkLevel.isAtLeastT())
-        Assume.assumeTrue(context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH))
-        Assume.assumeTrue(BluetoothProperties.isProfileHidHostEnabled().orElse(false))
+        assumeTrue(SdkLevel.isAtLeastT())
+        assumeTrue(context.hasBluetooth())
+        assumeTrue(BluetoothProperties.isProfileHidHostEnabled().orElse(false))
 
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
 

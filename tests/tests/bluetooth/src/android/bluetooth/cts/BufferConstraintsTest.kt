@@ -18,7 +18,7 @@ package android.bluetooth.cts
 
 import android.bluetooth.BufferConstraint
 import android.bluetooth.BufferConstraints
-import android.content.pm.PackageManager
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,20 +34,14 @@ class BufferConstraintsTest {
     private lateinit var bufferConstraints: BufferConstraints
     private lateinit var bufferConstraintList: MutableList<BufferConstraint>
 
-    private var hasBluetooth = false
-
     @Before
     fun setUp() {
-        val context = InstrumentationRegistry.getInstrumentation().context
-        hasBluetooth = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
+        assumeTrue(InstrumentationRegistry.getInstrumentation().context.hasBluetooth())
     }
 
     @Test
     @SmallTest
     fun forCodec() {
-        // Skip the test if bluetooth is not present.
-        assumeTrue(hasBluetooth)
-
         bufferConstraintList = mutableListOf()
         for (i in 0 until BufferConstraints.BUFFER_CODEC_MAX_NUM) {
             val bufferConstraint =

@@ -27,6 +27,7 @@ import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.content.AttributionSource
 import android.content.pm.PackageManager
@@ -62,8 +63,6 @@ class BasicBluetoothGattTest {
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().context
-    private val hasBluetooth =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
     private val hasCompanionDevice =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)
     private val adapter = BlockingBluetoothAdapter.adapter
@@ -192,7 +191,7 @@ class BasicBluetoothGattTest {
 
     private fun requestSubrateMode_withDisabledAdapter(cmdOptions: Boolean) {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Remove Associated
         removeAssociation(cmdOptions)
@@ -237,7 +236,7 @@ class BasicBluetoothGattTest {
 
     private fun requestSubrateMode_verifyPermissionsAndParameters(cmdOptions: Boolean) {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Remove Associated
         removeAssociation(cmdOptions)

@@ -36,6 +36,7 @@ import android.bluetooth.OobData
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
 import android.bluetooth.test_utils.TestUtil
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.content.AttributionSource
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -82,7 +83,6 @@ class BluetoothDeviceTest {
     private val context = instrumentation.context
     private val uiAutomation = instrumentation.uiAutomation
 
-    private var hasBluetooth = false
     private var hasCompanionDevice = false
 
     private val fakeDeviceAddress = "00:11:22:AA:BB:CC"
@@ -94,11 +94,10 @@ class BluetoothDeviceTest {
 
     @Before
     fun setUp() {
-        hasBluetooth = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
         hasCompanionDevice =
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)
 
-        if (hasBluetooth && hasCompanionDevice) {
+        if (context.hasBluetooth() && hasCompanionDevice) {
             uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
             assertThat(BlockingBluetoothAdapter.enable()).isTrue()
             fakeDevice = adapter.getRemoteDevice(fakeDeviceAddress)
@@ -107,7 +106,7 @@ class BluetoothDeviceTest {
 
     @After
     fun tearDown() {
-        if (hasBluetooth && hasCompanionDevice) {
+        if (context.hasBluetooth() && hasCompanionDevice) {
             uiAutomation.dropShellPermissionIdentity()
         }
     }
@@ -126,7 +125,7 @@ class BluetoothDeviceTest {
 
     private fun setAlias_getAlias(cmdOptions: Boolean) {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         val userId = context.user.identifier
         val packageName = context.opPackageName
@@ -180,7 +179,7 @@ class BluetoothDeviceTest {
     @Test
     fun getAddressType() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertThat(fakeDevice.addressType).isEqualTo(BluetoothDevice.ADDRESS_TYPE_PUBLIC)
     }
@@ -188,7 +187,7 @@ class BluetoothDeviceTest {
     @Test
     fun getIdentityAddress() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
         assertFailsWith<SecurityException>("No BLUETOOTH_PRIVILEGED permission") {
@@ -199,7 +198,7 @@ class BluetoothDeviceTest {
     @Test
     fun getIdentityAddressWithType() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
         assertFailsWith<SecurityException>("No BLUETOOTH_PRIVILEGED permission") {
@@ -220,7 +219,7 @@ class BluetoothDeviceTest {
     @Test
     fun getConnectionHandle() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
         assertFailsWith<SecurityException>("No BLUETOOTH_PRIVILEGED permission") {
@@ -235,7 +234,7 @@ class BluetoothDeviceTest {
     @Test
     fun getAnonymizedAddress() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertThat(fakeDevice.anonymizedAddress).isEqualTo("XX:XX:XX:XX:BB:CC")
     }
@@ -243,7 +242,7 @@ class BluetoothDeviceTest {
     @Test
     fun getBatteryLevel() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertThat(fakeDevice.batteryLevel).isEqualTo(BluetoothDevice.BATTERY_LEVEL_UNKNOWN)
 
@@ -258,7 +257,7 @@ class BluetoothDeviceTest {
     @Test
     fun isBondingInitiatedLocally() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertThat(fakeDevice.isBondingInitiatedLocally).isFalse()
 
@@ -273,7 +272,7 @@ class BluetoothDeviceTest {
     @Test
     fun prepareToEnterProcess() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         fakeDevice.prepareToEnterProcess(mock<AttributionSource>())
     }
@@ -282,7 +281,7 @@ class BluetoothDeviceTest {
     @Test
     fun setPin() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Starting with API level 37, setPin() requires BLUETOOTH_PRIVILEGED permission
         Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
@@ -314,7 +313,7 @@ class BluetoothDeviceTest {
     @Test
     fun setPinLegacy() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertThat(fakeDevice.setPin("12345678901234567")).isFalse() // check PIN too big
 
@@ -331,7 +330,7 @@ class BluetoothDeviceTest {
     @Test
     fun connect_disconnect() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // This should throw a SecurityException because no BLUETOOTH_PRIVILEGED permission
         assertFailsWith<SecurityException> { fakeDevice.connect() }
@@ -342,7 +341,7 @@ class BluetoothDeviceTest {
     @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
     fun connect_disconnect_with_permissions() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
             assertThat(fakeDevice.connect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
@@ -415,7 +414,7 @@ class BluetoothDeviceTest {
 
     private fun connect_disconnect_with_cdm_association(cmdOptions: Boolean) {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // This should throw a SecurityException because no permissions
         // or no CDM association
@@ -442,7 +441,7 @@ class BluetoothDeviceTest {
     @Test
     fun cancelBondProcess() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         uiAutomation.dropShellPermissionIdentity()
         assertFailsWith<SecurityException> { fakeDevice.cancelBondProcess() }
@@ -455,7 +454,7 @@ class BluetoothDeviceTest {
     @Test
     fun createBond() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         uiAutomation.dropShellPermissionIdentity()
         assertFailsWith<SecurityException> { fakeDevice.createBond(TRANSPORT_AUTO) }
@@ -468,7 +467,7 @@ class BluetoothDeviceTest {
     @Test
     fun createBondOutOfBand() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         val data = OobData.ClassicBuilder(ByteArray(16), ByteArray(2), ByteArray(7)).build()
 
@@ -486,7 +485,7 @@ class BluetoothDeviceTest {
     @Test
     fun getUuids() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertThat(fakeDevice.uuids).isNull()
         uiAutomation.dropShellPermissionIdentity()
@@ -500,7 +499,7 @@ class BluetoothDeviceTest {
     @Test
     fun isEncrypted() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Device is not connected
         assertThat(fakeDevice.isEncrypted).isFalse()
@@ -517,7 +516,7 @@ class BluetoothDeviceTest {
     @Test
     fun removeBond() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Device is not bonded
         Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
@@ -547,7 +546,7 @@ class BluetoothDeviceTest {
     @Test
     fun removeBondLegacy() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Device is not bonded
         assertThat(fakeDevice.removeBond()).isFalse()
@@ -564,7 +563,7 @@ class BluetoothDeviceTest {
     @Test
     fun setPinByteArray() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Starting with API level 37, setPin() requires BLUETOOTH_PRIVILEGED permission
         Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
@@ -597,7 +596,7 @@ class BluetoothDeviceTest {
     @Test
     fun setPinByteArrayLegacy() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertFailsWith<NullPointerException> { fakeDevice.setPin(null as ByteArray?) }
 
@@ -617,7 +616,7 @@ class BluetoothDeviceTest {
     @Test
     fun connectGatt() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertFailsWith<NullPointerException> {
             fakeDevice.connectGatt(
@@ -649,7 +648,7 @@ class BluetoothDeviceTest {
     @Test
     fun fetchUuids() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // --- Tests below run WITH BLUETOOTH_CONNECT ---
         Permissions.withPermissions(BLUETOOTH_CONNECT).use {
@@ -673,7 +672,7 @@ class BluetoothDeviceTest {
     @Test
     fun fetchUuidsInvalidTransport() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         Permissions.withPermissions(BLUETOOTH_CONNECT).use {
             // Test with a clearly out-of-range negative value
@@ -703,7 +702,7 @@ class BluetoothDeviceTest {
     @RequiresFlagsEnabled(Flags.FLAG_EXPLICIT_UUID_TRANSPORT_API)
     @Test
     fun fetchUuidsPermissionEnforcement() {
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // setUp() adopts BLUETOOTH_CONNECT, so drop it to test enforcement.
         uiAutomation.dropShellPermissionIdentity()
@@ -713,7 +712,7 @@ class BluetoothDeviceTest {
     @Test
     fun fetchUuidsWithSdp() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertThat(fakeDevice.fetchUuidsWithSdp()).isTrue()
 
@@ -733,7 +732,7 @@ class BluetoothDeviceTest {
         // Skip the test if bluetooth or companion device are not present
         // or if MAP is not enabled.
         assumeTrue(
-            hasBluetooth &&
+            context.hasBluetooth() &&
                 hasCompanionDevice &&
                 BluetoothProperties.isProfileMapServerEnabled().orElse(false)
         )
@@ -761,7 +760,7 @@ class BluetoothDeviceTest {
         // Skip the test if bluetooth or companion device are not present
         // or if PBAP is not enabled.
         assumeTrue(
-            hasBluetooth &&
+            context.hasBluetooth() &&
                 hasCompanionDevice &&
                 BluetoothProperties.isProfilePbapServerEnabled().orElse(false)
         )
@@ -793,7 +792,7 @@ class BluetoothDeviceTest {
         // Skip the test if bluetooth or companion device are not present
         // or if SAP is not enabled.
         assumeTrue(
-            hasBluetooth &&
+            context.hasBluetooth() &&
                 hasCompanionDevice &&
                 BluetoothProperties.isProfileSapServerEnabled().orElse(false)
         )
@@ -817,7 +816,7 @@ class BluetoothDeviceTest {
     @Test
     fun isRequestAudioPolicyAsSinkSupported() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         assertFailsWith<SecurityException> { fakeDevice.isRequestAudioPolicyAsSinkSupported }
 
@@ -830,7 +829,7 @@ class BluetoothDeviceTest {
     @Test
     fun setGetAudioPolicy() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         val demoAudioPolicy = BluetoothSinkAudioPolicy.Builder().build()
 
@@ -882,7 +881,7 @@ class BluetoothDeviceTest {
         context.registerReceiver(mockReceiver, filter)
 
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         uiAutomation.dropShellPermissionIdentity()
         assertFailsWith<SecurityException> { fakeDevice.packageNameOfBondingApplication }
@@ -921,7 +920,7 @@ class BluetoothDeviceTest {
 
     @Test
     fun setActiveAudioDevicePolicy_getActiveAudioDevicePolicy() {
-        if (!hasBluetooth || !hasCompanionDevice) {
+        if (!context.hasBluetooth() || !hasCompanionDevice) {
             // Skip the test if bluetooth or companion device are not present.
             return
         }
@@ -961,7 +960,7 @@ class BluetoothDeviceTest {
     @Test
     fun setMicrophonePreferredForCalls_isMicrophonePreferredForCalls() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Use alternate address to prevent another test from having unwanted consequences here
         fakeDevice = adapter.getRemoteDevice("AB:11:22:AA:BB:CC")
@@ -985,7 +984,7 @@ class BluetoothDeviceTest {
     @Test
     fun getKeyMissingCount() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Device is not bonded, so key missing count should be -1.
         fakeDevice = adapter.getRemoteDevice("AB:11:22:AA:BB:DD")
@@ -1006,7 +1005,7 @@ class BluetoothDeviceTest {
 
     @Test
     fun testSetOnHeadDetectionEnabled_permissionsAndEdgeCases() {
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         Permissions.enforceEachPermissions(
             { fakeDevice.setOnHeadDetectionEnabled(true) },
@@ -1022,7 +1021,7 @@ class BluetoothDeviceTest {
 
     @Test
     fun testSetOnHead_permissionsAndEdgeCases() {
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         Permissions.enforceEachPermissions(
             { fakeDevice.setOnHead(true) },
@@ -1048,7 +1047,7 @@ class BluetoothDeviceTest {
     @Test
     fun isConnected_getEncryptionStatus() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Device is not bonded, so key missing count should be -1.
         fakeDevice = adapter.getRemoteDevice("AB:11:22:AA:BB:FF")
@@ -1072,7 +1071,7 @@ class BluetoothDeviceTest {
     @Test
     fun getBondStatus() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         // Device is not bonded.
         fakeDevice = adapter.getRemoteDevice("AB:11:22:AA:BB:DE")
@@ -1103,7 +1102,7 @@ class BluetoothDeviceTest {
     @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
     fun connectGattUsingConnectionSettingsTest() {
         // Skip the test if bluetooth or companion device are not present.
-        assumeTrue(hasBluetooth && hasCompanionDevice)
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
 
         val settings =
             BluetoothGattConnectionSettings.Builder()

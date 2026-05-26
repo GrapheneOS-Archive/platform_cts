@@ -19,7 +19,7 @@ package android.bluetooth.cts
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.content.pm.PackageManager.FEATURE_BLUETOOTH
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,12 +42,10 @@ class BluetoothServerSocketTest {
     private val uiAutomation = instrumentation.uiAutomation
 
     private lateinit var bluetoothServerSocket: BluetoothServerSocket
-    private var hasBluetooth = false
 
     @Before
     fun setUp() {
-        hasBluetooth = context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH)
-        assumeTrue(hasBluetooth)
+        assumeTrue(context.hasBluetooth())
 
         uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()
@@ -56,7 +54,7 @@ class BluetoothServerSocketTest {
 
     @After
     fun tearDown() {
-        if (!hasBluetooth) {
+        if (!context.hasBluetooth()) {
             return
         }
         uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT)

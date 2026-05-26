@@ -26,7 +26,7 @@ import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.content.pm.PackageManager.FEATURE_BLUETOOTH
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.os.Parcel
 import android.sysprop.BluetoothProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -65,7 +65,7 @@ class BluetoothHeadsetClientTest {
 
     @Before
     fun setUp() {
-        assumeTrue(context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH))
+        assumeTrue(context.hasBluetooth())
         assumeTrue(BluetoothProperties.isProfileHfpHfEnabled().orElse(false))
 
         assertThat(BlockingBluetoothAdapter.enable()).isTrue()

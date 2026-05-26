@@ -31,10 +31,10 @@ import android.bluetooth.le.AdvertiseSettings
 import android.bluetooth.le.AdvertisingSetParameters
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.os.ParcelUuid
 import android.platform.test.annotations.PlatinumTest
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -73,7 +73,7 @@ class SystemBluetoothTest {
 
     @Before
     fun setUp() {
-        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH))
+        assumeTrue(context.hasBluetooth())
 
         uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
 
