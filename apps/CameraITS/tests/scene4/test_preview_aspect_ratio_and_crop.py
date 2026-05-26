@@ -30,7 +30,7 @@ import video_processing_utils
 
 _LOW_RESOLUTION_SIZE_AREA = 110592  # 384*288
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
-_VIDEO_DURATION = 3  # seconds
+_VIDEO_DURATION = 1  # seconds
 _MAX_8BIT_IMGS = 255
 
 
