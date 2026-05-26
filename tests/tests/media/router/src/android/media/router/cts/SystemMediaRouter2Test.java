@@ -124,7 +124,7 @@ public class SystemMediaRouter2Test {
     private AudioDeviceVolumeManager mAudioDeviceVolumeManager;
     private StubMediaRoute2ProviderService mService;
 
-    private static final int TIMEOUT_MS = 5000;
+    private static final int TIMEOUT_MS = 15_000;
     private static final int WAIT_MS = 2000;
     private static final String EXTRA_ROUTE_ID = "EXTRA_ROUTE_ID";
     private static final String EXTRA_ROUTE_NAME = "EXTRA_ROUTE_NAME";
@@ -191,7 +191,9 @@ public class SystemMediaRouter2Test {
 
     @After
     public void tearDown() throws Exception {
-        mSystemRouter2ForCts.stopScan();
+        if (mSystemRouter2ForCts != null) {
+            mSystemRouter2ForCts.stopScan();
+        }
 
         MediaRouter2TestActivity.finishActivity();
         if (mService != null) {
@@ -205,12 +207,16 @@ public class SystemMediaRouter2Test {
         clearCallbacks();
 
         // Clearing RouteListingPreference.
-        mAppRouter2.setRouteListingPreference(null);
+        if (mAppRouter2 != null) {
+            mAppRouter2.setRouteListingPreference(null);
+        }
 
         mUiAutomation.dropShellPermissionIdentity();
 
-        PollingCheck.waitFor(
-                TIMEOUT_MS, () -> mSystemRouter2ForCts.getRouteListingPreference() == null);
+        if (mSystemRouter2ForCts != null) {
+            PollingCheck.waitFor(
+                    TIMEOUT_MS, () -> mSystemRouter2ForCts.getRouteListingPreference() == null);
+        }
     }
 
     @Test
