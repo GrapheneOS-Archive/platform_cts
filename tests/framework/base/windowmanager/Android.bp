@@ -52,7 +52,7 @@ filegroup {
 }
 
 java_defaults {
-    name: "CtsWindowManagerDeviceDefault",
+    name: "CtsWindowManagerDeviceBaseDefault",
 
     defaults: ["cts_defaults"],
 
@@ -61,8 +61,6 @@ java_defaults {
     asset_dirs: ["intent_tests"],
 
     libs: ["android.test.runner.stubs"],
-
-    test_config_template: "AndroidTestTemplate.xml",
 
     static_libs: [
         "compatibility-device-util-axt",
@@ -108,6 +106,16 @@ java_defaults {
     ],
 
     sdk_version: "test_current",
+    per_testcase_directory: true,
+}
+
+java_defaults {
+    name: "CtsWindowManagerDeviceDefault",
+
+    defaults: ["CtsWindowManagerDeviceBaseDefault"],
+
+    test_config_template: "AndroidTestTemplate.xml",
+
     data: [
         ":CtsPropertyCompatAllowOrientationOverrideApp",
         ":CtsPropertyCompatAllowDisplayOrientationOverrideApp",
@@ -167,7 +175,6 @@ java_defaults {
         ":CtsWindowManagerExternalApp",
         ":CtsDeviceDisplayCompatApp",
     ],
-    per_testcase_directory: true,
 }
 
 filegroup {
@@ -416,11 +423,18 @@ android_test {
 android_test {
     name: "CtsWindowManagerDeviceInsets",
     team: "trendy_team_windowing_animations_transitions",
-    defaults: ["CtsWindowManagerDeviceDefault"],
+    defaults: ["CtsWindowManagerDeviceBaseDefault"],
+    test_config: "AndroidTestInsets.xml",
 
     srcs: [
         ":CtsWindowManagerDeviceInsets-src",
         ":CtsVerifierMockVrListenerServiceFiles",
+    ],
+
+    data: [
+        ":CtsMockInputMethod",
+        ":CtsMockInputMethod2",
+        ":CtsDeviceServicesTestApp",
     ],
 }
 
