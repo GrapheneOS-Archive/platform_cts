@@ -18,12 +18,23 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+java_library_host {
+    name: "cts-sepolicy-neverallow-rules",
+    srcs: [
+        "common/**/*.java",
+    ],
+    libs: [
+        "tradefed",
+        "compatibility-host-util",
+        "junit",
+    ],
+}
+
 java_test_host {
     // Must match the package name in CtsTestCaseList.mk
     name: "CtsSecurityHostTestCases",
     defaults: ["cts_defaults"],
     srcs: [
-        "common/**/*.java",
         "src/**/*.java",
     ],
     // tag this module as a cts test artifact
@@ -47,6 +58,7 @@ java_test_host {
         "CtsSecurityHostTestCases_StaticLibs",
         "CompatChangeGatingTestBase",
         "cts-host-utils",
+        "cts-sepolicy-neverallow-rules",
     ],
     device_common_data: [
         ":CtsZipValidateApp",
@@ -67,8 +79,10 @@ java_test_host {
 java_test_host {
     name: "SELinuxNeverallowRuleUnitTest",
     srcs: [
-        "common/**/*.java",
         "test/**/*.java",
+    ],
+    static_libs: [
+        "cts-sepolicy-neverallow-rules",
     ],
     auto_gen_config: true,
     test_suites: [

@@ -224,4 +224,84 @@ public class SELinuxNeverallowRulesParserTest extends BaseHostJUnit4Test {
         assertEquals(rules1.get(0).getStableId(), rules2.get(1).getStableId());
         assertEquals(rules1.get(1).getStableId(), rules2.get(0).getStableId());
     }
+
+    @Test
+    public void testIsCompatible_launchingWithROnly() throws Exception {
+        String policy =
+                """
+                # BEGIN_LAUNCHING_WITH_R_ONLY
+                neverallow d1 d2:c1 p;
+                # END_LAUNCHING_WITH_R_ONLY
+                """;
+        SELinuxNeverallowRule rule = SELinuxNeverallowRule.parsePolicy(policy).get(0);
+        assertTrue(rule.isCompatible(30, 202504, true, false, false));
+        assertFalse(rule.isCompatible(29, 202504, true, false, false));
+    }
+
+    @Test
+    public void testIsCompatible_launchingWithSOnly() throws Exception {
+        String policy =
+                """
+                # BEGIN_LAUNCHING_WITH_S_ONLY
+                neverallow d1 d2:c1 p;
+                # END_LAUNCHING_WITH_S_ONLY
+                """;
+        SELinuxNeverallowRule rule = SELinuxNeverallowRule.parsePolicy(policy).get(0);
+        assertTrue(rule.isCompatible(31, 202504, true, false, false));
+        assertFalse(rule.isCompatible(30, 202504, true, false, false));
+    }
+
+    @Test
+    public void testIsCompatible_compatiblePropertyOnly() throws Exception {
+        String policy =
+                """
+                # BEGIN_COMPATIBLE_PROPERTY_ONLY
+                neverallow d1 d2:c1 p;
+                # END_COMPATIBLE_PROPERTY_ONLY
+                """;
+        SELinuxNeverallowRule rule = SELinuxNeverallowRule.parsePolicy(policy).get(0);
+        assertTrue(rule.isCompatible(30, 202504, true, false, false));
+        assertFalse(rule.isCompatible(30, 202504, false, false, false));
+    }
+
+    @Test
+    public void testIsCompatible_physicalDeviceOnly() throws Exception {
+        String policy =
+                """
+                # BEGIN_PHYSICAL_DEVICE_ONLY
+                neverallow d1 d2:c1 p;
+                # END_PHYSICAL_DEVICE_ONLY
+                """;
+        SELinuxNeverallowRule rule = SELinuxNeverallowRule.parsePolicy(policy).get(0);
+        assertTrue(rule.isCompatible(30, 202504, true, false, false));
+        assertFalse(rule.isCompatible(30, 202504, true, true, false));
+    }
+
+    @Test
+    public void testIsCompatible_launchingWithVsr202604() throws Exception {
+        String policy =
+                """
+                # BEGIN_LAUNCHING_WITH_VSR_202604_ONLY
+                neverallow d1 d2:c1 p;
+                # END_LAUNCHING_WITH_VSR_202604_ONLY
+                """;
+        SELinuxNeverallowRule rule = SELinuxNeverallowRule.parsePolicy(policy).get(0);
+        assertTrue(rule.isCompatible(30, 202604, true, false, false));
+        assertFalse(rule.isCompatible(30, 202504, true, false, false));
+    }
+
+    @Test
+    public void testIsCompatible_userOnly() throws Exception {
+        String policy =
+                """
+                neverallow {
+                  d1
+                  # SUPPRESSED_BY_USERDEBUG_OR_ENG
+                  -d2
+                } d3:c1 p;
+                """;
+        SELinuxNeverallowRule rule = SELinuxNeverallowRule.parsePolicy(policy).get(0);
+        assertTrue(rule.isCompatible(30, 202504, true, false, false));
+        assertFalse(rule.isCompatible(30, 202504, true, false, true));
+    }
 }

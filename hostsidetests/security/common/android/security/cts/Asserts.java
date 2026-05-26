@@ -20,7 +20,7 @@ import static org.junit.Assert.assertFalse;
 
 import java.util.HashSet;
 
-class Asserts {
+public class Asserts {
     static void assertUniqueIds(Iterable<SELinuxNeverallowRule> rules) throws Exception {
         HashSet<String> dups = new HashSet();
         for (SELinuxNeverallowRule rule : rules) {
