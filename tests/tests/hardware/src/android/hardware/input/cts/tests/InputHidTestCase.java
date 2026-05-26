@@ -426,24 +426,31 @@ public abstract class InputHidTestCase extends InputTestCase {
 
         final List<HidBatteryTestData> tests = mParser.getHidBatteryTestData(resourceId);
         for (HidBatteryTestData testData : tests) {
-
-            // Send all of the HID reports
-            for (int i = 0; i < testData.reports.size(); i++) {
-                final String report = testData.reports.get(i);
-                mHidDevice.sendHidReport(report);
-            }
-            // Wait for power_supply sysfs node get updated.
-            SystemClock.sleep(100);
-
-            final BatteryState batteryState = inputDevice.getBatteryState();
-            assertNotNull(batteryState);
-            assertEquals("Test: " + testData.name, testData.status, batteryState.getStatus());
-            final float capacity = batteryState.getCapacity();
-            assertTrue("Test: " + testData.name
-                            + " got capacity " + capacity
-                            + ", expected " + Arrays.toString(testData.capacities),
-                    Floats.contains(testData.capacities, capacity));
+            verifyBatteryState(inputDevice, testData);
         }
+    }
+
+    private void verifyBatteryState(InputDevice inputDevice, HidBatteryTestData testData) {
+        // Send all of the HID reports
+        for (int i = 0; i < testData.reports.size(); i++) {
+            final String report = testData.reports.get(i);
+            mHidDevice.sendHidReport(report);
+        }
+        // Wait for power_supply sysfs node to get updated using polling.
+        BatteryState state = PollingCheck.waitFor(
+                CALLBACK_TIMEOUT_MILLIS,
+                inputDevice::getBatteryState,
+                s -> s != null &&
+                       s.getStatus() == testData.status &&
+                       Floats.contains(testData.capacities, s.getCapacity())
+        );
+
+        assertNotNull("Battery state was null", state);
+        assertEquals("Status mismatch for " + testData.name, testData.status, state.getStatus());
+        assertTrue("Capacity mismatch for " + testData.name
+                        + " got " + state.getCapacity()
+                        + " expected " + Arrays.toString(testData.capacities),
+                Floats.contains(testData.capacities, state.getCapacity()));
     }
 
     public void testInputLightsManager(int resourceId) throws Exception {
