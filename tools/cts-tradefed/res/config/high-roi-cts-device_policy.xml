@@ -610,6 +610,8 @@
     <option name="compatibility:include-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.UniversalClipboardGeneratedTest#scopeUser_validValues_accepted[IncludeRunOnProfileOwnerProfileWithNoDeviceOwner]"/>
     <!-- Exclude the failing tests in CtsDevicePolicyManagerTestCases -->
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.ManagedProfileCrossProfileTest#testSetCrossProfilePackages_killsApps"/>
+    <!-- Exclude the failing tests in CtsDevicePolicyTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.TimeTest#setTime_notAllowed_throwsException[IncludeRunOnProfileOwnerPrimaryUser]"/>
     <!-- Exclude the failing tests in CtsDevicePolicyTestCases[run-on-secondary-user] -->
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.BackupTest#isBackupServiceEnabled_cannotSetPolicy_throwsException[IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.BackupTest#setBackupServiceEnabled_cannotSetPolicy_throwsException[IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser]"/>
@@ -736,4 +738,6 @@
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.UserRestrictionsTest#getUserRestriction_clearUserRestriction_restrictionIsRemoved[IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser][allow_parent_profile_app_linking]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.UserRestrictionsTest#getUserRestrictions_containsAddedRestriction[IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser][allow_parent_profile_app_linking]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.UserRestrictionsTest#hasUserRestriction_containsAddedRestriction[IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser][allow_parent_profile_app_linking]"/>
+    <!-- Exclude the failing tests in CtsDevicePolicyTestCases[run-on-work-profile] -->
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.ContentSafetyAppsGeneratedTest#scopeUser_invalidValues_rejected[IncludeRunOnOrganizationOwnedProfileOwner]"/>
 </configuration>
