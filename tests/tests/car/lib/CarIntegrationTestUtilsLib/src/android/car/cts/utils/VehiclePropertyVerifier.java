@@ -1652,6 +1652,10 @@ public class VehiclePropertyVerifier<T> {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA;
     }
 
+    public static boolean isAtLeastC() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN;
+    }
+
     /** Gets the possible values for an integer property. */
     private List<Integer> getPossibleIntegerValues(int areaId) {
         CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
@@ -2207,8 +2211,9 @@ public class VehiclePropertyVerifier<T> {
                         carPropertyValue,
                         carPropertyValue.getAreaId(),
                         CAR_PROPERTY_VALUE_SOURCE_CALLBACK);
-                if (isFeatureFlagEnabledSafe(
-                        Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE)) {
+                if (isAtLeastC()
+                        && isFeatureFlagEnabledSafe(
+                                Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE)) {
                     if (sContext.checkSelfPermission(Car.PERMISSION_READ_PROPERTY_VENDOR_STATUS)
                             != PERMISSION_GRANTED) {
                         assertThrows(
@@ -2809,7 +2814,9 @@ public class VehiclePropertyVerifier<T> {
                 .isTrue();
 
         ImmutableSet<Integer> validStatuses = VALID_CAR_PROPERTY_VALUE_STATUSES;
-        if (!isFeatureFlagEnabledSafe(Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE)) {
+        if (!(isAtLeastC()
+                && isFeatureFlagEnabledSafe(
+                        Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE))) {
             validStatuses = VALID_CAR_PROPERTY_VALUE_STATUSES_BEFORE_C;
         }
         assertWithMessage(
@@ -4641,7 +4648,8 @@ public class VehiclePropertyVerifier<T> {
     }
 
     private static void verifyVendorErrorCode(Supplier<Integer> getVendorErrorCode) {
-        if (isFeatureFlagEnabledSafe(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
+        if (isAtLeastC()
+                && isFeatureFlagEnabledSafe(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
                 && sContext.checkSelfPermission(Car.PERMISSION_READ_PROPERTY_VENDOR_ERROR_CODE)
                         != PERMISSION_GRANTED) {
             assertThrows(SecurityException.class, () -> getVendorErrorCode.get());
