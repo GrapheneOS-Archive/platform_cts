@@ -42,9 +42,13 @@ import androidx.test.runner.AndroidJUnit4;
 
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestName;
 import org.junit.runner.RunWith;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.HashSet;
 
 @SmallTest
@@ -53,6 +57,10 @@ public class TextRunShaperTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule public final TestName mTestName = new TestName();
+
+    private int mDrawCallCount = 0;
 
     @Test
     public void shapeText() {
@@ -335,6 +343,7 @@ public class TextRunShaperTest {
      */
     public void assertSameDrawResult(
             CharSequence text, TextPaint paint, TextDirectionHeuristic textDir) {
+        mDrawCallCount++;
         int width = (int) Math.ceil(Layout.getDesiredWidth(text, paint));
         Paint.FontMetricsInt fmi = paint.getFontMetricsInt();
         int height = fmi.descent - fmi.ascent;
@@ -381,7 +390,34 @@ public class TextRunShaperTest {
                     paint);
         }
 
+        if (!glyphsResult.sameAs(layoutResult)) {
+            saveBitmap(layoutResult, mDrawCallCount + "_expected");
+            saveBitmap(glyphsResult, mDrawCallCount + "_actual");
+        }
+
         assertThat(glyphsResult.sameAs(layoutResult)).isTrue();
+    }
+
+    private void saveBitmap(Bitmap bitmap, String suffix) {
+        String testName = mTestName.getMethodName();
+        String fileName =
+                String.format(
+                        "%s_%s_%s.png", TextRunShaperTest.class.getSimpleName(), testName, suffix);
+
+        Context ctx = InstrumentationRegistry.getTargetContext();
+        File captureDir = new File(ctx.getExternalFilesDir(null), "captures");
+        if (!captureDir.exists()) {
+            captureDir.mkdirs();
+        }
+        File file = new File(captureDir, fileName);
+
+        try (OutputStream os = new FileOutputStream(file)) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, os);
+            android.util.Log.i("TextRunShaperTest", "Saved bitmap to: " + file.getAbsolutePath());
+        } catch (IOException e) {
+            android.util.Log.e(
+                    "TextRunShaperTest", "Failed to save bitmap to " + file.getAbsolutePath(), e);
+        }
     }
 
     @Test
