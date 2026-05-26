@@ -44,6 +44,12 @@ import java.util.function.BooleanSupplier;
 public class TelephonyUtils {
     private static final String TAG = "TelephonyUtils";
 
+    /** See {@link android.Manifest.permission#READ_DEVICE_CONFIG} */
+    public static final String READ_DEVICE_CONFIG = "android.permission.READ_DEVICE_CONFIG";
+
+    /** See {@link android.Manifest.permission#WRITE_DEVICE_CONFIG} */
+    public static final String WRITE_DEVICE_CONFIG = "android.permission.WRITE_DEVICE_CONFIG";
+
     /**
      * See {@link TelecomManager#ENABLE_GET_CALL_STATE_PERMISSION_PROTECTION}
      */

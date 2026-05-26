@@ -547,4 +547,26 @@ public class MockModemService extends Service {
         mSatelliteEnabledForCarrierStateChangedSemaphore.drainPermits();
         Log.d(TAG, "clearEventOnSatelliteEnabledForCarrierStateChanged: drained");
     }
+
+    /**
+     * Trigger unsolicited secure GSM SMS.
+     *
+     * @param phoneId The phone ID.
+     * @param pdu The PDU of the SMS.
+     * @param halEvent The network security event.
+     */
+    public void unsolicitedSecureGsmSms(
+            int phoneId, byte[] pdu, android.hardware.radio.network.NetworkSecurityEvent halEvent) {
+        final long token = Binder.clearCallingIdentity();
+        try {
+            IRadioMessagingImpl radioMessaging = getIRadioMessaging((byte) phoneId);
+            if (radioMessaging != null) {
+                radioMessaging.newSecureSms(pdu, halEvent);
+            } else {
+                Log.e(TAG, "Failed to get radio messaging impl for phone " + phoneId);
+            }
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
 }
