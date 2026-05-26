@@ -223,7 +223,8 @@ public class MediaProjectionActivity extends Activity {
     }
 
     /** Perform the steps required to pass the MediaProjection consent flow */
-    public void performMediaProjectionConsent(String displayName) throws InterruptedException {
+    public void performMediaProjectionConsent(String displayName, String... targetTags)
+            throws InterruptedException {
         // If MediaProjection consent was skipped, instantly return
         if (mCountDownLatch.getCount() == 0) {
             return;
@@ -241,14 +242,17 @@ public class MediaProjectionActivity extends Activity {
         // Thus, we try to click that button multiple times.
         do {
             assertTrue("Can't get the permission", count <= retryCount);
-            dismissPermissionDialog(this, uiDevice, displayName);
+            dismissPermissionDialog(this, uiDevice, displayName, targetTags);
             count++;
         } while (!mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS));
     }
 
     /** The permission dialog will be auto-opened by the activity - find it and accept */
     private static void dismissPermissionDialog(
-            Context context, UiDevice uiDevice, @Nullable String displayName) {
+            Context context,
+            UiDevice uiDevice,
+            @Nullable String displayName,
+            String... targetTags) {
         uiDevice.waitForIdle();
 
         BySelector shareTabSelector = By.res(SHARE_TAB_TEST_TAG);
@@ -264,7 +268,7 @@ public class MediaProjectionActivity extends Activity {
 
         if (isNewUiPresent) {
             Log.d(TAG, "Compose permission UI detected.");
-            dismissNewComposePermissionDialog(uiDevice, displayName);
+            dismissNewComposePermissionDialog(uiDevice, displayName, targetTags);
         } else {
             Log.d(TAG, "Old AlertDialog permission UI detected.");
             String optionString =
@@ -277,9 +281,10 @@ public class MediaProjectionActivity extends Activity {
     }
 
     private static void dismissNewComposePermissionDialog(
-            UiDevice uiDevice, @Nullable String displayName) {
+            UiDevice uiDevice, @Nullable String displayName, String... targetTags) {
         UiObject2 shareButton =
-                findAndEnableNewShareButton(uiDevice, displayName, PERMISSION_DIALOG_WAIT_MS);
+                findAndEnableNewShareButton(
+                        uiDevice, displayName, PERMISSION_DIALOG_WAIT_MS, targetTags);
         if (shareButton == null) {
             Log.e(
                     TAG,
@@ -287,7 +292,7 @@ public class MediaProjectionActivity extends Activity {
             return;
         }
 
-        // Wait for the button to be enabled after the display selection.
+        // Wait for the button to be enabled after the target selection.
         boolean enabled = shareButton.wait(Until.enabled(true), PERMISSION_DIALOG_WAIT_MS);
         if (enabled) {
             shareButton.click();
@@ -297,39 +302,44 @@ public class MediaProjectionActivity extends Activity {
             Log.e(
                     TAG,
                     "The 'Share' button did not become enabled after attempting to select a"
-                            + " display. The test will likely fail.");
+                            + " target. The test will likely fail.");
         }
     }
 
     /**
-     * Finds and enables the "Share" button on the new (Compose) permission dialog.
+     * Navigates to the requested sharing modes and enables the "Share" button.
      *
-     * <p>This involves selecting the "Entire Screen" option and then selecting a display, which
-     * should enable the share button.
+     * <p>This involves clicking through the requested tabs (e.g. for toggle testing) and then
+     * selecting a target from the list to enable the share button.
      *
      * @param uiDevice The {@link UiDevice} instance to use.
-     * @param displayName The name of the display to select. If {@code null}, the first available
-     *     display will be selected.
+     * @param displayName The name of the item to select. If {@code null}, any item with text or the
+     *     first clickable element will be selected.
      * @param timeoutMs The timeout in milliseconds to wait for UI elements.
+     * @param targetTags The sequence of tab tags to click. If null or empty, defaults to "Entire
+     *     Screen".
      * @return The "Share" button as a {@link UiObject2}, or {@code null} if not found.
      */
     @Nullable
     public static UiObject2 findAndEnableNewShareButton(
-            UiDevice uiDevice, @Nullable String displayName, int timeoutMs) {
-        UiObject2 shareEntireScreenButton =
-                uiDevice.wait(Until.findObject(By.res(SHARE_ENTIRE_SCREEN_TEST_TAG)), timeoutMs);
+            UiDevice uiDevice, @Nullable String displayName, int timeoutMs, String... targetTags) {
+        // If targetTags is null or empty, default to SHARE_ENTIRE_SCREEN_TEST_TAG
+        String[] tags =
+                (targetTags != null && targetTags.length > 0)
+                        ? targetTags
+                        : new String[] {SHARE_ENTIRE_SCREEN_TEST_TAG};
 
-        if (shareEntireScreenButton == null) {
-            Log.e(
-                    TAG,
-                    "Could not find 'Entire Screen' option with testTag: "
-                            + SHARE_ENTIRE_SCREEN_TEST_TAG);
-            return null;
+        // Click through all requested tags (e.g. for toggle testing)
+        for (String tag : tags) {
+            UiObject2 tab = uiDevice.wait(Until.findObject(By.res(tag)), timeoutMs);
+            if (tab == null) {
+                Log.e(TAG, "Could not find tab with testTag: " + tag);
+                continue;
+            }
+            Log.d(TAG, "Clicking tab with testTag: " + tag);
+            tab.click();
+            uiDevice.waitForIdle();
         }
-
-        Log.d(TAG, "Found 'Entire Screen' option, clicking it.");
-        shareEntireScreenButton.click();
-        uiDevice.waitForIdle();
 
         UiObject2 contentList =
                 uiDevice.wait(Until.findObject(By.res(SHARE_CONTENT_LIST_TEST_TAG)), timeoutMs);
@@ -340,32 +350,35 @@ public class MediaProjectionActivity extends Activity {
         }
 
         Log.d(TAG, "Found content list with testTag: " + SHARE_CONTENT_LIST_TEST_TAG);
-        UiObject2 displayToClick = null;
+        UiObject2 itemToClick = null;
 
-        // Attempt specific search if name is provided.
+        // 1. Attempt specific search by name if provided.
         if (displayName != null) {
-            displayToClick = contentList.findObject(By.textContains(displayName));
+            itemToClick = contentList.findObject(By.textContains(displayName));
         }
 
-        // Fallback to first clickable if name search failed or was skipped.
-        if (displayToClick == null) {
-            if (displayName != null) {
-                Log.w(TAG, "Could not find display with name: " + displayName + ". Falling back.");
-            }
-            displayToClick = contentList.findObject(By.clickable(true));
+        // 2. If name search failed or was skipped, try to find any item that has text.
+        if (itemToClick == null) {
+            itemToClick = contentList.findObject(By.text(Pattern.compile(".+")));
+        }
+
+        // 3. Fallback to first clickable if all else fails.
+        if (itemToClick == null) {
+            itemToClick = contentList.findObject(By.clickable(true));
         }
 
         // Final safety check.
-        if (displayToClick == null) {
+        if (itemToClick == null) {
             Log.e(TAG, "No clickable items found in content list.");
             return null;
         }
 
-        Log.d(TAG, "Clicking item: " + displayToClick.getText());
-        displayToClick.click();
+        String itemText = itemToClick.getText();
+        Log.d(TAG, "Clicking item: " + (itemText != null ? itemText : "no-text-node"));
+        itemToClick.click();
 
         uiDevice.waitForIdle();
-        // Find and click the "Share" button, which should now be enabled.
+        // Find and return the "Share" button, which should now be enabled.
         return uiDevice.wait(Until.findObject(By.res(SHARE_BUTTON_TEST_TAG)), timeoutMs);
     }
 
@@ -529,5 +542,10 @@ public class MediaProjectionActivity extends Activity {
     protected void onPause() {
         Log.i(TAG, "onPause");
         super.onPause();
+    }
+
+    /** Returns true if the requested tab is present in the Compose UI. */
+    public static boolean hasTab(UiDevice uiDevice, String testTag) {
+        return uiDevice.wait(Until.hasObject(By.res(testTag)), PERMISSION_DIALOG_WAIT_MS);
     }
 }
