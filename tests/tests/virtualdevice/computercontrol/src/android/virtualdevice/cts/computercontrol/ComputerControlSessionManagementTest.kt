@@ -241,7 +241,7 @@ class ComputerControlSessionManagementTest {
             val intent = Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
                 .setClassName(TEST_APP_PACKAGE_NAME, TEST_APP_CLASS_NAME)
-            testAppAgent.launchApplication(intent, null)
+            testAppAgent.startActivity(intent, null)
             testAppInteractions.nextAction<Action.ActivityReady>()
             // The activity is launched on the virtual display.
             assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
