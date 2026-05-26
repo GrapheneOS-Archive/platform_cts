@@ -70,12 +70,16 @@ public class FileManagerHostTest extends BaseHostJUnit4Test {
     @Before
     public void setUp() throws Exception {
         installPackage(HELPER_APK);
-        getDevice().executeShellCommand("cmd pcc_sandbox enable-trust-instrumented-clients");
+        getDevice()
+                .executeShellCommand(
+                        "cmd pcc_sandbox enable-trust-instrumented-clients " + HELPER_PACKAGE);
     }
 
     @After
     public void tearDown() throws Exception {
-        getDevice().executeShellCommand("cmd pcc_sandbox disable-trust-instrumented-clients");
+        getDevice()
+                .executeShellCommand(
+                        "cmd pcc_sandbox disable-trust-instrumented-clients " + HELPER_PACKAGE);
         uninstallPackage(HELPER_PACKAGE);
     }
 

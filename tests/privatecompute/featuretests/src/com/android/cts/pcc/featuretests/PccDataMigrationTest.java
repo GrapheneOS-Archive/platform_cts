@@ -89,7 +89,7 @@ public class PccDataMigrationTest {
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
         SystemUtil.runShellCommand(
                 InstrumentationRegistry.getInstrumentation(),
-                "cmd pcc_sandbox enable-trust-instrumented-clients");
+                "cmd pcc_sandbox enable-trust-instrumented-clients " + mContext.getPackageName());
     }
 
     @After
@@ -100,7 +100,7 @@ public class PccDataMigrationTest {
         mPccConnections.clear();
         SystemUtil.runShellCommand(
                 InstrumentationRegistry.getInstrumentation(),
-                "cmd pcc_sandbox disable-trust-instrumented-clients");
+                "cmd pcc_sandbox disable-trust-instrumented-clients " + mContext.getPackageName());
     }
 
     @Test
