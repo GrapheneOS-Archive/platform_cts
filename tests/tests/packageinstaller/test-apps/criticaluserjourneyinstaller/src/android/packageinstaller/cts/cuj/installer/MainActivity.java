@@ -236,6 +236,12 @@ public class MainActivity extends Activity {
         final PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(packageName);
+        // When performing a self-update, avoid killing the process to prevent a race condition
+        // where the asynchronous ACTION_PACKAGE_REMOVED cleanup terminates the newly started
+        // process before it can receive and forward the final success broadcast.
+        if (TextUtils.equals(packageName, getPackageName())) {
+            params.setDontKillApp(true);
+        }
 
         final int sessionId = mPackageInstaller.createSession(params);
 
