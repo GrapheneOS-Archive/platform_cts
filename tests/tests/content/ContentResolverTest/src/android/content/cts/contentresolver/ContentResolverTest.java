@@ -43,6 +43,8 @@ import android.icu.util.ULocale;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.OperationCanceledException;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
@@ -1310,12 +1312,7 @@ public final class ContentResolverTest {
         values.put(COLUMN_KEY_NAME, "key10");
         values.put(COLUMN_VALUE_NAME, 10);
         mContentResolver.update(TABLE1_URI, values, null, null);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mco.reset();
         mContentResolver.unregisterContentObserver(mco);
@@ -1374,12 +1371,7 @@ public final class ContentResolverTest {
         values.put(COLUMN_KEY_NAME, "key10");
         values.put(COLUMN_VALUE_NAME, 10);
         mContentResolver.update(TABLE1_URI, values, null, null);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mco.reset();
         mContentResolver.unregisterContentObserver(mco);
@@ -1402,12 +1394,7 @@ public final class ContentResolverTest {
         values.put(COLUMN_KEY_NAME, "key10");
         values.put(COLUMN_VALUE_NAME, 10);
         mContentResolver.update(TABLE1_URI, values, null, null);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mco.reset();
         mContentResolver.unregisterContentObserver(mco);
@@ -1462,33 +1449,31 @@ public final class ContentResolverTest {
         // Fire a change with the exact URI.
         // Should signal both observers due to exact match, notifyDescendants doesn't matter.
         mContentResolver.notifyChange(LEVEL2_URI, null);
-        Thread.sleep(200);
-        assertThat(mco1.hadOnChanged()).isTrue();
-        assertThat(mco2.hadOnChanged()).isTrue();
+        PollingCheck.waitFor(mco1::hadOnChanged);
+        PollingCheck.waitFor(mco2::hadOnChanged);
         mco1.reset();
         mco2.reset();
 
         // Fire a change with a descendant URI.
         // Should only signal observer with notifyDescendants set to true.
         mContentResolver.notifyChange(LEVEL3_URI, null);
-        Thread.sleep(200);
+        PollingCheck.waitFor(mco2::hadOnChanged);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         assertThat(mco1.hadOnChanged()).isFalse();
-        assertThat(mco2.hadOnChanged()).isTrue();
         mco2.reset();
 
         // Fire a change with an ancestor URI.
         // Should signal both observers due to ancestry, notifyDescendants doesn't matter.
         mContentResolver.notifyChange(LEVEL1_URI, null);
-        Thread.sleep(200);
-        assertThat(mco1.hadOnChanged()).isTrue();
-        assertThat(mco2.hadOnChanged()).isTrue();
+        PollingCheck.waitFor(mco1::hadOnChanged);
+        PollingCheck.waitFor(mco2::hadOnChanged);
         mco1.reset();
         mco2.reset();
 
         // Fire a change with an unrelated URI.
         // Should signal neither observer.
         mContentResolver.notifyChange(TABLE1_URI, null);
-        Thread.sleep(200);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         assertThat(mco1.hadOnChanged()).isFalse();
         assertThat(mco2.hadOnChanged()).isFalse();
     }
@@ -1514,33 +1499,31 @@ public final class ContentResolverTest {
         // Fire a change with the exact URI.
         // Should signal both observers due to exact match, notifyDescendants doesn't matter.
         mContentResolver.notifyChange(LEVEL2_URI, null);
-        Thread.sleep(200);
-        assertThat(mco1.hadOnChanged()).isTrue();
-        assertThat(mco2.hadOnChanged()).isTrue();
+        PollingCheck.waitFor(mco1::hadOnChanged);
+        PollingCheck.waitFor(mco2::hadOnChanged);
         mco1.reset();
         mco2.reset();
 
         // Fire a change with a descendant URI.
         // Should only signal observer with notifyDescendants set to true.
         mContentResolver.notifyChange(LEVEL3_URI, null);
-        Thread.sleep(200);
+        PollingCheck.waitFor(mco2::hadOnChanged);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         assertThat(mco1.hadOnChanged()).isFalse();
-        assertThat(mco2.hadOnChanged()).isTrue();
         mco2.reset();
 
         // Fire a change with an ancestor URI.
         // Should signal both observers due to ancestry, notifyDescendants doesn't matter.
         mContentResolver.notifyChange(LEVEL1_URI, null);
-        Thread.sleep(200);
-        assertThat(mco1.hadOnChanged()).isTrue();
-        assertThat(mco2.hadOnChanged()).isTrue();
+        PollingCheck.waitFor(mco1::hadOnChanged);
+        PollingCheck.waitFor(mco2::hadOnChanged);
         mco1.reset();
         mco2.reset();
 
         // Fire a change with an unrelated URI.
         // Should signal neither observer.
         mContentResolver.notifyChange(TABLE1_URI, null);
-        Thread.sleep(200);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         assertThat(mco1.hadOnChanged()).isFalse();
         assertThat(mco2.hadOnChanged()).isFalse();
     }
@@ -1553,12 +1536,7 @@ public final class ContentResolverTest {
         assertThat(mco.hadOnChanged()).isFalse();
 
         mContentResolver.notifyChange(TABLE1_URI, mco);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mContentResolver.unregisterContentObserver(mco);
     }
@@ -1571,12 +1549,7 @@ public final class ContentResolverTest {
         assertThat(mco.hadOnChanged()).isFalse();
 
         mContentResolver.notifyChange(TABLE1_URI, mco, 0);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mContentResolver.unregisterContentObserver(mco);
     }
@@ -1601,12 +1574,8 @@ public final class ContentResolverTest {
         list.add(TABLE2_URI);
         mContentResolver.notifyChange(list, null, 0);
 
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return observer1.hadOnChanged() && observer2.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(observer1::hadOnChanged);
+        PollingCheck.waitFor(observer2::hadOnChanged);
 
         mContentResolver.unregisterContentObserver(observer1);
         mContentResolver.unregisterContentObserver(observer2);
@@ -1640,12 +1609,8 @@ public final class ContentResolverTest {
                         new Change(false, Arrays.asList(LEVEL1_URI, LEVEL2_URI), NOTIFY_INSERT),
                         new Change(false, List.of(LEVEL2_URI), NOTIFY_UPDATE));
 
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return observer1.hadChanges(expected1) && observer2.hadChanges(expected2);
-            }
-        }.run();
+        PollingCheck.waitFor(() -> observer1.hadChanges(expected1));
+        PollingCheck.waitFor(() -> observer2.hadChanges(expected2));
 
         mContentResolver.unregisterContentObserver(observer1);
         mContentResolver.unregisterContentObserver(observer2);
@@ -1911,7 +1876,7 @@ public final class ContentResolverTest {
         private final List<Change> mChanges = new ArrayList<>();
 
         MockContentObserver() {
-            super(null);
+            super(new Handler(Looper.getMainLooper()));
         }
 
         @Override
