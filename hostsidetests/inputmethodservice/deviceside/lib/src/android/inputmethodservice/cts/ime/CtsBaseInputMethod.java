@@ -28,7 +28,6 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 import android.content.Intent;
-import android.graphics.Bitmap;
 import android.inputmethodservice.InputMethodService;
 import android.inputmethodservice.cts.DeviceEvent;
 import android.inputmethodservice.cts.common.DeviceEventConstants.DeviceEventType;
@@ -42,7 +41,6 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -84,7 +82,7 @@ public abstract class CtsBaseInputMethod extends InputMethodService implements I
         mImeCommandReceiver.register(this /* ime */);
     }
 
-    protected View createInputViewInternal(Watermark watermark) {
+    protected View createInputViewInternal() {
         final FrameLayout layout = new FrameLayout(this);
         layout.setForegroundGravity(Gravity.CENTER);
 
@@ -96,11 +94,6 @@ public abstract class CtsBaseInputMethod extends InputMethodService implements I
         textView.setBackgroundColor(0xffffaa99);
         layout.addView(textView);
 
-        final ImageView imageView = new ImageView(this);
-        final Bitmap bitmap = watermark.toBitmap();
-        imageView.setImageBitmap(bitmap);
-        layout.addView(imageView, new FrameLayout.LayoutParams(
-                bitmap.getWidth(), bitmap.getHeight(), Gravity.CENTER));
         return layout;
     }
 
