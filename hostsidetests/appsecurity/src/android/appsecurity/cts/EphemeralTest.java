@@ -125,8 +125,22 @@ public class EphemeralTest extends BaseAppSecurityTest {
         assertNotNull(getAbi());
         assertNotNull(getBuild());
 
-        uninstallTestPackages();
-        installTestPackages();
+        if (!isAppVisibleForUser(NORMAL_PKG, mPrimaryUserId, false)
+                || !isAppVisibleForUser(UNEXPOSED_PKG, mPrimaryUserId, false)
+                || !isAppVisibleForUser(IMPLICIT_PKG, mPrimaryUserId, false)
+                || !isAppVisibleForUser(EPHEMERAL_2_PKG, mPrimaryUserId, false)) {
+            installApp(NORMAL_APK);
+            installApp(UNEXPOSED_APK);
+            installApp(IMPLICIT_APK);
+            installEphemeralApp(EPHEMERAL_2_APK);
+        } else {
+            getDevice().executeShellCommand("pm clear " + NORMAL_PKG);
+            getDevice().executeShellCommand("pm clear " + UNEXPOSED_PKG);
+            getDevice().executeShellCommand("pm clear " + IMPLICIT_PKG);
+            getDevice().executeShellCommand("pm clear " + EPHEMERAL_2_PKG);
+        }
+        uninstallPackage(EPHEMERAL_1_PKG);
+        installEphemeralApp(EPHEMERAL_1_APK);
     }
 
     @After
@@ -134,7 +148,8 @@ public class EphemeralTest extends BaseAppSecurityTest {
         if (mIsUnsupportedDevice) {
             return;
         }
-        uninstallTestPackages();
+        uninstallPackage(EPHEMERAL_1_PKG);
+        uninstallPackage(UPGRADED_PKG);
     }
 
     @Test
