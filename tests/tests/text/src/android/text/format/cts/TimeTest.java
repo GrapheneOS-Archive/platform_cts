@@ -156,7 +156,11 @@ public class TimeTest {
 
     @Test
     public void testGetWeekNumber() {
-        Time time = new Time();
+        // Use "GMT" timezone to guarantee "+00:00" format in format3339(false).
+        // If we use the default constructor, the timezone depends on the test environment.
+        // In particular, if the default timezone is "UTC", format3339(false) would output "Z"
+        // instead.
+        Time time = new Time("GMT");
         time.normalize(false);
         time.set(12, 10, 2008);
         assertEquals(45, time.getWeekNumber());
@@ -165,6 +169,12 @@ public class TimeTest {
 
         assertEquals("2008-11-12", time.format3339(true));
         assertEquals("2008-11-12T00:00:00.000+00:00", time.format3339(false));
+
+        // Also verify the "Z" format when timezone is explicitly "UTC".
+        Time timeUtc = new Time("UTC");
+        timeUtc.normalize(false);
+        timeUtc.set(12, 10, 2008);
+        assertEquals("2008-11-12T00:00:00.000Z", timeUtc.format3339(false));
 
         Time anotherTime = new Time();
         assertTrue(anotherTime.parse3339("2008-11-12T00:00:00.000+00:00"));
