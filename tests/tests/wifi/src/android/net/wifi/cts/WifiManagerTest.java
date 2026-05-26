@@ -91,6 +91,7 @@ import android.net.wifi.WifiNetworkConnectionStatistics;
 import android.net.wifi.WifiNetworkSelectionConfig;
 import android.net.wifi.WifiNetworkSuggestion;
 import android.net.wifi.WifiScanner;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.WifiUriParser;
 import android.net.wifi.hotspot2.ConfigParser;
@@ -8306,6 +8307,83 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             assertNotNull(interfaceNames.value);
         } finally {
             uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Tests {@link WifiManager#querySignalPoll(Executor, WifiManager.SignalPollCallback)} when
+     * Wi-Fi is enabled.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @Test
+    public void testQuerySignalPollWhenWifiEnabled() throws Exception {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        try {
+            Executor executor = sContext.getMainExecutor();
+            TestOutcomeReceiver<WifiSignalPollResults> callback = new TestOutcomeReceiver<>();
+            sWifiManager.querySignalPoll(executor, callback);
+
+            assertTrue(callback.await(5, TimeUnit.SECONDS));
+
+            assertNotNull(callback.mResult);
+            assertTrue(callback.mResult.getRssiDbm() >= -127 && callback.mResult.getRssiDbm() <= 0);
+            assertTrue(callback.mResult.getTxLinkSpeedMbps() >= 0);
+            assertTrue(callback.mResult.getRxLinkSpeedMbps() >= 0);
+            assertTrue(callback.mResult.getFrequencyMhz() >= 2412);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Tests {@link WifiManager#querySignalPoll(Executor, WifiManager.SignalPollCallback)} fails
+     * with an IllegalStateException when Wi-Fi is disabled.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @Test
+    public void testQuerySignalPollWhenWifiDisabled() throws Exception {
+        setWifiEnabled(false);
+
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        try {
+            Executor executor = sContext.getMainExecutor();
+            TestOutcomeReceiver<WifiSignalPollResults> callback = new TestOutcomeReceiver<>();
+            sWifiManager.querySignalPoll(executor, callback);
+
+            assertTrue(callback.await(5, TimeUnit.SECONDS));
+            assertNull(callback.mResult);
+            assertTrue(callback.mException instanceof IllegalStateException);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+            setWifiEnabled(true);
+        }
+    }
+
+    private static class TestOutcomeReceiver<R> implements OutcomeReceiver<R, Exception> {
+        private final CountDownLatch mLatch = new CountDownLatch(1);
+        public R mResult = null;
+        public Exception mException = null;
+
+        @Override
+        public void onResult(R result) {
+            mResult = result;
+            mLatch.countDown();
+        }
+
+        @Override
+        public void onError(Exception exception) {
+            mException = exception;
+            mLatch.countDown();
+        }
+
+        public boolean await(long timeout, TimeUnit unit) throws InterruptedException {
+            return mLatch.await(timeout, unit);
         }
     }
 }
