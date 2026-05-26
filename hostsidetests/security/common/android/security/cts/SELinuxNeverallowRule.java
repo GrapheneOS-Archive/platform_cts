@@ -21,6 +21,7 @@ import static android.security.cts.Asserts.assertUniqueIds;
 import static org.junit.Assert.assertTrue;
 
 import com.android.compatibility.common.util.PropertyUtil;
+import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
 
 import java.io.BufferedReader;
@@ -38,7 +39,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public record SELinuxNeverallowRule(
+record SELinuxNeverallowRule(
         String mText,
         boolean launchingWithROnly,
         boolean launchingWithSOnly,
@@ -92,56 +93,57 @@ public record SELinuxNeverallowRule(
         return id;
     }
 
-    /**
-     * Returns true if the neverallow assertion is compatible with the subject device.
-     *
-     * @param device The TradeFed test device to evaluate.
-     * @return True if this neverallow assertion applies to the device, false if it should be
-     *     skipped.
-     */
-    public boolean isCompatible(ITestDevice device) throws Exception {
-        return isCompatible(
-                PropertyUtil.getFirstApiLevel(device),
-                PropertyUtil.getVsrApiLevel(device),
-                PropertyUtil.propertyEquals(
-                        device, "ro.actionable_compatible_property.enabled", "true"),
-                PropertyUtil.propertyEquals(device, "ro.hardware.virtual_device", "1"),
-                !PropertyUtil.propertyEquals(device, "ro.debuggable", "0"));
+    private boolean isDeviceLaunchingWithR(ITestDevice device) throws Exception {
+        return PropertyUtil.getFirstApiLevel(device) > 29;
     }
 
-    /**
-     * Returns true if the neverallow assertion is compatible with the subject device's properties.
-     *
-     * @param firstApiLevel The first API level / shipping API level of the device.
-     * @param vsrApiLevel The vendor API level of the device.
-     * @param isCompatiblePropertyEnforced True if compatible properties are enforced on the device.
-     * @param isVirtualDevice True if the device is a virtual/emulated device.
-     * @param isDebuggable True if the target build is a debuggable userdebug/eng build.
-     * @return True if this neverallow assertion applies to the device, false if it should be
-     *     skipped.
-     */
-    public boolean isCompatible(
-            int firstApiLevel,
-            int vsrApiLevel,
-            boolean isCompatiblePropertyEnforced,
-            boolean isVirtualDevice,
-            boolean isDebuggable) {
-        if (launchingWithROnly && firstApiLevel <= 29) {
+    private boolean isDeviceLaunchingWithS(ITestDevice device) throws Exception {
+        return PropertyUtil.getFirstApiLevel(device) > 30;
+    }
+
+    private boolean isDeviceLaunchingWithVsr202604(ITestDevice device) throws Exception {
+        return PropertyUtil.getVsrApiLevel(device) >= 202604;
+    }
+
+    private boolean isCompatiblePropertyEnforcedDevice(ITestDevice device) throws Exception {
+        return PropertyUtil.propertyEquals(
+                device, "ro.actionable_compatible_property.enabled", "true");
+    }
+
+    private boolean isVirtualDevice(ITestDevice device) throws DeviceNotAvailableException {
+        return PropertyUtil.propertyEquals(device, "ro.hardware.virtual_device", "1");
+    }
+
+    private boolean isDebuggableBuild(ITestDevice device) throws DeviceNotAvailableException {
+        return !PropertyUtil.propertyEquals(device, "ro.debuggable", "0");
+    }
+
+    public boolean isCompatible(ITestDevice device) throws Exception {
+        if ((launchingWithROnly) && (!isDeviceLaunchingWithR(device))) {
+            // This test applies only to devices launching with R or later but this device isn't one
             return false;
         }
-        if (launchingWithSOnly && firstApiLevel <= 30) {
+        if ((launchingWithSOnly) && (!isDeviceLaunchingWithS(device))) {
+            // This test applies only to devices launching with S or later but this device isn't one
             return false;
         }
-        if (compatiblePropertyOnly && !isCompatiblePropertyEnforced) {
+        if ((compatiblePropertyOnly) && (!isCompatiblePropertyEnforcedDevice(device))) {
+            // This test applies only to devices on which compatible property is enforced but this
+            // device isn't one
             return false;
         }
-        if (physicalDeviceOnly && isVirtualDevice) {
+        if (physicalDeviceOnly && isVirtualDevice(device)) {
+            // This test applies to physical devices. Skip on virtual devices (e.g., Cuttlefish).
             return false;
         }
-        if (launchingWithVsr202604 && vsrApiLevel < 202604) {
+        if ((launchingWithVsr202604) && (!isDeviceLaunchingWithVsr202604(device))) {
+            // This test applies only to devices launching with VSR 202604 or later, but this device
+            // is not one.
             return false;
         }
-        if (userOnly && isDebuggable) {
+        if (userOnly && isDebuggableBuild(device)) {
+            // This test applies to non-debuggable builds only.
+            // Skip on -userdebug, -eng, or forceDebuggable builds.
             return false;
         }
         return true;
