@@ -24,6 +24,7 @@ import static android.app.NotificationChannel.PROMOTIONS_ID;
 import static android.app.NotificationManager.IMPORTANCE_DEFAULT;
 import static android.app.NotificationManager.IMPORTANCE_LOW;
 import static android.app.NotificationManager.IMPORTANCE_MAX;
+import static android.app.NotificationRule.RESERVED_ID_STATIC_BUNDLES;
 import static android.app.NotificationRule.Action.PRIMARY_ACTION_HIGHLIGHT;
 import static android.app.NotificationRule.Action.PRIMARY_ACTION_LOW;
 import static android.service.notification.Adjustment.KEY_CONTEXTUAL_ACTIONS;
@@ -355,28 +356,8 @@ public class NotificationAssistantServiceTest {
         return new NotificationRule.Builder(id,
                 new NotificationRule.Action.Builder(primaryAction)
                         .setLightColorOverride(lightColor)
-                        .setSoundHapticOverride(soundHaptics)
                         .build())
                 .setFilters(List.of(new NotificationRule.Filter.Builder()
-                        .setKeywords(keywords)
-                        .build()))
-                .setEnabled(isEnabled)
-                .build();
-    }
-
-    NotificationRule createBundleRule(int id, boolean isEnabled) {
-        int primaryAction = NotificationRule.Action.PRIMARY_ACTION_BUNDLE;
-        String bundleName = "bundleName";
-        String emojiIcon = "\uD83D\uDE42";
-        List<String> keywords = List.of("weather", "another");
-
-        return new NotificationRule.Builder(id,
-                new NotificationRule.Action.Builder(primaryAction)
-                        .setDynamicBundleName(bundleName)
-                        .setDynamicBundleEmojiIcon(emojiIcon)
-                        .build())
-                .setFilters(List.of(new NotificationRule.Filter.Builder()
-                        .setKeywords(keywords)
                         .build()))
                 .setEnabled(isEnabled)
                 .build();
@@ -1667,7 +1648,6 @@ public class NotificationAssistantServiceTest {
 
         mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
         mNotificationManager.addNotificationRule(createHighlightRule(101, true), 0);
-        mNotificationManager.addNotificationRule(createBundleRule(103, true), 2);
         mUi.dropShellPermissionIdentity();
 
         try {
@@ -1684,7 +1664,7 @@ public class NotificationAssistantServiceTest {
             Bundle signals = new Bundle();
             ArrayList<Integer> rules = new ArrayList<>();
             rules.add(101);
-            rules.add(103);
+            rules.add(RESERVED_ID_STATIC_BUNDLES);
             signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
             Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
                     "", sbn.getUser().getIdentifier());
@@ -1776,7 +1756,6 @@ public class NotificationAssistantServiceTest {
 
         mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
         mNotificationManager.addNotificationRule(createHighlightRule(120, true), 0);
-        mNotificationManager.addNotificationRule(createBundleRule(121, true), 2);
         mUi.dropShellPermissionIdentity();
 
         try {
@@ -1793,7 +1772,7 @@ public class NotificationAssistantServiceTest {
             Bundle signals = new Bundle();
             ArrayList<Integer> rules = new ArrayList<>();
             rules.add(120);
-            rules.add(121);
+            rules.add(RESERVED_ID_STATIC_BUNDLES);
             signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
             Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
                     "", sbn.getUser().getIdentifier());
