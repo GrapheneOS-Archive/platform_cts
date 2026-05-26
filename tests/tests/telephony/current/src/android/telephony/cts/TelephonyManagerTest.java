@@ -7992,6 +7992,40 @@ public class TelephonyManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT,
+        android.security.Flags.FLAG_SIM_PIN_AUTO_MANAGEMENT_ADDITIONS
+    })
+    public void testSimAutoPinManagementException_defaultAttemptsRemaining() {
+        TelephonyManager.SimAutoPinManagementException exception =
+                new TelephonyManager.SimAutoPinManagementException(
+                        TelephonyManager.SIM_PIN_ENROLLMENT_RESULT_FAILED_WRONG_PIN);
+
+        assertEquals(
+                TelephonyManager.SIM_PIN_ENROLLMENT_RESULT_FAILED_WRONG_PIN,
+                exception.getErrorCode());
+        assertEquals(
+                TelephonyManager.SimAutoPinManagementException.NOT_APPLICABLE,
+                exception.getAttemptsRemaining());
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT,
+        android.security.Flags.FLAG_SIM_PIN_AUTO_MANAGEMENT_ADDITIONS
+    })
+    public void testSimAutoPinManagementException_withGivenAttemptsRemaining() {
+        TelephonyManager.SimAutoPinManagementException exceptionWithAttempts =
+                new TelephonyManager.SimAutoPinManagementException(
+                        TelephonyManager.SIM_PIN_ENROLLMENT_RESULT_FAILED_WRONG_PIN, 3);
+
+        assertEquals(
+                TelephonyManager.SIM_PIN_ENROLLMENT_RESULT_FAILED_WRONG_PIN,
+                exceptionWithAttempts.getErrorCode());
+        assertEquals(3, exceptionWithAttempts.getAttemptsRemaining());
+    }
+
+    @Test
     public void testSetOperatorBrandOverride_withModifyPhoneStatePermission() {
         if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
             return;
