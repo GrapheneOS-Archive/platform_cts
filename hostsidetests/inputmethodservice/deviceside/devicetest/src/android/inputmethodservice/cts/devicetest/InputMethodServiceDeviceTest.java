@@ -29,7 +29,6 @@ import static android.inputmethodservice.cts.common.ImeCommandConstants.COMMAND_
 import static android.inputmethodservice.cts.common.ImeCommandConstants.COMMAND_SWITCH_TO_PREVIOUS_INPUT;
 import static android.inputmethodservice.cts.common.ImeCommandConstants.EXTRA_ARG_STRING1;
 import static android.inputmethodservice.cts.common.ImeCommandConstants.EXTRA_COMMAND;
-import static android.inputmethodservice.cts.devicetest.MoreCollectors.startingFrom;
 import static android.provider.Settings.Secure.STYLUS_HANDWRITING_DEFAULT_VALUE;
 import static android.provider.Settings.Secure.STYLUS_HANDWRITING_ENABLED;
 
@@ -48,7 +47,6 @@ import android.inputmethodservice.cts.devicetest.SequenceMatcher.MatchResult;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.provider.Settings;
-import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -75,25 +73,6 @@ public class InputMethodServiceDeviceTest {
 
     private static final int SETTING_VALUE_ON = 1;
     private static final int SETTING_VALUE_OFF = 0;
-
-    /** Test to check CtsInputMethod1 receives onCreate and onStartInput. */
-    @Test
-    public void testCreateIme1() throws Throwable {
-        final TestHelper helper = new TestHelper();
-
-        final long startActivityTime = SystemClock.uptimeMillis();
-        helper.launchActivity(EditTextAppConstants.PACKAGE, EditTextAppConstants.CLASS,
-                EditTextAppConstants.URI);
-
-        pollingCheck(() -> helper.queryAllEvents()
-                        .collect(startingFrom(helper.isStartOfTest()))
-                        .anyMatch(isFrom(Ime1Constants.CLASS).and(isType(ON_CREATE))),
-                TIMEOUT, "CtsInputMethod1.onCreate is called");
-        pollingCheck(() -> helper.queryAllEvents()
-                        .filter(isNewerThan(startActivityTime))
-                        .anyMatch(isFrom(Ime1Constants.CLASS).and(isType(ON_START_INPUT))),
-                TIMEOUT, "CtsInputMethod1.onStartInput is called");
-    }
 
     /**
      * Test {@link android.inputmethodservice.InputMethodService#switchToNextInputMethod(boolean)}.

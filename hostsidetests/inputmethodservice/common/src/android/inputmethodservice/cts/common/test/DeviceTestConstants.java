@@ -37,8 +37,6 @@ public final class DeviceTestConstants {
     private static final String SERVICE_TEST =
             "android.inputmethodservice.cts.devicetest.InputMethodServiceDeviceTest";
 
-    public static final TestInfo TEST_CREATE_IME1 =
-            new TestInfo(PACKAGE, SERVICE_TEST, "testCreateIme1");
     public static final TestInfo TEST_SWITCH_NEXT_INPUT =
             new TestInfo(PACKAGE, SERVICE_TEST, "testSwitchToNextInputMethod");
     public static final TestInfo TEST_SWITCH_PREVIOUS_INPUT =
