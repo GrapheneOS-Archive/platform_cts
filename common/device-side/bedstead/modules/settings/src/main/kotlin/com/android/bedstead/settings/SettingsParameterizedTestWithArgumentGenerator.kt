@@ -39,6 +39,7 @@ class SettingsParameterizedTestWithArgumentGenerator(
 ) : ParameterizedTestWithArgumentGenerator {
 
     private val clientComponent: SettingsPreferenceServiceClientComponent by locator
+    private val appFunctionsComponent: AppFunctionsComponent by locator
 
     override fun handleFrameworkMethod(
         frameworkMethod: FrameworkMethod,
@@ -46,22 +47,22 @@ class SettingsParameterizedTestWithArgumentGenerator(
     ): List<FrameworkMethod> {
         return when (annotation) {
             is SettingsPreferenceMetadataParameter -> annotation.logic(frameworkMethod)
-            is PerScreenDeviceStatesParameter -> AppFunctionsComponent
+            is PerScreenDeviceStatesParameter -> appFunctionsComponent
                 .handlePerScreenDeviceStatesParameter(
                     annotation,
                     frameworkMethod
                 )
-            is DeviceStateItemsParameter -> AppFunctionsComponent
+            is DeviceStateItemsParameter -> appFunctionsComponent
                 .handleDeviceStateItemsParameter(
                     annotation,
                     frameworkMethod
                 )
-            is DeviceStateItemMetadataParameter -> AppFunctionsComponent
+            is DeviceStateItemMetadataParameter -> appFunctionsComponent
                 .handleDeviceStateItemMetadataParameter(
                     annotation,
                     frameworkMethod
                 )
-            is DeviceStateMetadataParameter -> AppFunctionsComponent
+            is DeviceStateMetadataParameter -> appFunctionsComponent
                 .handleDeviceStateMetadataParameter(
                     annotation,
                     frameworkMethod
