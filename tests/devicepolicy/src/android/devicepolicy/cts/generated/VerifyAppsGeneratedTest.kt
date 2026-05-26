@@ -16,8 +16,8 @@
 
 package android.devicepolicy.cts
 
-import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
+import android.app.admin.policy.AdvancedSecurityOverrides
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
@@ -82,17 +82,20 @@ public final class VerifyAppsPolicyScopeDevice
 @ApiTest(
     apis =
         [
-            "android.app.admin.PolicyIdentifier#VERIFY_APPS",
-            "android.app.admin.PolicyIdentifier#VERIFY_APPS_ENFORCED",
-            "android.app.admin.PolicyIdentifier#VERIFY_APPS_USER_CHOICE",
+            "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS",
+            "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS_ENFORCED",
+            "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS_USER_CHOICE",
         ]
 )
 class VerifyAppsGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy { PolicyIdentifier.VERIFY_APPS }
+    override val policyIdentifier by lazy { AdvancedSecurityOverrides.VERIFY_APPS }
 
     override val validValues by lazy {
-        listOf(PolicyIdentifier.VERIFY_APPS_ENFORCED, PolicyIdentifier.VERIFY_APPS_USER_CHOICE)
+        listOf(
+            AdvancedSecurityOverrides.VERIFY_APPS_ENFORCED,
+            AdvancedSecurityOverrides.VERIFY_APPS_USER_CHOICE,
+        )
     }
 
     override val invalidValueTestCases by lazy {
