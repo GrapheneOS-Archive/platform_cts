@@ -163,6 +163,7 @@ class DevicePresenceEventListenerTest : CoreTestBase() {
         val idB = requireNotNull(associationIdB)
 
         notifyPresence(cdm, idA, EVENT_SELF_MANAGED_NEARBY)
+        sleepFor(2.seconds)
         notifyPresence(cdm, idB, EVENT_SELF_MANAGED_NEARBY)
 
         listener = Consumer { event -> receivedEvents.offer(event) }
