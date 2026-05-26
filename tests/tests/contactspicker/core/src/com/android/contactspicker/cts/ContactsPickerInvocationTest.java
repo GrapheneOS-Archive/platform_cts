@@ -20,6 +20,7 @@ import static android.provider.ContactsPickerSessionContract.ACTION_PICK_CONTACT
 import static android.provider.ContactsPickerSessionContract.EXTRA_PICK_CONTACTS_REQUESTED_DATA_FIELDS;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.content.Context;
 import android.content.Intent;
@@ -59,7 +60,7 @@ public final class ContactsPickerInvocationTest {
     private Context mContext;
     private UiDevice mUiDevice;
 
-    private static final String CONTACTS_PICKER_PACKAGE = "com.android.contactspicker";
+    private String mContactsPickerPackage;
     private static final int TIMEOUT_MS = 5000;
 
     @Before
@@ -67,6 +68,19 @@ public final class ContactsPickerInvocationTest {
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
         mUiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         mUiDevice.pressHome();
+
+        Intent intent = new Intent(ACTION_PICK_CONTACTS);
+        PackageManager packageManager = mContext.getPackageManager();
+        List<ResolveInfo> resolveInfos = packageManager.queryIntentActivities(intent, 0);
+
+        assertWithMessage("No contacts picker found to handle ACTION_PICK_CONTACTS")
+                .that(resolveInfos)
+                .isNotEmpty();
+        assertWithMessage("Multiple contacts pickers found to handle ACTION_PICK_CONTACTS")
+                .that(resolveInfos)
+                .hasSize(1);
+
+        mContactsPickerPackage = resolveInfos.getFirst().activityInfo.packageName;
     }
 
     @After
@@ -99,7 +113,7 @@ public final class ContactsPickerInvocationTest {
 
             // Verify that the ContactsPicker activity is shown
             boolean isShown =
-                    mUiDevice.wait(Until.hasObject(By.pkg(CONTACTS_PICKER_PACKAGE)), TIMEOUT_MS);
+                    mUiDevice.wait(Until.hasObject(By.pkg(mContactsPickerPackage)), TIMEOUT_MS);
             assertThat(isShown).isTrue();
         }
     }
@@ -245,7 +259,7 @@ public final class ContactsPickerInvocationTest {
 
             // Verify that the ContactsPicker activity is shown
             boolean isShown =
-                    mUiDevice.wait(Until.hasObject(By.pkg(CONTACTS_PICKER_PACKAGE)), TIMEOUT_MS);
+                    mUiDevice.wait(Until.hasObject(By.pkg(mContactsPickerPackage)), TIMEOUT_MS);
             assertThat(isShown).isTrue();
         }
     }
