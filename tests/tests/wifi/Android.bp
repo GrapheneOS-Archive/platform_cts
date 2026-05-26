@@ -56,6 +56,7 @@ android_test {
         "net-utils-framework-common",
         "truth",
         "wifi_aconfig_flags_lib",
+        "android.net.wifi.flags-aconfig-java",
         "flag-junit",
     ],
 
