@@ -421,19 +421,20 @@ public class MuxerTest {
             }
         }
 
-        @Parameterized.Parameters(name = "{index}_{3}")
+        @Parameterized.Parameters(name = "{3}")
         public static Collection<Object[]> input() {
             return Arrays.asList(new Object[][]{
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4, "bbb_cif_768kbps_30fps_avc.mp4",
-                            1, "mp4"},
+                            1, "mp4_avc"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM, "bbb_cif_768kbps_30fps_vp9.mkv",
-                            1, "webm"},
+                            1, "webm_vp9"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_3GPP, "bbb_cif_768kbps_30fps_h263.mp4",
-                            1, "3gpp"},
+                            1, "3gpp_h263"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG, "bbb_stereo_48kHz_192kbps_opus.ogg",
-                            1, "ogg"},
+                            1, "ogg_opus"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
-                            "bbb_cif_768kbps_30fps_h263_mono_8kHz_12kbps_amrnb.3gp", 2, "mp4"},
+                            "bbb_cif_768kbps_30fps_h263_mono_8kHz_12kbps_amrnb.3gp", 2,
+                            "mp4_h263_amrnb"},
             });
         }
 
@@ -734,32 +735,32 @@ public class MuxerTest {
             }
         }
 
-        @Parameterized.Parameters(name = "{index}_{3}")
+        @Parameterized.Parameters(name = "{3}")
         public static Collection<Object[]> input() {
             return Arrays.asList(new Object[][]{
                     // audio, video are 3 sec
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4, "bbb_cif_768kbps_30fps_h263" +
-                            ".mp4", "bbb_stereo_48kHz_192kbps_aac.mp4", "mp4"},
+                            ".mp4", "bbb_stereo_48kHz_192kbps_aac.mp4", "mp4_3s"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM, "bbb_cif_768kbps_30fps_vp9.mkv"
-                            , "bbb_stereo_48kHz_192kbps_vorbis.ogg", "webm"},
+                            , "bbb_stereo_48kHz_192kbps_vorbis.ogg", "webm_3s"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_3GPP, "bbb_cif_768kbps_30fps_h263.mp4"
-                            , "bbb_mono_16kHz_20kbps_amrwb.amr", "3gpp"},
+                            , "bbb_mono_16kHz_20kbps_amrwb.amr", "3gpp_3s"},
 
                     // audio 3 sec, video 10 sec
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4, "bbb_qcif_512kbps_30fps_avc" +
-                            ".mp4", "bbb_stereo_48kHz_192kbps_aac.mp4", "mp4"},
+                            ".mp4", "bbb_stereo_48kHz_192kbps_aac.mp4", "mp4_a3s_v10s"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM, "bbb_qcif_512kbps_30fps_vp9.webm"
-                            , "bbb_stereo_48kHz_192kbps_vorbis.ogg", "webm"},
+                            , "bbb_stereo_48kHz_192kbps_vorbis.ogg", "webm_a3s_v10s"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_3GPP, "bbb_qcif_512kbps_30fps_h263.3gp"
-                            , "bbb_mono_16kHz_20kbps_amrwb.amr", "3gpp"},
+                            , "bbb_mono_16kHz_20kbps_amrwb.amr", "3gpp_a3s_v10s"},
 
                     // audio 10 sec, video 3 sec
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4, "bbb_cif_768kbps_30fps_h263" +
-                            ".mp4", "bbb_stereo_48kHz_128kbps_aac.mp4", "mp4"},
+                            ".mp4", "bbb_stereo_48kHz_128kbps_aac.mp4", "mp4_a10s_v3s"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM, "bbb_cif_768kbps_30fps_vp9.mkv"
-                            , "bbb_stereo_48kHz_128kbps_vorbis.ogg", "webm"},
+                            , "bbb_stereo_48kHz_128kbps_vorbis.ogg", "webm_a10s_v3s"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_3GPP, "bbb_cif_768kbps_30fps_h263.mp4"
-                            , "bbb_mono_8kHz_8kbps_amrnb.3gp", "3gpp"},
+                            , "bbb_mono_8kHz_8kbps_amrnb.3gp", "3gpp_a10s_v3s"},
             });
         }
 
@@ -874,24 +875,24 @@ public class MuxerTest {
             }
         }
 
-        @Parameterized.Parameters(name = "{index}_{3}")
+        @Parameterized.Parameters(name = "{3}")
         public static Collection<Object[]> input() {
             return Arrays.asList(new Object[][]{
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
                             "bbb_cif_768kbps_30fps_hevc_stereo_48kHz_192kbps_aac.mp4",
-                            new int[]{0}, "mp4"},
+                            new int[]{0}, "mp4_hevc_aac"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM,
                             "bbb_cif_768kbps_30fps_vp8_stereo_48kHz_192kbps_vorbis.webm",
-                            new int[]{0}, "webm"},
+                            new int[]{0}, "webm_vp8_vorbis"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_3GPP,
                             "bbb_cif_768kbps_30fps_mpeg4_mono_16kHz_20kbps_amrwb.3gp",
-                            new int[]{0}, "3gpp"},
+                            new int[]{0}, "3gpp_mpeg4_amrwb"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG, "bbb_stereo_48kHz_192kbps_opus.ogg",
-                            new int[]{10}, "ogg"},
+                            new int[]{10}, "ogg_opus"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4, "bbb_cif_768kbps_30fps_avc.mp4",
-                            new int[]{6, 50, 77}, "mp4"},
+                            new int[]{6, 50, 77}, "mp4_avc"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM, "bbb_cif_768kbps_30fps_vp9.mkv",
-                            new int[]{8, 44}, "webm"},
+                            new int[]{8, 44}, "webm_vp9"},
             });
         }
 
@@ -994,17 +995,19 @@ public class MuxerTest {
             }
         }
 
-        @Parameterized.Parameters(name = "{index}_{3}")
+        @Parameterized.Parameters(name = "{3}")
         public static Collection<Object[]> input() {
             return Arrays.asList(new Object[][]{
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
-                            "bbb_stereo_48kHz_128kbps_aac.mp4", 1, "mp4"},
+                            "bbb_stereo_48kHz_128kbps_aac.mp4", 1, "mp4_aac"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
-                            "bbb_1920x1080_avc_high_l42.mp4", 1, "mp4"},
+                            "bbb_1920x1080_avc_high_l42.mp4", 1, "mp4_avc"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
-                            "bbb_cif_768kbps_30fps_h263_mono_8kHz_12kbps_amrnb.3gp", 2, "mp4"},
+                            "bbb_cif_768kbps_30fps_h263_mono_8kHz_12kbps_amrnb.3gp", 2,
+                            "mp4_h263_amrnb"},
                     {MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
-                            "bbb_cif_768kbps_30fps_mpeg4_mono_16kHz_20kbps_amrwb.3gp", 2, "mp4"},
+                            "bbb_cif_768kbps_30fps_mpeg4_mono_16kHz_20kbps_amrwb.3gp", 2,
+                            "mp4_mpeg4_amrwb"},
             });
         }
 
@@ -1102,7 +1105,7 @@ public class MuxerTest {
         private native boolean nativeTestSimpleAppend(String srcPath, String outPath,
                 String mediaType, String selector);
 
-        @Parameterized.Parameters(name = "{index}_{2}")
+        @Parameterized.Parameters(name = "{2}")
         public static Collection<Object[]> input() {
             return Arrays.asList(new Object[][]{
                     // Video Codecs
@@ -1240,7 +1243,7 @@ public class MuxerTest {
             new File(mOutPath).delete();
         }
 
-        @Parameterized.Parameters(name = "{index}_{0}")
+        @Parameterized.Parameters(name = "{0}")
         public static Collection<Object[]> input() {
             return Arrays.asList(new Object[][]{
                     // Video
