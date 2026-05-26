@@ -38,7 +38,6 @@ import static android.telecom.cts.apps.TelecomTestApp.TransactionalVoipAppMain;
 
 import static junit.framework.Assert.assertEquals;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -49,6 +48,7 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
+import android.os.RemoteException;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.provider.Settings;
 import android.telecom.CallAttributes;
@@ -60,7 +60,9 @@ import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.VideoProfile;
 import android.telecom.cts.apps.AppControlWrapper;
+import android.telecom.cts.apps.Condition;
 import android.telecom.cts.apps.TelecomTestApp;
+import android.telecom.cts.apps.WaitUntil;
 import android.telecom.cts.cuj.BaseAppVerifier;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -1472,12 +1474,35 @@ public class SingleCallingTest extends BaseAppVerifier {
         setCallStateAndVerify(appControlWrapper, mo, STATE_ACTIVE);
         executeShellCommand(
                 InstrumentationRegistry.getInstrumentation(), COMMAND_WAIT_FOR_AUDIO_ACTIVE);
-        assertFalse(isMuted(appControlWrapper, mo));
+        waitAndVerifyMuteState(appControlWrapper, mo, false /* isMuted */);
         setMuteState(appControlWrapper, mo, true /* isMuted */);
-        assertTrue(isMuted(appControlWrapper, mo));
+        waitAndVerifyMuteState(appControlWrapper, mo, true /* isMuted */);
         setMuteState(appControlWrapper, mo, false /* isMuted */);
-        assertFalse(isMuted(appControlWrapper, mo));
+        waitAndVerifyMuteState(appControlWrapper, mo, false /* isMuted */);
         setCallStateAndVerify(appControlWrapper, mo, STATE_DISCONNECTED);
+    }
+
+    private void waitAndVerifyMuteState(
+            AppControlWrapper appControlWrapper, String callId, boolean expectedMuteState)
+            throws Exception {
+        WaitUntil.waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return expectedMuteState;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        try {
+                            return isMuted(appControlWrapper, callId);
+                        } catch (RemoteException e) {
+                            return !expectedMuteState; // force failure if remote exception
+                        }
+                    }
+                },
+                WaitUntil.DEFAULT_TIMEOUT_MS,
+                "Failed waiting for mute state to become " + expectedMuteState);
     }
 
     private void verifyGetCurrentEndpoint(AppControlWrapper appControlWrapper) throws Exception {
