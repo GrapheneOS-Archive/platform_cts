@@ -33,6 +33,12 @@ public final class Timeouts {
     public static final long RESPONSE_DELAY_MS = 1000;
 
     /**
+     * Settling delay to guard against transient empty accessibility node trees when elements
+     * transition to a gone/dismissed state.
+     */
+    public static final long SETTLING_DELAY_MS = 200;
+
+    /**
      * Timeout until framework binds / unbinds from service.
      */
     public static final Timeout CONNECTION_TIMEOUT = new Timeout("CONNECTION_TIMEOUT",
