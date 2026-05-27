@@ -79,6 +79,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLHandshakeException;
@@ -1096,6 +1098,56 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
             if (connection != null) {
                 connection.disconnect();
             }
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_SET_VISIBLE_DOWNLOADS_AS_UIDT)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
+    @Test
+    public void testVisibleDownloadJobsWithIdleConstraintAreNotMarkedAsUidt() throws Exception {
+        // The package name for the Download Manager provider
+        String packageName = "com.android.providers.downloads";
+
+        // Run the command before the test logic to remove logs from other tests
+        SystemUtil.runShellCommand(
+                InstrumentationRegistry.getInstrumentation(),
+                "cmd jobscheduler clear " + packageName);
+
+        final DownloadCompleteReceiver receiver = new DownloadCompleteReceiver();
+        try {
+            mContext.registerReceiver(
+                    receiver,
+                    new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                    Context.RECEIVER_EXPORTED);
+
+            // Create a download request that is visible in the UI but requires device idle.
+            // This constraint is incompatible with UIDT jobs.
+            final Request request = new Request(getGoodUrl());
+            request.setVisibleInDownloadsUi(true);
+            request.setRequiresDeviceIdle(true);
+
+            final long id = mDownloadManager.enqueue(request);
+
+            // Execute the dumpsys command filtered by the package name
+            String dumpsysOutput =
+                    SystemUtil.runShellCommand(
+                            InstrumentationRegistry.getInstrumentation(),
+                            "dumpsys jobscheduler " + packageName);
+
+            // Extract our specific job's details block from the dumpsys output.
+            Pattern pattern = Pattern.compile("JOB #\\w+/" + id + ":[\\s\\S]+?(?=JOB #|\\z)");
+            Matcher matcher = pattern.matcher(dumpsysOutput);
+            assertTrue("Job " + id + " details not found in dumpsys", matcher.find());
+            String jobDetails = matcher.group(0);
+
+            // Assert it has Foreground Service (FGS) Bias (Bias 35)
+            assertThat(jobDetails).contains("Bias: 35");
+
+            // Assert it was NOT scheduled as a User-Initiated Job (UIJ)
+            assertThat(jobDetails).doesNotContain("started as UIJ: true");
+
+        } finally {
+            mContext.unregisterReceiver(receiver);
         }
     }
 }
