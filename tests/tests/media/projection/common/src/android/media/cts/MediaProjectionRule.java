@@ -15,6 +15,7 @@
  */
 package android.media.cts;
 
+import static android.Manifest.permission.CAPTURE_VIDEO_OUTPUT;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR;
 
@@ -186,13 +187,7 @@ public class MediaProjectionRule implements TestRule {
     }
 
     private ActivityScenario<android.media.cts.MediaProjectionActivity> launchConsentActivity(
-            Intent intent) throws Exception {
-        if (mSkipConsent) {
-            // By adopting Shell permission identity we hold the CAPTURE_VIDEO_OUTPUT permission
-            // This causes MediaProjectionPermissionActivity to instantly approve the request.
-            return SystemUtil.callWithShellPermissionIdentity(
-                    () -> ActivityScenario.launch(intent));
-        }
+            Intent intent) {
         return ActivityScenario.launch(intent);
     }
 
@@ -257,8 +252,7 @@ public class MediaProjectionRule implements TestRule {
                 displayName = Build.MODEL;
             }
         }
-        showMediaProjectionConsent(config, launchCookie, foregroundServiceClass);
-        mActivity.performMediaProjectionConsent(displayName);
+        launchAndBypassConsentIfNeeded(config, launchCookie, foregroundServiceClass, displayName);
         mMediaProjectionTrackerRule.mMediaProjection = mActivity.startMediaProjection();
         mMediaProjectionTrackerRule.mActivityScenario.close();
         if (!skipDefaultCallback) {
@@ -276,8 +270,33 @@ public class MediaProjectionRule implements TestRule {
      */
     public void authorizeMediaProjection(@Nullable ActivityOptions.LaunchCookie launchCookie)
             throws Exception {
-        showMediaProjectionConsent(null, launchCookie, null);
-        mActivity.performMediaProjectionConsent(null);
+        launchAndBypassConsentIfNeeded(null, launchCookie, null, null);
+    }
+
+    private void launchAndBypassConsentIfNeeded(
+            @Nullable MediaProjectionConfig config,
+            @Nullable ActivityOptions.LaunchCookie launchCookie,
+            @Nullable String foregroundServiceClass,
+            @Nullable String displayName)
+            throws Exception {
+        if (mSkipConsent) {
+            // Launch the MediaProjectionActivity (and as a result the MediaProjection consent
+            // Activity) with CAPTURE_VIDEO_OUTPUT permission to bypass the consent flow.
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        try {
+                            showMediaProjectionConsent(
+                                    config, launchCookie, foregroundServiceClass);
+                            mActivity.performMediaProjectionConsent(displayName);
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                    },
+                    CAPTURE_VIDEO_OUTPUT);
+        } else {
+            showMediaProjectionConsent(config, launchCookie, foregroundServiceClass);
+            mActivity.performMediaProjectionConsent(displayName);
+        }
     }
 
     /**
