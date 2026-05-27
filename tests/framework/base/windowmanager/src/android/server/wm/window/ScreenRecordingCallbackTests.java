@@ -219,19 +219,29 @@ public class ScreenRecordingCallbackTests extends WindowManagerTestBase {
         WindowManager windowManager = mTargetContext.getSystemService(WindowManager.class);
         int initialState = windowManager.addScreenRecordingCallback(
                 mTargetContext.getMainExecutor(), callback);
-        assertEquals("Expected app to not be visible in screen recording before activity starts",
-                SCREEN_RECORDING_STATE_NOT_VISIBLE, initialState);
+        try {
+            assertEquals(
+                    "Expected app to not be visible in screen recording before activity starts",
+                    SCREEN_RECORDING_STATE_NOT_VISIBLE,
+                    initialState);
 
-        startActivity(ScreenRecordingCallbackActivity.class);
-        assertEquals("Expected app to be visible in screen recording after activity starts",
-                SCREEN_RECORDING_STATE_VISIBLE, callback.getState());
+            startActivity(ScreenRecordingCallbackActivity.class);
+            assertEquals(
+                    "Expected app to be visible in screen recording after activity starts",
+                    SCREEN_RECORDING_STATE_VISIBLE,
+                    callback.getState());
 
-        mediaProjection.stop();
-        assertEquals(
-                "Expected app to not be visible in screen recording after media projection stops",
-                SCREEN_RECORDING_STATE_NOT_VISIBLE, callback.getState());
+            mediaProjection.stop();
+            assertEquals(
+                    "Expected app to not be visible in screen recording after media projection"
+                            + " stops",
+                    SCREEN_RECORDING_STATE_NOT_VISIBLE,
+                    callback.getState());
 
-        assertTrue(callback.queueEmpty());
+            assertTrue(callback.queueEmpty());
+        } finally {
+            windowManager.removeScreenRecordingCallback(callback);
+        }
     }
 
     /**
@@ -258,28 +268,44 @@ public class ScreenRecordingCallbackTests extends WindowManagerTestBase {
         Objects.requireNonNull(windowManager);
         int initialState = windowManager.addScreenRecordingCallback(
                 mTargetContext.getMainExecutor(), callback);
-        assertEquals("Expected app to not be visible in screen recording before activity starts",
-                SCREEN_RECORDING_STATE_NOT_VISIBLE, initialState);
+        try {
+            assertEquals(
+                    "Expected app to not be visible in screen recording before activity starts",
+                    SCREEN_RECORDING_STATE_NOT_VISIBLE,
+                    initialState);
 
-        MediaProjection mediaProjection = mMediaProjectionRule.newMediaProjectionSession();
-        assertEquals("Expected app to be visible in screen recording after starting media"
-                + " projection", SCREEN_RECORDING_STATE_VISIBLE, callback.getState());
+            MediaProjection mediaProjection = mMediaProjectionRule.newMediaProjectionSession();
+            assertEquals(
+                    "Expected app to be visible in screen recording after starting media"
+                            + " projection",
+                    SCREEN_RECORDING_STATE_VISIBLE,
+                    callback.getState());
 
-        startExternalActivity(/*launchCookie=*/ null);
+            startExternalActivity(/* launchCookie= */ null);
 
-        assertEquals(
-                "Expected app to not be visible in screen recording when another activity starts",
-                SCREEN_RECORDING_STATE_NOT_VISIBLE, callback.getState());
+            assertEquals(
+                    "Expected app to not be visible in screen recording when another activity"
+                            + " starts",
+                    SCREEN_RECORDING_STATE_NOT_VISIBLE,
+                    callback.getState());
 
-        resumeCallbackActivity();
-        assertEquals("Expected app to be visible in screen recording when activity resumed",
-                SCREEN_RECORDING_STATE_VISIBLE, callback.getState());
+            resumeCallbackActivity();
+            assertEquals(
+                    "Expected app to be visible in screen recording when activity resumed",
+                    SCREEN_RECORDING_STATE_VISIBLE,
+                    callback.getState());
 
-        mediaProjection.stop();
-        assertEquals("Expected app to not be visible in screen recording after media projection"
-                + " stops", SCREEN_RECORDING_STATE_NOT_VISIBLE, callback.getState());
+            mediaProjection.stop();
+            assertEquals(
+                    "Expected app to not be visible in screen recording after media projection"
+                            + " stops",
+                    SCREEN_RECORDING_STATE_NOT_VISIBLE,
+                    callback.getState());
 
-        assertTrue(callback.queueEmpty());
+            assertTrue(callback.queueEmpty());
+        } finally {
+            windowManager.removeScreenRecordingCallback(callback);
+        }
     }
 
     /**
