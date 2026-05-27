@@ -35,24 +35,11 @@ final class ImeCommandReceiver<T extends InputMethodService & ImeCommandCallback
 
     interface ImeCommandCallbacks {
         /**
-         * Callback method for {@link ImeCommandConstants#COMMAND_COMMIT_TEXT} intent.
-         *
-         * @param text text to be committed via {@link android.view.inputmethod.InputConnection}.
-         * @param newCursorPosition new cursor position after commit.
-         */
-        void commandCommitText(CharSequence text, int newCursorPosition);
-
-        /**
          * Callback method for {@link ImeCommandConstants#COMMAND_SWITCH_INPUT_METHOD} intent.
          *
          * @param imeId IME id to switch.
          */
         void commandSwitchInputMethod(String imeId);
-
-        /**
-         * Callback method for {@link ImeCommandConstants#COMMAND_REQUEST_HIDE_SELF} intent.
-         */
-        void commandRequestHideSelf(int flags);
     }
 
     private T mIme;
@@ -71,26 +58,9 @@ final class ImeCommandReceiver<T extends InputMethodService & ImeCommandCallback
         }
 
         switch (command) {
-            case ImeCommandConstants.COMMAND_COMMIT_TEXT: {
-                final CharSequence text = getCharSequence1(intent);
-                final int newCursorPosition = getInt1(intent);
-                mIme.commandCommitText(text, newCursorPosition);
-                return;
-            }
             case ImeCommandConstants.COMMAND_SWITCH_INPUT_METHOD: {
                 final String imeId = getString1(intent);
                 mIme.commandSwitchInputMethod(imeId);
-                return;
-            }
-            case ImeCommandConstants.COMMAND_REQUEST_HIDE_SELF: {
-                final int flags = getInt1(intent);
-                mIme.commandRequestHideSelf(flags);
-                return;
-            }
-            case ImeCommandConstants.COMMAND_SWITCH_INPUT_METHOD_WITH_SUBTYPE: {
-                final String imeId = getString1(intent);
-                // we don't support mock imes with subtypes yet.
-                mIme.switchInputMethod(imeId, null /* subtype*/);
                 return;
             }
             case ImeCommandConstants.COMMAND_SWITCH_TO_NEXT_INPUT: {
@@ -107,19 +77,7 @@ final class ImeCommandReceiver<T extends InputMethodService & ImeCommandCallback
         }
     }
 
-    private static CharSequence getCharSequence1(Intent intent) {
-        return intent.getCharSequenceExtra(ImeCommandConstants.EXTRA_ARG_CHARSEQUENCE1);
-    }
-
     private static String getString1(Intent intent) {
         return intent.getStringExtra(ImeCommandConstants.EXTRA_ARG_STRING1);
-    }
-
-    private static int getInt1(Intent intent) {
-        if (intent.hasExtra(ImeCommandConstants.EXTRA_ARG_INT1)) {
-            return intent.getIntExtra(ImeCommandConstants.EXTRA_ARG_INT1, 0);
-        }
-        throw new IllegalArgumentException(
-                "Needs " + ImeCommandConstants.EXTRA_ARG_INT1 + " in " + intent);
     }
 }

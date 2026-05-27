@@ -39,12 +39,9 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-
-import java.util.function.Consumer;
 
 /**
  * Base class to create test {@link InputMethodService}.
@@ -209,30 +206,8 @@ public abstract class CtsBaseInputMethod extends InputMethodService implements I
     //
 
     @Override
-    public void commandCommitText(CharSequence text, int newCursorPosition) {
-        executeOnInputConnection(ic -> {
-            // TODO: Log the return value of {@link InputConnection#commitText(CharSequence,int)}.
-            ic.commitText(text, newCursorPosition);
-        });
-    }
-
-    @Override
     public void commandSwitchInputMethod(String imeId) {
         switchInputMethod(imeId);
-    }
-
-    @Override
-    public void commandRequestHideSelf(int flags) {
-        requestHideSelf(flags);
-    }
-
-    private void executeOnInputConnection(Consumer<InputConnection> consumer) {
-        final InputConnection ic = getCurrentInputConnection();
-        // TODO: Check and log whether {@code ic} is null or equals to
-        // {@link #getCurrentInputBindin().getConnection()}.
-        if (ic != null) {
-            consumer.accept(ic);
-        }
     }
 
     private void sendEvent(DeviceEventType type, Object... args) {
