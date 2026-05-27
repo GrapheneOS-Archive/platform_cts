@@ -21,6 +21,8 @@ import static android.provider.cts.media.modern.MediaProviderTestUtils.createMed
 import static android.provider.cts.media.modern.MediaProviderTestUtils.resolveVolumeName;
 import static android.provider.cts.media.modern.MediaStoreTest.TAG;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -662,6 +664,97 @@ public class MediaStore_FilesTest {
 
         // Cleanup
         stagedFile.delete();
+    }
+
+    /**
+     * Verifies metadata stored inside various media formats (images, videos, audio) is correctly
+     * extracted and indexed after a scan pass.
+     */
+    @Test
+    public void testMetadataExtraction() throws Exception {
+        final File dir = MediaProviderTestUtils.stageDir(mVolumeName);
+        final long timestamp = System.currentTimeMillis();
+
+        // 1. Stage files with timestamp-based unique names
+        final File imageFile = new File(dir, "cts_metadata_test_" + timestamp + ".jpg");
+        final File videoFile = new File(dir, "cts_metadata_test_" + timestamp + ".mp4");
+        final File audioFile = new File(dir, "cts_metadata_test_" + timestamp + ".mp3");
+
+        MediaProviderTestUtils.stageFile(R.raw.lg_g4_iso_800_jpg, imageFile);
+        MediaProviderTestUtils.stageFile(R.raw.testvideo_meta, videoFile);
+        MediaProviderTestUtils.stageFile(R.raw.iso88591_11, audioFile);
+
+        try {
+            // Scan the staged assets
+            final Uri imageUri = MediaStore.scanFile(mResolver, imageFile);
+            final Uri videoUri = MediaStore.scanFile(mResolver, videoFile);
+            final Uri audioUri = MediaStore.scanFile(mResolver, audioFile);
+
+            MediaProviderTestUtils.waitForIdle();
+
+            assertNotNull("Failed to obtain Uri for image", imageUri);
+            assertNotNull("Failed to obtain Uri for video", videoUri);
+            assertNotNull("Failed to obtain Uri for audio", audioUri);
+
+            // 2. Verify complete image Exif metadata
+            try (Cursor c =
+                    mResolver.query(
+                            imageUri,
+                            new String[] {
+                                MediaStore.Images.ImageColumns.DATE_TAKEN,
+                                MediaStore.Images.ImageColumns.WIDTH,
+                                MediaStore.Images.ImageColumns.HEIGHT
+                            },
+                            /* selection= */ null,
+                            /* selectionArgs= */ null,
+                            /* sortOrder= */ null)) {
+                assertTrue("Image cursor should not be empty", c.moveToFirst());
+                assertThat(c.getLong(0)).isGreaterThan(0L); // Date Taken
+                assertThat(c.getInt(1)).isGreaterThan(0); // Width
+                assertThat(c.getInt(2)).isGreaterThan(0); // Height
+            }
+
+            // 3. Verify complete video XMP/ISO metadata
+            try (Cursor c =
+                    mResolver.query(
+                            videoUri,
+                            new String[] {
+                                MediaStore.Video.VideoColumns.DATE_TAKEN,
+                                MediaStore.Video.VideoColumns.DURATION,
+                                MediaStore.Video.VideoColumns.WIDTH,
+                                MediaStore.Video.VideoColumns.HEIGHT
+                            },
+                            /* selection= */ null,
+                            /* selectionArgs= */ null,
+                            /* sortOrder= */ null)) {
+                assertTrue("Video cursor should not be empty", c.moveToFirst());
+                assertThat(c.getLong(0)).isGreaterThan(0L); // Date Taken
+                assertThat(c.getLong(1)).isGreaterThan(0L); // Duration
+                assertThat(c.getInt(2)).isGreaterThan(0); // Width
+                assertThat(c.getInt(3)).isGreaterThan(0); // Height
+            }
+
+            // 4. Verify complete audio structural metadata
+            try (Cursor c =
+                    mResolver.query(
+                            audioUri,
+                            new String[] {
+                                MediaStore.Audio.AudioColumns.TRACK,
+                                MediaStore.Audio.AudioColumns.DURATION
+                            },
+                            /* selection= */ null,
+                            /* selectionArgs= */ null,
+                            /* sortOrder= */ null)) {
+                assertTrue("Audio cursor should not be empty", c.moveToFirst());
+                assertThat(c.getInt(0)).isGreaterThan(0); // Track ID
+                assertThat(c.getLong(1)).isGreaterThan(0L); // Duration
+            }
+
+        } finally {
+            imageFile.delete();
+            videoFile.delete();
+            audioFile.delete();
+        }
     }
 
     private long queryLong(Uri uri, String columnName) {
