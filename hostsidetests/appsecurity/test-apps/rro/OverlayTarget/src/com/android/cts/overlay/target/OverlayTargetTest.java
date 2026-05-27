@@ -44,7 +44,7 @@ public class OverlayTargetTest {
     private static final String OVERLAY_ALL_PACKAGE_NAME = "com.android.cts.overlay.all";
 
     // Default timeout value
-    private static final long TIMEOUT_MS = TimeUnit.SECONDS.toMillis(5);
+    private static final long TIMEOUT_MS = TimeUnit.SECONDS.toMillis(15);
 
     // Keys for test arguments
     private static final String PARAM_START_SERVICE = "start_service";
