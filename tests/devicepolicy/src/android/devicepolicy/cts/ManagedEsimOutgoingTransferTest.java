@@ -37,7 +37,14 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** CTS tests for ManagedEsimOutgoingTransfer. */
+/**
+ * CTS tests for ManagedEsimOutgoingTransfer.
+ *
+ * <p>Note: Full E2E policy enforcement (i.e., verifying that MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED
+ * actually blocks outgoing transfers of managed eSIMs) is not tested here. Mocking the system services
+ * required for subscription management is not possible in device-side CTS tests, and setting up a
+ * managed eSIM in an E2E test is too complex and prone to flakiness. See b/517047688 for details.
+ */
 @RunWith(BedsteadJUnit4.class)
 @RequireFlagsEnabled({Flags.FLAG_MANAGED_ESIM_OUTGOING_TRANSFER_POLICY})
 public final class ManagedEsimOutgoingTransferTest {
