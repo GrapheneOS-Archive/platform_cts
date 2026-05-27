@@ -16,7 +16,6 @@
 
 package android.inputmethodservice.cts.common.test;
 
-import android.inputmethodservice.cts.common.DeviceEventConstants;
 
 /**
  * Abstraction of test information on device.
@@ -31,14 +30,5 @@ public final class TestInfo {
         this.testPackage = testPackage;
         this.testClass = testClass;
         this.testMethod = testMethod;
-    }
-
-    /**
-     * Get fully qualified test method name that can be used as
-     * {@link DeviceEventConstants#EXTRA_EVENT_SENDER}.
-     * @return string representation of fully qualified test method name.
-     */
-    public String getTestName() {
-        return testClass + "#" + testMethod;
     }
 }
