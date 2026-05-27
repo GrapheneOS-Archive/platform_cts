@@ -25,6 +25,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.widget.ListView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.cts.audiorts.proto.RtsTestResult;
@@ -100,13 +101,22 @@ public class RtsTestActivity extends DialogTestListActivity {
     public static final String EXTRA_TEST_MESSAGE = "test_message";
 
     public RtsTestActivity() {
-        super(R.layout.rts_main, R.string.rts_test, R.string.rts_test_info, R.string.rts_test_info);
+        super(R.layout.rts_main,
+              com.android.cts.verifier.audio.rts.R.string.rts_test,
+              com.android.cts.verifier.audio.rts.R.string.rts_test_info,
+              com.android.cts.verifier.audio.rts.R.string.rts_test_info);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         handleIntent(getIntent());
+
+        // Programmatically apply the modular string to the inflated placeholder View
+        TextView progressView = findViewById(R.id.rts_progress);
+        if (progressView != null) {
+            progressView.setText(com.android.cts.verifier.audio.rts.R.string.rts_test_progress);
+        }
     }
 
     @Override
@@ -149,7 +159,8 @@ public class RtsTestActivity extends DialogTestListActivity {
 
     @Override
     protected void setupTests(ArrayTestListAdapter adapter) {
-        String[] testNames = getResources().getStringArray(R.array.audio_rts_tests);
+        String[] testNames = getResources().getStringArray(
+                com.android.cts.verifier.audio.rts.R.array.audio_rts_tests);
         for (String testName : testNames) {
             adapter.add(new RtsTestListItem(this, testName));
         }
