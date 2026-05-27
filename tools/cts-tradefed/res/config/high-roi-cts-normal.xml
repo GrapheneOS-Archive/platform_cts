@@ -10605,12 +10605,6 @@
     <!-- CtsSensorPrivacyTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsSensorPrivacyTestCases[instant] android.sensorprivacy.cts.SensorPrivacyCameraTest#testSensorPrivacy_comboToggle"/>
     <option name="compatibility:include-filter" value="CtsSensorPrivacyTestCases[instant] android.sensorprivacy.cts.SensorPrivacyMicrophoneTest#testSensorPrivacy_comboToggle"/>
-    <!-- CtsSensorRatePermissionTestCases -->
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionTestCases android.sensorratepermission.cts.directreportapi30.DirectReportAPI30Test#testSamplingRateMicToggleOffOnOff[1]"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionTestCases android.sensorratepermission.cts.directreportapi30.DirectReportAPI30Test#testSamplingRateMicToggleOff[0]"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionTestCases android.sensorratepermission.cts.directreportapi30.DirectReportAPI30Test#testSamplingRateMicToggleOff[1]"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionTestCases android.sensorratepermission.cts.directreportapi30.DirectReportAPI30Test#testSamplingRateMicToggleOff[2]"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionTestCases android.sensorratepermission.cts.directreportapi30.DirectReportAPI30Test#testSamplingRateMicToggleOff[3]"/>
     <!-- CtsSerialTestCases -->
     <option name="compatibility:include-filter" value="CtsSerialTestCases android.serial.cts.SerialApiTest#test_getPorts_isEmpty"/>
     <!-- CtsSettingsHostTestCases -->
