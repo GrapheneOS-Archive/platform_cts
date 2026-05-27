@@ -141,6 +141,8 @@ public class UninstallationWithCloneProfileTest extends UninstallationTestBase {
 
         clickUninstallOkButton();
 
+        waitForUiIdle();
+
         assertTestPackageNotInstalledOnUser(mPrimaryUserContext);
         assertTestPackageNotInstalledOnUser(mCloneUserContext);
     }
