@@ -1499,4 +1499,47 @@ public class SurfaceViewTests extends ActivityTestBase {
             activity.reset();
         }
     }
+
+    @Test
+    public void testSurfaceViewRotatedClip() {
+        Assume.assumeTrue(Flags.clipSurfaceviews());
+        Assume.assumeTrue(Flags.rotatedClipWorkaroundSurfaceviews());
+
+        CountDownLatch latch = new CountDownLatch(1);
+        sGreenCanvasCallback.setFence(latch);
+        ViewInitializer initializer =
+                new ViewInitializer() {
+                    @Override
+                    public void initializeView(View view) {
+                        FrameLayout root = (FrameLayout) view.findViewById(R.id.frame_layout);
+                        root.setBackgroundColor(Color.WHITE);
+
+                        // Create a clipping container that clips the bottom half of the 90x90 area
+                        FrameLayout clipContainer = new FrameLayout(view.getContext());
+                        clipContainer.setClipChildren(true);
+                        root.addView(
+                                clipContainer,
+                                new FrameLayout.LayoutParams(90, 45, Gravity.START | Gravity.TOP));
+
+                        // Create a rotated container inside the clipping container
+                        FrameLayout rotatedContainer = new FrameLayout(view.getContext());
+                        rotatedContainer.setPivotX(0);
+                        rotatedContainer.setPivotY(0);
+                        rotatedContainer.setRotation(90);
+                        rotatedContainer.setTranslationX(90);
+                        clipContainer.addView(
+                                rotatedContainer, new FrameLayout.LayoutParams(90, 90));
+
+                        // Add the SurfaceView inside the rotated container
+                        SurfaceView surfaceView = new SurfaceView(view.getContext());
+                        surfaceView.getHolder().addCallback(sGreenCanvasCallback);
+                        rotatedContainer.addView(surfaceView, new FrameLayout.LayoutParams(90, 90));
+                    }
+                };
+        createTest()
+                .addLayout(R.layout.frame_layout, initializer, true, latch)
+                .withScreenshotter(mScreenshotter)
+                .runWithVerifier(
+                        new RectVerifier(Color.WHITE, Color.GREEN, new Rect(0, 0, 90, 45)));
+    }
 }
