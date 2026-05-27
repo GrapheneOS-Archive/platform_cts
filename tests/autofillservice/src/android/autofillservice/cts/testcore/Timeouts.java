@@ -87,6 +87,16 @@ public final class Timeouts {
     public static final long SAVE_NOT_SHOWN_NAPTIME_MS = ONE_NAPTIME_TO_RULE_THEN_ALL_MS;
 
     /**
+     * Timeout used when fill is not expected to be called.
+     *
+     * A 5,000ms compromise is chosen to align with the standard Android ANR threshold. This
+     * provides a time buffer for asynchronous Binder transactions and event propagation, even
+     * under heavy CPU contention on busy CI emulator environments.
+     */
+    public static final long FILL_NOT_CALLED_NAPTIME_MS = 5_000;
+
+
+    /**
      * Timeout for UI operations. Typically used by {@link UiBot}.
      */
     public static final Timeout UI_TIMEOUT = new Timeout("UI_TIMEOUT",
