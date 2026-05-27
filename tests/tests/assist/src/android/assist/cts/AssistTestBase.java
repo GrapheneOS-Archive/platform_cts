@@ -30,6 +30,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
@@ -42,6 +43,7 @@ import android.assist.common.Utils;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -53,6 +55,7 @@ import android.os.Handler;
 import android.os.LocaleList;
 import android.os.RemoteCallback;
 import android.provider.Settings;
+import android.service.voice.VoiceInteractionService;
 import android.util.Log;
 import android.util.Pair;
 import android.view.Display;
@@ -114,6 +117,7 @@ abstract class AssistTestBase {
             sContext, ASSIST_STRUCTURE_ENABLED);
     private static final SettingsStateManager sScreenshotEnabledMgr = new SettingsStateManager(
             sContext, ASSIST_SCREENSHOT_ENABLED);
+    private static boolean sAssistantAvailable;
 
     private final SettingsStateChangerRule mServiceSetterRule = new SettingsStateChangerRule(
             sContext, Settings.Secure.VOICE_INTERACTION_SERVICE,
@@ -185,11 +189,31 @@ abstract class AssistTestBase {
     public static void setFeatures() {
         setFeaturesEnabled(StructureEnabled.TRUE, ScreenshotEnabled.TRUE);
         logContextAndScreenshotSetting();
+        sAssistantAvailable = isAssistantConfiguredAndAvailable(sContext);
+    }
+
+    private static boolean isAssistantConfiguredAndAvailable(Context context) {
+        String assistantSetting =
+                Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ASSISTANT);
+        if (assistantSetting == null || assistantSetting.isEmpty()) {
+            return false;
+        }
+        ComponentName componentName = ComponentName.unflattenFromString(assistantSetting);
+        if (componentName == null) {
+            return false;
+        }
+
+        Intent intent = new Intent(VoiceInteractionService.SERVICE_INTERFACE);
+        intent.setComponent(componentName);
+        return !context.getPackageManager()
+                .queryIntentServices(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                .isEmpty();
     }
 
     @Before
     public final void setUp() throws Exception {
         mContext = sContext;
+        assumeTrue("Assistant is not configured or available on this device", sAssistantAvailable);
 
         // reset old values
         mScreenshotMatches = false;
