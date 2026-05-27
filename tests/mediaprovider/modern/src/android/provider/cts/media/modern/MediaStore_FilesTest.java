@@ -48,6 +48,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Files.FileColumns;
 import android.provider.MediaStore.MediaColumns;
+import android.provider.cts.ProviderTestUtils;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
@@ -68,6 +69,7 @@ import org.junit.runners.Parameterized.Parameters;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -634,34 +636,96 @@ public class MediaStore_FilesTest {
      */
     @Test
     public void testDefaultFolderCreationWhenFileCreatedInDefaultFolder() throws Exception {
-        String[] defaultDirs = {Environment.DIRECTORY_DOWNLOADS, Environment.DIRECTORY_DOCUMENTS};
+        // Staging audio files (MP3) in generic-supported directories
+        String[] genericSupportedDirs = {
+            Environment.DIRECTORY_DOWNLOADS, Environment.DIRECTORY_DOCUMENTS
+        };
+        for (String relativePath : genericSupportedDirs) {
+            verifyFolderCreationFlow(
+                    relativePath, MediaStore.Files.getContentUri(mVolumeName), "audio/mpeg", "mp3");
+        }
 
-        for (String relativePath : defaultDirs) {
-            verifyFolderCreationFlow(relativePath);
+        // Staging music files (MP3) in Audio-supported directories
+        String[] audioSupportedDirs = {
+            Environment.DIRECTORY_MUSIC,
+            Environment.DIRECTORY_PODCASTS,
+            Environment.DIRECTORY_RINGTONES,
+            Environment.DIRECTORY_ALARMS,
+            Environment.DIRECTORY_NOTIFICATIONS,
+            Environment.DIRECTORY_AUDIOBOOKS,
+            Environment.DIRECTORY_RECORDINGS
+        };
+        for (String relativePath : audioSupportedDirs) {
+            verifyFolderCreationFlow(
+                    relativePath,
+                    MediaStore.Audio.Media.getContentUri(mVolumeName),
+                    "audio/mpeg",
+                    "mp3");
+        }
+
+        // Staging image files (JPG) in Image-supported directories
+        String[] imageSupportedDirs = {Environment.DIRECTORY_DCIM, Environment.DIRECTORY_PICTURES};
+        for (String relativePath : imageSupportedDirs) {
+            verifyFolderCreationFlow(
+                    relativePath,
+                    MediaStore.Images.Media.getContentUri(mVolumeName),
+                    "image/jpeg",
+                    "jpg");
+        }
+
+        // Staging video files (MP4) in Video-supported directories
+        String[] videoSupportedDirs = {Environment.DIRECTORY_MOVIES};
+        for (String relativePath : videoSupportedDirs) {
+            verifyFolderCreationFlow(
+                    relativePath,
+                    MediaStore.Video.Media.getContentUri(mVolumeName),
+                    "video/mp4",
+                    "mp4");
         }
     }
 
-    private void verifyFolderCreationFlow(String relativePath) throws Exception {
+    private void verifyFolderCreationFlow(String relativePath, Uri collectionUri,
+            String mimeType, String extension) throws Exception {
         assumeFalse(MediaStore.VOLUME_EXTERNAL.equals(mVolumeName));
         File volumePath = MediaProviderTestUtils.getVolumePath(mVolumeName);
         File targetDir = new File(volumePath, relativePath);
-        String fileName = "cts_recreation_test_" + System.currentTimeMillis() + ".mp3";
+        String fileName = "cts_recreation_test_" + System.currentTimeMillis() + "." + extension;
 
         // 1. Attempt to delete directory safely if it exists
         if (targetDir.exists()) {
-            MediaProviderTestUtils.deleteContentsAndDir(targetDir);
+            ProviderTestUtils.executeShellCommand("rm -rf " + targetDir.getAbsolutePath());
         }
+        assertFalse(relativePath + " was not deleted", targetDir.exists());
 
-        // 2. Stage a mock raw MP3 file
-        File stagedFile = new File(targetDir, fileName);
-        MediaProviderTestUtils.stageFile(R.raw.iso88591_11, stagedFile);
+        // 2. Insert file using ContentResolver
+        // This forces MediaProvider to evaluate permissions
+        ContentValues values = new ContentValues();
+        values.put(MediaColumns.DISPLAY_NAME, fileName);
+        values.put(MediaColumns.MIME_TYPE, mimeType);
+        values.put(MediaColumns.RELATIVE_PATH, relativePath + "/");
 
-        // 3. Check that the file was created at the specific location
-        assertTrue("Directory was not recreated: " + relativePath, targetDir.exists());
-        assertTrue("File was not created in directory: " + fileName, stagedFile.exists());
+        Uri fileUri = null;
+        try {
+            fileUri = mResolver.insert(collectionUri, values);
+            assertNotNull("Failed to insert file via MediaStore", fileUri);
 
-        // Cleanup
-        stagedFile.delete();
+            // Try to open stream to actually write and force physical creation
+            try (OutputStream os = mResolver.openOutputStream(fileUri)) {
+                os.write(0);
+            }
+
+            // 3. Check that the directory and file successfully exist
+            File stagedFile = new File(targetDir, fileName);
+            assertTrue("Directory was not recreated: " + relativePath, targetDir.exists());
+            assertTrue("File was not created in directory: " + fileName, stagedFile.exists());
+        } finally {
+            if (fileUri != null) {
+                mResolver.delete(fileUri, null, null);
+            }
+            if (targetDir.exists()) {
+                ProviderTestUtils.executeShellCommand("rm -rf " + targetDir.getAbsolutePath());
+            }
+        }
     }
 
     private long queryLong(Uri uri, String columnName) {
