@@ -872,6 +872,128 @@ public class ScrollViewTest {
 
     @UiThreadTest
     @Test
+    @RequiresFlagsEnabled("android.view.accessibility.fix_focus_scrolling_offsets")
+    public void testRequestChildFocus_withChildScrollOffsets_scrollsToCorrectPhysicalPosition() {
+        mScrollViewCustom.setSmoothScrollingEnabled(false);
+
+        View firstChild = mScrollViewCustom.findViewById(R.id.first_child);
+        View oldLastChild = mScrollViewCustom.findViewById(R.id.last_child);
+
+        // Dynamically replace the last child with a scrollable TextView to support realistic scroll
+        // offsets
+        // in the view which will be focused.
+        android.widget.TextView lastChild = new android.widget.TextView(mActivity);
+        lastChild.setId(R.id.last_child);
+        lastChild.setLayoutParams(
+                new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        (int) (100 * mActivity.getResources().getDisplayMetrics().density)));
+        lastChild.setText(
+                "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10");
+        lastChild.setMaxLines(2);
+        lastChild.setFocusable(true);
+        lastChild.setFocusableInTouchMode(true);
+
+        ViewGroup parent = (ViewGroup) oldLastChild.getParent();
+        int index = parent.indexOfChild(oldLastChild);
+        parent.removeView(oldLastChild);
+        parent.addView(lastChild, index);
+
+        // Set an internal scroll offset on the last child view.
+        lastChild.scrollTo(0, 100);
+
+        // Reset scroll and focus to known state.
+        firstChild.requestFocus();
+        mScrollViewCustom.scrollTo(0, 0);
+
+        // Focus the last child view which has a non-zero internal scroll offset.
+        mScrollViewCustom.requestChildFocus(lastChild, lastChild);
+        final int scrollWithOffset = mScrollViewCustom.getScrollY();
+
+        // Reset child scroll and measure scroll with zero offset as a baseline.
+        lastChild.scrollTo(0, 0);
+        mScrollViewCustom.scrollTo(0, 0);
+        mScrollViewCustom.requestChildFocus(lastChild, lastChild);
+        final int scrollWithoutOffset = mScrollViewCustom.getScrollY();
+
+        // Regardless of whether the last child had an internal scroll, focusing it should result in
+        // the same parent scroll position.
+        assertEquals(
+                "ScrollView overshot or scrolled incorrectly when the focused child had internal"
+                        + " scroll offsets",
+                scrollWithoutOffset,
+                scrollWithOffset);
+    }
+
+    @UiThreadTest
+    @Test
+    @RequiresFlagsEnabled("android.view.accessibility.fix_focus_scrolling_offsets")
+    public void testFocusChangeToChildBelowFold_scrollsScrollViewToRevealChild() {
+        mScrollViewCustom.setSmoothScrollingEnabled(false);
+
+        View firstChild = mScrollViewCustom.findViewById(R.id.first_child);
+        View lastChild = mScrollViewCustom.findViewById(R.id.last_child);
+
+        // Reset scroll and focus to known state.
+        firstChild.requestFocus();
+        mScrollViewCustom.scrollTo(0, 0);
+        assertEquals(0, mScrollViewCustom.getScrollY());
+
+        // Shift focus natively via requestFocus() to the last child, which is far below the fold.
+        lastChild.requestFocus();
+
+        // Verify that the ScrollView automatically scrolled to fully reveal the newly focused
+        // child.
+        Rect visibleRect = new Rect();
+        assertTrue(lastChild.getLocalVisibleRect(visibleRect));
+        assertEquals(
+                "ScrollView failed to scroll and fully reveal the focused child below the fold",
+                lastChild.getHeight(),
+                visibleRect.height());
+    }
+
+    @UiThreadTest
+    @Test
+    @RequiresFlagsEnabled("android.view.accessibility.fix_focus_scrolling_offsets")
+    public void testFocusChangeToPartiallyClippedChild_scrollsScrollViewToRevealEntireChild() {
+        mScrollViewCustom.setSmoothScrollingEnabled(false);
+
+        View firstChild = mScrollViewCustom.findViewById(R.id.first_child);
+        View lastChild = mScrollViewCustom.findViewById(R.id.last_child);
+
+        // Initially focus the first child.
+        firstChild.requestFocus();
+
+        final int lastChildTop = lastChild.getTop();
+        final int lastChildHeight = lastChild.getHeight();
+        final int scrollViewHeight = mScrollViewCustom.getHeight();
+
+        // Scroll the ScrollView so that only the top 10px of the last child is visible in the
+        // viewport.
+        mScrollViewCustom.scrollTo(0, lastChildTop - scrollViewHeight + 10);
+
+        // Verify that the last child is indeed partially visible prior to focus change.
+        Rect visibleRect = new Rect();
+        assertTrue(lastChild.getLocalVisibleRect(visibleRect));
+        assertTrue(
+                "Child should be partially visible before focus transition",
+                visibleRect.height() < lastChildHeight);
+        assertEquals("Incorrect visible height set up for the E2E test", 10, visibleRect.height());
+
+        // Shift focus natively to the last child.
+        lastChild.requestFocus();
+
+        // Verify that the ScrollView panned/scrolled exactly enough to fully reveal the entire
+        // child.
+        lastChild.getLocalVisibleRect(visibleRect);
+        assertEquals(
+                "ScrollView failed to scroll and fully reveal the focused partially clipped child",
+                lastChildHeight,
+                visibleRect.height());
+    }
+
+    @UiThreadTest
+    @Test
     public void testRequestChildRectangleOnScreen() {
         mScrollViewCustom.setSmoothScrollingEnabled(false);
         mScrollViewCustom.setVerticalFadingEdgeEnabled(true);
