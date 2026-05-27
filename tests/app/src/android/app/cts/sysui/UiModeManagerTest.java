@@ -362,7 +362,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeCustomType_hasPermission_bedtime_shouldNotActivateNightMode() {
+    public void testSetNightModeCustomType_hasPermission_bedtime_shouldNotActivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightModeCustomType(MODE_NIGHT_CUSTOM_TYPE_BEDTIME);
 
@@ -374,7 +375,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_noPermission_customTypeBedtime_activateAtBedtime_shouldNotActivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_noPermission_customTypeBedtime_activateAtBedtime_shouldNotActivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightModeCustomType(MODE_NIGHT_CUSTOM_TYPE_BEDTIME);
         getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
@@ -391,7 +393,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_customTypeBedtime_activateAtBedtime_shouldActivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_customTypeBedtime_activateAtBedtime_shouldActivateNightMode()
+            throws Exception{
         acquireModifyNightModePermission();
         mUiModeManager.setNightModeCustomType(MODE_NIGHT_CUSTOM_TYPE_BEDTIME);
 
@@ -406,7 +409,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_customTypeBedtime_deactivateAtBedtime_shouldDeactivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_customTypeBedtime_deactivateAtBedtime_shouldDeactivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightModeCustomType(MODE_NIGHT_CUSTOM_TYPE_BEDTIME);
 
@@ -421,7 +425,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_modeNo_activateAtBedtime_shouldNotActivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_modeNo_activateAtBedtime_shouldNotActivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightMode(MODE_NIGHT_NO);
 
@@ -436,7 +441,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_modeYes_activateAtBedtime_shouldKeepNightModeActivated() {
+    public void testSetNightModeActivatedForCustomMode_modeYes_activateAtBedtime_shouldKeepNightModeActivated()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightMode(MODE_NIGHT_YES);
 
@@ -451,7 +457,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_modeAuto_activateAtBedtime_shouldNotActivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_modeAuto_activateAtBedtime_shouldNotActivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightMode(MODE_NIGHT_AUTO);
         int uiMode = mContext.getResources().getConfiguration().uiMode
@@ -468,7 +475,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_customTypeSchedule_activateAtBedtime_shouldNotActivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_customTypeSchedule_activateAtBedtime_shouldNotActivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightModeCustomType(MODE_NIGHT_CUSTOM_TYPE_SCHEDULE);
         int uiMode = mContext.getResources().getConfiguration().uiMode
@@ -485,7 +493,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_modeNo_activateAtBedtime_thenCustomTypeBedtime_shouldActivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_modeNo_activateAtBedtime_thenCustomTypeBedtime_shouldActivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightMode(MODE_NIGHT_NO);
         mUiModeManager.setNightModeActivatedForCustomMode(MODE_NIGHT_CUSTOM_TYPE_BEDTIME,
@@ -501,7 +510,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_modeYes_activateAtBedtime_thenCustomTypeBedtime_shouldActiveNightMode() {
+    public void testSetNightModeActivatedForCustomMode_modeYes_activateAtBedtime_thenCustomTypeBedtime_shouldActiveNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightMode(MODE_NIGHT_YES);
         mUiModeManager.setNightModeActivatedForCustomMode(MODE_NIGHT_CUSTOM_TYPE_BEDTIME,
@@ -517,7 +527,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_modeAuto_activateAtBedtime_thenCustomTypeBedtime_shouldActivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_modeAuto_activateAtBedtime_thenCustomTypeBedtime_shouldActivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightMode(MODE_NIGHT_AUTO);
         mUiModeManager.setNightModeActivatedForCustomMode(MODE_NIGHT_CUSTOM_TYPE_BEDTIME,
@@ -533,7 +544,8 @@ public class UiModeManagerTest {
             + " visible background users at the moment, so skipping these tests for"
             + " secondary_user_on_secondary_display.")
     @Test
-    public void testSetNightModeActivatedForCustomMode_customTypeSchedule_activateAtBedtime_thenCustomTypeBedtime_shouldActivateNightMode() {
+    public void testSetNightModeActivatedForCustomMode_customTypeSchedule_activateAtBedtime_thenCustomTypeBedtime_shouldActivateNightMode()
+            throws Exception {
         acquireModifyNightModePermission();
         mUiModeManager.setNightModeCustomType(MODE_NIGHT_CUSTOM_TYPE_SCHEDULE);
         mUiModeManager.setNightModeActivatedForCustomMode(MODE_NIGHT_CUSTOM_TYPE_BEDTIME,
@@ -1320,10 +1332,15 @@ public class UiModeManagerTest {
         assertEquals(mode, mUiModeManager.getNightMode());
     }
 
-    private void assertVisibleNightModeInConfiguration(int mode) {
-        int uiMode = mContext.getResources().getConfiguration().uiMode;
-        int flags = uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        assertEquals(mode, flags);
+    private void assertVisibleNightModeInConfiguration (int expectedMode) throws Exception {
+        CommonTestUtils.waitUntil(
+                "Night mode configuration did not update within timeout",
+                MAX_WAIT_TIME_SECS,
+                () -> {
+                    int uiMode = mContext.getResources().getConfiguration().uiMode;
+                    int flags = uiMode & Configuration.UI_MODE_NIGHT_MASK;
+                    return flags == expectedMode;
+                });
     }
 
     private void assertStoredNightModeSetting(int mode) {
