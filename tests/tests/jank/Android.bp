@@ -22,11 +22,9 @@ android_test {
         "androidx.test.runner",
         "androidx.test.rules",
         "androidx.test.core",
-        "android.app.jank.flags-aconfig-java",
         "flag-junit",
         "android-common",
         "androidx.test.uiautomator_uiautomator",
-        "androidx.test.rules",
     ],
     srcs: [
         "src/android/app/jank/cts/*.java",
