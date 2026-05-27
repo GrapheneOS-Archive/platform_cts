@@ -352,6 +352,8 @@ public class AudioTrackOffloadTest {
 
             track.play();
 
+            final int maxRetry = 3;
+            int zeroWritten = 0;
             // Write audio until the buffer is filled.
             while (true) {
                 final int offsetInFrames = (int) (totalFramesWritten % kBlockFrames);
@@ -365,6 +367,14 @@ public class AudioTrackOffloadTest {
                 if (wroteAudio < 0) {
                     fail("testFlushWrittenFramesFromPosition: unable to write audio data, error="
                             + wroteAudio);
+                } else if (wroteAudio == 0 && zeroWritten < maxRetry) {
+                    // At the beginning of the playback, it may not be able to write any data
+                    // if it is using mmap pcm offload as backend. The reason is that mmap pcm
+                    // offload will require a valid timestamp from the HAL to allow writing. This
+                    // is typically completed within a couple milliseconds.
+                    zeroWritten++;
+                    SystemClock.sleep(50);
+                    continue;
                 }
                 final int framesWritten = wroteAudio / channelCount;
                 totalFramesWritten += framesWritten;
