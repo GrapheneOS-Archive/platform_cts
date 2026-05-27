@@ -36,6 +36,7 @@ import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.DeviceTestRunOptions;
+import com.android.tradefed.util.CommandResult;
 
 import org.junit.After;
 import org.junit.Before;
@@ -113,38 +114,38 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
      * The command to kill a package due to resource overuse.
      */
     private static final String RESOURCE_OVERUSE_KILL_CMD =
-            String.format("cmd car_service watchdog-resource-overuse-kill %s", WATCHDOG_TEST_PKG);
+            String.format("cmd -w car_service watchdog-resource-overuse-kill %s", WATCHDOG_TEST_PKG);
 
     /** The command to wait for car_service to be ready. */
-    private static final String WAIT_FOR_CAR_SERVICE_CMD = "cmd -w car_service";
+    private static final String WAIT_FOR_CAR_SERVICE_CMD = "cmd -w car_service get-vhal-backend";
 
     /** The command to get I/O overuse foreground bytes threshold in the adb shell. */
     private static final String GET_IO_OVERUSE_FOREGROUND_BYTES_CMD =
-            "cmd car_service watchdog-io-get-3p-foreground-bytes";
+            "cmd -w car_service watchdog-io-get-3p-foreground-bytes";
 
     /** The command to set I/O overuse foreground bytes threshold in the adb shell. */
     private static final String SET_IO_OVERUSE_FOREGROUND_BYTES_CMD =
-            "cmd car_service watchdog-io-set-3p-foreground-bytes %d";
+            "cmd -w car_service watchdog-io-set-3p-foreground-bytes %d";
 
     private static final String DEFINE_ENABLE_DISPLAY_POWER_POLICY_CMD =
-            "cmd car_service define-power-policy cts_car_watchdog_enable_display "
+            "cmd -w car_service define-power-policy cts_car_watchdog_enable_display "
                     + "--enable DISPLAY";
 
     private static final String DEFINE_DISABLE_DISPLAY_POWER_POLICY_CMD =
-            "cmd car_service define-power-policy cts_car_watchdog_disable_display "
+            "cmd -w car_service define-power-policy cts_car_watchdog_disable_display "
                     + "--disable DISPLAY";
 
     private static final String APPLY_ENABLE_DISPLAY_POWER_POLICY_CMD =
-            "cmd car_service apply-power-policy cts_car_watchdog_enable_display";
+            "cmd -w car_service apply-power-policy cts_car_watchdog_enable_display";
 
     private static final String APPLY_DISABLE_DISPLAY_POWER_POLICY_CMD =
-            "cmd car_service apply-power-policy cts_car_watchdog_disable_display";
+            "cmd -w car_service apply-power-policy cts_car_watchdog_disable_display";
 
     private static final String WATCHDOG_SHUTDOWN_PREPARE_CMD =
-            "cmd car_service watchdog-inject-power-state shutdown-prepare";
+            "cmd -w car_service watchdog-inject-power-state shutdown-prepare";
 
     private static final String WATCHDOG_SHUTDOWN_ENTER_CMD =
-            "cmd car_service watchdog-inject-power-state shutdown-enter";
+            "cmd -w car_service watchdog-inject-power-state shutdown-enter";
 
     private static final String PM_ENABLE_CMD = "pm enable --user %d %s";
 
@@ -197,7 +198,7 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
                                     "Successfully stopped custom perf collection",
                                     "Failed to stop custom perf collection: No custom collection "
                                             + "is running"),
-                    WAIT_FOR_CAR_SERVICE_CMD, List.of("Car service commands:"));
+                    WAIT_FOR_CAR_SERVICE_CMD, List.of("Vehicle HAL backend:"));
 
     // System event performance data collections are extended for at least 30 seconds after
     // receiving the corresponding system event completion notification. During these periods
@@ -205,7 +206,7 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
     // custom collection for at least twice this duration.
     private static final long START_CUSTOM_COLLECTION_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(60);
     private static final long DEVICE_RESPONSE_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(2);
-    private static final long WATCHDOG_ACTION_TIMEOUT_MS = 30_000;
+    private static final long WATCHDOG_ACTION_TIMEOUT_MS = 60_000;
 
     /* Used in order to pass instrumentation arguments to the device-side test */
     private DeviceTestRunOptions mDeviceTestRunOptions;
@@ -239,21 +240,22 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
         executeAndCheckCommand(SET_IO_OVERUSE_FOREGROUND_BYTES_CMD, TWO_HUNDRED_MEGABYTES);
         executeCommand("logcat -c");
         startCustomCollection();
-        executeCommand(RESET_RESOURCE_OVERUSE_CMD);
+        executeAndCheckCommand(RESET_RESOURCE_OVERUSE_CMD);
     }
 
     @After
     public void tearDown() throws Exception {
+        executeAndCheckCommand(WAIT_FOR_CAR_SERVICE_CMD);
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
         // Don't throw if the power policy id is not registered because some tests reboot which
-        // unregisters all power policy ids.
+        // unregisters all power policy ids. Thus, use executeCommand for this call to ignore failures.
         executeCommand(APPLY_ENABLE_DISPLAY_POWER_POLICY_CMD);
         // Enable the CTS packages by running the reset resource overuse command.
-        executeCommand(RESET_RESOURCE_OVERUSE_CMD);
+        executeAndCheckCommand(RESET_RESOURCE_OVERUSE_CMD);
         // Don't throw if no custom collection was started because some tests reboot which ends
         // custom collection.
-        executeCommand(STOP_CUSTOM_PERF_COLLECTION_CMD);
+        executeAndCheckCommand(STOP_CUSTOM_PERF_COLLECTION_CMD);
         executeAndCheckCommand(SET_IO_OVERUSE_FOREGROUND_BYTES_CMD, mOriginalForegroundBytes);
     }
 
@@ -579,18 +581,39 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
     }
 
     private String executeAndCheckCommand(String command, Object... args) throws Exception {
-        String output = executeCommand(command, args);
+        String fullCommand = String.format(command, args);
+        CommandResult result = getDevice().executeShellV2Command(fullCommand, WATCHDOG_ACTION_TIMEOUT_MS, TimeUnit.MILLISECONDS, 0);
+
+        String output = result.getStdout();
         List<String> expectedOutputs = COMMAND_OUTPUT_MAP.get(command);
-        if (expectedOutputs == null) {
-            return output;
-        }
-        for (String expectedOutput : expectedOutputs) {
-            if (output.contains(expectedOutput)) {
-                return output;
+
+        boolean matched = false;
+        if (expectedOutputs != null) {
+            for (String expectedOutput : expectedOutputs) {
+                if (output.contains(expectedOutput)) {
+                    matched = true;
+                    break;
+                }
             }
         }
-        fail(String.format("Command '%s' returned unexpected output: %s", command, output));
-        return null;
+
+        // If the output matches expected results, we consider it success regardless of exit code.
+        if (matched) {
+            return output;
+        }
+
+        // If it didn't match expected output, enforce that the exit code must be 0.
+        assertWithMessage(String.format("Command '%s' failed with exit code %d. Stderr: %s",
+                        fullCommand, result.getExitCode(), result.getStderr()))
+                .that(result.getExitCode())
+                .isEqualTo(0);
+
+        // If exit code was 0 but output didn't match expected list, it's still a failure.
+        if (expectedOutputs != null) {
+            fail(String.format("Command '%s' returned unexpected output: %s", fullCommand, output));
+        }
+
+        return output;
     }
 
     private boolean runDeviceTest(String testMethodName) throws DeviceNotAvailableException {
