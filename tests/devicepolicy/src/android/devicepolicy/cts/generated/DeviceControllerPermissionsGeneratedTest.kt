@@ -28,6 +28,7 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_SAFE_BOOT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_VPN
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_WIFI
 import android.Manifest.permission.SET_TIME
 import android.Manifest.permission.SET_TIME_ZONE
 import android.app.admin.flags.Flags
@@ -142,6 +143,7 @@ class DeviceControllerPermissionsGeneratedTest {
             "UNIVERSAL_CLIPBOARD",
         )
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_VPN, "USER_CONFIGURED_VPN")
+        assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_WIFI, "WIFI_NETWORK_SELECTION")
     }
 
     private fun assertPermissionIsGranted(
