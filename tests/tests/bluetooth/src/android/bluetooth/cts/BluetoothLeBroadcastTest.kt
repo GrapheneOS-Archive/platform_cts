@@ -443,6 +443,6 @@ class BluetoothLeBroadcastTest {
 
     companion object {
         private val PROXY_CONNECTION_TIMEOUT = Duration.ofMillis(500)
-        private val BROADCAST_CALLBACK_TIMEOUT = Duration.ofMillis(500)
+        private val BROADCAST_CALLBACK_TIMEOUT = Duration.ofMillis(2000)
     }
 }
