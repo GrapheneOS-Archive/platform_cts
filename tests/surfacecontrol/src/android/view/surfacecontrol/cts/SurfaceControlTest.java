@@ -2833,7 +2833,6 @@ public class SurfaceControlTest {
                 "android.view.SurfaceControl.Transaction#setExtendedRangeBrightness",
                 "android.view.Display#getHdrSdrRatio"
             })
-    @RequiresFlagsEnabled(com.android.graphics.surfaceflinger.flags.Flags.FLAG_MD_DEGRADE_HDR)
     public void testHdrSdrRatioLimitedWhenMirroringToSdrDisplay() throws Exception {
         mActivity.awaitReadyState();
         Display display = mActivity.getDisplay();
@@ -2893,7 +2892,6 @@ public class SurfaceControlTest {
                 "android.view.SurfaceControl.Transaction#setExtendedRangeBrightness",
                 "android.view.Display#getHdrSdrRatio"
             })
-    @RequiresFlagsEnabled(com.android.graphics.surfaceflinger.flags.Flags.FLAG_MD_DEGRADE_HDR)
     public void testHdrSdrRatioNotLimitedWhenProjectingToSdrDisplay() throws Exception {
         mActivity.awaitReadyState();
         Display display = mActivity.getDisplay();
