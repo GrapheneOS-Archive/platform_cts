@@ -16,8 +16,6 @@
 
 package android.inputmethodservice.cts.common;
 
-import android.inputmethodservice.cts.common.test.TestInfo;
-
 /**
  * Constants of device event.
  */
@@ -40,9 +38,8 @@ public final class DeviceEventConstants {
             RECEIVER_PACKAGE, RECEIVER_CLASS);
 
     /**
-     * Intent extra key for who sends a device event.
-     * Values are Input Method class name, for example {@link Ime1Constants#CLASS}, or device test
-     * method name, for example {@link TestInfo#getTestName()}).
+     * Intent extra key for who sends a device event. Values are Input Method class name, for
+     * example {@link Ime1Constants#CLASS}.
      *
      * @see android.content.Intent#putExtra(String,String)
      * @see android.content.Intent#getStringExtra(String)
@@ -114,9 +111,5 @@ public final class DeviceEventConstants {
          * {@link android.inputmethodservice.InputMethodService#onDestroy()} callback.
          */
         ON_DESTROY,
-
-        /** Test start and end event types. */
-        TEST_START,
-        TEST_END,
     }
 }

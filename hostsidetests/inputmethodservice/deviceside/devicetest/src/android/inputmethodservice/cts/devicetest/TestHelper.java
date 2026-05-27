@@ -16,18 +16,12 @@
 
 package android.inputmethodservice.cts.devicetest;
 
-import static android.inputmethodservice.cts.DeviceEvent.isFrom;
-import static android.inputmethodservice.cts.DeviceEvent.isType;
-import static android.inputmethodservice.cts.common.DeviceEventConstants.DeviceEventType.TEST_START;
-
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.inputmethodservice.cts.DeviceEvent;
-import android.inputmethodservice.cts.common.DeviceEventConstants.DeviceEventType;
 import android.inputmethodservice.cts.common.EventProviderConstants.EventTableConstants;
-import android.inputmethodservice.cts.common.test.TestInfo;
 import android.net.Uri;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -36,12 +30,8 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
-import org.junit.Test;
-
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -53,44 +43,13 @@ final class TestHelper {
     private static final Uri DEVICE_EVENTS_CONTENT_URI = Uri.parse(EventTableConstants.CONTENT_URI);
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
 
-    private final TestInfo mTestInfo;
     private final ContentResolver mResolver;
-    private final Context mTargetContext;
     private final UiDevice mUiDevice;
 
-    /**
-     * @return {@link Method} that has {@link Test} annotation in the call stack.
-     *
-     * <p>Note: This can be removed once we switch to JUnit5, where org.junit.jupiter.api.TestInfo
-     * is supported in the framework level.</p>
-     */
-    private static Method getTestMethod() {
-        for (StackTraceElement stackTraceElement : Thread.currentThread().getStackTrace()) {
-            try {
-                final Class<?> clazz = Class.forName(stackTraceElement.getClassName());
-                final Method method = clazz.getDeclaredMethod(stackTraceElement.getMethodName());
-                final Test annotation = method.getAnnotation(Test.class);
-                if (annotation != null) {
-                    return method;
-                }
-            } catch (ClassNotFoundException | NoSuchMethodException e) {
-            }
-        }
-        throw new IllegalStateException(
-                "Method that has @Test annotation is not found in the call stack.");
-    }
-
-    /**
-     * Construct a helper object of specified test method.
-     */
+    /** Construct a helper object. */
     TestHelper() {
-        final Method testMethod = getTestMethod();
-        final Class<?> testClass = testMethod.getDeclaringClass();
         final Context testContext = InstrumentationRegistry.getInstrumentation().getContext();
-        mTestInfo = new TestInfo(testContext.getPackageName(), testClass.getName(),
-                testMethod.getName());
         mResolver = testContext.getContentResolver();
-        mTargetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         mUiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     }
 
@@ -149,14 +108,5 @@ final class TestHelper {
             return DeviceEvent.buildStream(cursor);
         }
     }
-
-    /**
-     * Build a {@link Predicate} can be used for skipping device events in {@link Stream} until
-     * {@link DeviceEventType#TEST_START TEST_START} device event of this test method.
-     * @return {@llink Predicate<DeviceEvent>} that return true after accepting
-     *         {@link DeviceEventType#TEST_START TEST_START} of this test method.
-     */
-    Predicate<DeviceEvent> isStartOfTest() {
-        return isFrom(mTestInfo.getTestName()).and(isType(TEST_START));
-    }
 }
+
