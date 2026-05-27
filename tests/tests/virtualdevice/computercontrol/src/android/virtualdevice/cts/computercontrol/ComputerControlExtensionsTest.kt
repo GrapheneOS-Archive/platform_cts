@@ -352,6 +352,30 @@ class ComputerControlExtensionsTest {
         }
     }
 
+    @Test
+    fun isPackageTargetable_returnsTrueForTargetablePackage() {
+        val extensions =
+            ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION)!!
+        assertThat(extensions.isPackageTargetable(context, TEST_APP_PACKAGE_NAME)).isTrue()
+    }
+
+    @Test
+    fun isPackageTargetable_returnsFalseForUntargetablePackage() {
+        val extensions =
+            ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION)!!
+        assertThat(extensions.isPackageTargetable(context, "invalid.package.name")).isFalse()
+    }
+
+    @Test
+    fun isPackageTargetable_withoutPermission_throwsSecurityException() {
+        val extensions =
+            ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION)!!
+        getInstrumentation().uiAutomation.dropShellPermissionIdentity()
+        assertThrows(SecurityException::class.java) {
+            extensions.isPackageTargetable(context, TEST_APP_PACKAGE_NAME)
+        }
+    }
+
     companion object {
         private const val TAG = "ComputerControlExtensionsTest"
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
