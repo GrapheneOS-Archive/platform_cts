@@ -26,9 +26,12 @@ import static org.junit.Assert.assertTrue;
 import android.app.Instrumentation;
 import android.app.compat.CompatChanges;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.MediaStore.MediaColumns;
 import android.provider.cts.media.modern.MediaProviderTestUtils;
@@ -243,6 +246,244 @@ public class TrashBehaviorTest {
                 mContentResolver.query(
                         MediaStore.Files.getContentUri(mVolumeName), projection, queryArgs, null)) {
             return cursor == null ? 0 : cursor.getCount();
+        }
+    }
+
+    /**
+     * Verifies that marking a file as trashed via ContentResolver.update() moves it to the trash
+     * directory, and restoring it moves it back.
+     */
+    @Test
+    public void testMarkFileAsTrashedViaUpdate() throws Exception {
+        assertTrue(CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE));
+        final String testDirectoryName = "test_media_dir_" + System.nanoTime();
+        final File downloadDir = MediaProviderTestUtils.stageDownloadDir(mVolumeName);
+        final File baseTestDirectory = new File(downloadDir, testDirectoryName);
+        baseTestDirectory.mkdirs();
+
+        final File testImageFile = new File(baseTestDirectory, "image.jpg");
+        MediaProviderTestUtils.stageFile(
+                android.cts.compatchanges.device.trashbehavior.mes.R.raw.lg_g4_iso_800_jpg,
+                testImageFile);
+
+        MediaProviderTestUtils.scanFile(testImageFile);
+        MediaProviderTestUtils.waitForIdle();
+
+        // Get URI for the file
+        Uri uri = null;
+        try (Cursor c =
+                mContentResolver.query(
+                        MediaStore.Files.getContentUri(mVolumeName),
+                        new String[] {MediaColumns._ID},
+                        MediaColumns.DATA + " = ?",
+                        new String[] {testImageFile.getAbsolutePath()},
+                        null)) {
+            if (c != null && c.moveToFirst()) {
+                long id = c.getLong(0);
+                uri = MediaStore.Files.getContentUri(mVolumeName, id);
+            }
+        }
+        assertNotNull("Uri should not be null", uri);
+
+        verifyFileCounts(
+                "Before Trashing: All files should be non-trashed.",
+                /* expectedNonTrashedCount */ 1,
+                /* expectedTrashedCount */ 0,
+                baseTestDirectory.getName());
+
+        final Bundle extras = new Bundle();
+        final ContentValues values = new ContentValues();
+        values.put(MediaColumns.IS_TRASHED, 1);
+
+        // Trash the file via update
+        int updated = mContentResolver.update(uri, values, extras);
+        assertEquals("Should update 1 row", 1, updated);
+
+        MediaProviderTestUtils.waitForIdle();
+        verifyFileCounts(
+                "After Trashing: Expected 0 non-trashed and 1 trashed items.",
+                /* expectedNonTrashedCount */ 0,
+                /* expectedTrashedCount */ 1,
+                baseTestDirectory.getName());
+
+        // Restore the file via update
+        values.clear();
+        values.put(MediaColumns.IS_TRASHED, 0);
+        updated = mContentResolver.update(uri, values, extras);
+        assertEquals("Should update 1 row", 1, updated);
+
+        MediaProviderTestUtils.waitForIdle();
+        verifyFileCounts(
+                "After Restoration: All files should be non-trashed again.",
+                /* expectedNonTrashedCount */ 1,
+                /* expectedTrashedCount */ 0,
+                baseTestDirectory.getName());
+    }
+
+    /**
+     * Verifies that when a trashed item is restored, its parent directory within the trash is also
+     * deleted if it becomes empty.
+     */
+    @Test
+    public void testRestoreTrashedFile_deletesEmptyParentInTrash() throws Exception {
+        assertTrue(CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE));
+        final String testDirectoryName = "test_media_dir_" + System.nanoTime();
+        final File downloadDir = MediaProviderTestUtils.stageDownloadDir(mVolumeName);
+        final File baseTestDirectory = new File(downloadDir, testDirectoryName);
+        final File subDir = new File(baseTestDirectory, "testDir");
+        subDir.mkdirs();
+
+        final File testImageFile = new File(subDir, "image.jpg");
+        MediaProviderTestUtils.stageFile(
+                android.cts.compatchanges.device.trashbehavior.mes.R.raw.lg_g4_iso_800_jpg,
+                testImageFile);
+
+        MediaProviderTestUtils.scanFile(testImageFile);
+        MediaProviderTestUtils.waitForIdle();
+
+        // Trash the file
+        String trashedPath =
+                MediaStore.trashFile(mContentResolver, testImageFile.getAbsolutePath());
+        assertNotNull("Trashed path should not be null", trashedPath);
+
+        File trashedFile = new File(trashedPath);
+        File trashedParentDir = trashedFile.getParentFile();
+        assertTrue(
+                "Parent directory in trash should exist after trashing", trashedParentDir.exists());
+
+        // Restore the file
+        MediaStore.restoreFileFromTrash(mContentResolver, trashedPath, null);
+
+        // Verify the parent directory in trash has been cleaned up
+        pollUntilDeleted(trashedParentDir);
+        assertFalse(
+                "Parent directory in trash should be deleted after restoring last item",
+                trashedParentDir.exists());
+        assertTrue("Restored file should exist at original location", testImageFile.exists());
+    }
+
+    /**
+     * Verifies that after a trashed item in a subdirectory is permanently deleted on disk, its
+     * parent directories that become empty are also removed.
+     */
+    @Test
+    public void testDeleteTrashedFile_deletesEmptyParentInTrash() throws Exception {
+        assertTrue(CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE));
+        final String testDirectoryName = "test_media_dir_" + System.nanoTime();
+        final File downloadDir = MediaProviderTestUtils.stageDownloadDir(mVolumeName);
+        final File baseTestDirectory = new File(downloadDir, testDirectoryName);
+        final File subDir = new File(baseTestDirectory, "deleteTestDir");
+        subDir.mkdirs();
+
+        final File testImageFile = new File(subDir, "image.jpg");
+        MediaProviderTestUtils.stageFile(
+                android.cts.compatchanges.device.trashbehavior.mes.R.raw.lg_g4_iso_800_jpg,
+                testImageFile);
+
+        MediaProviderTestUtils.scanFile(testImageFile);
+        MediaProviderTestUtils.waitForIdle();
+
+        // Trash the file
+        String trashedPath =
+                MediaStore.trashFile(mContentResolver, testImageFile.getAbsolutePath());
+        assertNotNull("Trashed path should not be null", trashedPath);
+
+        File trashedFile = new File(trashedPath);
+        File trashedParentDir = trashedFile.getParentFile();
+        assertTrue(
+                "Parent directory in trash should exist after trashing", trashedParentDir.exists());
+
+        // Delete the trashed file directly
+        assertTrue("Failed to delete trashed file", trashedFile.delete());
+        MediaProviderTestUtils.waitForIdle();
+
+        // Verify the parent directory in trash has been cleaned up
+        pollUntilDeleted(trashedParentDir);
+        assertFalse(
+                "Parent directory in trash should be deleted after deleting the trashed item",
+                trashedParentDir.exists());
+        assertFalse("Trashed file should not exist after deletion", trashedFile.exists());
+        assertFalse("Original file should also not exist", testImageFile.exists());
+    }
+
+    /**
+     * Verifies that when a file with an extremely long name is trashed, the resulting trashed file
+     * path is trimmed to stay within the filesystem's limits.
+     */
+    @Test
+    public void testTrashFile_trimsLongFileName() throws Exception {
+        assertTrue(CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE));
+        final String testDirectoryName = "test_media_dir_" + System.nanoTime();
+        final File downloadDir = MediaProviderTestUtils.stageDownloadDir(mVolumeName);
+        final File baseTestDirectory = new File(downloadDir, testDirectoryName);
+        baseTestDirectory.mkdirs();
+
+        // Create a filename that is already at the MAX_FILENAME_BYTES-byte limit
+        final String longName = createExtremeFileName("extremely-long-name-", ".jpg");
+        final File testImageFile = new File(baseTestDirectory, longName);
+        MediaProviderTestUtils.stageFile(
+                android.cts.compatchanges.device.trashbehavior.mes.R.raw.lg_g4_iso_800_jpg,
+                testImageFile);
+
+        MediaProviderTestUtils.scanFile(testImageFile);
+        MediaProviderTestUtils.waitForIdle();
+
+        // Trash the file
+        String trashedPath =
+                MediaStore.trashFile(mContentResolver, testImageFile.getAbsolutePath());
+        assertNotNull("Trashed path should not be null", trashedPath);
+
+        // Verify the trashed filename is within the MAX_FILENAME_BYTES-byte limit
+        String trashedFileName = new File(trashedPath).getName();
+        final int maxFilenameBytes = 255; // Standard limit
+        assertTrue(
+                "Trashed filename length ("
+                        + trashedFileName.getBytes().length
+                        + " bytes) should be within "
+                        + maxFilenameBytes
+                        + " bytes",
+                trashedFileName.getBytes().length <= maxFilenameBytes);
+        assertTrue(
+                "Trashed filename should be trimmed (contain '...')",
+                trashedFileName.contains("..."));
+
+        // Verify the file system reflects the move to the trimmed path
+        File trashedFile = new File(trashedPath);
+        assertTrue("Trashed file should exist on disk at trimmed path", trashedFile.exists());
+        assertFalse("Original file should no longer exist", testImageFile.exists());
+
+        // Restore the file
+        String restoredPath = MediaStore.restoreFileFromTrash(mContentResolver, trashedPath, null);
+        File restoredFile = new File(restoredPath);
+        assertTrue("Restored file should exist on disk", restoredFile.exists());
+
+        // Verify the restored path matches the expected trimmed path
+        int firstDash = trashedFileName.indexOf('-');
+        int secondDash = trashedFileName.indexOf('-', firstDash + 1);
+        String expectedRestoredName = trashedFileName.substring(secondDash + 1);
+        File expectedRestoredFile = new File(baseTestDirectory, expectedRestoredName);
+        assertEquals(
+                "Restored path should match the expected trimmed path",
+                expectedRestoredFile.getAbsolutePath(),
+                restoredPath);
+    }
+
+    private static String createExtremeFileName(String prefix, String extension) {
+        StringBuilder str = new StringBuilder(prefix);
+        final int maxFilenameBytes = 255;
+        for (int i = 0; i < (maxFilenameBytes - prefix.length() - extension.length()); i++) {
+            str.append(i % 10);
+        }
+        return str.append(extension).toString();
+    }
+
+    private static void pollUntilDeleted(File file) {
+        final long timeoutMs = 5000;
+        final long sleepMs = 100;
+        long elapsed = 0;
+        while (file.exists() && elapsed < timeoutMs) {
+            SystemClock.sleep(sleepMs);
+            elapsed += sleepMs;
         }
     }
 }

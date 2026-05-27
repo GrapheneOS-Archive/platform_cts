@@ -87,4 +87,40 @@ public class TrashBehaviorHostTest extends CompatChangeGatingTestCase {
                 /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
                 /*disabledChanges*/ ImmutableSet.of());
     }
+
+    public void testMarkFileAsTrashedViaUpdate_Enabled() throws Exception {
+        runDeviceCompatTest(
+                MES_PKG,
+                TEST_CLASS_NAME,
+                /*testMethodName*/ "testMarkFileAsTrashedViaUpdate",
+                /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
+                /*disabledChanges*/ ImmutableSet.of());
+    }
+
+    public void testRestoreTrashedFile_deletesEmptyParentInTrash_Enabled() throws Exception {
+        runDeviceCompatTest(
+                MES_PKG,
+                TEST_CLASS_NAME,
+                /*testMethodName*/ "testRestoreTrashedFile_deletesEmptyParentInTrash",
+                /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
+                /*disabledChanges*/ ImmutableSet.of());
+    }
+
+    public void testDeleteTrashedFile_deletesEmptyParentInTrash_Enabled() throws Exception {
+        runDeviceCompatTest(
+                MES_PKG,
+                TEST_CLASS_NAME,
+                /*testMethodName*/ "testDeleteTrashedFile_deletesEmptyParentInTrash",
+                /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
+                /*disabledChanges*/ ImmutableSet.of());
+    }
+
+    public void testTrashFile_trimsLongFileName_Enabled() throws Exception {
+        runDeviceCompatTest(
+                MES_PKG,
+                TEST_CLASS_NAME,
+                /*testMethodName*/ "testTrashFile_trimsLongFileName",
+                /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
+                /*disabledChanges*/ ImmutableSet.of());
+    }
 }
