@@ -82,16 +82,22 @@ public class PackageInstallationSessionReportedStatsTests extends PackageManager
                 getDevice(), TEST_INSTALL_APK, TEST_INSTALL_PACKAGE, mCtsBuild);
         assertThat(getDevice().isPackageInstalled(TEST_INSTALL_PACKAGE,
                 String.valueOf(getDevice().getCurrentUser()))).isTrue();
+        final int expectedUid = getAppUid(TEST_INSTALL_PACKAGE);
+
         installPackageUsingIncremental(new String[]{TEST_INSTALL_APK_V2});
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_SHORT);
+
         List<AtomsProto.PackageInstallationSessionReported> reports = new ArrayList<>();
         for (StatsLog.EventMetricData data : ReportUtils.getEventMetricDataList(getDevice())) {
             if (data.getAtom().hasPackageInstallationSessionReported()) {
-                reports.add(data.getAtom().getPackageInstallationSessionReported());
+                AtomsProto.PackageInstallationSessionReported report =
+                        data.getAtom().getPackageInstallationSessionReported();
+                if (report.getUid() == expectedUid) {
+                    reports.add(report);
+                }
             }
         }
         assertThat(reports.size()).isEqualTo(2);
-        final int expectedUid = getAppUid(TEST_INSTALL_PACKAGE);
         final int expectedUser = getDevice().getCurrentUser();
         final long expectedApksSizeBytes = getTestFileSize(TEST_INSTALL_APK);
         // TODO(b/249294752): check installer in the report
@@ -113,7 +119,11 @@ public class PackageInstallationSessionReportedStatsTests extends PackageManager
         List<AtomsProto.PackageUninstallationReported> uninstallReports = new ArrayList<>();
         for (StatsLog.EventMetricData data : ReportUtils.getEventMetricDataList(getDevice())) {
             if (data.getAtom().hasPackageUninstallationReported()) {
-                uninstallReports.add(data.getAtom().getPackageUninstallationReported());
+                AtomsProto.PackageUninstallationReported report =
+                        data.getAtom().getPackageUninstallationReported();
+                if (report.getUid() == expectedUid) {
+                    uninstallReports.add(report);
+                }
             }
         }
         assertThat(uninstallReports).isEmpty();
@@ -214,7 +224,11 @@ public class PackageInstallationSessionReportedStatsTests extends PackageManager
         List<AtomsProto.PackageUninstallationReported> reports = new ArrayList<>();
         for (StatsLog.EventMetricData data : ReportUtils.getEventMetricDataList(getDevice())) {
             if (data.getAtom().hasPackageUninstallationReported()) {
-                reports.add(data.getAtom().getPackageUninstallationReported());
+                AtomsProto.PackageUninstallationReported report =
+                        data.getAtom().getPackageUninstallationReported();
+                if (report.getUid() == expectedUid) {
+                    reports.add(report);
+                }
             }
         }
         assertThat(reports.size()).isEqualTo(1);
@@ -249,10 +263,15 @@ public class PackageInstallationSessionReportedStatsTests extends PackageManager
         assertThat(result).isNotNull();
 
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_SHORT);
+        final int expectedUid = getAppUid(TEST_INSTALL_PACKAGE);
         List<AtomsProto.PackageInstallationSessionReported> reports = new ArrayList<>();
         for (StatsLog.EventMetricData data : ReportUtils.getEventMetricDataList(getDevice())) {
             if (data.getAtom().hasPackageInstallationSessionReported()) {
-                reports.add(data.getAtom().getPackageInstallationSessionReported());
+                AtomsProto.PackageInstallationSessionReported report =
+                        data.getAtom().getPackageInstallationSessionReported();
+                if (report.getUid() == expectedUid || report.getUid() == -1) {
+                    reports.add(report);
+                }
             }
         }
 
@@ -280,7 +299,6 @@ public class PackageInstallationSessionReportedStatsTests extends PackageManager
         assertThat(ApkV2Report).isNotNull();
         assertThat(ApkV1Report).isNotNull();
 
-        final int expectedUid = getAppUid(TEST_INSTALL_PACKAGE);
         final int expectedUser = getDevice().getCurrentUser();
         checkReportResult(
                 ApkV2Report,
@@ -346,10 +364,15 @@ public class PackageInstallationSessionReportedStatsTests extends PackageManager
         assertThat(result).isNotNull();
 
         Thread.sleep(AtomTestUtils.WAIT_TIME_SHORT);
+        final int expectedUid = getAppUid(TEST_INSTALL_STATIC_SHARED_LIB_V1_PACKAGE);
         List<AtomsProto.PackageInstallationSessionReported> reports = new ArrayList<>();
         for (StatsLog.EventMetricData data : ReportUtils.getEventMetricDataList(getDevice())) {
             if (data.getAtom().hasPackageInstallationSessionReported()) {
-                reports.add(data.getAtom().getPackageInstallationSessionReported());
+                AtomsProto.PackageInstallationSessionReported report =
+                        data.getAtom().getPackageInstallationSessionReported();
+                if (report.getUid() == expectedUid || report.getUid() == -1) {
+                    reports.add(report);
+                }
             }
         }
 
@@ -378,7 +401,6 @@ public class PackageInstallationSessionReportedStatsTests extends PackageManager
         assertThat(LibV1Report).isNotNull();
         assertThat(LibV2Report).isNotNull();
 
-        final int expectedUid = getAppUid(TEST_INSTALL_STATIC_SHARED_LIB_V1_PACKAGE);
         final int expectedUser = getDevice().getCurrentUser();
         checkReportResult(
                 LibV1Report,
