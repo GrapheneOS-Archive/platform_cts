@@ -2506,16 +2506,11 @@ public class ImsCallingTest extends ImsCallingBase {
         mediaProfile.setRttMode(ImsStreamMediaProfile.RTT_MODE_FULL);
         callSession.update(profile.getCallType(), mediaProfile);
 
-        ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
+        waitForRttActive(call, true);
 
         // Verify that hold capabilities are NOT present.
-        int capabilities = call.getDetails().getCallCapabilities();
-        assertFalse(
-                "Call should NOT have CAPABILITY_SUPPORT_HOLD when RTT hold is disabled.",
-                (capabilities & Call.Details.CAPABILITY_SUPPORT_HOLD) != 0);
-        assertFalse(
-                "Call should NOT have CAPABILITY_HOLD when RTT hold is disabled.",
-                (capabilities & Call.Details.CAPABILITY_HOLD) != 0);
+        waitForCallCapabilitiesToBeRemoved(call, Call.Details.CAPABILITY_SUPPORT_HOLD);
+        waitForCallCapabilitiesToBeRemoved(call, Call.Details.CAPABILITY_HOLD);
 
         call.disconnect();
         waitForUnboundService();
@@ -2546,16 +2541,11 @@ public class ImsCallingTest extends ImsCallingBase {
         mediaProfile.setRttMode(ImsStreamMediaProfile.RTT_MODE_FULL);
         callSession.update(profile.getCallType(), mediaProfile);
 
-        ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
+        waitForRttActive(call, true);
 
         // Verify that hold capabilities are present.
-        int capabilities = call.getDetails().getCallCapabilities();
-        assertTrue(
-                "Call should have CAPABILITY_SUPPORT_HOLD when RTT hold is enabled.",
-                (capabilities & Call.Details.CAPABILITY_SUPPORT_HOLD) != 0);
-        assertTrue(
-                "Call should have CAPABILITY_HOLD when RTT hold is enabled and call is active.",
-                (capabilities & Call.Details.CAPABILITY_HOLD) != 0);
+        waitForCallCapabilities(call, Call.Details.CAPABILITY_SUPPORT_HOLD);
+        waitForCallCapabilities(call, Call.Details.CAPABILITY_HOLD);
 
         call.disconnect();
         waitForUnboundService();
@@ -2580,16 +2570,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         isCallActive(call, callSession);
 
-        ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
-
         // Verify that hold capabilities are present.
-        int capabilities = call.getDetails().getCallCapabilities();
-        assertTrue(
-                "Call should have CAPABILITY_SUPPORT_HOLD for non-RTT call.",
-                (capabilities & Call.Details.CAPABILITY_SUPPORT_HOLD) != 0);
-        assertTrue(
-                "Call should have CAPABILITY_HOLD for non-RTT call.",
-                (capabilities & Call.Details.CAPABILITY_HOLD) != 0);
+        waitForCallCapabilities(call, Call.Details.CAPABILITY_SUPPORT_HOLD);
+        waitForCallCapabilities(call, Call.Details.CAPABILITY_HOLD);
 
         call.disconnect();
         waitForUnboundService();
@@ -3445,6 +3428,78 @@ public class ImsCallingTest extends ImsCallingBase {
                 WAIT_FOR_CONDITION,
                 "Call should be in state " + state + "; but was in state "
                         + call.getDetails().getState()
+        );
+    }
+
+    /**
+     * Asserts that a call's capabilities are present within the timeout.
+     *
+     * @param call The call.
+     * @param capabilities The expected capabilities.
+     */
+    public void waitForCallCapabilities(final Call call, final int capabilities) {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return (call.getDetails().getCallCapabilities() & capabilities) == capabilities;
+                    }
+                },
+                WAIT_FOR_CONDITION,
+                "Call should have capabilities " + capabilities
+        );
+    }
+
+    /**
+     * Asserts that a call's capabilities are removed within the timeout.
+     *
+     * @param call The call.
+     * @param capabilities The capabilities expected to be removed.
+     */
+    public void waitForCallCapabilitiesToBeRemoved(final Call call, final int capabilities) {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return (call.getDetails().getCallCapabilities() & capabilities) == 0;
+                    }
+                },
+                WAIT_FOR_CONDITION,
+                "Call should NOT have capabilities " + capabilities
+        );
+    }
+
+    /**
+     * Asserts that a call's RTT active state is as expected within the timeout.
+     *
+     * @param call The call.
+     * @param expectActive The expected RTT active state.
+     */
+    public void waitForRttActive(final Call call, final boolean expectActive) {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return expectActive;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return call.isRttActive();
+                    }
+                },
+                WAIT_FOR_CONDITION,
+                "Call RTT active state should be " + expectActive
         );
     }
 
