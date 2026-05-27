@@ -17,6 +17,7 @@
 package android.contentsafety.cts;
 
 import static android.Manifest.permission.CHECK_CONTENT_SAFETY;
+import static android.app.contentsafety.flags.Flags.FLAG_CONTENT_RESTRICTION_API;
 import static android.app.contentsafety.flags.Flags.FLAG_CONTENT_SAFETY_API_V2;
 import static android.app.contentsafety.flags.Flags.FLAG_ENABLE_CONTENTSAFETY;
 
@@ -31,9 +32,11 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 
+import android.app.contentsafety.ClassifiableContent;
 import android.app.contentsafety.ContentSafetyManager;
 import android.app.contentsafety.FeatureException;
 import android.content.Context;
+import android.content.Intent;
 import android.content.LocusId;
 import android.content.pm.PackageManager;
 import android.os.CancellationSignal;
@@ -67,6 +70,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /** Test the ContentSafetyManager API. Run with "atest ContentSafetyManagerTest" */
@@ -619,6 +623,49 @@ public class ContentSafetyManagerTest {
                     checkContentConsumer);
         }
         assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_RESTRICTION_API)
+    public void testCreateContentRestrictedIntent() {
+        LocusId locusId = new LocusId("test_locus");
+        Intent intent = mContentSafetyManager.createContentRestrictedIntent(locusId);
+
+        assertThat(intent).isNotNull();
+        assertThat(intent.getAction())
+                .isEqualTo("android.settings.SHOW_RESTRICTED_CONTENT");
+        assertThat(intent.hasExtra(ContentSafetyManager.EXTRA_CONTENT_LOCUS_ID)).isTrue();
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_RESTRICTION_API)
+    public void testRequestClassification() throws InterruptedException {
+        LocusId locusId = new LocusId("test_locus");
+        ClassifiableContent content =
+                new ClassifiableContent.Builder(locusId, "text/plain").build();
+
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicBoolean classificationResult = new AtomicBoolean();
+
+        mContentSafetyManager.requestClassification(
+                content,
+                EXECUTOR,
+                new OutcomeReceiver<Boolean, Exception>() {
+                    @Override
+                    public void onResult(Boolean result) {
+                        classificationResult.set(result);
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(Exception error) {
+                        latch.countDown();
+                    }
+                });
+
+        latch.await(1, TimeUnit.SECONDS);
+
+        assertThat(classificationResult.get()).isTrue();
     }
 
     // ========== Helper functions ================== //

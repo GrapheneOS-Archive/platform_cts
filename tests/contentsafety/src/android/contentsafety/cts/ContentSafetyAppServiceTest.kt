@@ -1,0 +1,92 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package android.contentsafety.cts
+
+import android.app.contentsafety.ClassifiableContent
+import android.app.contentsafety.flags.Flags
+import android.content.LocusId
+import android.os.OutcomeReceiver
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
+import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.compatibility.common.util.ApiTest
+import com.android.eventlib.EventLogs
+import com.android.eventlib.truth.EventLogsSubject.assertThat
+import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(BedsteadJUnit4::class)
+@RequireFlagsEnabled(Flags.FLAG_CONTENT_RESTRICTION_API)
+class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
+
+    @Before
+    fun setUp() {
+        EventLogs.resetLogs()
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.contentsafety.ContentSafetyAppService#onBind",
+                "android.app.contentsafety.ContentSafetyAppService#onClassifyContent",
+            ]
+    )
+    @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
+    fun testContentRestrictionAppService_requestClassification() {
+        withContentRestrictionApps(count = 1) { (app) ->
+            val events = app.events()
+
+            val locusId = LocusId("test_locus")
+            val content = ClassifiableContent.Builder(locusId, "text/plain").build()
+
+            val resultLatch = CountDownLatch(1)
+            val classificationResult = AtomicBoolean(true)
+            val classificationError = AtomicReference<Exception>()
+
+            contentSafetyManager.requestClassification(
+                content,
+                Executors.newSingleThreadExecutor(),
+                object : OutcomeReceiver<Boolean, Exception> {
+                    override fun onResult(result: Boolean) {
+                        classificationResult.set(result)
+                        resultLatch.countDown()
+                    }
+
+                    override fun onError(error: Exception) {
+                        classificationError.set(error)
+                        resultLatch.countDown()
+                    }
+                },
+            )
+
+            assertThat(resultLatch.await(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(classificationResult.get()).isFalse()
+            assertThat(classificationError.get()).isNull()
+
+            assertThat(events.serviceBound()).eventOccurred()
+            assertThat(events.classifyContent()).eventOccurred()
+        }
+    }
+}

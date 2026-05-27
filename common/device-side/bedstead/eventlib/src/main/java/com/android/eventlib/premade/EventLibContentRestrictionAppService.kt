@@ -22,6 +22,7 @@ import android.content.Intent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnClassifyContentEvent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionDisabledEvent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionEnabledEvent
+import com.android.eventlib.events.services.ServiceBoundEvent
 import com.android.eventlib.events.services.ServiceCreatedEvent
 import com.android.eventlib.events.services.ServiceDestroyedEvent
 import com.android.eventlib.events.services.ServiceLowMemoryEvent
@@ -48,6 +49,10 @@ open class EventLibContentRestrictionAppService : ContentSafetyAppService() {
     fun getClassName(): String =
         mOverrideContentRestrictionAppServiceClassName
             ?: EventLibContentRestrictionAppService::class.java.name
+
+    override fun onServiceBound(intent: Intent?) {
+        ServiceBoundEvent.logger(this, getClassName(), intent).log()
+    }
 
     override fun onContentSafetyEnabled() {
         ContentRestrictionAppServiceOnContentRestrictionEnabledEvent.logger(this, getClassName())
