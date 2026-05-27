@@ -97,6 +97,10 @@ class AutoFlashTest(its_base_test.UiAutomatorItsBaseTest):
       )
       camera_properties_utils.skip_unless(should_run_front or should_run_rear)
 
+      # lower screen brightness to avoid screen lighting up the scene
+      self.dut.adb.shell('settings put system screen_brightness_mode 0')
+      self.dut.adb.shell('settings put system screen_brightness 0')
+
       # turn OFF lights to darken scene
       lighting_control_utils.set_lighting_state(
           self.lighting_control_port, self.lighting_ch,
