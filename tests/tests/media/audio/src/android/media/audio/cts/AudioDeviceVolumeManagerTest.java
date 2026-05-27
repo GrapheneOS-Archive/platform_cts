@@ -674,13 +674,15 @@ public class AudioDeviceVolumeManagerTest {
         if (mSkipAdvmTests) {
             return;
         }
-        final int minIndex = 0;
-        final int maxIndex = 100;
+        final VolumeInfo volMediaRaw = new VolumeInfo.Builder(AudioManager.STREAM_MUSIC).build();
+        final VolumeInfo initialVal = mADVmgr.getDeviceVolume(volMediaRaw, BT_DEV);
+        final int minIndex = initialVal.getMinVolumeIndex();
+        final int maxIndex = initialVal.getMaxVolumeIndex();
         final VolumeInfo defaultVol =
                 new VolumeInfo.Builder(AudioManager.USE_DEFAULT_STREAM_TYPE)
                         .setMaxVolumeIndex(maxIndex)
                         .setMinVolumeIndex(minIndex)
-                        .setVolumeIndex(maxIndex)
+                        .setVolumeIndex(minIndex + 1)
                         .build();
         final VolumeInfo volMedia =
                 new VolumeInfo.Builder(AudioManager.STREAM_MUSIC)
@@ -698,7 +700,7 @@ public class AudioDeviceVolumeManagerTest {
                 "No volume device callback expected",
                 listener.waitForVolumeChanged(VOLUME_UPDATE_TIME_MAX_MS, TimeUnit.MILLISECONDS));
         VolumeInfo actualVolume = mADVmgr.getDeviceVolume(volMedia, BT_DEV);
-        final int expectedVol = actualVolume.getMaxVolumeIndex();
+        final int expectedVol = actualVolume.getMinVolumeIndex() + 1;
         assertEquals(expectedVol, actualVolume.getVolumeIndex());
     }
 
