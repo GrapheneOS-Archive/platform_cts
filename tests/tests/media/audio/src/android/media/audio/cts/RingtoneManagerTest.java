@@ -87,6 +87,7 @@ public class RingtoneManagerTest {
     private RingtoneManager mRingtoneManager;
     private AudioManager mAudioManager;
     private int mOriginalRingerMode;
+    private int mOriginalVolume;
     private Uri mDefaultUri;
     private Uri mDefaultUriForPhoneAccountHandle1;
     private Uri mDefaultUriForPhoneAccountHandle2;
@@ -129,16 +130,25 @@ public class RingtoneManagerTest {
                 mContext.getUserId());
 
         mOriginalRingerMode = mAudioManager.getRingerMode();
+        mOriginalVolume = mAudioManager.getStreamVolume(AudioManager.STREAM_RING);
+
         if (mAudioManager.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
             try {
                 Utils.toggleNotificationPolicyAccess(
                         mContext.getPackageName(), mInstrumentation, true);
+                if (mOriginalVolume == 0) {
+                    // set ringer to a non-zero volume
+                    mAudioManager.setStreamVolume(
+                            AudioManager.STREAM_RING, 1, AudioManager.FLAG_ALLOW_RINGER_MODES);
+                }
                 mAudioManager.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
             } finally {
                 Utils.toggleNotificationPolicyAccess(
                         mContext.getPackageName(), mInstrumentation, false);
             }
+
         }
+
     }
 
     private void initPhoneAccountHandle() {
@@ -179,6 +189,12 @@ public class RingtoneManagerTest {
             // restore original ringer settings
             if (mAudioManager != null) {
                 mAudioManager.setRingerMode(mOriginalRingerMode);
+                if (mOriginalVolume == 0) {
+                    mAudioManager.setStreamVolume(
+                            AudioManager.STREAM_RING,
+                            mOriginalVolume,
+                            AudioManager.FLAG_ALLOW_RINGER_MODES);
+                }
             }
         } finally {
             Utils.toggleNotificationPolicyAccess(
