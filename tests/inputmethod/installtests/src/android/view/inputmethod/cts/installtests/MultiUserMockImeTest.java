@@ -42,6 +42,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.ApplicationExitInfo;
 import android.app.UiAutomation;
@@ -733,6 +734,9 @@ public final class MultiUserMockImeTest {
     @EnsureHasWorkProfile
     public void testHidingKeyboardInSplitScreenWithCrossProfileAppsCanShowKeyboardAgain()
             throws Exception {
+        assumeTrue("Split screen multi-window is not supported on this device",
+                TestUtils.supportsSplitScreenMultiWindow());
+
         final UserReference currentUser = sDeviceState.initialUser();
         final UserReference workUser = workProfile(sDeviceState, currentUser);
         final int workUserId = workUser.id();
