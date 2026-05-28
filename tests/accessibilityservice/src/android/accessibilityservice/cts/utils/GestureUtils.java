@@ -16,7 +16,7 @@
 
 package android.accessibilityservice.cts.utils;
 
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertThat;
 
 import android.accessibility.cts.common.InstrumentedAccessibilityService;
 import android.accessibilityservice.AccessibilityService.GestureResultCallback;
@@ -402,8 +402,8 @@ public class GestureUtils {
             int tapCount,
             int slop,
             int displayId) {
-        assertTrue(fingerCount >= 2);
-        assertTrue(tapCount > 0);
+        assertThat(fingerCount).isAtLeast(2);
+        assertThat(tapCount).isGreaterThan(0);
         final int strokeCount = fingerCount * tapCount;
         final PointF[] pointers = new PointF[fingerCount];
         final StrokeDescription[] strokes = new StrokeDescription[strokeCount];
@@ -447,8 +447,8 @@ public class GestureUtils {
             int tapCount,
             int slop,
             int displayId) {
-        assertTrue(fingerCount >= 2);
-        assertTrue(tapCount > 0);
+        assertThat(fingerCount).isAtLeast(2);
+        assertThat(tapCount).isGreaterThan(0);
         final int strokeCount = fingerCount * tapCount;
         final PointF[] pointers = new PointF[fingerCount];
         final StrokeDescription[] strokes = new StrokeDescription[strokeCount];

@@ -16,9 +16,8 @@
 
 package android.view.accessibility.cts;
 
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.core.IsEqual.equalTo;
-import static org.junit.Assert.assertThat;
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -85,7 +84,7 @@ public class AccessibilityDelegateTest {
     public void testAccessibilityDelegateGetAndSet() {
         AccessibilityDelegate delegate = new AccessibilityDelegate();
         mParentView.setAccessibilityDelegate(delegate);
-        assertThat(mParentView.getAccessibilityDelegate(), is(equalTo(delegate)));
+        assertThat(mParentView.getAccessibilityDelegate()).isEqualTo(delegate);
     }
 
     @Test
