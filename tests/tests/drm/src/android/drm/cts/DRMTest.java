@@ -17,6 +17,7 @@
 package android.drm.cts;
 
 import com.android.compatibility.common.util.MediaUtils;
+import com.android.compatibility.common.util.PollingCheck;
 
 import android.content.ContentValues;
 import android.content.Context;
@@ -54,12 +55,12 @@ import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
-import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 
 public class DRMTest extends AndroidTestCase {
     private static String TAG = "CtsDRMTest";
     private static final int WAIT_TIME = 60000; // 1 min max
+    private static final int PLAYBACK_TIMEOUT_MS = 2000;
 
     private Object mLock = new Object();
     private ArrayList<Config> mConfigs = new ArrayList<Config>();
@@ -271,11 +272,8 @@ public class DRMTest extends AndroidTestCase {
                 player.setDataSource(flFd.getFileDescriptor(), 0, flFd.getStatSize());
                 player.prepare();
                 player.start();
-                SystemClock.sleep(2000);
-                assertTrue("player is not playing", player.isPlaying());
-                player.release();
-            } catch (Exception e) {
-                Log.d(TAG, "MediaPlayer playback failed:", e);
+                PollingCheck.check("player did not start playing", PLAYBACK_TIMEOUT_MS,
+                        () -> player.isPlaying());
             } finally {
                 player.release();
             }
@@ -303,7 +301,9 @@ public class DRMTest extends AndroidTestCase {
                 ex.release();
             }
         } finally {
-            flFd.close();
+            if (flFd != null) {
+                flFd.close();
+            }
             new File(flPath).delete();
         }
     }
