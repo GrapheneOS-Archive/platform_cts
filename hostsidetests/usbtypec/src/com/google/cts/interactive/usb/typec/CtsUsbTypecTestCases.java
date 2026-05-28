@@ -255,6 +255,10 @@ public class CtsUsbTypecTestCases {
     private void testBc12Type(int bc12Type) {
         CountDownLatch latch = new CountDownLatch(1);
         TestBc12TypeListener listener = new TestBc12TypeListener(bc12Type, latch);
+        if (mUsbManager == null) {
+            Log.w(TAG, "testBc12Type: UsbManager is null. USB Type-C reporting is not supported. Skipping.");
+            return;
+        }
         List<UsbPort> ports = mUsbManager.getPorts();
         boolean supportsBc12Reporting = false;
 
@@ -343,6 +347,10 @@ public class CtsUsbTypecTestCases {
         CountDownLatch latch = new CountDownLatch(1);
         TestPowerProfileDetectionListener listener =
                 new TestPowerProfileDetectionListener(powerProfileType, latch, testSource);
+        if (mUsbManager == null) {
+            Log.w(TAG, "testPowerProfileDetection: UsbManager is null. USB Type-C reporting is not supported. Skipping.");
+            return;
+        }
         List<UsbPort> ports = mUsbManager.getPorts();
         boolean supportsPowerProfiles = false;
 
