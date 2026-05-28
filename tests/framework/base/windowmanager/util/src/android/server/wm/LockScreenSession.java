@@ -329,8 +329,12 @@ public class LockScreenSession implements AutoCloseable {
                 if (firstRemovalAttempt == -1) {
                     firstRemovalAttempt = SystemClock.elapsedRealtime();
                 }
-            } while (mKm.isDeviceSecure()
+            } while (mKm != null
+                    && mKm.isDeviceSecure()
                     && SystemClock.elapsedRealtime() - firstRemovalAttempt < 60000);
+            if (mKm == null) {
+                log("Cannot check if the device is really unlocked.");
+            }
             mLockCredentialSet = false;
         }
 
