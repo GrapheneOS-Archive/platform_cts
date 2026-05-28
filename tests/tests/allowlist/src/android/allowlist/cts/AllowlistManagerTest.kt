@@ -66,7 +66,7 @@ class AllowlistManagerTest {
 
     @Before
     fun setUp() {
-        runWithShellPermissionIdentity({
+        runWithShellPermissionIdentity {
             allowlistManager.setTestAllowlistProvider(TEST_PROVIDER_PACKAGE)
 
             // Force the system to bind to the test provider service before tests run so that
@@ -75,18 +75,17 @@ class AllowlistManagerTest {
             val dummyRequest = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, Bundle())
             allowlistManager.queryAllowlist(dummyRequest, context.mainExecutor) {}
             Thread.sleep(2000)
-        }, android.Manifest.permission.QUERY_ALLOWLIST)
 
-        setTestProviderResponse(context, null)
+            setTestProviderResponse(context, null)
+        }
     }
 
     @After
     fun tearDown() {
-        setTestProviderResponse(context, null)
-
-        runWithShellPermissionIdentity({
+        runWithShellPermissionIdentity {
+            setTestProviderResponse(context, null)
             allowlistManager.setTestAllowlistProvider(null)
-        }, android.Manifest.permission.QUERY_ALLOWLIST)
+        }
     }
 
     @ApiTest(
