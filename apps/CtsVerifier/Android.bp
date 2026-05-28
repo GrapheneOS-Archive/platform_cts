@@ -176,6 +176,7 @@ android_library {
     name: "CtsVerifierAudioRtsLib",
     srcs: ["src/com/android/cts/verifier/audio/rts/**/*.java"],
     manifest: "audio_rts/AndroidManifest.xml",
+    resource_dirs: ["audio_rts/res"],
     static_libs: [
         "CtsVerifierLibT",
     ],

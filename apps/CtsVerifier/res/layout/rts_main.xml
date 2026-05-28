@@ -34,7 +34,6 @@
         android:layout_width="match_parent"
         android:padding="1dp"
         android:scrollbars="vertical"
-        android:text="@string/rts_test_progress"
         android:textSize="16sp" />
     <TextView
         android:id="@+id/test_instructions"
