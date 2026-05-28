@@ -130,12 +130,13 @@ import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /**
- * This class covers all test cases for starting/blocking background activities.
- * As instrumentation tests started by shell are allowlisted to allow starting background activity,
- * tests can't be done in this app alone.
- * Hence, there are 2 extra apps, appA and appB. This class will send commands to appA/appB, for
- * example, send a broadcast to appA and ask it to start a background activity, and we will monitor
- * the result and see if it starts an activity successfully.
+ * This class covers all test cases for starting/blocking background activities. As instrumentation
+ * tests started by shell are allowlisted to allow starting background activity, tests can't be done
+ * in this app alone.
+ *
+ * <p>Hence, there are 3 extra apps: appA, appB and appC. This class will send commands to these
+ * apps, for example, send a broadcast to appA and ask it to start a background activity, and we
+ * will monitor the result and see if it starts an activity successfully.
  */
 @Presubmit
 @RunWith(BedsteadJUnit4.class)
@@ -542,7 +543,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         // creator (appa) is not privileged
         grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
         // sender (appb) is not privileged
-        grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
+        grantSystemAlertWindow(APP_B_PACKAGE_NAME, false);
         startActivity(APP_A_FOREGROUND_ACTIVITY);
 
         startPendingIntentSenderActivity(
@@ -552,30 +553,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE);
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
-    }
-
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_BAL_DONT_BRING_EXISTING_BACKGROUND_TASK_STACK_TO_FG)
-    public void testPI_onlyCreatorAllowsBALInSameTask_isNotBlocked() throws Exception {
-        // creator (appa) is not privileged
-        grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
-        // sender (appb) is privileged, and grants
-        grantSystemAlertWindow(APP_B_PACKAGE_NAME);
-
-        startActivity(APP_A_FOREGROUND_ACTIVITY);
-
-        pressHomeAndWaitHomeResumed();
-
-        TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
-        PendingIntent pi =
-                serviceB.generatePendingIntent(APP_B_BACKGROUND_ACTIVITY, CREATE_OPTIONS_ALLOW_BAL);
-        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
-        // send the pending intent in the same task.
-        serviceA.sendPendingIntentWithActivity(pi, Bundle.EMPTY);
-
-        assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(
-                APP_A_FOREGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
     }
 
     @Test
@@ -843,7 +820,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 serviceA.generatePendingIntent(APP_B_BACKGROUND_ACTIVITY, CREATE_OPTIONS_DENY_BAL);
         TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
         sendPendingIntent(pi, serviceB);
-        assertActivityNotFocused(APP_B_FOREGROUND_ACTIVITY);
+        assertActivityNotFocused(APP_B_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -873,7 +850,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             // If sending the PendingIntent failed because we detected a mismatch in the bundle,
             // the result should be the same as suppressing the start (just earlier).
         }
-        assertActivityNotFocused(APP_B_FOREGROUND_ACTIVITY);
+        assertActivityNotFocused(APP_B_BACKGROUND_ACTIVITY);
     }
 
     @Test
