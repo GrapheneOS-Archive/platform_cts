@@ -97,6 +97,7 @@
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_MTE" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_DEVICE_IDENTIFIERS" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_CONTENT_PROTECTION" />
+    <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_APP_FUNCTIONS" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS_SECURITY_CRITICAL" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS" />

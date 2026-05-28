@@ -79,7 +79,10 @@ class ContentSafetyAppsGeneratedTest : CommonPolicyTests<List<PackageIdentifier>
 
     override val invalidValueTestCases =
         listOf(
-            InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
+            InvalidValueTestCase(
+                listOf(PackageIdentifier("")),
+                expectedError = "Package name is empty",
+            ), // Package name is empty
             InvalidValueTestCase(listOf(), expectedError = "Empty list is not allowed"),
         )
 
