@@ -16,7 +16,6 @@
 
 package android.location.cts.fine;
 
-import java.util.List;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -32,6 +31,9 @@ import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiObjectNotFoundException;
+import androidx.test.uiautomator.UiScrollable;
+import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.CddTest;
@@ -152,38 +154,31 @@ public class ScanningSettingsTest extends AndroidTestCase {
         int resIdTitle =
                 res.getIdentifier(
                         LOCATION_SERVICES_PREFERENCE_TITLE_RES, "string", SETTINGS_PACKAGE);
+        // Temporary workaround for b/513398111.
+        try {
+            new UiScrollable(new UiSelector().packageName(SETTINGS_PACKAGE).scrollable(true))
+                    .scrollToEnd(50);
+        } catch (UiObjectNotFoundException ignored) {
+        }
         UiObject2 pref = mDevice.findObject(By.text(res.getString(resIdMenu)));
-
-        if (pref == null) {
-            // Wait for the scrollable view to be fully attached and rendered
-            UiObject2 targetScrollable =
-                    mDevice.wait(
-                            Until.findObject(
-                                    By.scrollable(true)
-                                            .hasDescendant(By.desc(res.getString(resIdTitle)))),
-                            TIMEOUT);
-
-            if (targetScrollable != null) {
-                pref = attemptScroll(targetScrollable, res, resIdMenu);
-            } else {
-                // Fallback for multipane layouts: find all scrollable lists and try each
-                List<UiObject2> scrollables =
-                        mDevice.findObjects(By.scrollable(true).pkg(SETTINGS_PACKAGE));
-                for (UiObject2 scrollable : scrollables) {
-                    pref = attemptScroll(scrollable, res, resIdMenu);
-                    if (pref != null) {
-                        break;
-                    }
+        while (pref == null) {
+            // Scroll to preference if the UI is scrollable
+            UiObject2 scrollable =
+                    mDevice.findObject(
+                            By.scrollable(true).hasDescendant(By.desc(res.getString(resIdTitle))));
+            if (scrollable != null) {
+                try {
+                    pref =
+                            scrollable.scrollUntil(
+                                    Direction.DOWN,
+                                    Until.findObject(By.text(res.getString(resIdMenu))));
+                } catch (StaleObjectException exception) {
+                    // Ignore
                 }
             }
-
             if (pref == null) {
                 pref = mDevice.findObject(By.text(res.getString(resIdMenu)));
             }
-        }
-
-        if (pref == null) {
-            fail("Could not find the scanning settings preference: " + name);
         }
 
         // Click the preference to show the Scanning fragment. The preference could be unclickable
@@ -195,39 +190,13 @@ public class ScanningSettingsTest extends AndroidTestCase {
         // ```
         // couldn't detect the clickable state of the object unfortunately. We still need to do the
         // check-and-retry hack.
-        int clickRetries = 5;
         do {
             try {
-                if (pref != null) {
-                    pref.click();
-                }
+                pref.click();
             } catch (StaleObjectException exception) {
-                pref = mDevice.findObject(By.text(res.getString(resIdMenu)));
+                // Ignore
             }
-            clickRetries--;
-        } while (clickRetries > 0
-                && !mDevice.wait(
-                        Until.hasObject(By.res("android:id/switch_widget")),
-                        POLLING_INTERVAL_MILLIS));
-
-        if (clickRetries == 0) {
-            fail("Scanning fragment did not load after clicking preference.");
-        }
-    }
-
-    private UiObject2 attemptScroll(UiObject2 scrollable, Resources res, int resIdMenu) {
-        try {
-            UiObject2 pref =
-                    scrollable.scrollUntil(
-                            Direction.DOWN, Until.findObject(By.text(res.getString(resIdMenu))));
-            // Mitigate edge-to-edge mis-taps by pulling the element fully into view
-            if (pref != null) {
-                scrollable.scroll(Direction.DOWN, 0.2f);
-                pref = mDevice.findObject(By.text(res.getString(resIdMenu)));
-            }
-            return pref;
-        } catch (StaleObjectException exception) {
-            return null;
-        }
+        } while (!mDevice.wait(
+                Until.hasObject(By.res("android:id/switch_widget")), POLLING_INTERVAL_MILLIS));
     }
 }
