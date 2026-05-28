@@ -975,18 +975,15 @@ class ObserveAppFunctionsTest {
             }
             testObserver.clearHistory()
             unfreezeProcess(context, CtsApp.PACKAGE_NAME, CtsApp.PROXY_MANAGER_PROCESS_NAME)
-            // Since there is no signal available to know whether the unfreeze
-            // notification has been dispatched, we need to wait for a period of
-            // time before start asserting.
-            delay(LONG_DELAY_MS)
-
             // Observer registered in frozen process should receive notification
             // that all packages contains AppFunctions have changed.
-            val history = proxyManagerService.getTestObserverHistory()
-            assertThat(history.changedPackageNameHistory).hasSize(1)
-            assertThat(history.changedPackageNameHistory[0]!!)
-                .containsExactlyElementsIn(getAllAppFunctionPackages(context))
-            assertThat(history.changedFunctionNamesHistory).isEmpty()
+            retryAssert {
+                val history = proxyManagerService.getTestObserverHistory()
+                assertThat(history.changedPackageNameHistory).hasSize(1)
+                assertThat(history.changedPackageNameHistory[0]!!)
+                    .containsExactlyElementsIn(getAllAppFunctionPackages(context))
+                assertThat(history.changedFunctionNamesHistory).isEmpty()
+            }
             // Observer that was not frozen should not receive any notification.
             assertThat(testObserver.updatedPackagesHistory).isEmpty()
             assertThat(testObserver.updatedFunctionStatesHistory).isEmpty()
@@ -1142,13 +1139,8 @@ class ObserveAppFunctionsTest {
                 checkIndexation = true,
             )
 
-            // TODO(b/478810311): Use a privileged observer from a different package to ensure that
-            //  observer notifications have already been dispatch by the time we check for
-            //  no-notification.
-            repeat(5) {
-                assertThat(observer.updatedPackagesHistory).isEmpty()
-                delay(1000)
-            }
+            dispatchSentinelNotification(observer)
+            assertThat(observer.updatedPackagesHistory).isEmpty()
         } finally {
             awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, observer)
             observation?.cancel()
@@ -1212,13 +1204,31 @@ class ObserveAppFunctionsTest {
             )
         }
 
-        // TODO(b/478810311): Use a privileged observer from a different package to ensure that
-        //  observer notifications have already been dispatch by the time we check for
-        //  no-notification.
-        repeat(5) {
-            assertThat(observer.updatedFunctionStatesHistory.flatten())
-                .doesNotContain(appFunctionName)
-            delay(1000)
+        dispatchSentinelNotification(observer)
+        assertThat(observer.updatedFunctionStatesHistory.flatten())
+            .doesNotContain(appFunctionName)
+    }
+
+    private suspend fun dispatchSentinelNotification(observer: TestClientObserver) {
+        val sentinel = CtsApp.FunctionNames.NO_OP
+        var isEnabled = false
+        runWithShellPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
+            isEnabled = ShellCommand.builder("cmd app_function is-enabled")
+                .addOption("--package", sentinel.packageName)
+                .addOption("--function", sentinel.functionIdentifier)
+                .execute()
+                .trim() == "true"
+        }
+        val targetState = if (isEnabled) {
+            AppFunctionManager.APP_FUNCTION_STATE_DISABLED
+        } else {
+            AppFunctionManager.APP_FUNCTION_STATE_ENABLED
+        }
+
+        manager.setAppFunctionEnabled(sentinel.functionIdentifier, targetState)
+
+        retryAssert {
+            assertThat(observer.updatedFunctionStatesHistory.flatten()).contains(sentinel)
         }
     }
 
