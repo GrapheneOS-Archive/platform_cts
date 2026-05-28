@@ -18,7 +18,7 @@ package android.accessibilityservice.cts;
 
 import static android.accessibility.cts.common.InstrumentedAccessibilityService.enableService;
 
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
@@ -148,8 +148,9 @@ public final class AccessibilityInputConnectionTest {
                         });
 
         // Wait until EditorInfo#privateImeOptions becomes the expected marker value.
-        assertTrue("time out waiting for input to start",
-                startInputLatch.await(AsyncUtils.DEFAULT_TIMEOUT_MS, MILLISECONDS));
+        assertWithMessage("time out waiting for input to start")
+                .that(startInputLatch.await(AsyncUtils.DEFAULT_TIMEOUT_MS, MILLISECONDS))
+                .isTrue();
     }
 
     private InputMethod.AccessibilityInputConnection getInputConnection() {
