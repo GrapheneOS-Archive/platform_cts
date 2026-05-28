@@ -63,6 +63,7 @@ import android.graphics.Region;
 import android.hardware.input.InputManager;
 import android.inputmethodservice.InputMethodService;
 import android.os.Process;
+import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -129,6 +130,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
@@ -200,6 +202,9 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
     @After
     public void tearDown() {
+        final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
+        SystemUtil.runWithShellPermissionIdentity(() -> imm.setStylusWindowIdleTimeoutForTest(0));
+
         MockTestActivityUtil.forceStopPackage();
         if (mShouldRestoreInitialHwState) {
             mShouldRestoreInitialHwState = false;
@@ -748,20 +753,20 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     }
 
     /**
-     * Initiate a handwriting gesture, then perform a navigation gesture with a stylus and ensure
-     * the motion events are consumed by the handwriting window instead of triggering the gesture.
+     * Initiate handwriting, then perform a navigation gesture with a stylus and ensure the motion
+     * events are consumed by the handwriting window instead of triggering the gesture.
      */
     @Test
-    public void testStylusSession_stylusWouldNotTriggerNavbarGestures() throws Exception {
+    public void testStylusSession_stylusDoesNotTriggerNavigationGesture() throws Exception {
         testStylusSession_performNavigationGesture(/* performGestureWithStylus= */ true);
     }
 
     /**
-     * Initiate a handwriting gesture, then perform a navigation gesture with a finger and ensure it
-     * is triggered.
+     * Initiate handwriting, then perform a navigation gesture with a finger and ensure it is
+     * triggered.
      */
     @Test
-    public void testStylusSession_fingerTriggersNavbarGestures() throws Exception {
+    public void testStylusSession_fingerTriggersNavigationGesture() throws Exception {
         testStylusSession_performNavigationGesture(/* performGestureWithStylus= */ false);
     }
 
@@ -784,7 +789,9 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
             addVirtualStylusIdForTestSession();
             SystemUtil.runWithShellPermissionIdentity(
-                    () -> imm.setStylusWindowIdleTimeoutForTest(TIMEOUT * 2));
+                    () -> imm.setStylusWindowIdleTimeoutForTest(TIMEOUT * 10));
+
+            // Initiate handwriting
             injectStylusEventToEditorAndVerify(
                     editText,
                     stream,
@@ -794,26 +801,29 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                     false /* verifyHandwritingWindowShown */,
                     false /* verifyHandwritingWindowNotShown */);
 
-            // Inject swipe up on navbar.
-            TestUtils.injectNavBarToHomeGestureEvents(
-                    ((Activity) editText.getContext()),
-                    performGestureWithStylus
-                            ? MotionEvent.TOOL_TYPE_STYLUS
-                            : MotionEvent.TOOL_TYPE_FINGER);
+            AtomicInteger onBackInvokedCallbackCounter = new AtomicInteger(0);
+            editText.findOnBackInvokedDispatcher()
+                    .registerOnBackInvokedCallback(
+                            Integer.MAX_VALUE,
+                            () -> onBackInvokedCallbackCounter.getAndIncrement());
 
+            // Inject back gesture
+            TestUtils.injectBackGestureEvents(
+                    ((Activity) editText.getContext()), performGestureWithStylus);
+
+            // Verify that the OnBackInvokedCallback is invoked if and only if the back gesture was
+            // performed on a touch screen with a finger.
             if (performGestureWithStylus) {
-                // Handwriting is finished if navigation gesture is executed.
-                // Make sure handwriting isn't finished.
-                notExpectEvent(stream, editorMatcher("onFinishStylusHandwriting", marker), TIMEOUT);
+                SystemClock.sleep(NOT_EXPECT_TIMEOUT);
+                assertEquals(
+                        "OnBackInvokedCallback should not be invoked",
+                        0,
+                        onBackInvokedCallbackCounter.get());
             } else {
-                // Handwriting is finished if navigation gesture is executed.
-                // Make sure handwriting is finished to ensure swipe to home works.
-                expectEvent(
-                        stream,
-                        editorMatcher("onFinishStylusHandwriting", marker),
-                        // BlastSyncEngine has a 5s timeout when launcher fails to sync its
-                        // transaction, exceeding it avoids flakes when that happens.
-                        TIMEOUT_6_S);
+                TestUtils.waitOnMainUntil(
+                        () -> onBackInvokedCallbackCounter.get() == 1,
+                        TIMEOUT,
+                        "OnBackInvokedCallback should be invoked");
             }
         }
     }
@@ -2938,10 +2948,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                 // handwriting window is still around.
                 return true;
             }, TIMEOUT + TIMEOUT_1_S);
-
-            // reset idle-timeout
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(0));
         }
     }
 
@@ -2993,10 +2999,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             assertTrue(expectCommand(
                     stream, imeSession.callHasStylusHandwritingWindow(), TIMEOUT_1_S)
                     .getReturnBooleanValue());
-
-            // Reset idle-timeout
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(0));
         }
     }
 
