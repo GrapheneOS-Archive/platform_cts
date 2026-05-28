@@ -31,7 +31,6 @@ android_test {
     sdk_version: "test_current",
 
     srcs: ["src/**/*.java"],
-    resource_dirs: ["res/"],
     jarjar_rules: "jarjar-rules.txt",
 
     static_libs: [
