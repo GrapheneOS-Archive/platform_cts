@@ -613,7 +613,11 @@ def find_center_qr_code_homography(
     dst_image = cv2.imread(dst_image, cv2.IMREAD_COLOR)
   _assert_image_type(dst_image, cv2.IMREAD_COLOR)
 
-  _, homography, flip_status = detect_pattern(dst_image)
+  pattern_detection_result = detect_pattern(dst_image)
+  if pattern_detection_result is None:
+    return None
+
+  _, homography, flip_status = pattern_detection_result
   return (homography, flip_status)
 
 
