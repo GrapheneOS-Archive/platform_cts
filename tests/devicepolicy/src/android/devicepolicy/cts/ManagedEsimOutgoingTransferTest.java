@@ -46,7 +46,10 @@ import org.junit.runner.RunWith;
  * managed eSIM in an E2E test is too complex and prone to flakiness. See b/517047688 for details.
  */
 @RunWith(BedsteadJUnit4.class)
-@RequireFlagsEnabled({Flags.FLAG_MANAGED_ESIM_OUTGOING_TRANSFER_POLICY})
+@RequireFlagsEnabled({
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_MANAGED_ESIM_OUTGOING_TRANSFER_POLICY
+})
 public final class ManagedEsimOutgoingTransferTest {
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
