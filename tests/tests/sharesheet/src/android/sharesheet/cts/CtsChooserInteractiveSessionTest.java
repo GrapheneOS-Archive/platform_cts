@@ -136,12 +136,12 @@ public class CtsChooserInteractiveSessionTest {
             })
     @Test
     public void test_applicationClosesChooser() {
-        launchTestActivity();
+        InteractiveTestActivityController controller = launchTestActivity();
 
-        clickLaunchChooser();
+        clickLaunchChooser(controller);
         waitForChooserToAppear();
 
-        clickCloseChooser();
+        clickCloseChooser(controller);
         waitForChooserToBeGone();
 
         // check that the launch button is visible again
@@ -156,9 +156,9 @@ public class CtsChooserInteractiveSessionTest {
             })
     @Test
     public void test_chooserTargetSelected_chooserSessionGetsClosed() {
-        launchTestActivity();
+        InteractiveTestActivityController controller = launchTestActivity();
 
-        clickLaunchChooser();
+        clickLaunchChooser(controller);
         waitForChooserToAppear();
 
         clickChooserTarget("App One");
@@ -176,9 +176,9 @@ public class CtsChooserInteractiveSessionTest {
             })
     @Test
     public void test_chooserDismissed_chooserSessionGetsClosed() {
-        launchTestActivity();
+        InteractiveTestActivityController controller = launchTestActivity();
 
-        clickLaunchChooser();
+        clickLaunchChooser(controller);
         waitForChooserToAppear();
 
         // dismiss Chooser
@@ -201,7 +201,7 @@ public class CtsChooserInteractiveSessionTest {
     public void test_chooserReportsBounds() {
         InteractiveTestActivityController activityController = launchTestActivity();
 
-        clickLaunchChooser();
+        clickLaunchChooser(activityController);
         waitForChooserToAppear();
         mDevice.waitForIdle();
 
@@ -229,7 +229,7 @@ public class CtsChooserInteractiveSessionTest {
     public void test_chooserReportsBoundsInfo() {
         InteractiveTestActivityController activityController = launchTestActivity();
 
-        clickLaunchChooser();
+        clickLaunchChooser(activityController);
         waitForChooserToAppear();
         mDevice.waitForIdle();
 
@@ -253,11 +253,11 @@ public class CtsChooserInteractiveSessionTest {
             })
     @Test
     public void test_activityUnsubscribesFromSessionUpdates_uiIsNotUpdatedAfterSessionClosed() {
-        launchTestActivity();
+        InteractiveTestActivityController controller = launchTestActivity();
 
-        clickLaunchChooser();
+        clickLaunchChooser(controller);
         waitForChooserToAppear();
-        clickUnsubscribeButton();
+        clickUnsubscribeButton(controller);
 
         // dismiss Chooser
         mDevice.pressBack();
@@ -275,12 +275,12 @@ public class CtsChooserInteractiveSessionTest {
             })
     @Test
     public void test_updateChooserIntent() {
-        launchTestActivity();
+        InteractiveTestActivityController controller = launchTestActivity();
 
-        clickLaunchChooser();
+        clickLaunchChooser(controller);
         waitForChooserToAppear();
 
-        clickUpdateChooserButton();
+        clickUpdateChooserButton(controller);
         mDevice.waitForIdle();
 
         clickChooserTarget("App Two");
@@ -293,16 +293,16 @@ public class CtsChooserInteractiveSessionTest {
     @ApiTest(apis = {"android.service.chooser.ChooserSession#setTargetsEnabled"})
     @Test
     public void test_changeTargetEnableStatus() {
-        launchTestActivity();
+        InteractiveTestActivityController controller = launchTestActivity();
 
-        clickLaunchChooser();
+        clickLaunchChooser(controller);
         waitForChooserToAppear();
         verifyChooserTargetEnabledStatus("App One", true);
-        clickDisableChooserTargetsButton();
+        clickDisableChooserTargetsButton(controller);
         mDevice.waitForIdle();
         verifyChooserTargetEnabledStatus("App One", false);
 
-        clickEnableChooserTargetsButton();
+        clickEnableChooserTargetsButton(controller);
         mDevice.waitForIdle();
         verifyChooserTargetEnabledStatus("App One", true);
 
@@ -314,7 +314,7 @@ public class CtsChooserInteractiveSessionTest {
         InteractiveTestActivityController activityController =
                 launchTestActivity(SCREEN_ORIENTATION_LANDSCAPE);
 
-        clickLaunchChooser();
+        clickLaunchChooser(activityController);
         waitForChooserToAppear();
         mDevice.waitForIdle();
 
@@ -353,69 +353,99 @@ public class CtsChooserInteractiveSessionTest {
                 .isTrue();
     }
 
-    private void clickLaunchChooser() {
-        onView(withId(R.id.launch_chooser))
-                .perform(
-                        new ViewAction() {
-                            @Override
-                            public Matcher<View> getConstraints() {
-                                return new BaseMatcher<View>() {
-                                    @Override
-                                    public void describeTo(Description description) {
-                                        description.appendText("Launch button matcher");
-                                    }
+    private void clickLaunchChooser(InteractiveTestActivityController controller) {
+        runAndWaitForCallback(
+                R.id.launch_chooser,
+                controller,
+                () -> {
+                    onView(withId(R.id.launch_chooser))
+                            .perform(
+                                    new ViewAction() {
+                                        @Override
+                                        public Matcher<View> getConstraints() {
+                                            return new BaseMatcher<View>() {
+                                                @Override
+                                                public void describeTo(Description description) {
+                                                    description.appendText("Launch button matcher");
+                                                }
 
-                                    @Override
-                                    public boolean matches(Object item) {
-                                        return item instanceof View view
-                                                && view.isEnabled()
-                                                && view.isClickable();
-                                    }
-                                };
-                            }
+                                                @Override
+                                                public boolean matches(Object item) {
+                                                    return item instanceof View view
+                                                            && view.isEnabled()
+                                                            && view.isClickable();
+                                                }
+                                            };
+                                        }
 
-                            @Override
-                            public String getDescription() {
-                                return "Test Action";
-                            }
+                                        @Override
+                                        public String getDescription() {
+                                            return "Test Action";
+                                        }
 
-                            @Override
-                            public void perform(UiController uiController, View view) {
-                                view.callOnClick();
-                            }
-                        });
+                                        @Override
+                                        public void perform(UiController uiController, View view) {
+                                            view.callOnClick();
+                                        }
+                                    });
+                });
     }
 
-    private void clickCloseChooser() {
-        clickTestAppButton("Close");
+    private void clickCloseChooser(InteractiveTestActivityController controller) {
+        clickTestAppButton("Close", R.id.close_chooser, controller);
     }
 
-    private void clickUpdateChooserButton() {
-        clickTestAppButton("Update");
+    private void clickUpdateChooserButton(InteractiveTestActivityController controller) {
+        clickTestAppButton("Update", R.id.update_chooser, controller);
     }
 
-    private void clickUnsubscribeButton() {
-        clickTestAppButton("Unsubscribe");
+    private void clickUnsubscribeButton(InteractiveTestActivityController controller) {
+        clickTestAppButton("Unsubscribe", R.id.unsubscribe, controller);
     }
 
-    private void clickDisableChooserTargetsButton() {
-        clickTestAppButton("Disable");
+    private void clickDisableChooserTargetsButton(InteractiveTestActivityController controller) {
+        clickTestAppButton("Disable", R.id.target_status, controller);
     }
 
-    private void clickEnableChooserTargetsButton() {
-        clickTestAppButton("Enable");
+    private void clickEnableChooserTargetsButton(InteractiveTestActivityController controller) {
+        clickTestAppButton("Enable", R.id.target_status, controller);
     }
 
-    private void clickTestAppButton(String label) {
-        // a way to click the test activity's button while it is behind the Chooser
-        mDevice.wait(
-                        Until.findObject(
-                                By.pkg(mContext.getPackageName())
-                                        .displayId(mMyDisplayId)
-                                        .clickable(true)
-                                        .text(Pattern.compile(label, Pattern.CASE_INSENSITIVE))),
-                        WAIT_AND_ASSERT_FOUND_TIMEOUT_MS)
-                .click();
+    private void clickTestAppButton(
+            String label, int id, InteractiveTestActivityController controller) {
+        runAndWaitForCallback(
+                id,
+                controller,
+                () -> {
+                    // a way to click the test activity's button while it is behind the Chooser
+                    mDevice.wait(
+                                    Until.findObject(
+                                            By.pkg(mContext.getPackageName())
+                                                    .displayId(mMyDisplayId)
+                                                    .clickable(true)
+                                                    .text(
+                                                            Pattern.compile(
+                                                                    label,
+                                                                    Pattern.CASE_INSENSITIVE))),
+                                    WAIT_AND_ASSERT_FOUND_TIMEOUT_MS)
+                            .click();
+                });
+    }
+
+    private void runAndWaitForCallback(
+            int id, InteractiveTestActivityController controller, Runnable action) {
+        final CountDownLatch latch = new CountDownLatch(1);
+        controller.registerOnButtonClicked(id, latch::countDown);
+
+        action.run();
+
+        try {
+            assertWithMessage("Timed out waiting for button click callback")
+                    .that(latch.await(5, TimeUnit.SECONDS))
+                    .isTrue();
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private void clickChooserTarget(String targetLabel) {

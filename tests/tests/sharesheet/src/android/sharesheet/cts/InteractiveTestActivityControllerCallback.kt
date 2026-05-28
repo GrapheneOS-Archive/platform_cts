@@ -28,6 +28,7 @@ internal abstract class InteractiveTestActivityControllerCallback : Binder() {
 
 internal interface InteractiveTestActivityController {
     fun getReport(): InteractiveTestActivityReport
+    fun registerOnButtonClicked(buttonId: Int, callback: Runnable)
 }
 
 internal data class InteractiveTestActivityReport(

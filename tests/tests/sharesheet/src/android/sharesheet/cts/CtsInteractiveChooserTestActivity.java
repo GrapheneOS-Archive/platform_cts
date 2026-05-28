@@ -38,6 +38,9 @@ import android.widget.Button;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 public class CtsInteractiveChooserTestActivity extends Activity {
@@ -60,6 +63,9 @@ public class CtsInteractiveChooserTestActivity extends Activity {
 
     @Nullable
     private ChooserSession mChooserSession;
+
+    private final Map<Integer, Runnable> mOnButtonClickedCallbacks =
+            Collections.synchronizedMap(new HashMap<>());
 
     private final ChooserSession.StateListener mChooserSessionStateListener =
             new ChooserSession.StateListener() {
@@ -90,7 +96,19 @@ public class CtsInteractiveChooserTestActivity extends Activity {
         IBinder binder =
                 extras == null ? null : extras.getBinder(PARAM_ACTIVITY_CONTROLLER_CALLBACK);
         if (binder instanceof InteractiveTestActivityControllerCallback controllerCallback) {
-            controllerCallback.setTestActivityController(this::createTestReport);
+            controllerCallback.setTestActivityController(
+                    new InteractiveTestActivityController() {
+                        @Override
+                        public InteractiveTestActivityReport getReport() {
+                            return createTestReport();
+                        }
+
+                        @Override
+                        public void registerOnButtonClicked(
+                                int buttonId, @NonNull Runnable callback) {
+                            mOnButtonClickedCallbacks.put(buttonId, callback);
+                        }
+                    });
         } else {
             Log.e(TAG, "Controller callback was not provided");
             finish();
@@ -117,21 +135,41 @@ public class CtsInteractiveChooserTestActivity extends Activity {
                     });
         }
         mLaunchChooser = findViewById(R.id.launch_chooser);
-        mLaunchChooser.setOnClickListener((v) -> launchChooser());
+        mLaunchChooser.setOnClickListener(
+                (v) -> {
+                    launchChooser();
+                    onButtonClicked(v.getId());
+                });
 
         mChooserActionRow = findViewById(R.id.chooser_action_row);
 
         Button closeChooser = findViewById(R.id.close_chooser);
-        closeChooser.setOnClickListener((v) -> closeChooser());
+        closeChooser.setOnClickListener(
+                (v) -> {
+                    closeChooser();
+                    onButtonClicked(v.getId());
+                });
 
         Button updateChooser = findViewById(R.id.update_chooser);
-        updateChooser.setOnClickListener((v) -> updateChooser());
+        updateChooser.setOnClickListener(
+                (v) -> {
+                    updateChooser();
+                    onButtonClicked(v.getId());
+                });
 
         Button unsubscribe = findViewById(R.id.unsubscribe);
-        unsubscribe.setOnClickListener((v) -> removeSessionStateListener());
+        unsubscribe.setOnClickListener(
+                (v) -> {
+                    removeSessionStateListener();
+                    onButtonClicked(v.getId());
+                });
 
         Button disableButton = findViewById(R.id.target_status);
-        disableButton.setOnClickListener((v) -> toggleTargetEnableStatus((Button) v));
+        disableButton.setOnClickListener(
+                (v) -> {
+                    toggleTargetEnableStatus((Button) v);
+                    onButtonClicked(v.getId());
+                });
 
         onSessionActiveStateChanged(mChooserSession != null);
     }
@@ -170,6 +208,13 @@ public class CtsInteractiveChooserTestActivity extends Activity {
                 windowMetrics.getWindowInsets().getInsets(WindowInsets.Type.systemBars()));
         mReportBuilder.setWindowHeight(windowMetrics.getBounds().height());
         return mReportBuilder.build();
+    }
+
+    private void onButtonClicked(int buttonId) {
+        Runnable callback = mOnButtonClickedCallbacks.remove(buttonId);
+        if (callback != null) {
+            callback.run();
+        }
     }
 
     private void launchChooser() {
