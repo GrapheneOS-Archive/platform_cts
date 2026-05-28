@@ -31,15 +31,24 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
+import android.os.Parcel
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import com.android.bluetooth.flags.Flags
 import org.junit.After
 import org.junit.Assume
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 @SmallTest
 class BluetoothLeBroadcastSettingsTest {
+
+    @get:Rule
+    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val adapter = BlockingBluetoothAdapter.adapter
     private val context = InstrumentationRegistry.getInstrumentation().context
@@ -174,6 +183,92 @@ class BluetoothLeBroadcastSettingsTest {
         assertFailsWith<IllegalArgumentException> { builder.build() }
     }
 
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    fun testGetSetAudioRecordingSessionId() {
+        val publicBroadcastMetadata =
+            BluetoothLeAudioContentMetadata.Builder().setProgramInfo(TEST_PROGRAM_INFO).build()
+        val builder =
+            BluetoothLeBroadcastSettings.Builder()
+                .setPublicBroadcast(false)
+                .setPublicBroadcastMetadata(publicBroadcastMetadata)
+
+        assertFailsWith<IllegalArgumentException> { builder.setAudioRecordingSessionId(-1) }
+
+        builder.setAudioRecordingSessionId(TEST_AUDIO_SESSION_ID_0)
+
+        val subgroupSettings = createBroadcastSubgroupSettings()
+        builder.addSubgroupSettings(subgroupSettings)
+
+        val broadcastSettings = builder.build()
+        assertThat(broadcastSettings.audioRecordingSessionId).isEqualTo(TEST_AUDIO_SESSION_ID_0)
+
+        // Verify that overriding a previously set valid session ID
+        // adheres to Builder convention (last-write-wins)
+        builder.setAudioRecordingSessionId(TEST_AUDIO_SESSION_ID_1)
+        assertThat(builder.build().audioRecordingSessionId).isEqualTo(TEST_AUDIO_SESSION_ID_1)
+
+        // Verify copy constructor preserves the audioRecordingSessionId when flag is enabled
+        val broadcastSettingsCopy = BluetoothLeBroadcastSettings.Builder(builder.build()).build()
+        assertThat(broadcastSettingsCopy.audioRecordingSessionId).isEqualTo(TEST_AUDIO_SESSION_ID_1)
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    fun testSettingsEqualsAndHashCode() {
+        val publicBroadcastMetadata =
+            BluetoothLeAudioContentMetadata.Builder().setProgramInfo(TEST_PROGRAM_INFO).build()
+        val subgroupSettings = createBroadcastSubgroupSettings()
+
+        val settings1 = BluetoothLeBroadcastSettings.Builder()
+            .setPublicBroadcast(false)
+            .setPublicBroadcastMetadata(publicBroadcastMetadata)
+            .addSubgroupSettings(subgroupSettings)
+            .setAudioRecordingSessionId(TEST_AUDIO_SESSION_ID_0)
+            .build()
+
+        val settingsCopy = BluetoothLeBroadcastSettings.Builder(settings1).build()
+        assertThat(settingsCopy).isEqualTo(settings1)
+        assertThat(settingsCopy.hashCode()).isEqualTo(settings1.hashCode())
+
+        val settingsDifferentId = BluetoothLeBroadcastSettings.Builder()
+            .setPublicBroadcast(false)
+            .setPublicBroadcastMetadata(publicBroadcastMetadata)
+            .addSubgroupSettings(subgroupSettings)
+            .setAudioRecordingSessionId(TEST_AUDIO_SESSION_ID_1)
+            .build()
+
+        assertThat(settingsDifferentId).isNotEqualTo(settings1)
+        assertThat(settingsDifferentId.hashCode()).isNotEqualTo(settings1.hashCode())
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1", "7.4.3/C-3-2"])
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
+    fun testSettingsParceling() {
+        val publicBroadcastMetadata =
+            BluetoothLeAudioContentMetadata.Builder().setProgramInfo(TEST_PROGRAM_INFO).build()
+        val subgroupSettings = createBroadcastSubgroupSettings()
+
+        val broadcastSettings = BluetoothLeBroadcastSettings.Builder()
+            .setPublicBroadcast(false)
+            .setPublicBroadcastMetadata(publicBroadcastMetadata)
+            .addSubgroupSettings(subgroupSettings)
+            .setAudioRecordingSessionId(TEST_AUDIO_SESSION_ID_0)
+            .build()
+
+        val parcel = Parcel.obtain()
+        broadcastSettings.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+
+        val recreatedSettings = BluetoothLeBroadcastSettings.CREATOR.createFromParcel(parcel)
+        assertThat(recreatedSettings).isEqualTo(broadcastSettings)
+        assertThat(recreatedSettings.audioRecordingSessionId).isEqualTo(TEST_AUDIO_SESSION_ID_0)
+        parcel.recycle()
+    }
+
     private fun createBroadcastSubgroupSettings(): BluetoothLeBroadcastSubgroupSettings {
         val contentMetadata =
             BluetoothLeAudioContentMetadata.Builder()
@@ -198,5 +293,8 @@ class BluetoothLeBroadcastSettingsTest {
         private const val TEST_INVALID_SHORT_BROADCAST_NAME = "TE"
         private const val TEST_INVALID_LONG_BROADCAST_NAME = "TESTWITHLENGTH34TESTWITHLENGTH3434"
         private const val TEST_QUALITY = BluetoothLeBroadcastSubgroupSettings.QUALITY_STANDARD
+
+        private const val TEST_AUDIO_SESSION_ID_0 = 42
+        private const val TEST_AUDIO_SESSION_ID_1 = 43
     }
 }
