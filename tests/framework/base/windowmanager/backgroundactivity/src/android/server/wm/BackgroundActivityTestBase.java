@@ -408,6 +408,11 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         assertActivityFocused(ACTIVITY_FOCUS_TIMEOUT, componentName);
     }
 
+    /** Asserts the activity is now the top focused activity among all displays. */
+    protected void assertActivityFocusedNoWait(ComponentName componentName) {
+        assertActivityFocused(Duration.ofMillis(1), componentName);
+    }
+
     /** Asserts the activity is the top focused activity on its own display before timeout. */
     protected void assertActivityFocusedOnMainDisplay(ComponentName componentName) {
         String activityName = getActivityName(componentName);
@@ -455,6 +460,31 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                                 + allTaskStateDumps())
                 .that(mWmState.getFocusedActivity())
                 .isNotEqualTo(activityName);
+    }
+
+    protected void assertPackageNotFocused(String packageName) {
+        assertPackageNotFocused(ACTIVITY_FOCUS_TIMEOUT, packageName);
+    }
+
+    /** Asserts the package is not focused until timeout. */
+    protected void assertPackageNotFocused(Duration timeout, String packageName) {
+        waitForCondition(
+                timeout,
+                mWmState1 ->
+                        // mWmState.hasActivityState(componentName,
+                        // WindowManagerState.STATE_RESUMED)
+                        mWmState1.getFocusedActivity().startsWith(packageName));
+        recordTaskStateDump("assertAppNotFocused " + packageName);
+        assertWithMessage(
+                        "packageName "
+                                + packageName
+                                + " should NOT be focused within "
+                                + timeout
+                                + " but was after "
+                                + (Duration.between(mTestStartTime, Instant.now()))
+                                + allTaskStateDumps())
+                .that(mWmState.getFocusedActivity())
+                .doesNotContain(packageName + "/");
     }
 
     protected TestServiceClient getTestService(ComponentName componentName) throws Exception {
