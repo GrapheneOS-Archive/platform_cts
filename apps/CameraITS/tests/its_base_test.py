@@ -23,6 +23,7 @@ import lighting_control_utils
 from mobly import base_test
 from mobly import utils
 from mobly.controllers import android_device
+from mobly.controllers.android_device_lib import adb
 from snippet_uiautomator import uiautomator
 
 
@@ -191,9 +192,18 @@ class ItsBaseTest(base_test.BaseTestClass):
           raise_on_exception=True)
 
   def setup_dut(self, device):
+    logging.debug('Setting up device: %s', device)
+    try:
+      output = self.dut.adb.shell('dumpsys window').decode('utf-8')
+      if ('mCurrentFocus' in output and
+          'com.android.cts.verifier/.CtsVerifierActivity' in output):
+        logging.debug('CtsVerifierActivity in focus. Skipping am start.')
+        return
+    except adb.AdbError as e:
+      logging.debug('Failed to check current focus: %s', e)
+
     self.dut.adb.shell(
         'am start -n com.android.cts.verifier/.CtsVerifierActivity')
-    logging.debug('Setting up device: %s', str(device))
     # Wait for the app screen to appear.
     time.sleep(WAIT_TIME_SEC)
 
