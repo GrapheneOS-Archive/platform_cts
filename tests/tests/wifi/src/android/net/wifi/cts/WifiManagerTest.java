@@ -78,6 +78,7 @@ import android.net.wifi.SoftApCapability;
 import android.net.wifi.SoftApConfiguration;
 import android.net.wifi.SoftApInfo;
 import android.net.wifi.SoftApState;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.UriParserResults;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiClient;
@@ -8384,6 +8385,60 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
         public boolean await(long timeout, TimeUnit unit) throws InterruptedException {
             return mLatch.await(timeout, unit);
+        }
+    }
+
+    /**
+     * Tests {@link WifiManager#queryTxPacketCounters(Executor,
+     * WifiManager.TxPacketCountersCallback)} when Wi-Fi is enabled.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @Test
+    public void testQueryTxPacketCountersWhenWifiEnabled() throws Exception {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        try {
+            Executor executor = sContext.getMainExecutor();
+            TestOutcomeReceiver<TxPacketCounters> callback = new TestOutcomeReceiver<>();
+            sWifiManager.queryTxPacketCounters(executor, callback);
+
+            assertTrue(callback.await(5, TimeUnit.SECONDS));
+
+            assertNotNull(callback.mResult);
+            assertTrue(callback.mResult.getTxPacketSucceeded() >= 0);
+            assertTrue(callback.mResult.getTxPacketFailed() >= 0);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Tests {@link WifiManager#queryTxPacketCounters(Executor,
+     * WifiManager.TxPacketCountersCallback)} fails with an IllegalStateException when Wi-Fi is
+     * disabled.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @Test
+    public void testQueryTxPacketCountersWhenWifiDisabled() throws Exception {
+        setWifiEnabled(false);
+
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        try {
+            Executor executor = sContext.getMainExecutor();
+            TestOutcomeReceiver<TxPacketCounters> callback = new TestOutcomeReceiver<>();
+            sWifiManager.queryTxPacketCounters(executor, callback);
+
+            assertTrue(callback.await(5, TimeUnit.SECONDS));
+            assertNull(callback.mResult);
+            assertTrue(callback.mException instanceof IllegalStateException);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+            setWifiEnabled(true);
         }
     }
 }
