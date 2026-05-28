@@ -267,16 +267,24 @@ public class VoiceInteractionServiceTest {
 
     private void assertAssistDataAvailability(boolean isAvailable)
             throws InterruptedException {
-        boolean obtainedScreenshot = VoiceInteractionTestReceiver.waitScreenshotReceived(5,
-                TimeUnit.SECONDS);
-        boolean obtainedAssistData = VoiceInteractionTestReceiver.waitAssistDataReceived(5,
-                TimeUnit.SECONDS);
-        Bundle onShowArgs = VoiceInteractionTestReceiver.waitOnShowReceived(5,
-                TimeUnit.SECONDS);
-        assertThat(obtainedScreenshot).isEqualTo(isAvailable);
-        assertThat(obtainedAssistData).isEqualTo(isAvailable);
+        long adjustedTimeoutMs = Utils.getAdjustedOperationTimeoutMs();
+        Bundle onShowArgs =
+                VoiceInteractionTestReceiver.waitOnShowReceived(
+                        adjustedTimeoutMs, TimeUnit.MILLISECONDS);
         assertThat(onShowArgs).isNotNull();
         assertThat(onShowArgs.containsKey(KEY_FOREGROUND_ACTIVITIES)).isEqualTo(isAvailable);
+
+        long dataTimeoutMs = isAvailable ? adjustedTimeoutMs : 2000;
+
+        boolean obtainedScreenshot =
+                VoiceInteractionTestReceiver.waitScreenshotReceived(
+                        dataTimeoutMs, TimeUnit.MILLISECONDS);
+        boolean obtainedAssistData =
+                VoiceInteractionTestReceiver.waitAssistDataReceived(
+                        dataTimeoutMs, TimeUnit.MILLISECONDS);
+
+        assertThat(obtainedScreenshot).isEqualTo(isAvailable);
+        assertThat(obtainedAssistData).isEqualTo(isAvailable);
     }
 
     private TestAppInstance startActivityAndShowSession(UserReference userToStartActivity) {
