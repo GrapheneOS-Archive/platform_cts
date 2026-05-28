@@ -19,11 +19,16 @@ package android.appsecurity.cts;
 
 import static org.junit.Assert.assertTrue;
 
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.host.HostFlagsValueProvider;
+
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -41,6 +46,10 @@ import java.io.FileNotFoundException;
  */
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class ReadableSettingsFieldsTest extends BaseAppSecurityTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
+
     private static final String TEST_PACKAGE = "com.android.cts.readsettingsfieldsapp";
     private static final String TEST_CLASS = TEST_PACKAGE + ".ReadSettingsFieldsTest";
     private static final String TEST_APK = "CtsReadSettingsFieldsApp.apk";
@@ -208,5 +217,11 @@ public class ReadableSettingsFieldsTest extends BaseAppSecurityTest {
             DeviceNotAvailableException {
         runDeviceTests(TEST_PACKAGE, TEST_CLASS,
                 "testSecureBiometricAppOrKeyguardEnabledWithoutPermission");
+    }
+
+    @Test
+    @RequiresFlagsEnabled("android.provider.enable_redacted_value_for_readable_v2")
+    public void testGlobalSettingsWithRedactedValue() throws DeviceNotAvailableException {
+        runDeviceTests(TEST_PACKAGE, TEST_CLASS, "testGlobalSettingsWithRedactedValue");
     }
 }

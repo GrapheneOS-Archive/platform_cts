@@ -375,5 +375,20 @@ public class ReadSettingsFieldsTest extends AndroidTestCase {
             fail("Failed to query ContentResolver: " + e.getMessage());
         }
     }
+
+    /** Test settings with redacted values */
+    public void testGlobalSettingsWithRedactedValue() {
+        testSettingWithRedactedValue(Settings.Global.ADB_ENABLED, "0");
+        testSettingWithRedactedValue(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, "0");
+    }
+
+    private void testSettingWithRedactedValue(String key, String expectedRedactedValue) {
+        try {
+            String value = Settings.Global.getString(getContext().getContentResolver(), key);
+            assertEquals("Redacted value mismatch for " + key, expectedRedactedValue, value);
+        } catch (Exception e) {
+            fail("Failed to call getStringMethod: " + e.getMessage());
+        }
+    }
 }
 
