@@ -367,7 +367,6 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest(detail = "slow test")
     public void testRequestShowSelf() throws Exception {
         assumeNotHideNavBarForKeyboardOrAutomotive();
 
