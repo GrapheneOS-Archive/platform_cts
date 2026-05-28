@@ -14,23 +14,42 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.3/H-1-1"
 group: GROUP_MEDIA
 name: "Frame drop"
+abbreviated_spec:
+  "≤{{.frame_drops_per_10sec}} framedrops/10s @ {{.resolution_str}} "
+  "{{.frame_rate}}fps"
+specification:
+  "MUST NOT drop more than {{.frame_drops_per_10sec}} {{if gt "
+  ".frame_drops_per_10sec 1}}frames{{else}}frame{{end}} in 10 seconds (i.e., "
+  "less than {{.frame_drop_percent}} percent frame drop) for a "
+  "{{.resolution_str}} {{.frame_rate}} fps video session under load. Load is "
+  "defined as a concurrent 1080p to 720p video-only transcoding session using "
+  "hardware video codecs, as well as a 128 kbps AAC audio playback."
 description: "Decoder frame drops"
 specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-    specification:
-      "MUST NOT drop more than 1 frame in 10 seconds (i.e less than 0.333 "
-      "percent frame drop) for a 1080p 30 fps video session under load. Load "
-      "is defined as a concurrent 1080p to 720p video-only transcoding session "
-      "using hardware video codecs, as well as a 128 kbps AAC audio playback."
     required_values {
       key: "frame_drops_per_30sec"
       value {
         int_value: 3
+      }
+    }
+    spec_values: {
+      key: "frame_drops_per_10sec"
+      value: {
+        int_value: 1
+      }
+    }
+    spec_values: {
+      key: "frame_drop_percent"
+      value: {
+        double_value: .333
       }
     }
     required_values {
@@ -43,6 +62,12 @@ specs {
       key: "resolution"
       value {
         int_value: 1080
+      }
+    }
+    spec_values: {
+      key: "resolution_str"
+      value: {
+        string_value: "1080p"
       }
     }
     test_config_id: "1080p_30fps"
@@ -52,15 +77,22 @@ specs {
   key: 20
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_20
-    specification:
-      "MUST NOT drop more than 1 frame in 10 seconds (i.e less than 0.333 "
-      "percent frame drop) for a 1080p 30 fps video session under load. Load "
-      "is defined as a concurrent 1080p to 720p video-only transcoding session "
-      "using hardware video codecs, as well as a 128 kbps AAC audio playback."
     required_values {
       key: "frame_drops_per_30sec"
       value {
         int_value: 3
+      }
+    }
+    spec_values: {
+      key: "frame_drops_per_10sec"
+      value: {
+        int_value: 1
+      }
+    }
+    spec_values: {
+      key: "frame_drop_percent"
+      value: {
+        double_value: .333
       }
     }
     required_values {
@@ -73,6 +105,12 @@ specs {
       key: "resolution"
       value {
         int_value: 1080
+      }
+    }
+    spec_values: {
+      key: "resolution_str"
+      value: {
+        string_value: "1080p"
       }
     }
     test_config_id: "1080p_30fps"
@@ -82,15 +120,22 @@ specs {
   key: 30
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_30
-    specification:
-      "MUST NOT drop more than 1 frame in 10 seconds (i.e less than 0.333 "
-      "percent frame drop) for a 1080p 30 fps video session under load. Load "
-      "is defined as a concurrent 1080p to 720p video-only transcoding session "
-      "using hardware video codecs, as well as a 128 kbps AAC audio playback."
     required_values {
       key: "frame_drops_per_30sec"
       value {
         int_value: 3
+      }
+    }
+    spec_values: {
+      key: "frame_drops_per_10sec"
+      value: {
+        int_value: 1
+      }
+    }
+    spec_values: {
+      key: "frame_drop_percent"
+      value: {
+        double_value: .333
       }
     }
     required_values {
@@ -105,6 +150,12 @@ specs {
         int_value: 1080
       }
     }
+    spec_values: {
+      key: "resolution_str"
+      value: {
+        string_value: "1080p"
+      }
+    }
     test_config_id: "1080p_30fps"
   }
 }
@@ -112,15 +163,22 @@ specs {
   key: 31
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_31
-    specification:
-      "MUST NOT drop more than 2 frames in 10 seconds (i.e less than 0.333 "
-      "percent frame drop)  for a 1080p 60 fps video session under load. Load "
-      "is defined as a concurrent 1080p to 720p video-only transcoding session "
-      "using hardware video codecs, as well as a 128 kbps AAC audio playback."
     required_values {
       key: "frame_drops_per_30sec"
       value {
         int_value: 6
+      }
+    }
+    spec_values: {
+      key: "frame_drops_per_10sec"
+      value: {
+        int_value: 2
+      }
+    }
+    spec_values: {
+      key: "frame_drop_percent"
+      value: {
+        double_value: .333
       }
     }
     required_values {
@@ -133,6 +191,12 @@ specs {
       key: "resolution"
       value {
         int_value: 1080
+      }
+    }
+    spec_values: {
+      key: "resolution_str"
+      value: {
+        string_value: "1080p"
       }
     }
     test_config_id: "1080p_60fps"
@@ -142,11 +206,6 @@ specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST NOT drop more than 1 frame in 10 seconds (i.e less than 0.167 "
-      "percent frame drop)  for a 1080p 60 fps video session under load. Load "
-      "is defined as a concurrent 1080p to 720p video-only transcoding session "
-      "using hardware video codecs, as well as a 128 kbps AAC audio playback."
     required_values {
       key: "frame_drops_per_30sec"
       value {
@@ -159,10 +218,28 @@ specs {
         double_value: 60.0
       }
     }
+    spec_values: {
+      key: "frame_drops_per_10sec"
+      value: {
+        int_value: 1
+      }
+    }
+    spec_values: {
+      key: "frame_drop_percent"
+      value: {
+        double_value: .167
+      }
+    }
     required_values {
       key: "resolution"
       value {
         int_value: 1080
+      }
+    }
+    spec_values: {
+      key: "resolution_str"
+      value: {
+        string_value: "1080p"
       }
     }
     test_config_id: "1080p_60fps"
@@ -172,13 +249,22 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST NOT drop more than 1 frame in 10 seconds (i.e less than 0.167 "
-      "percent frame drop) for a 4K 60 fps video session under load."
     required_values {
       key: "frame_drops_per_30sec"
       value {
         int_value: 3
+      }
+    }
+    spec_values: {
+      key: "frame_drops_per_10sec"
+      value: {
+        int_value: 1
+      }
+    }
+    spec_values: {
+      key: "frame_drop_percent"
+      value: {
+        double_value: .167
       }
     }
     required_values {
@@ -191,6 +277,12 @@ specs {
       key: "resolution"
       value {
         int_value: 2160
+      }
+    }
+    spec_values: {
+      key: "resolution_str"
+      value: {
+        string_value: "4K"
       }
     }
     test_config_id: "4k_60fps"
@@ -200,13 +292,22 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST NOT drop more than 1 frame in 10 seconds (i.e., less than 0.167 "
-      "percent frame drop) for a 4K 60 fps video session under load."
     required_values {
       key: "frame_drops_per_30sec"
       value {
         int_value: 3
+      }
+    }
+    spec_values: {
+      key: "frame_drops_per_10sec"
+      value: {
+        int_value: 1
+      }
+    }
+    spec_values: {
+      key: "frame_drop_percent"
+      value: {
+        double_value: .167
       }
     }
     required_values {
@@ -219,6 +320,12 @@ specs {
       key: "resolution"
       value {
         int_value: 2160
+      }
+    }
+    spec_values: {
+      key: "resolution_str"
+      value: {
+        string_value: "4K"
       }
     }
     test_config_id: "4k_60fps"
@@ -228,13 +335,22 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST NOT drop more than 1 frame in 10 seconds (i.e., less than 0.167 "
-      "percent frame drop) for a 4K 60 fps video session under load."
     required_values {
       key: "frame_drops_per_30sec"
       value {
         int_value: 3
+      }
+    }
+    spec_values: {
+      key: "frame_drops_per_10sec"
+      value: {
+        int_value: 1
+      }
+    }
+    spec_values: {
+      key: "frame_drop_percent"
+      value: {
+        double_value: .167
       }
     }
     required_values {
@@ -247,6 +363,12 @@ specs {
       key: "resolution"
       value {
         int_value: 2160
+      }
+    }
+    spec_values: {
+      key: "resolution_str"
+      value: {
+        string_value: "4K"
       }
     }
     test_config_id: "4k_60fps"
