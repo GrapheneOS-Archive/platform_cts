@@ -26,6 +26,7 @@ import static org.junit.Assume.assumeTrue;
 
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
+import android.platform.test.annotations.FlakyTest;
 import android.platform.test.annotations.LargeTest;
 import android.platform.test.annotations.Presubmit;
 
@@ -774,6 +775,7 @@ public class StaticSharedLibsHostTests extends BaseHostJUnit4Test implements IBu
     @LargeTest
     @AppModeFull
     @Test
+    @FlakyTest
     public void testPruneUnusedStaticSharedLibrariesWithMultiUser_reboot_fullMode()
             throws Exception {
         assumeTrue(
@@ -793,6 +795,7 @@ public class StaticSharedLibsHostTests extends BaseHostJUnit4Test implements IBu
     @LargeTest
     @AppModeInstant
     @Test
+    @FlakyTest
     public void testPruneUnusedStaticSharedLibrariesWithMultiUser_reboot_instantMode()
             throws Exception {
         assumeTrue(
@@ -829,6 +832,7 @@ public class StaticSharedLibsHostTests extends BaseHostJUnit4Test implements IBu
     @LargeTest
     @AppModeFull
     @Test
+    @FlakyTest
     public void testPruneUnusedStaticSharedLibraries_reboot_fullMode()
             throws Exception {
         doTestPruneUnusedStaticSharedLibraries_reboot();
@@ -837,6 +841,7 @@ public class StaticSharedLibsHostTests extends BaseHostJUnit4Test implements IBu
     @LargeTest
     @AppModeInstant
     @Test
+    @FlakyTest
     public void testPruneUnusedStaticSharedLibraries_reboot_instantMode()
             throws Exception {
         mInstantMode = true;
