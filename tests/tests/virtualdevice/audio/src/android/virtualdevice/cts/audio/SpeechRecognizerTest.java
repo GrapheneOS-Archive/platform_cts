@@ -19,6 +19,7 @@ package android.virtualdevice.cts.audio;
 import static android.Manifest.permission.GRANT_RUNTIME_PERMISSIONS;
 import static android.Manifest.permission.MODIFY_AUDIO_ROUTING;
 import static android.Manifest.permission.RECORD_AUDIO;
+import static android.companion.virtual.VirtualDeviceManager.PERSISTENT_DEVICE_ID_DEFAULT;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
@@ -26,15 +27,18 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assume.assumeTrue;
 
+import android.app.role.RoleManager;
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
 import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.media.AudioRecordingConfiguration;
 import android.os.Bundle;
 import android.os.UserHandle;
+import android.permission.PermissionManager;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.speech.RecognitionListener;
@@ -42,6 +46,7 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
+import androidx.annotation.NonNull;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.google.common.util.concurrent.ListenableFuture;
@@ -95,7 +100,7 @@ public class SpeechRecognizerTest {
                         .getTargetContext()
                         .createDeviceContext(mVirtualDevice.getDeviceId());
 
-        grantRecordAudioPermission(mVirtualDevice.getDeviceId());
+        grantRecordAudioPermission(mVirtualDeviceContext);
     }
 
     @Test
@@ -159,9 +164,40 @@ public class SpeechRecognizerTest {
         }
     }
 
-    private void grantRecordAudioPermission(int deviceId) {
-        Context deviceContext =
-                getInstrumentation().getTargetContext().createDeviceContext(deviceId);
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VDM_PROPAGATE_DEVICE_ID_TO_ATTRIBUTION_CONTEXT)
+    public void systemSpeechRecognizerRoleHolder_hasRecordAudioPermissionOnVirtualDevice() {
+        RoleManager roleManager =
+                getInstrumentation().getTargetContext().getSystemService(RoleManager.class);
+        List<String> roleHolders =
+                roleManager.getRoleHolders("android.app.role.SYSTEM_SPEECH_RECOGNIZER");
+        assumeTrue("No system speech recognizer role holder", !roleHolders.isEmpty());
+
+        PermissionManager permissionManager =
+                getInstrumentation().getTargetContext().getSystemService(PermissionManager.class);
+
+        PackageManager devicePackageManager = mVirtualDeviceContext.getPackageManager();
+
+        for (String roleHolder : roleHolders) {
+            assumeTrue(
+                    "Role holder " + roleHolder + " must have RECORD_AUDIO on default device",
+                    permissionManager.checkPermission(
+                                    RECORD_AUDIO, roleHolder, PERSISTENT_DEVICE_ID_DEFAULT)
+                            == PackageManager.PERMISSION_GRANTED);
+
+            assertThat(
+                            permissionManager.checkPermission(
+                                    RECORD_AUDIO,
+                                    roleHolder,
+                                    mVirtualDevice.getPersistentDeviceId()))
+                    .isEqualTo(PackageManager.PERMISSION_GRANTED);
+
+            assertThat(devicePackageManager.checkPermission(RECORD_AUDIO, roleHolder))
+                    .isEqualTo(PackageManager.PERMISSION_GRANTED);
+        }
+    }
+
+    private void grantRecordAudioPermission(@NonNull Context deviceContext) {
         deviceContext
                 .getPackageManager()
                 .grantRuntimePermission(
