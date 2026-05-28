@@ -654,10 +654,8 @@ public class HotwordDetectionServiceBasicTest {
         try {
             mService.initOnFailureLatch();
 
-            runWithShellPermissionIdentity(() -> {
-                alwaysOnHotwordDetector.startRecognition(Helper.createFakeAudioStream(),
-                        Helper.createFakeAudioFormat(), Helper.createFakePersistableBundleData());
-            });
+            alwaysOnHotwordDetector.startRecognition(Helper.createFakeAudioStream(),
+                    Helper.createFakeAudioFormat(), Helper.createFakePersistableBundleData());
 
             mService.waitOnFailureCalled();
 
@@ -679,10 +677,8 @@ public class HotwordDetectionServiceBasicTest {
         try {
             mService.initOnFailureLatch();
 
-            runWithShellPermissionIdentity(() -> {
-                softwareHotwordDetector.startRecognition(Helper.createFakeAudioStream(),
-                        Helper.createFakeAudioFormat(), Helper.createFakePersistableBundleData());
-            });
+            softwareHotwordDetector.startRecognition(Helper.createFakeAudioStream(),
+                    Helper.createFakeAudioFormat(), Helper.createFakePersistableBundleData());
 
             mService.waitOnFailureCalled();
 
