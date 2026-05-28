@@ -14,6 +14,8 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: RequirementList
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 all_mpcs: [
   1,
   10,

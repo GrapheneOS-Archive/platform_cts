@@ -14,6 +14,8 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.4.3/H-3-1"
 comment: "This IS NOT required for any media performance class."
 group: GROUP_HARDWARE

@@ -14,13 +14,15 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.6/H-3-1"
 group: GROUP_MEDIA
 name: "Audio CPU Workload"
 abbreviated_spec: "Switch 1 to {{.alternate_num_voices}} voices; 0 underruns"
 specification:
-  "MUST be able to handle switching from playing 1 sine wave to {{.alternate_num_voices}} sine "
-  "waves with no underrun of audio buffers."
+  "MUST be able to handle switching from playing 1 sine wave to "
+  "{{.alternate_num_voices}} sine waves with no underrun of audio buffers."
 description: "Test the ability to switch audio loads without glitching."
 specs {
   key: 37

@@ -14,15 +14,20 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.5/H-1-6"
 group: GROUP_CAMERA
 name: "Camera Startup Latency"
 abbreviated_spec: "<{{printf \"%.0f\" .front_camera_latency}}ms camera2 startup latency"
 description: "Startup latencies"
-specification: "MUST have camera2 startup latency (open camera to first preview frame) "
-      "< {{.front_camera_latency}} ms as measured by the CTS camera PerformanceTest under ITS "
-      "lighting conditions (3000K) for both primary cameras."
-comment: "This requirement is split into 7.5/H-1-6-1 and 7.5/H-1-6-2 for independent grading."
+specification:
+  "MUST have camera2 startup latency (open camera to first preview frame) < "
+  "{{.front_camera_latency}} ms as measured by the CTS camera PerformanceTest "
+  "under ITS lighting conditions (3000K) for both primary cameras."
+comment:
+  "This requirement is split into 7.5/H-1-6-1 and 7.5/H-1-6-2 for independent "
+  "grading."
 specs {
   key: 10
   value {

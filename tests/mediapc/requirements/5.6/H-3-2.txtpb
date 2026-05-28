@@ -14,11 +14,16 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.6/H-3-2"
 group: GROUP_MEDIA
 name: "USB Audio Output Channels"
 abbreviated_spec: "≥{{.max_output_channel_count}} output channels for USB audio"
-specification: "MUST support at least {{.max_output_channel_count}} output channels for USB audio devices. Channel masks up to {{.max_output_channel_count}} channels must be supported. This includes mono, stereo, quad, 5.1, and 7.1."
+specification:
+  "MUST support at least {{.max_output_channel_count}} output channels for USB "
+  "audio devices. Channel masks up to {{.max_output_channel_count}} channels "
+  "must be supported. This includes mono, stereo, quad, 5.1, and 7.1."
 description: "Support at least 8 output channels for USB audio devices."
 comment:
   "The test may not test up to the maximum number supported but it will "

@@ -14,6 +14,8 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 
 # Split from 7.5/H-1-20 for independent grading.
 id: "7.5/H-1-20-1"
@@ -21,7 +23,9 @@ group: GROUP_CAMERA
 name: "Front Camera Ultra HDR"
 abbreviated_spec: "JPEG_R output by default on primary front camera"
 description: "Ultra HDR support for front primary camera"
-specification: "MUST by default output JPEG_R for the primary front camera in the native camera app."
+specification:
+  "MUST by default output JPEG_R for the primary front camera in the native "
+  "camera app."
 comment: "Split from 7.5/H-1-20 for independent grading."
 specs {
   key: 35
