@@ -96,9 +96,7 @@ public class MediaQualityTest {
         // Ensure the manager exists before proceeding
         assumeTrue(mManager != null);
 
-        if (mManager == null || !isSupported()) {
-            return;
-        }
+        assumeTrue(isSupported());
     }
 
     private boolean isSupported() {
