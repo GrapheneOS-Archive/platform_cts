@@ -37,9 +37,6 @@ import android.security.KeyChain;
 import android.security.KeyChainException;
 
 import com.android.activitycontext.ActivityContext;
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
@@ -47,11 +44,14 @@ import com.android.bedstead.enterprise.policies.KeyManagement;
 import com.android.bedstead.enterprise.policies.KeyManagementWithAdminReceiver;
 import com.android.bedstead.enterprise.policies.KeySelection;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.certificates.Certificates;
 import com.android.bedstead.nene.packages.ProcessReference;
-import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.nene.utils.BlockingBroadcastReceiver;
+import com.android.bedstead.nene.utils.Poll;
 import com.android.compatibility.common.util.BlockingCallback;
 import com.android.compatibility.common.util.FakeKeys;
 
@@ -67,12 +67,9 @@ import java.security.InvalidKeyException;
 import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.cert.Certificate;
-import java.security.Principal;
-import java.util.Collections;
 import java.util.Map;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Test that a DPC can manage keys and certificate on a device by installing, generating and
@@ -193,6 +190,9 @@ public final class KeyManagementTest {
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = KeyManagement.class, singleTestOnly = true)
     public void installKeyPair_nullAdminComponent_throwException() {
+        assumeFalse(
+                "Non-DPC callers are allowed to pass null admin",
+                dpc(sDeviceState).componentName() == null);
         assertThrows(SecurityException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().installKeyPair(
                         /* admin = */ null, PRIVATE_KEY, CERTIFICATE, RSA_ALIAS));
