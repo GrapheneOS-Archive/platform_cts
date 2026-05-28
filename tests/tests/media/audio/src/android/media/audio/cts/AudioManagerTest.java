@@ -102,6 +102,7 @@ import android.media.MicrophoneInfo;
 import android.media.audio.Flags;
 import android.media.audiopolicy.AudioProductStrategy;
 import android.media.audiopolicy.AudioVolumeGroup;
+import android.media.cts.AudioHelper;
 import android.media.cts.Utils;
 import android.os.Build;
 import android.os.Handler;
@@ -171,9 +172,11 @@ public class AudioManagerTest {
             "config_showNotificationSoundPreference";
 
     private static final int MP3_TO_PLAY = R.raw.testmp3; // ~ 5 second mp3
-    private static final long POLL_TIME_PLAY_MUSIC = 2000;
-    private static final long TIME_TO_PLAY = 2000;
-    private static final long TIME_TO_WAIT_CALLBACK_MS = 1000;
+    private static final int TOLERANCE_FACTOR = AudioHelper.isRelaxedTimingDevice() ? 5 : 1;
+    private static final int SOFT_TOLERANCE_FACTOR = AudioHelper.isRelaxedTimingDevice() ? 2 : 1;
+    private static final long POLL_TIME_PLAY_MUSIC = 2000 * TOLERANCE_FACTOR;
+    private static final long TIME_TO_PLAY = 2000 * SOFT_TOLERANCE_FACTOR;
+    private static final long TIME_TO_WAIT_CALLBACK_MS = 1000 * TOLERANCE_FACTOR;
     private static final String APPOPS_OP_STR = "android:write_settings";
     private static final Set<Integer> ALL_KNOWN_ENCAPSULATION_TYPES = Set.of(
             AudioProfile.AUDIO_ENCAPSULATION_TYPE_IEC61937,
@@ -3820,13 +3823,15 @@ public class AudioManagerTest {
         boolean actualIsMusicActive = mAudioManager.isMusicActive();
         while (SystemClock.uptimeMillis() - startPoll < POLL_TIME_PLAY_MUSIC
                 && expectedIsMusicActive != actualIsMusicActive) {
+            SystemClock.sleep(REPEATED_CHECK_POLL_PERIOD_MS);
             actualIsMusicActive = mAudioManager.isMusicActive();
         }
-        assertEquals(actualIsMusicActive, actualIsMusicActive);
+        assertEquals("Music active state mismatch", expectedIsMusicActive, actualIsMusicActive);
     }
 
-    private static final long REPEATED_CHECK_POLL_PERIOD_MS = 100; // 100ms
-    private static final long DEFAULT_ASYNC_CALL_TIMEOUT_MS = 5 * REPEATED_CHECK_POLL_PERIOD_MS;
+    private static final long REPEATED_CHECK_POLL_PERIOD_MS = 100;
+    private static final long DEFAULT_ASYNC_CALL_TIMEOUT_MS = 5 * REPEATED_CHECK_POLL_PERIOD_MS
+            * TOLERANCE_FACTOR;
 
     /**
      * Makes multiple attempts over a given timeout period to test the predicate on an AudioManager
