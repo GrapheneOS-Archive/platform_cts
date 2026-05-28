@@ -46,7 +46,13 @@ android_test {
         "libprotobuf-java-nano",
         "android-common",
         "bedstead",
+        "bedstead-enterprise",
         "bedstead-flags",
+        "ctstestrunner-axt",
+        "truth",
+        "bedstead-root",
+        "TestApp",
+        "Nene",
     ],
     libs: [
         "android.test.base.stubs.system",
@@ -54,6 +60,7 @@ android_test {
     ],
     srcs: [
         "src/**/*.java",
+        "src/**/*.kt",
         "src/**/*.proto",
     ],
     // Tag this module as a cts test artifact

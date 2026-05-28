@@ -32,8 +32,23 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
 
     // mService is initialized in the logger, so lateinit is appropriate here.
     protected lateinit var mService: ServiceInfo
-    var classifiableContent: ClassifiableContent? = null
+    var locusId: String? = null
         protected set
+    var mimeType: String? = null
+        protected set
+    var uri: String? = null
+        protected set
+    var originatingPackageName: String? = null
+        protected set
+
+    val classifiableContent: ClassifiableContent?
+        get() {
+            val locus = locusId ?: return null
+            val mime = mimeType ?: return null
+            val builder = ClassifiableContent.Builder(android.content.LocusId(locus), mime)
+            uri?.let { builder.setUri(android.net.Uri.parse(it)) }
+            return builder.build()
+        }
 
     /** Information about the [Service] which received the intent. */
     fun service(): ServiceInfo {
@@ -43,7 +58,10 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
     override fun toString(): String {
         return "ContentRestrictionAppServiceOnClassifyContentEvent{" +
             ", service=$mService" +
-            ", classifiableContent=$classifiableContent" +
+            ", locusId=$locusId" +
+            ", mimeType=$mimeType" +
+            ", uri=$uri" +
+            ", originatingPackageName=$originatingPackageName" +
             ", packageName='$mPackageName'" +
             ", timestamp=$mTimestamp" +
             "}"
@@ -136,7 +154,10 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
         fun setClassifiableContent(
             classifiableContent: ClassifiableContent
         ): ContentRestrictionAppServiceOnClassifyContentEventLogger {
-            mEvent.classifiableContent = classifiableContent
+            mEvent.locusId = classifiableContent.id?.id
+            mEvent.mimeType = classifiableContent.mimeType
+            mEvent.uri = classifiableContent.uri?.toString()
+            mEvent.originatingPackageName = classifiableContent.originatingPackageName
             return this
         }
     }

@@ -234,6 +234,14 @@ public final class TestAppAppComponentFactory extends AppComponentFactory {
                         intent);
             }
 
+            if (className.endsWith("NonPccContentRestrictionAppService")) {
+                Log.d(LOG_TAG, "Service class (" + className
+                        + ") not found, routing to BaseTestNonPccContentRestrictionAppService");
+                return super.instantiateService(
+                        classLoader,
+                        BaseTestNonPccContentRestrictionAppService.class.getName(),
+                        intent);
+            }
             if (className.endsWith("ContentRestrictionAppService")) {
                 Log.d(LOG_TAG, "Service class (" + className
                         + ") not found, routing to BaseTestContentRestrictionAppService");
