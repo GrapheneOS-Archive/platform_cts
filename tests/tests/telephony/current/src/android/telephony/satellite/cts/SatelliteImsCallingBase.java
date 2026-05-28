@@ -231,15 +231,19 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
         UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             ui.adoptShellPermissionIdentity();
-            // Set the default Subscription values.
-            sSubscriptionManager.setSubscriptionProperty(
-                    subId,
-                    SubscriptionManager.VOIMS_OPT_IN_STATUS,
-                    String.valueOf(sPreviousOptInStatus));
-            sSubscriptionManager.setSubscriptionProperty(
-                    subId,
-                    SubscriptionManager.ENHANCED_4G_MODE_ENABLED,
-                    String.valueOf(sPreviousEn4GMode));
+            if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                // Set the default Subscription values.
+                sSubscriptionManager.setSubscriptionProperty(
+                        subId,
+                        SubscriptionManager.VOIMS_OPT_IN_STATUS,
+                        String.valueOf(sPreviousOptInStatus));
+                sSubscriptionManager.setSubscriptionProperty(
+                        subId,
+                        SubscriptionManager.ENHANCED_4G_MODE_ENABLED,
+                        String.valueOf(sPreviousEn4GMode));
+            } else {
+                logd(LOG_TAG, "cleanUpImsCallingTestEnvironment: Skip restoring subscription properties. subId is invalid.");
+            }
             // Set default dialer
             setDefaultDialer(InstrumentationRegistry.getInstrumentation(), sPreviousDefaultDialer);
 
@@ -251,7 +255,12 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
                 sServiceConnector.disconnectServices();
                 sIsBound = false;
             }
-            overrideCarrierConfig(subId, null);
+
+            if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                overrideCarrierConfig(subId, null);
+            } else {
+                logd(LOG_TAG, "cleanUpImsCallingTestEnvironment: Skip overriding CarrierConfig. subId is invalid.");
+            }
         } finally {
             ui.dropShellPermissionIdentity();
         }
