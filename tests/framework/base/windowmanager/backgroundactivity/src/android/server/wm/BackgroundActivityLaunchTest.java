@@ -1258,7 +1258,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 () -> {
                     TestServiceClient systemTestService =
                             getTestService(APP_A_TEST_SERVICE, UserHandle.SYSTEM);
-                    systemTestService.sendPendingIntent(pi);
+                    systemTestService.sendPendingIntent(pi, SEND_OPTIONS_ALLOW_BAL);
                 },
                 INTERACT_ACROSS_USERS_FULL);
 
