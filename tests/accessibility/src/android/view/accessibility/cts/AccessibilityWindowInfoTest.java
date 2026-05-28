@@ -26,6 +26,9 @@ import android.graphics.Region;
 import android.os.LocaleList;
 import android.os.Parcel;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
 import android.view.Display;
 import android.view.accessibility.AccessibilityWindowInfo;
@@ -48,6 +51,9 @@ public class AccessibilityWindowInfoTest {
     public final AccessibilityDumpOnFailureRule mDumpOnFailureRule =
             new AccessibilityDumpOnFailureRule();
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @SmallTest
     @Test
     public void testObtain() {
@@ -69,7 +75,34 @@ public class AccessibilityWindowInfoTest {
         AccessibilityWindowInfo w2 = AccessibilityWindowInfo.CREATOR.createFromParcel(parcel);
         assertThat(w2).isNotSameInstanceAs(w1);
         assertThat(areWindowsEqual(w1, w2)).isTrue();
+
         parcel.recycle();
+        w1.recycle();
+        w2.recycle();
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_WINDOW_INFO_ASSOCIATION)
+    public void testParceling_windowAssociation() {
+        Parcel parcel = Parcel.obtain();
+        AccessibilityWindowInfo w1 = AccessibilityWindowInfo.obtain();
+
+        w1.setWindowControlId(42);
+        w1.addControlledWindow(100);
+        w1.addControlledWindow(101);
+
+        w1.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        AccessibilityWindowInfo w2 = AccessibilityWindowInfo.CREATOR.createFromParcel(parcel);
+        assertThat(w2).isNotSameInstanceAs(w1);
+        assertThat(areWindowsEqual(w1, w2)).isTrue();
+
+        assertThat(w2.getControlledWindowsCount()).isEqualTo(2);
+
+        parcel.recycle();
+        w1.recycle();
+        w2.recycle();
     }
 
     @SmallTest
@@ -109,6 +142,24 @@ public class AccessibilityWindowInfoTest {
 
     @SmallTest
     @Test
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_WINDOW_INFO_ASSOCIATION)
+    public void testDefaultValues_windowAssociation() {
+        AccessibilityWindowInfo w = AccessibilityWindowInfo.obtain();
+        assertThat(w.getWindowControl()).isNull();
+        assertThat(w.getControlledWindowsCount()).isEqualTo(0);
+
+        try {
+            w.getControlledWindow(0);
+            fail("Expected IndexOutOfBoundsException");
+        } catch (IndexOutOfBoundsException e) {
+            // Expected.
+        }
+
+        w.recycle();
+    }
+
+    @SmallTest
+    @Test
     public void testRecycle() {
         AccessibilityWindowInfo w = AccessibilityWindowInfo.obtain();
         w.recycle();
@@ -141,6 +192,8 @@ public class AccessibilityWindowInfoTest {
         equality &= regions1.equals(regions2);
         equality &= w1.getTransitionTimeMillis() == w2.getTransitionTimeMillis();
         equality &= w1.getLocales().equals(w2.getLocales());
+        // Note that we cannot check for child, parent, root, window control and controlled windows
+        // properties because we do not have a valid connection to the system service.
         return equality;
     }
 }
