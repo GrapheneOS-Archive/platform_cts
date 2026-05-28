@@ -19,9 +19,6 @@ package android.view.inputmethod.cts.util;
 import static android.view.Display.DEFAULT_DISPLAY;
 import static android.view.MotionEvent.ACTION_DOWN;
 import static android.view.MotionEvent.ACTION_UP;
-import static android.view.WindowInsets.Type.displayCutout;
-import static android.view.WindowInsets.Type.systemBars;
-import static android.view.WindowInsets.Type.systemGestures;
 
 import static com.android.compatibility.common.util.SystemUtil.runShellCommandOrThrow;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
@@ -30,6 +27,7 @@ import android.app.Activity;
 import android.app.ActivityTaskManager;
 import android.app.Instrumentation;
 import android.content.Context;
+import android.graphics.Insets;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.SystemClock;
@@ -40,6 +38,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.WindowInsets;
 import android.view.WindowMetrics;
 import android.view.inputmethod.InputMethodManager;
 
@@ -601,26 +600,30 @@ public final class TestUtils {
     }
 
     /**
-     * Inject Motion Events for swipe up on navbar with stylus.
-     * @param activity current test activity.
-     * @param toolType of input {@link MotionEvent#getToolType(int)}.
+     * Inject motion events for swipe back gesture.
+     *
+     * @param activity Current test activity.
+     * @param performGestureWithStylus {@code true} if the motion events should be stylus events,
+     *     and {@code false} if they should be touch screen finger events.
      */
-    public static void injectNavBarToHomeGestureEvents(
-            @NonNull Activity activity, int toolType) {
-        WindowMetrics metrics = activity.getWindowManager().getCurrentWindowMetrics();
+    public static void injectBackGestureEvents(
+            @NonNull Activity activity, boolean performGestureWithStylus) {
+        WindowMetrics metrics = activity.getWindowManager().getMaximumWindowMetrics();
+        Rect bounds = metrics.getBounds();
+        Insets systemGesturesInsets =
+                metrics.getWindowInsets()
+                        .getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures());
 
-        var bounds = new Rect(metrics.getBounds());
-        bounds.inset(metrics.getWindowInsets().getInsetsIgnoringVisibility(
-                displayCutout() | systemBars() | systemGestures()));
-        int startY = bounds.bottom;
-        int startX = bounds.centerX();
-        int endY = bounds.bottom - bounds.height() / 3; // move a third of the screen up
-        int endX = startX;
+        // Swipe from the middle of the system gesture area to the middle of the screen.
+        int startX = bounds.left + systemGesturesInsets.left / 2;
+        int startY = bounds.centerY();
+        int endX = bounds.width() / 2;
+        int endY = startY;
         int steps = 10;
 
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         try (UinputTouchDevice device =
-                toolType == MotionEvent.TOOL_TYPE_STYLUS
+                performGestureWithStylus
                         ? new UinputStylus(instrumentation, activity.getDisplay())
                         : new UinputTouchScreen(instrumentation, activity.getDisplay())) {
             UinputTouchDevice.Pointer pointer;
