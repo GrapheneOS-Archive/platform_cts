@@ -380,6 +380,7 @@ public class TelephonyManagerTest {
     private static final int MAX_READ_BYTES_PER_DROP_BOX_ENTRY = 5000;
     private static final int DROP_BOX_LATCH_TIMEOUT = 3000;
     private CountDownLatch mLatchForDropBox;
+    private volatile long mDropBoxEntryTime = 0L;
     private IntentFilter mDropBoxIntentFilter;
 
     private int mTestSub;
@@ -7516,25 +7517,28 @@ public class TelephonyManagerTest {
     @RequiresFlagsEnabled(
             com.android.server.telecom.flags.Flags.FLAG_TELECOM_RESOLVE_HIDDEN_DEPENDENCIES)
     public void testPersistEmergencyCallDiagnosticData() throws Exception {
-        long startTime = System.currentTimeMillis() - 1;
-        getContext().registerReceiver(new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                String tag =
-                        intent.getStringExtra(DropBoxManager.EXTRA_TAG);
-                if (tag.equals(DROPBOX_TAG)) {
-                    Log.d(TAG, "entry added to dropbox");
-                    mLatchForDropBox.countDown();
-                }
-            }
-        }, mDropBoxIntentFilter);
+        getContext()
+                .registerReceiver(
+                        new BroadcastReceiver() {
+                            @Override
+                            public void onReceive(Context context, Intent intent) {
+                                String tag = intent.getStringExtra(DropBoxManager.EXTRA_TAG);
+                                if (tag.equals(DROPBOX_TAG)) {
+                                    Log.d(TAG, "entry added to dropbox");
+                                    mDropBoxEntryTime =
+                                            intent.getLongExtra(DropBoxManager.EXTRA_TIME, 0L);
+                                    mLatchForDropBox.countDown();
+                                }
+                            }
+                        },
+                        mDropBoxIntentFilter);
 
         TelephonyManager.EmergencyCallDiagnosticData.Builder callDiagnosticBuilder =
                 new TelephonyManager.EmergencyCallDiagnosticData.Builder();
         persistCallDiagnostics(callDiagnosticBuilder, true /* setTelecomDump */,
                 false /* setTelephonyDump */, false /* setLogcatDump */);
-        long nextEntryTime = verifyEmergencyDropBoxEntriesCreatedAndDumped(
-                startTime, false);
+        long nextEntryTime =
+                verifyEmergencyDropBoxEntriesCreatedAndDumped(mDropBoxEntryTime - 1, false);
 
         persistCallDiagnostics(callDiagnosticBuilder, false /* setTelecomDump */,
                 true /* setTelephonyDump */, false /* setLogcatDump */);
