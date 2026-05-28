@@ -14,6 +14,8 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-7"
 group: GROUP_MEDIA
 name: "Video encoder init latency"
@@ -29,7 +31,8 @@ specification:
   "Load here is defined as a concurrent 1080p to 720p video-only transcoding "
   "session using hardware video codecs together with the 1080p audio-video "
   "recording initialization.{{with index .variant \"dolby\"}} For Dolby vision "
-  "codec, the codec initialization latency MUST be {{.codec_initialization_latency_ms}} ms or less.{{end}}"
+  "codec, the codec initialization latency MUST be "
+  "{{.codec_initialization_latency_ms}} ms or less.{{end}}"
 description:
   "Maximum codec initialization latency for a 1080p or smaller video encoding "
   "session for all hardware video encoders when under load."

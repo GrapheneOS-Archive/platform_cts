@@ -14,12 +14,14 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "8.2/H-1-2"
 group: GROUP_PERFORMANCE
 name: "Random Write"
 abbreviated_spec: "≥{{.filesystem_io_rate_mbps}} MB/s"
 description: "Random write performance"
-specification: 
+specification:
   "MUST ensure a random write performance of at least "
   "{{.filesystem_io_rate_mbps}} MB/s."
 specs {
@@ -38,7 +40,7 @@ specs {
   key: 10
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_10
-     required_values {
+    required_values {
       key: "filesystem_io_rate_mbps"
       value {
         double_value: 5.0
@@ -86,7 +88,7 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-     required_values {
+    required_values {
       key: "filesystem_io_rate_mbps"
       value {
         double_value: 10.0
@@ -110,7 +112,7 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-     required_values {
+    required_values {
       key: "filesystem_io_rate_mbps"
       value {
         double_value: 30.0

@@ -14,6 +14,8 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-14"
 group: GROUP_MEDIA
 name: "AV1 Hardware Decoder"
@@ -86,8 +88,10 @@ specs {
       value {
         bool_value: true
       }
-    } 
-    value_diff_explanation: "av1_film_grain and av1_film_over_gpu are used for templating the specification text."
+    }
+    value_diff_explanation:
+      "av1_film_grain and av1_film_over_gpu are used for templating the "
+      "specification text."
   }
 }
 specs {
@@ -109,7 +113,7 @@ specs {
         int_value: 0
       }
     }
-        spec_values {
+    spec_values {
       key: "av1_film_grain"
       value {
         bool_value: true
@@ -121,7 +125,9 @@ specs {
         bool_value: true
       }
     }
-    value_diff_explanation: "av1_film_grain and av1_film_over_gpu are used for templating the specification text."
+    value_diff_explanation:
+      "av1_film_grain and av1_film_over_gpu are used for templating the "
+      "specification text."
   }
 }
 measurements {

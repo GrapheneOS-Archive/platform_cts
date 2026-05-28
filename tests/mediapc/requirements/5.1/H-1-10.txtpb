@@ -14,14 +14,16 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-10"
 group: GROUP_MEDIA
 name: "Video Decoder Sessions"
 abbreviated_spec:
-  "Total 4; {{if eq .resolution 2160}}3@4K30 (incl 1 secure) + 1@1080p30; "
-  "≤2 sessions in 10-bit HDR{{else}}4 instances @ 1080p30, incl 1 secure{{end}}"
-  "{{if .frame_drops_per_sec}}; ≤{{.frame_drops_per_sec}} "
-  "dropped frame/s{{end}}"
+  "Total 4; {{if eq .resolution 2160}}3@4K30 (incl 1 secure) + 1@1080p30; ≤2 "
+  "sessions in 10-bit HDR{{else}}4 instances @ 1080p30, incl 1 "
+  "secure{{end}}{{if .frame_drops_per_sec}}; ≤{{.frame_drops_per_sec}} dropped "
+  "frame/s{{end}}"
 description: "hardware decoders, secure with non-secure hardware decoders"
 specification:
   "MUST support 3 instances of non-secure hardware video decoder sessions "

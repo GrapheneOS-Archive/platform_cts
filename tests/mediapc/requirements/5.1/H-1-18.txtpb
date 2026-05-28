@@ -14,13 +14,19 @@
 #
 # proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-18"
 group: GROUP_MEDIA
 name: "AV1 Encoder"
-abbreviated_spec: "{{.av1_encoder_resolution}}p{{printf \"%.0f\" .av1_encoder_fps}} @ {{.av1_encoder_bitrate}}Mbps"
+abbreviated_spec:
+  "{{.av1_encoder_resolution}}p{{printf \"%.0f\" .av1_encoder_fps}} @ "
+  "{{.av1_encoder_bitrate}}Mbps"
 description: "AV1 encoder"
-specification: "MUST support AV1 encoder which can encode up to {{.av1_encoder_resolution}}p resolution at "
-      "{{.av1_encoder_fps}}fps and {{.av1_encoder_bitrate}}Mbps."
+specification:
+  "MUST support AV1 encoder which can encode up to "
+  "{{.av1_encoder_resolution}}p resolution at {{.av1_encoder_fps}}fps and "
+  "{{.av1_encoder_bitrate}}Mbps."
 specs {
   key: 34
   value {
