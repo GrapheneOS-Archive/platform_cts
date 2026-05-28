@@ -1134,6 +1134,13 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         String satellitePlmn = sMockModemManager.getSimInfo(SLOT_ID_0, SIM_INFO_TYPE_MCC_MNC);
         logd(TAG, "satellitePlmn is " + satellitePlmn);
 
+        grantSatellitePermission();
+        requestAttachEnabledForCarrier(subId, true);
+
+        assertTrue("Failed to register mock subId to CTS geofence bypass list",
+                sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
+                        false, String.valueOf(subId)));
+
         try {
             PersistableBundle bundle = new PersistableBundle();
             PersistableBundle satellitePlmnBundle = new PersistableBundle();
@@ -1146,14 +1153,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                     CarrierConfigManager.KEY_SATELLITE_CONFIGS_PER_PLMN_BUNDLE,
                     satellitePlmnBundle);
             overrideCarrierConfig(subId, bundle);
-            assertTrue(
-                    "Modem should receive setSatelliteNetworkInfo "
-                            + "when CarrierConfig is updated",
-                    sMockModemManager.waitForEventOnSetSatelliteNetworkInfo(1));
-
-            logd("Verify if allowed network info list is configured as expected");
-            List<NetworkInfo> configuredAllowedNetworkInfoList =
-                    getAllowedSatelliteNetworkInfoListConfigured(SLOT_ID_0);
 
             NetworkInfo expectedNetworkInfo = new NetworkInfo();
             expectedNetworkInfo.plmn = satellitePlmn;
@@ -1162,6 +1161,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             expectedNetworkInfo.arfcns = new int[] {};
             expectedNetworkInfo.hasSamePriorityAsTn = false;
             List<NetworkInfo> expectedAllowedNetworkInfoList = List.of(expectedNetworkInfo);
+            waitForAllowedSatelliteNetworkInfoListConfigured(SLOT_ID_0, expectedAllowedNetworkInfoList);
+
+            logd("Verify if allowed network info list is configured as expected");
+            List<NetworkInfo> configuredAllowedNetworkInfoList =
+                    getAllowedSatelliteNetworkInfoListConfigured(SLOT_ID_0);
 
             assertTrue(
                     "Configured allowed NetworkInfo list does not match the expected list",
@@ -1208,7 +1212,52 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                             configuredDisallowedSatelliteNetworkInfoList));
         } finally {
             overrideCarrierConfig(subId, null);
+            sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(true, null);
         }
+    }
+
+    private void waitForAllowedSatelliteNetworkInfoListConfigured(
+            int slotId, List<NetworkInfo> expectedAllowedList) {
+        int maxRetry = 5;
+        int i = 0;
+        for (; i < maxRetry; i++) {
+            logd(
+                    TAG,
+                    "waitForAllowedSatelliteNetworkInfoListConfigured: Waiting for event, iteration"
+                        + " "
+                            + i);
+            if (sMockModemManager.waitForEventOnSetSatelliteNetworkInfo(1)) {
+                List<NetworkInfo> configuredList =
+                        getAllowedSatelliteNetworkInfoListConfigured(slotId);
+                logd(
+                        TAG,
+                        "waitForAllowedSatelliteNetworkInfoListConfigured: configuredAllowedList="
+                                + configuredList);
+
+                if (areNetworkInfoListsTheSame(expectedAllowedList, configuredList)) {
+                    logd(
+                            TAG,
+                            "waitForAllowedSatelliteNetworkInfoListConfigured: Match found! Exiting"
+                                + " barrier.");
+                    break;
+                }
+                logd(
+                        TAG,
+                        "waitForAllowedSatelliteNetworkInfoListConfigured: Config mismatch."
+                            + " Retrying...");
+            } else {
+                logd(
+                        TAG,
+                        "waitForAllowedSatelliteNetworkInfoListConfigured: Timed out waiting for"
+                            + " event on iteration "
+                                + i);
+            }
+        }
+        assertTrue(
+                "Configured allowed NetworkInfo list does not match the expected list after "
+                        + i
+                        + " events.",
+                i < maxRetry);
     }
 
     @Test
