@@ -16,7 +16,7 @@
 
 package android.accessibilityservice.cts;
 
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.content.Intent;
@@ -64,7 +64,7 @@ public class AccessibilitySettingsTest {
         // make sure accessibility settings exist
         String message = "Accessibility settings activity must be launched via Intent " +
                 "Settings.ACTION_ACCESSIBILITY_SETTINGS";
-        assertTrue(message, !resolvedActivities.isEmpty());
+        assertWithMessage(message).that(resolvedActivities).isNotEmpty();
     }
 }
 
