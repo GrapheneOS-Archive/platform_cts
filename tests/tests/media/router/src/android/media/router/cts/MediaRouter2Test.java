@@ -37,6 +37,7 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.STATIC_GRO
 import static androidx.test.ext.truth.os.BundleSubject.assertThat;
 
 import static com.android.media.flags.Flags.FLAG_ENABLE_GET_TRANSFERABLE_ROUTES;
+import static com.android.media.flags.Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2;
 import static com.android.media.flags.Flags.FLAG_ENABLE_PRIVILEGED_ROUTING_FOR_MEDIA_ROUTING_CONTROL;
 import static com.android.media.flags.Flags.FLAG_ENABLE_SUGGESTED_DEVICE_API;
 
@@ -55,6 +56,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.media.MediaRoute2Info;
+import android.media.MediaRoute2ProviderService.SessionCreationParams;
 import android.media.MediaRouter2;
 import android.media.MediaRouter2.ControllerCallback;
 import android.media.MediaRouter2.DeviceSuggestionsUpdatesCallback;
@@ -1886,6 +1888,27 @@ public class MediaRouter2Test {
         assertThat(controller.getRoutingSessionInfo().getTransferReason())
                 .isEqualTo(RoutingSessionInfo.TRANSFER_REASON_SYSTEM_REQUEST);
         assertThat(controller.wasTransferInitiatedBySelf()).isTrue();
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    @Test
+    public void sessionCreationParamsBuilder() {
+        long requestId = 1000L;
+        String targetPackageName = "com.android.cts.packagename";
+        String initialRouteId = "initial_route_id";
+        Bundle sessionHints = new Bundle();
+        sessionHints.putString("key", "value");
+
+        SessionCreationParams params =
+                new SessionCreationParams.Builder(requestId, targetPackageName, initialRouteId)
+                        .setSessionHints(sessionHints)
+                        .build();
+
+        assertThat(params.getRequestId()).isEqualTo(requestId);
+        assertThat(params.getTargetPackageName()).isEqualTo(targetPackageName);
+        assertThat(params.getInitiallySelectedRouteId()).isEqualTo(initialRouteId);
+        assertThat(params.getSessionHints()).hasSize(1);
+        assertThat(params.getSessionHints().getString("key")).isEqualTo("value");
     }
 
     private void setRouteListingPreferenceWithComponentName(ComponentName componentName) {
