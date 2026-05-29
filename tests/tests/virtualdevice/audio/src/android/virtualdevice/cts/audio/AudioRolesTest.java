@@ -63,7 +63,7 @@ import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
-public class SpeechRecognizerTest {
+public class AudioRolesTest {
 
     private static final long TIMEOUT_MS = 5000L;
 
@@ -167,11 +167,31 @@ public class SpeechRecognizerTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VDM_PROPAGATE_DEVICE_ID_TO_ATTRIBUTION_CONTEXT)
     public void systemSpeechRecognizerRoleHolder_hasRecordAudioPermissionOnVirtualDevice() {
+        assertRoleHolderHasRecordAudioPermissionOnVirtualDevice(
+                "android.app.role.SYSTEM_SPEECH_RECOGNIZER");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VDM_PROPAGATE_DEVICE_ID_TO_ATTRIBUTION_CONTEXT)
+    public void systemAmbientAudioIntelligenceRoleHolder_hasRecordAudioPermissionOnVirtualDevice() {
+        assertRoleHolderHasRecordAudioPermissionOnVirtualDevice(
+                "android.app.role.SYSTEM_AMBIENT_AUDIO_INTELLIGENCE");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VDM_PROPAGATE_DEVICE_ID_TO_ATTRIBUTION_CONTEXT)
+    public void systemAudioIntelligenceRoleHolder_hasRecordAudioPermissionOnVirtualDevice() {
+        assertRoleHolderHasRecordAudioPermissionOnVirtualDevice(
+                "android.app.role.SYSTEM_AUDIO_INTELLIGENCE");
+    }
+
+    private void assertRoleHolderHasRecordAudioPermissionOnVirtualDevice(String roleName) {
         RoleManager roleManager =
                 getInstrumentation().getTargetContext().getSystemService(RoleManager.class);
-        List<String> roleHolders =
-                roleManager.getRoleHolders("android.app.role.SYSTEM_SPEECH_RECOGNIZER");
-        assumeTrue("No system speech recognizer role holder", !roleHolders.isEmpty());
+        assumeTrue("Role " + roleName + " is not available",
+                roleManager.isRoleAvailable(roleName));
+        List<String> roleHolders = roleManager.getRoleHolders(roleName);
+        assumeTrue("No role holder for " + roleName, !roleHolders.isEmpty());
 
         PermissionManager permissionManager =
                 getInstrumentation().getTargetContext().getSystemService(PermissionManager.class);
