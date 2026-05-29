@@ -19,18 +19,26 @@
 id: "5.1/H-1-12"
 group: GROUP_MEDIA
 name: "Video Decoder Init Latency"
+abbreviated_spec:
+  "≤{{.codec_initialization_latency_ms}}ms @1080p"
+  "{{if ne .codec_initialization_latency_ms "
+  "(index .variant \"dolby\").codec_initialization_latency_ms}} "
+  "(Dolby Vision ≤{{(index .variant \"dolby\")"
+  ".codec_initialization_latency_ms}}ms){{end}}"
 description: "Video decoder initialization latency"
+specification:
+  "MUST have a codec initialization latency of "
+  "{{.codec_initialization_latency_ms}} ms or less for a 1080p or smaller "
+  "video decoding session for all hardware video decoders when under load. "
+  "Load here is defined as a concurrent 1080p to 720p video-only transcoding "
+  "session using hardware video codecs together with the 1080p audio-video "
+  "playback initialization. For Dolby vision codec, the codec initialization "
+  "latency MUST be {{(index .variant "
+  "\"dolby\").codec_initialization_latency_ms}} ms or less."
 specs {
   key: 33
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_33
-    specification:
-      "MUST have a codec initialization latency of 40 ms or less for a 1080p "
-      "or smaller video decoding session for all hardware video decoders when "
-      "under load. Load here is defined as a concurrent 1080p to 720p "
-      "video-only transcoding session using hardware video codecs together "
-      "with the 1080p audio-video playback initialization. For Dolby vision "
-      "codec, the codec initialization latency MUST be 50 ms or less."
     required_values {
       key: "codec_initialization_latency_ms"
       value {
@@ -54,13 +62,6 @@ specs {
   key: 34
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_34
-    specification:
-      "MUST have a codec initialization latency of 40 ms or less for a 1080p "
-      "or smaller video decoding session for all hardware video decoders when "
-      "under load. Load here is defined as a concurrent 1080p to 720p "
-      "video-only transcoding session using hardware video codecs together "
-      "with the 1080p audio-video playback initialization. For Dolby vision "
-      "codec, the codec initialization latency MUST be 50 ms or less."
     required_values {
       key: "codec_initialization_latency_ms"
       value {
@@ -84,13 +85,6 @@ specs {
   key: 35
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_35
-    specification:
-      "MUST have a codec initialization latency of 40 ms or less for a 1080p "
-      "or smaller video decoding session for all hardware video decoders when "
-      "under load. Load here is defined as a concurrent 1080p to 720p "
-      "video-only transcoding session using hardware video codecs together "
-      "with the 1080p audio-video playback initialization. For Dolby vision "
-      "codec, the codec initialization latency MUST be 50 ms or less."
     required_values {
       key: "codec_initialization_latency_ms"
       value {
@@ -114,13 +108,6 @@ specs {
   key: 37
   value {
     mpc: MEDIA_PERFORMANCE_CLASS_37
-    specification:
-      "MUST have a codec initialization latency of 40 ms or less for a 1080p "
-      "or smaller video decoding session for all hardware video decoders when "
-      "under load. Load here is defined as a concurrent 1080p to 720p "
-      "video-only transcoding session using hardware video codecs together "
-      "with the 1080p audio-video playback initialization. For Dolby vision "
-      "codec, the codec initialization latency MUST be 50 ms or less."
     required_values {
       key: "codec_initialization_latency_ms"
       value {
