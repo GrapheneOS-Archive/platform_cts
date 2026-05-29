@@ -27,6 +27,7 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeThat;
 
 import android.app.Activity;
@@ -50,6 +51,8 @@ import android.view.KeyEvent;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
+
+import com.android.compatibility.common.util.MediaUtils;
 
 import org.junit.After;
 import org.junit.Before;
@@ -99,6 +102,7 @@ public class RemoteSubmixTest {
 
     @Before
     public void setup() throws Exception {
+        assumeFalse("Skipping test on cuttlefish", MediaUtils.onCuttlefish());
         mMediaProjection = mMediaProjectionRule.startMediaProjection();
         mActivity = mMediaProjectionRule.getActivity();
         mContext = getInstrumentation().getContext();
