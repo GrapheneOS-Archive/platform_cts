@@ -30,6 +30,9 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
@@ -81,6 +84,14 @@ import java.util.concurrent.atomic.AtomicReference;
 public abstract class InputHidTestCase extends InputTestCase {
 
     private static final String TAG = "InputHidTestCase";
+    /**
+     * Log verbose report messages for HID devices in CTS tests.
+     * The logs will contain the test case name, the raw HID report data being sent,
+     * and the count of expected events being verified.
+     * Enable this via "adb shell setprop log.tag.InputHidTestCase DEBUG".
+     * (Note: This takes effect when the test case is re-run, no device reboot needed).
+     */
+    private static final boolean DEBUG_HID_COMMAND = Log.isLoggable(TAG, Log.DEBUG);
     // Sync with linux uhid_event_type::UHID_OUTPUT
     private static final byte UHID_EVENT_TYPE_UHID_OUTPUT = 6;
     private static final long CALLBACK_TIMEOUT_MILLIS = 5000;
@@ -243,11 +254,36 @@ public abstract class InputHidTestCase extends InputTestCase {
             // Send all of the HID reports
             for (int i = 0; i < testData.reports.size(); i++) {
                 final String report = testData.reports.get(i);
+                if (DEBUG_HID_COMMAND) {
+                    Log.i(TAG, "[" + testData.name + "] Sending HID report: "
+                            + jsonArrayToHexString(report));
+                }
                 mHidDevice.sendHidReport(report);
+            }
+            if (DEBUG_HID_COMMAND) {
+                Log.i(TAG, "[" + testData.name + "] Verifying "
+                        + testData.events.size() + " expected events");
             }
             verifyEvents(testData.events);
         }
         assertNoMoreEvents();
+    }
+
+    private static String jsonArrayToHexString(String jsonArrayStr) {
+        try {
+            JSONArray array = new JSONArray(jsonArrayStr);
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < array.length(); i++) {
+                sb.append(String.format("0x%02x", array.getInt(i)));
+                if (i < array.length() - 1) {
+                    sb.append(", ");
+                }
+            }
+            sb.append("]");
+            return sb.toString();
+        } catch (JSONException e) {
+            return jsonArrayStr;
+        }
     }
 
     private boolean verifyVibratorReportData(HidVibratorTestData test, HidResultData result) {
@@ -434,6 +470,10 @@ public abstract class InputHidTestCase extends InputTestCase {
         // Send all of the HID reports
         for (int i = 0; i < testData.reports.size(); i++) {
             final String report = testData.reports.get(i);
+            if (DEBUG_HID_COMMAND) {
+                Log.i(TAG, "[" + testData.name + "] Sending HID report: "
+                        + jsonArrayToHexString(report));
+            }
             mHidDevice.sendHidReport(report);
         }
         // Wait for power_supply sysfs node to get updated using polling.
@@ -499,6 +539,10 @@ public abstract class InputHidTestCase extends InputTestCase {
                 // Some devices (e.g. Sixaxis) defer sending output packets until they've seen at
                 // least one input packet.
                 if (!test.report.isEmpty()) {
+                    if (DEBUG_HID_COMMAND) {
+                        Log.i(TAG, "[" + test.lightName + "] Sending HID report: "
+                                + jsonArrayToHexString(test.report));
+                    }
                     mHidDevice.sendHidReport(test.report);
                 }
                 // Delay before sysfs node was updated.
