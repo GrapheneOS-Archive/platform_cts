@@ -55,7 +55,7 @@ DEFAULT_GAMMA_LUT = numpy.array([
     math.floor((MAX_LUT_SIZE-1) * math.pow(i/(MAX_LUT_SIZE-1), 1/2.2) + 0.5)
     for i in range(MAX_LUT_SIZE)])
 DEFAULT_GAMMA_LUT_8BIT = numpy.array([
-    math.floor(255.0 * math.pow(i/255.0, 1/2.2) + 0.5)
+    math.floor(_CH_FULL_SCALE * math.pow(i/_CH_FULL_SCALE, 1/2.2) + 0.5)
     for i in range(256)
 ], dtype=numpy.uint8)
 RGB2GRAY_WEIGHTS = (0.299, 0.587, 0.114)
@@ -152,7 +152,7 @@ def capture_scene_image(cam, props, name_with_log_path):
 
 
 def convert_image_to_uint8(image):
-  image = image*255
+  image = image * _CH_FULL_SCALE
   return image.astype(numpy.uint8)
 
 
@@ -359,6 +359,58 @@ def convert_capture_to_rgb_image(cap,
     raise error_util.CameraItsError(f"Invalid format {cap['format']}")
 
 
+def convert_capture_to_rgb_uint8_image(cap,
+                                       props=None,
+                                       apply_ccm_raw_to_rgb=True):
+  """Convert a captured image object directly to a RGB uint8 image.
+
+  Natively converts YUV, JPEG, & Y8 capturing states directly to uint8 arrays
+  without going through floating-point [0.0, 1.0] intermediates, maximizing
+  processing speed and avoiding redundant allocations. RAW streams are processed
+  using floating-point CCM calculations, and then scaled and cast to uint8.
+
+  Args:
+     cap: A capture object as returned by its_session_utils.do_capture.
+     props: (Optional) camera properties object (of static values);
+            required for processing raw images.
+     apply_ccm_raw_to_rgb: (Optional) boolean to apply color correction matrix.
+
+  Returns:
+        RGB uint8 image array, with pixel values in [0, 255].
+  """
+  w = cap['width']
+  h = cap['height']
+  if cap['format'] == 'raw10' or cap['format'] == 'raw10QuadBayer':
+    assert_props_is_not_none(props)
+    is_quad_bayer = cap['format'] == 'raw10QuadBayer'
+    cap = unpack_raw10_capture(cap, is_quad_bayer)
+
+  if cap['format'] == 'raw12':
+    assert_props_is_not_none(props)
+    cap = unpack_raw12_capture(cap)
+
+  if cap['format'] == 'raw14':
+    assert_props_is_not_none(props)
+    cap = unpack_raw14_capture(cap)
+
+  if cap['format'] == 'yuv':
+    y = cap['data'][0: w * h]
+    u = cap['data'][w * h: w * h * 5//4]
+    v = cap['data'][w * h * 5//4: w * h * 6//4]
+    return convert_yuv420_planar_to_rgb_uint8_image(y, u, v, w, h)
+  elif cap['format'] in ('jpeg', 'jpeg_r', 'heic_ultrahdr'):
+    return decompress_jpeg_to_rgb_uint8_image(cap['data'])
+  elif (cap['format'] in ('raw', 'rawQuadBayer') or
+        cap['format'] in noise_model_constants.VALID_RAW_STATS_FORMATS):
+    img_float = convert_capture_to_rgb_image(cap, props, apply_ccm_raw_to_rgb)
+    return convert_image_to_uint8(img_float)
+  elif cap['format'] == 'y8':
+    y = cap['data'][0: w * h]
+    return convert_y8_to_rgb_uint8_image(y, w, h)
+  else:
+    raise error_util.CameraItsError(f"Invalid format {cap['format']}")
+
+
 def unpack_raw10_capture(cap, is_quad_bayer=False):
   """Unpack a raw-10 capture to a raw-16 capture.
 
@@ -555,6 +607,29 @@ def convert_yuv420_planar_to_rgb_image(y_plane, u_plane, v_plane,
   Returns:
     RGB float-3 image array, with pixel values in [0.0, 1.0].
   """
+  img_uint8 = convert_yuv420_planar_to_rgb_uint8_image(
+      y_plane, u_plane, v_plane, w, h, ccm_yuv_to_rgb, yuv_off)
+  return img_uint8.astype(numpy.float32) / _CH_FULL_SCALE
+
+
+def convert_yuv420_planar_to_rgb_uint8_image(y_plane, u_plane, v_plane,
+                                             w, h,
+                                             ccm_yuv_to_rgb=DEFAULT_YUV_TO_RGB_CCM,
+                                             yuv_off=DEFAULT_YUV_OFFSETS):
+  """Convert a YUV420 8-bit planar image directly to a RGB uint8 image.
+
+  Args:
+    y_plane: The packed 8-bit Y plane.
+    u_plane: The packed 8-bit U plane.
+    v_plane: The packed 8-bit V plane.
+    w: The width of the image.
+    h: The height of the image.
+    ccm_yuv_to_rgb: (Optional) the 3x3 CCM to convert from YUV to RGB.
+    yuv_off: (Optional) offsets to subtract from each of Y,U,V values.
+
+  Returns:
+    RGB uint8 image array, with pixel values in [0, 255].
+  """
   y = numpy.subtract(y_plane, yuv_off[0])
   u = numpy.subtract(u_plane, yuv_off[1]).view(numpy.int8)
   v = numpy.subtract(v_plane, yuv_off[2]).view(numpy.int8)
@@ -563,10 +638,10 @@ def convert_yuv420_planar_to_rgb_image(y_plane, u_plane, v_plane,
   yuv = numpy.dstack([y, u.reshape(w * h), v.reshape(w * h)])
   flt = numpy.empty([h, w, 3], dtype=numpy.float32)
   flt.reshape(w * h * 3)[:] = yuv.reshape(h * w * 3)[:]
-  flt = numpy.dot(flt.reshape(w * h, 3), ccm_yuv_to_rgb.T).clip(0, 255)
+  flt = numpy.dot(flt.reshape(w * h, 3), ccm_yuv_to_rgb.T).clip(0, _CH_FULL_SCALE)
   rgb = numpy.empty([h, w, 3], dtype=numpy.uint8)
   rgb.reshape(w * h * 3)[:] = flt.reshape(w * h * 3)[:]
-  return rgb.astype(numpy.float32) / 255.0
+  return rgb
 
 
 def decompress_jpeg_to_rgb_image(jpeg_buffer):
@@ -578,10 +653,23 @@ def decompress_jpeg_to_rgb_image(jpeg_buffer):
   Returns:
      A numpy array for the RGB image, with pixels in [0,1].
   """
+  img_uint8 = decompress_jpeg_to_rgb_uint8_image(jpeg_buffer)
+  return img_uint8 / _CH_FULL_SCALE
+
+
+def decompress_jpeg_to_rgb_uint8_image(jpeg_buffer):
+  """Decompress a JPEG stream directly to a RGB uint8 image.
+
+  Args:
+    jpeg_buffer: The JPEG stream.
+
+  Returns:
+     A numpy array for the RGB image, with pixels in [0, 255] uint8.
+  """
   img = Image.open(io.BytesIO(jpeg_buffer))
   w = img.size[0]
   h = img.size[1]
-  return numpy.array(img).reshape((h, w, 3)) / 255.0
+  return numpy.array(img).reshape((h, w, 3))
 
 
 def decompress_ultrahdr_image(ultrahdr_image_path, rgb_hdr_out_path):
@@ -620,7 +708,7 @@ def decompress_jpeg_to_yuv_image(jpeg_buffer):
   img = img.convert('YCbCr')
   w = img.size[0]
   h = img.size[1]
-  return numpy.array(img).reshape((h, w, 3)) / 255.0
+  return numpy.array(img).reshape((h, w, 3)) / _CH_FULL_SCALE
 
 
 def extract_luma_from_patch(cap, patch_x, patch_y, patch_w, patch_h):
@@ -759,9 +847,9 @@ def convert_capture_to_planes(cap, props=None):
     y = cap['data'][0:w * h]
     u = cap['data'][w * h:w * h * 5 // 4]
     v = cap['data'][w * h * 5 // 4:w * h * 6 // 4]
-    return ((y.astype(numpy.float32) / 255.0).reshape(h, w, 1),
-            (u.astype(numpy.float32) / 255.0).reshape(h // 2, w // 2, 1),
-            (v.astype(numpy.float32) / 255.0).reshape(h // 2, w // 2, 1))
+    return ((y.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h, w, 1),
+            (u.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h // 2, w // 2, 1),
+            (v.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h // 2, w // 2, 1))
   elif cap['format'] == 'jpeg':
     rgb = decompress_jpeg_to_rgb_image(cap['data']).reshape(w * h * 3)
     return (rgb[::3].reshape(h, w, 1), rgb[1::3].reshape(h, w, 1),
@@ -966,10 +1054,25 @@ def convert_y8_to_rgb_image(y_plane, w, h):
   Returns:
     RGB float-3 image array, with pixel values in [0.0, 1.0].
   """
+  img_uint8 = convert_y8_to_rgb_uint8_image(y_plane, w, h)
+  return img_uint8.astype(numpy.float32) / _CH_FULL_SCALE
+
+
+def convert_y8_to_rgb_uint8_image(y_plane, w, h):
+  """Convert a Y 8-bit image directly to an RGB uint8 image.
+
+  Args:
+    y_plane: The packed 8-bit Y plane.
+    w: The width of the image.
+    h: The height of the image.
+
+  Returns:
+    RGB uint8 image array, with pixel values in [0, 255].
+  """
   y3 = numpy.dstack([y_plane, y_plane, y_plane])
   rgb = numpy.empty([h, w, 3], dtype=numpy.uint8)
   rgb.reshape(w * h * 3)[:] = y3.reshape(w * h * 3)[:]
-  return rgb.astype(numpy.float32) / 255.0
+  return rgb
 
 
 def write_uint8_image(img, file_name, apply_gamma=False):
@@ -1026,11 +1129,11 @@ def write_image(img, fname, apply_gamma=False, is_yuv=False):
   (h, w, chans) = img.shape
   if chans == 3:
     if not is_yuv:
-      Image.fromarray((img * 255.0).astype(numpy.uint8), 'RGB').save(fname)
+      Image.fromarray((img * _CH_FULL_SCALE).astype(numpy.uint8), 'RGB').save(fname)
     else:
-      Image.fromarray((img * 255.0).astype(numpy.uint8), 'YCbCr').save(fname)
+      Image.fromarray((img * _CH_FULL_SCALE).astype(numpy.uint8), 'YCbCr').save(fname)
   elif chans == 1:
-    img3 = (img * 255.0).astype(numpy.uint8).repeat(3).reshape(h, w, 3)
+    img3 = (img * _CH_FULL_SCALE).astype(numpy.uint8).repeat(3).reshape(h, w, 3)
     Image.fromarray(img3, 'RGB').save(fname)
   else:
     raise error_util.CameraItsError('Unsupported image type')

@@ -333,8 +333,8 @@ class AspectRatioAndCropTest(its_base_test.ItsBaseTest):
             _check_basic_correctness(cap, fmt_iter, w_iter, h_iter)
             logging.debug('Captured %s with %s %dx%d. Compared size: %dx%d',
                           fmt_iter, fmt_cmpr, w_iter, h_iter, w_cmpr, h_cmpr)
-            img = image_processing_utils.convert_capture_to_rgb_image(cap)
-            img = (img * 255).astype(numpy.uint8)  # cv2 uses [0, 255].
+            # cv2 uses [0, 255].
+            img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
             img_name = f'{name_with_log_path}_{fmt_iter}_with_{fmt_cmpr}_w{w_iter}_h{h_iter}.png'
             circle = opencv_processing_utils.find_circle(
                 img, img_name, image_fov_utils.CIRCLE_MIN_AREA,
