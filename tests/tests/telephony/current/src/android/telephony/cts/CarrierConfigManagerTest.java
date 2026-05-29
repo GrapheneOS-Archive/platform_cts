@@ -97,7 +97,9 @@ import android.telephony.cts.util.TelephonyUtils;
 import android.telephony.satellite.SatelliteManager;
 import android.util.Log;
 
+import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.UndoableContext;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.Permissions;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
@@ -1234,6 +1236,137 @@ public class CarrierConfigManagerTest {
         PersistableBundle overrideBundle = new PersistableBundle(1);
         overrideBundle.putBoolean(KEY_IS_PRIVATE_NETWORK_BOOL, isPrivateNetwork);
         mConfigManager.overrideConfig(subId, overrideBundle);
+    }
+
+    /**
+     * This checks that {@link CarrierConfigManager#overrideConfig(int, PersistableBundle)}
+     * is additive for subsequent calls.
+     */
+    @ApiTest(apis = "android.telephony.CarrierConfigManager#overrideConfig")
+    @Test
+    public void testOverrideConfigAdditive() throws Exception {
+        if (!hasTelephony()) {
+            return;
+        }
+
+        try (PermissionContext p = TestApis.permissions().withPermission(
+                android.Manifest.permission.MODIFY_PHONE_STATE)) {
+            int subId = getTestSubId();
+
+            final String uniqueNameA = "carrier_a_" + System.currentTimeMillis();
+
+            try {
+                // Step 1: Apply override {KEY_CARRIER_NAME_STRING = uniqueNameA}
+                PersistableBundle overrideA = new PersistableBundle();
+                overrideA.putString(CarrierConfigManager.KEY_CARRIER_NAME_STRING, uniqueNameA);
+                mConfigManager.overrideConfig(subId, overrideA);
+
+                // Step 2: Apply override {KEY_CARRIER_NAME_OVERRIDE_BOOL = true}
+                PersistableBundle overrideB = new PersistableBundle();
+                overrideB.putBoolean(CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL, true);
+                mConfigManager.overrideConfig(subId, overrideB);
+
+                // Expected Result: The active configuration must hold both overrides.
+                PollingCheck.waitFor(TIMEOUT_MILLIS, () -> {
+                    PersistableBundle config = mConfigManager.getConfigForSubId(subId);
+                    return config != null && uniqueNameA.equals(config.getString(
+                            CarrierConfigManager.KEY_CARRIER_NAME_STRING))
+                            && config.getBoolean(
+                                    CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL);
+                });
+            } finally {
+                mConfigManager.overrideConfig(subId, null);
+                // Ensure override is cleared before proceeding to other tests
+                PollingCheck.waitFor(TIMEOUT_MILLIS, () -> {
+                    PersistableBundle config = mConfigManager.getConfigForSubId(subId);
+                    return config != null && !uniqueNameA.equals(config.getString(
+                            CarrierConfigManager.KEY_CARRIER_NAME_STRING));
+                });
+            }
+        }
+    }
+
+    /**
+     * This checks that {@link CarrierConfigManager#overrideConfig(int, PersistableBundle)}
+     * is additive and correctly handles overlapping keys and different data types.
+     */
+    @ApiTest(apis = "android.telephony.CarrierConfigManager#overrideConfig")
+    @Test
+    public void testOverrideConfigAdditive_Complex() throws Exception {
+        if (!hasTelephony()) {
+            return;
+        }
+
+        try (PermissionContext p = TestApis.permissions().withPermission(
+                android.Manifest.permission.MODIFY_PHONE_STATE)) {
+            int subId = getTestSubId();
+            final String uniqueNameComplex = "carrier_complex_" + System.currentTimeMillis();
+
+            try {
+                // Step 1: Apply initial override with various types
+                PersistableBundle overrideA = new PersistableBundle();
+                overrideA.putString(CarrierConfigManager.KEY_CARRIER_NAME_STRING,
+                        uniqueNameComplex);
+                overrideA.putBoolean(CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL, false);
+                overrideA.putInt(CarrierConfigManager.KEY_CALL_BARRING_DEFAULT_SERVICE_CLASS_INT,
+                        1);
+                overrideA.putIntArray(
+                        CarrierConfigManager.KEY_RADIO_RESTART_FAILURE_CAUSES_INT_ARRAY,
+                        new int[]{1, 2});
+                overrideA.putStringArray(CarrierConfigManager.KEY_UNLOGGABLE_NUMBERS_STRING_ARRAY,
+                        new String[]{"123"});
+                mConfigManager.overrideConfig(subId, overrideA);
+
+                // Step 2: Apply second override that overlaps and adds new keys
+                PersistableBundle overrideB = new PersistableBundle();
+                // Overlap: Update KEY_CARRIER_NAME_OVERRIDE_BOOL to true
+                overrideB.putBoolean(CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL, true);
+                // New: Add KEY_FORCE_HOME_NETWORK_BOOL
+                overrideB.putBoolean(CarrierConfigManager.KEY_FORCE_HOME_NETWORK_BOOL, true);
+                mConfigManager.overrideConfig(subId, overrideB);
+
+                // Expected Result:
+                // 1. KEY_CARRIER_NAME_STRING = uniqueNameComplex (preserved from A)
+                // 2. KEY_CARRIER_NAME_OVERRIDE_BOOL = true (updated by B)
+                // 3. KEY_CALL_BARRING_DEFAULT_SERVICE_CLASS_INT = 1 (preserved from A)
+                // 4. KEY_RADIO_RESTART_FAILURE_CAUSES_INT_ARRAY = [1, 2] (preserved from A)
+                // 5. KEY_UNLOGGABLE_NUMBERS_STRING_ARRAY = ["123"] (preserved from A)
+                // 6. KEY_FORCE_HOME_NETWORK_BOOL = true (added by B)
+                PollingCheck.waitFor(TIMEOUT_MILLIS, () -> {
+                    PersistableBundle config = mConfigManager.getConfigForSubId(subId);
+                    return config != null && uniqueNameComplex.equals(config.getString(
+                            CarrierConfigManager.KEY_CARRIER_NAME_STRING))
+                            && config.getBoolean(
+                                    CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL)
+                            && config.getInt(
+                            CarrierConfigManager.KEY_CALL_BARRING_DEFAULT_SERVICE_CLASS_INT) == 1
+                            && Arrays.equals(config.getIntArray(
+                            CarrierConfigManager.KEY_RADIO_RESTART_FAILURE_CAUSES_INT_ARRAY),
+                                new int[]{1, 2})
+                            && Arrays.equals(config.getStringArray(
+                            CarrierConfigManager.KEY_UNLOGGABLE_NUMBERS_STRING_ARRAY),
+                                new String[]{"123"})
+                            && config.getBoolean(CarrierConfigManager.KEY_FORCE_HOME_NETWORK_BOOL);
+                });
+            } finally {
+                mConfigManager.overrideConfig(subId, null);
+                // Ensure override is cleared before proceeding to other tests
+                PollingCheck.waitFor(TIMEOUT_MILLIS, () -> {
+                    PersistableBundle config = mConfigManager.getConfigForSubId(subId);
+                    return config != null && !uniqueNameComplex.equals(config.getString(
+                            CarrierConfigManager.KEY_CARRIER_NAME_STRING));
+                });
+            }
+        }
+    }
+
+    private int getTestSubId() {
+        int subId = SubscriptionManager.getDefaultSubscriptionId();
+        if (!SubscriptionManager.isValidSubscriptionId(subId)) {
+            fail("requires a Valid SubId to run test");
+        }
+
+        return subId;
     }
 
     // A data value class to wrap the parameters of carrier config change
