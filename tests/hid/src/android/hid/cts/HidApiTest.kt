@@ -116,7 +116,17 @@ class HidApiTest {
         }
     }
 
-    @ApiTest(apis = ["android.hardware.hid.HidManager#getDevices"])
+    @ApiTest(
+        apis = [
+            "android.hardware.hid.HidManager#getDevices",
+            "android.hardware.hid.HidDevice#getVendorId",
+            "android.hardware.hid.HidDevice#getProductId",
+            "android.hardware.hid.HidDevice#getTransport",
+            "android.hardware.hid.HidDevice#getReportDescriptor",
+            "android.hardware.hid.HidDevice#getUniqueId",
+            "android.hardware.hid.HidDevice#getPhysicalAddress",
+        ]
+    )
     @Test
     fun test_getDevices() {
         val parser = InputJsonParser(mContext)
@@ -128,6 +138,7 @@ class HidApiTest {
         val expectedDescriptor = ByteArray(descriptorArray.length()) { i ->
             descriptorArray.getInt(i).toByte()
         }
+        val expectedUniqueId = json.getString("uniq")
 
         var targetDevice: HidDevice? = null
         for (i in 0 until MAX_POLL_ITERATIONS) {
@@ -152,6 +163,16 @@ class HidApiTest {
         assertWithMessage("Report descriptor must match")
             .that(targetDevice.reportDescriptor)
             .isEqualTo(expectedDescriptor)
+
+        assertWithMessage("Unique ID must match")
+            .that(targetDevice.uniqueId)
+            .isEqualTo(expectedUniqueId)
+
+        // Physical address is an empty string for virtual uhid automated devices
+        // because the driver does not bind to physical bus port hierarchy topology.
+        assertWithMessage("Physical address must not be null")
+            .that(targetDevice.physicalAddress)
+            .isNotNull()
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#open"])
