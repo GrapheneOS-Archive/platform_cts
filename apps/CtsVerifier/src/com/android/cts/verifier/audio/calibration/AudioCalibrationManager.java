@@ -21,8 +21,9 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.HandlerThread;
-import android.os.Looper;
 import android.util.Log;
+
+import com.android.cts.verifier.audio.audiolib.ListenerRegistry;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.duplex.DuplexAudioManager;
@@ -33,7 +34,6 @@ import org.hyphonate.megaaudio.recorder.sinks.AppCallback;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
 
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 public class AudioCalibrationManager implements AppCallback {
     public static final String TAG = AudioCalibrationManager.class.getSimpleName();
@@ -76,53 +76,9 @@ public class AudioCalibrationManager implements AppCallback {
 
     private List<Integer> mChannelIndices;
 
-    // Holds event listeners along with the Handler of the thread that registered them.
-    private static class ListenerWrapper {
-        final CalibrationListener listener;
-        final Handler handler;
-
-        ListenerWrapper(CalibrationListener listener, Handler handler) {
-            this.listener = listener;
-            this.handler = handler;
-        }
-    }
-
-    private final List<ListenerWrapper> mListeners = new CopyOnWriteArrayList<>();
-
-    // Dynamic reflection proxy that intrinsically implements the CalibrationListener interface.
-    // Every method invoked on this proxy is automatically dispatched to all subscribed listeners.
-    // To prevent calling UI tasks from the background thread, if a listener was registered on a
-    // thread with a Looper, callbacks are posted to that Looper.
-    private final CalibrationListener mEventDispatcher =
-            (CalibrationListener)
-                    java.lang.reflect.Proxy.newProxyInstance(
-                            CalibrationListener.class.getClassLoader(),
-                            new Class<?>[] {CalibrationListener.class},
-                            (proxy, method, args) -> {
-                                for (ListenerWrapper w : mListeners) {
-                                    if (w.handler != null) {
-                                        w.handler.post(
-                                                () -> {
-                                                    try {
-                                                        method.invoke(w.listener, args);
-                                                    } catch (Exception e) {
-                                                        Log.e(
-                                                                TAG,
-                                                                "Failed to dispatch event to"
-                                                                    + " looper",
-                                                                e);
-                                                    }
-                                                });
-                                    } else {
-                                        try {
-                                            method.invoke(w.listener, args);
-                                        } catch (Exception e) {
-                                            Log.e(TAG, "Failed to dispatch event directly", e);
-                                        }
-                                    }
-                                }
-                                return null;
-                            });
+    private final ListenerRegistry<CalibrationListener> mListenerRegistry =
+            new ListenerRegistry<>(CalibrationListener.class);
+    private final CalibrationListener mEventDispatcher = mListenerRegistry.getDispatcher();
 
     public interface CalibrationListener {
         /**
@@ -225,11 +181,7 @@ public class AudioCalibrationManager implements AppCallback {
      * @param listener The CalibrationListener to add.
      */
     public void addListener(CalibrationListener listener) {
-        if (listener != null) {
-            Looper looper = Looper.myLooper();
-            Handler handler = (looper != null) ? new Handler(looper) : null;
-            mListeners.add(new ListenerWrapper(listener, handler));
-        }
+        mListenerRegistry.addListener(listener);
     }
 
     /**
@@ -238,16 +190,14 @@ public class AudioCalibrationManager implements AppCallback {
      * @param listener The CalibrationListener to remove.
      */
     public void removeListener(CalibrationListener listener) {
-        if (listener != null) {
-            mListeners.removeIf(wrapper -> wrapper.listener == listener);
-        }
+        mListenerRegistry.removeListener(listener);
     }
 
     /**
      * Removes all listeners from the calibration service.
      */
     public void clearListeners() {
-        mListeners.clear();
+        mListenerRegistry.clearListeners();
     }
 
     /**
@@ -401,6 +351,7 @@ public class AudioCalibrationManager implements AppCallback {
         stopCalibration();
         mDuplexAudioManager.unwind();
         mAutoCalHandler.removeCallbacksAndMessages(null);
+        mListenerRegistry.clearListeners();
         mHandlerThread.quitSafely();
     }
 
