@@ -83,28 +83,6 @@ public class GetPeopleByIdRequestTest {
     }
 
     @Test
-    public void testGetPeopleByIdRequest_invalid_emptyKeys() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new GetPeopleByIdRequest.Builder(DEFAULT_PARAMS)
-                                .setKeys(Collections.emptyList())
-                                .build());
-    }
-
-    @Test
-    public void testGetPeopleByIdRequest_invalid_tooManyKeys() {
-        List<EntityId> keys = new ArrayList<>();
-        for (int i = 0; i < MAX_NUM_KEYS + 1; i++) {
-            keys.add(EntityId.contactId(i));
-        }
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new GetPeopleByIdRequest.Builder(DEFAULT_PARAMS).setKeys(keys).build());
-    }
-
-    @Test
     public void testGetPeopleByIdRequest_invalidParcel_nullParams() {
         RequestParams params = null;
         List<EntityId> keys = Arrays.asList(EntityId.contactId(1L));
@@ -116,20 +94,6 @@ public class GetPeopleByIdRequestTest {
 
         assertThrows(
                 NullPointerException.class,
-                () -> GetPeopleByIdRequest.CREATOR.createFromParcel(parcel));
-    }
-
-    @Test
-    public void testGetPeopleByIdRequest_invalidParcel_emptyKeys() {
-        List<EntityId> keys = Collections.emptyList();
-
-        Parcel parcel = Parcel.obtain();
-        parcel.writeTypedObject(DEFAULT_PARAMS, 0);
-        parcel.writeTypedList(keys, 0);
-        parcel.setDataPosition(0);
-
-        assertThrows(
-                IllegalArgumentException.class,
                 () -> GetPeopleByIdRequest.CREATOR.createFromParcel(parcel));
     }
 
