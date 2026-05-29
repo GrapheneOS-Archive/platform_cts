@@ -15,7 +15,7 @@
  */
 package android.input.cts
 
-import android.hardware.input.SystemAction
+import android.hardware.input.SimpleCustomizationAction
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,22 +36,22 @@ class CustomizationActionTest {
     val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Test
-    fun testSystemAction_validCreationAndFields() {
-        val actionType = SystemAction.SYSTEM_ACTION_TYPE_SCREEN_CAPTURE
-        val action = SystemAction(actionType)
+    fun testSimpleCustomizationAction_validCreationAndFields() {
+        val actionType = SimpleCustomizationAction.TYPE_SCREEN_CAPTURE
+        val action = SimpleCustomizationAction(actionType)
 
-        // Verify the specific system action type
-        assertEquals(actionType, action.systemActionType)
+        // Verify the specific simple action type.
+        assertEquals(actionType, action.type)
     }
 
     @Test
-    fun testSystemAction_equalsAndHashCode() {
-        val typeA = SystemAction.SYSTEM_ACTION_TYPE_BACK
-        val typeB = SystemAction.SYSTEM_ACTION_TYPE_VOLUME_UP
+    fun testSimpleCustomizationAction_equalsAndHashCode() {
+        val typeA = SimpleCustomizationAction.TYPE_BACK
+        val typeB = SimpleCustomizationAction.TYPE_VOLUME_UP
 
-        val action1 = SystemAction(typeA)
-        val action2 = SystemAction(typeA)
-        val action3 = SystemAction(typeB)
+        val action1 = SimpleCustomizationAction(typeA)
+        val action2 = SimpleCustomizationAction(typeA)
+        val action3 = SimpleCustomizationAction(typeB)
 
         // Verify equality
         assertEquals(action1, action2)
@@ -64,33 +64,33 @@ class CustomizationActionTest {
     }
 
     @Test
-    fun testSystemAction_validation() {
+    fun testSimpleCustomizationAction_validation() {
         // Test lower bound
         assertThrows(IllegalArgumentException::class.java) {
-            SystemAction(0)
+            SimpleCustomizationAction(0)
         }
 
         // Test negative value
         assertThrows(IllegalArgumentException::class.java) {
-            SystemAction(-1)
+            SimpleCustomizationAction(-1)
         }
     }
 
     @Test
-    fun testSystemAction_allValidTypesCovered() {
+    fun testSimpleCustomizationAction_allValidTypesCovered() {
         // Ensure common types don't throw during creation
         val typesToVerify = intArrayOf(
-            SystemAction.SYSTEM_ACTION_TYPE_BACK,
-            SystemAction.SYSTEM_ACTION_TYPE_BRIGHTNESS_DOWN,
-            SystemAction.SYSTEM_ACTION_TYPE_BRIGHTNESS_UP,
-            SystemAction.SYSTEM_ACTION_TYPE_MEDIA_PLAY_PAUSE,
-            SystemAction.SYSTEM_ACTION_TYPE_VOLUME_UP,
-            SystemAction.SYSTEM_ACTION_TYPE_VOLUME_MUTE
+            SimpleCustomizationAction.TYPE_BACK,
+            SimpleCustomizationAction.TYPE_BRIGHTNESS_DOWN,
+            SimpleCustomizationAction.TYPE_BRIGHTNESS_UP,
+            SimpleCustomizationAction.TYPE_MEDIA_PLAY_PAUSE,
+            SimpleCustomizationAction.TYPE_VOLUME_UP,
+            SimpleCustomizationAction.TYPE_VOLUME_MUTE
         )
 
         for (type in typesToVerify) {
-            val action = SystemAction(type)
-            assertEquals(type, action.systemActionType)
+            val action = SimpleCustomizationAction(type)
+            assertEquals(type, action.type)
         }
     }
 }
