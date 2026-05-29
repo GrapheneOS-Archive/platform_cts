@@ -21,6 +21,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
+import static com.android.compatibility.common.util.SystemUtil.eventually;
 
 import android.platform.test.annotations.FlakyTest;
 import android.platform.test.annotations.RequiresDevice;
@@ -370,6 +371,13 @@ public abstract class DeviceAndProfileOwnerTest extends BaseDeviceOwnerTest {
         executeDeviceTestMethod(".PermissionsTest", "testPermissionPrompts");
     }
 
+    private void assertPackageUninstalled(String packageName) throws Exception {
+        eventually(() -> assertTrue(
+                !getDevice().executeShellCommand("pm list packages " + packageName)
+                        .trim().contains("package:" + packageName)
+        ), 5000);
+    }
+
     @Test
     public void testPermissionAppUpdate() throws Exception {
         //TODO(b/346501480): Investigate why this test is failing on Auto with a ProfileOwner.
@@ -381,19 +389,21 @@ public abstract class DeviceAndProfileOwnerTest extends BaseDeviceOwnerTest {
         executeDeviceTestMethod(".PermissionsTest", "testCannotRequestPermission");
 
         assertNull(getDevice().uninstallPackage(PERMISSIONS_APP_PKG));
+        assertPackageUninstalled(PERMISSIONS_APP_PKG);
         installAppPermissionAppAsUser();
         executeDeviceTestMethod(".PermissionsTest", "testPermissionGrantStateGranted");
         installAppPermissionAppAsUser();
         executeDeviceTestMethod(".PermissionsTest", "testCanRequestPermission");
 
         assertNull(getDevice().uninstallPackage(PERMISSIONS_APP_PKG));
+        assertPackageUninstalled(PERMISSIONS_APP_PKG);
         installAppPermissionAppAsUser();
         executeDeviceTestMethod(".PermissionsTest", "testPermissionPolicyAutoDeny");
         installAppPermissionAppAsUser();
         executeDeviceTestMethod(".PermissionsTest", "testCannotRequestPermission");
 
         assertNull(getDevice().uninstallPackage(PERMISSIONS_APP_PKG));
-        RunUtil.getDefault().sleep(1000);
+        assertPackageUninstalled(PERMISSIONS_APP_PKG);
         installAppPermissionAppAsUser();
         executeDeviceTestMethod(".PermissionsTest", "testPermissionPolicyAutoGrant");
         installAppPermissionAppAsUser();
