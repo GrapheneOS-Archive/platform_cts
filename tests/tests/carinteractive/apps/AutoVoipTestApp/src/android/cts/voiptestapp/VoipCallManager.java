@@ -19,6 +19,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.telecom.Connection;
@@ -37,6 +38,8 @@ public class VoipCallManager {
     private Context mContext;
 
     private boolean mServiceRegistered;
+
+    private static final Uri PHONE_URI = Uri.fromParts(PhoneAccount.SCHEME_TEL, "1234567", null);
 
     private ServiceConnection mRingingCallConnection =
             new ServiceConnection() {
@@ -77,7 +80,27 @@ public class VoipCallManager {
 
     /** Instantiates a mocked incoming call */
     public void receiveIncomingCall() {
-        // no-op
+        Log.i(TAG, "Receiving Call");
+
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
+                VoipConnectionService.PHONE_ACCOUNT_HANDLE);
+        extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, PHONE_URI);
+
+        mTelecomManager.addNewIncomingCall(VoipConnectionService.PHONE_ACCOUNT_HANDLE, extras);
+    }
+
+    /** Answer all active ringing calls */
+    public void answerRingingCalls() {
+        if (mConnectionService == null) {
+            return;
+        }
+        for (Connection connection : mConnectionService.getAllConnections()) {
+            if (connection.getState() == Connection.STATE_RINGING) {
+                connection.onAnswer();
+            }
+        }
     }
 
     /** Disconnects all active calls */

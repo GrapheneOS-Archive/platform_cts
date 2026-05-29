@@ -39,6 +39,9 @@
                 <action android:name="PLACE_CALL" />
             </intent-filter>
             <intent-filter>
+                <action android:name="RECEIVE_CALL" />
+            </intent-filter>
+            <intent-filter>
                 <action android:name="ANSWER_CALL" />
             </intent-filter>
             <intent-filter>

@@ -23,8 +23,10 @@ import static org.junit.Assert.assertTrue;
 import android.car.Car;
 import android.car.common.BaseDrivingTest;
 import android.car.common.DriveForDurationStep;
+import android.car.common.DriveForDurationStepSwapped;
 import android.car.common.SetToDriveStep;
 import android.car.common.SetToParkStep;
+import android.car.common.SetToParkStepSwapped;
 
 import androidx.test.runner.AndroidJUnit4;
 
@@ -93,6 +95,32 @@ public class CarAlternativeControlsTest extends BaseDrivingTest {
         Step.execute(SetToParkStep.class);
 
         assertThat(Step.execute(VerifyDialerControlsVisibleStep.class)).isTrue();
+
+        SystemUtil.runShellCommand(
+                "am broadcast -a DECLINE_CALL -n " + VOIP_TEST_PKG + "/.VoipBroadcastReceiver");
+    }
+
+    @Test
+    @Interactive
+    @CddTest(requirements = "3.14/A-0-2")
+    public void testDialerControlsShow_setDrive_thenRingingCall() throws Exception {
+        assertTrue(
+                "Device must support background audio " + BACKGROUND_AUDIO_FEATURE,
+                supportsAlternativeAppControls());
+
+        SystemUtil.runShellCommand("am start -n " + VOIP_TEST_PKG + "/.VoipTestActivity");
+
+        assertThat(Step.execute(VerifyVoipReadyStep.class)).isTrue();
+        Step.execute(SetToDriveStep.class);
+
+        SystemUtil.runShellCommand(
+                "am broadcast -a RECEIVE_CALL -n " + VOIP_TEST_PKG + "/.VoipBroadcastReceiver");
+
+        // Use swapped steps to avoid being blocked by the incoming call HUN
+        Step.execute(DriveForDurationStepSwapped.class);
+        Step.execute(SetToParkStepSwapped.class);
+
+        assertThat(Step.execute(VerifyAnswerControlsVisibleStep.class)).isTrue();
 
         SystemUtil.runShellCommand(
                 "am broadcast -a DECLINE_CALL -n " + VOIP_TEST_PKG + "/.VoipBroadcastReceiver");
