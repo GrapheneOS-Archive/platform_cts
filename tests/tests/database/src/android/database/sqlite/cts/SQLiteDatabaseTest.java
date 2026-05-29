@@ -46,6 +46,7 @@ import android.database.sqlite.SQLiteStatement;
 import android.database.sqlite.SQLiteTransactionListener;
 import android.icu.text.Collator;
 import android.icu.util.ULocale;
+import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.test.MoreAsserts;
@@ -1980,6 +1981,7 @@ public class SQLiteDatabaseTest {
     }
 
     @Test
+    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testCloseIdleConnection() throws Exception {
         mDatabase.close();
         SQLiteDatabase.OpenParams params = new SQLiteDatabase.OpenParams.Builder()
@@ -1998,6 +2000,7 @@ public class SQLiteDatabaseTest {
     }
 
     @Test
+    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testNoCloseIdleConnectionForAttachDb() throws Exception {
         mDatabase.close();
         SQLiteDatabase.OpenParams params = new SQLiteDatabase.OpenParams.Builder()
