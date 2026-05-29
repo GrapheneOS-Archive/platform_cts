@@ -38,8 +38,11 @@ annotation class DeviceStateMetadataParameter(
     val packageName: String = SETTINGS_PACKAGE_NAME,
 
     /**
-     * If the value is different from ANY, test parameters will be generated
-     * only for [PerScreenMetadata] that contain an intentUri with itemization.
+     * Filters the generated test parameters based on the presence of itemization in the intentUri.
+     *
+     ** [OptionalBoolean.TRUE] - Generates parameters ONLY for [PerScreenMetadata] WITH itemization.
+     ** [OptionalBoolean.FALSE] - Generates parameters ONLY for [PerScreenMetadata] WITHOUT itemization.
+     ** [OptionalBoolean.ANY] - Generates parameters for all [PerScreenMetadata] (no filtering).
      */
     val itemization: OptionalBoolean = OptionalBoolean.ANY
 )

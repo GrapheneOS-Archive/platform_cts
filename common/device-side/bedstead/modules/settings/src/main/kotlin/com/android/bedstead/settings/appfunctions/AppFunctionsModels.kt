@@ -16,6 +16,7 @@
 package com.android.bedstead.settings.appfunctions
 
 import android.content.Intent
+import com.android.bedstead.settings.removeExternalDataTags
 import java.net.URISyntaxException
 
 /**
@@ -63,14 +64,7 @@ data class DeviceStateItem(
     val itemizationKey: String = "",
 ) {
     val value: String? by lazy {
-        if (jsonValue?.startsWith(START_TAG) == true) {
-            jsonValue.substring(
-                START_TAG.length,
-                jsonValue.length - END_TAG.length
-            )
-        } else {
-            jsonValue
-        }
+        jsonValue.removeExternalDataTags()
     }
 
     override fun toString(): String {
@@ -79,11 +73,6 @@ data class DeviceStateItem(
         } else {
             "$key$$itemizationKey"
         }
-    }
-
-    companion object {
-        const val START_TAG = "<external_data>"
-        const val END_TAG = "</external_data>"
     }
 }
 
@@ -103,7 +92,7 @@ data class PerScreenMetadata(
     val description: String,
     val intentUri: String? = null,
     val deviceStateItemsMetadata: List<DeviceStateItemMetadata> = listOf(),
-    val itemizationTypes: List<String> = listOf()
+    val itemizationTypes: ItemizationType? = null,
 ) {
 
     override fun toString(): String = key ?: "description=$description"
@@ -201,7 +190,11 @@ data class ItemizationType(
 data class ItemizationDetail(
     val key: String,
     val value: String
-)
+) {
+    val keyWithoutTags: String by lazy {
+        key.removeExternalDataTags() ?: ""
+    }
+}
 
 private data class IntegerConstraint(
     val min: Int,
