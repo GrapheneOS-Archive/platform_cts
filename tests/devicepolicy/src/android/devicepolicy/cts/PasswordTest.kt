@@ -1528,27 +1528,30 @@ class PasswordTest {
         )
     }
 
+    private fun enterCorrectPassword(correctPassword: String) {
+        assertThat(TestApis.users().instrumented().lockCredentialEquals(correctPassword)).isTrue()
+    }
+
+    private fun enterWrongPassword(wrongPassword: String) {
+        assertThat(TestApis.users().instrumented().lockCredentialEquals(wrongPassword)).isFalse()
+    }
+
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(
             policy = [PasswordQuality::class]
     )
     @EnsurePasswordSet(password = TEST_PASSWORD)
     fun currentFailedPasswordAttempts_resets_whenPasswordIsCorrect() {
+        val dpm = deviceState.dpc().devicePolicyManager()
         val wrongPassword = TEST_PASSWORD + "5"
-        assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-        ).isEqualTo(0)
-        // Try an incorrect password.
-        assertThat(TestApis.users().instrumented().lockCredentialEquals(wrongPassword)).isFalse()
+        assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(0)
+        // Try a wrong password.
+        enterWrongPassword(wrongPassword)
         // Test that now there is one failed attempt.
-        assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-        ).isEqualTo(1)
+        assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(1)
         // Try the correct password and check the failed attempts number has been reset to 0.
-        assertThat(TestApis.users().instrumented().lockCredentialEquals(TEST_PASSWORD)).isTrue()
-        assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-        ).isEqualTo(0)
+        enterCorrectPassword(TEST_PASSWORD)
+        assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(0)
     }
 
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
@@ -1558,28 +1561,21 @@ class PasswordTest {
     @EnsurePasswordSet(password = TEST_PASSWORD)
     fun currentFailedPasswordAttempts_increasesBy1_onFailedPasswordAttempt() {
         try {
-            val wrongPassword = TEST_PASSWORD + "5"
-            assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-            ).isEqualTo(0)
-            // Try an incorrect password.
-            assertThat(
-                TestApis.users().instrumented().lockCredentialEquals(wrongPassword)
-            ).isFalse()
+            val dpm = deviceState.dpc().devicePolicyManager()
+            val wrongPassword1 = TEST_PASSWORD + "5"
+            val wrongPassword2 = TEST_PASSWORD + "6"
+            assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(0)
+            // Try a wrong password.
+            enterWrongPassword(wrongPassword1)
             // Test that now there is one failed attempt.
-            assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-            ).isEqualTo(1)
-            // Try an incorrect password.
-            assertThat(
-                TestApis.users().instrumented().lockCredentialEquals(wrongPassword)
-            ).isFalse()
+            assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(1)
+            // Try a different wrong password. A different one is used to
+            // accommodate implementations that don't count duplicates.
+            enterWrongPassword(wrongPassword2)
             // Test that now there are two failed attempts.
-            assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-            ).isEqualTo(2)
+            assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(2)
         } finally {
-            // Set back the correct password to reset currentFailedPasswordAttempts.
+            // Try the correct password to reset currentFailedPasswordAttempts.
             TestApis.users().instrumented().lockCredentialEquals(TEST_PASSWORD)
         }
     }
