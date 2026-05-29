@@ -220,6 +220,17 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         tearDownEmergencyCalling();
     }
 
+    private void restoreAdvancedCallingSetting(ImsMmTelManager mmTelManager) {
+        if (mmTelManager != null) {
+            try {
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
+            } catch (Exception e) {
+                logd(LOG_TAG, "Failed to restore advanced calling setting: " + e.getMessage());
+            }
+        }
+    }
+
     @Test
     public void testE911ToEsosHandover_NtnOnly() throws Exception {
         /*
@@ -755,10 +766,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             logd(LOG_TAG, "testE911ToEsosHandover_NtnOnly_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             unregisterTestLocationProvider();
             resetSatelliteAccessControlOverlayConfigs();
             resetSatelliteAccessForSatelliteSubscriptions();
@@ -886,10 +894,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             logd(LOG_TAG, "testE911ToT911Handover_AutoConnect_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(SLOT_ID_0);
             cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
         }
@@ -1024,10 +1029,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             logd(LOG_TAG, "estE911ToT911Handover_AutoConnect_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(SLOT_ID_0);
             cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
         }
@@ -1256,10 +1258,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             + " environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             sTelephonyManager.unregisterTelephonyCallback(ntnStateListener);
             cleanUpImsCallingTestEnvironment(SLOT_ID_0);
             cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
@@ -1399,10 +1398,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             logd(LOG_TAG, "testE911ToEsosHandover_Coex_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
             cleanUpManualConnectTestEnvironment(
                     MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
@@ -1535,10 +1531,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             logd(LOG_TAG, "testE911ToEsosHandover_Coex_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
             cleanUpManualConnectTestEnvironment(
                     MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
@@ -1672,10 +1665,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             logd(LOG_TAG, "testE911ToT911Handover_Coex_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(AUTO_CONNECT_SLOT_ID);
             cleanUpManualConnectTestEnvironment(
                     MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
@@ -1840,10 +1830,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             + " environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(SLOT_ID_0);
             cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
         }
@@ -2004,10 +1991,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             + " test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(SLOT_ID_0);
             cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
         }
@@ -2166,10 +2150,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             + " test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(SLOT_ID_0);
             cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
         }
@@ -2329,10 +2310,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             + " test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(SLOT_ID_0);
             cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
         }

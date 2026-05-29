@@ -21,6 +21,8 @@ import android.annotation.Nullable;
 import android.content.Intent;
 import android.os.Binder;
 import android.os.IBinder;
+import android.os.RemoteCallbackList;
+import android.os.RemoteException;
 import android.telephony.IBooleanConsumer;
 import android.telephony.IIntegerConsumer;
 import android.telephony.satellite.AntennaDirection;
@@ -47,7 +49,6 @@ import android.util.Log;
 import com.android.internal.util.FunctionalUtils;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -79,7 +80,8 @@ public class MockSatelliteService extends SatelliteImplBase {
     };
 
     @NonNull
-    private final Map<IBinder, ISatelliteListener> mRemoteListeners = new HashMap<>();
+    private final RemoteCallbackList<ISatelliteListener> mSatelliteListenerCallbacks =
+            new RemoteCallbackList<>();
     @Nullable private ILocalSatelliteListener mLocalListener;
     private final LocalBinder mBinder = new LocalBinder();
     @SatelliteResult
@@ -123,6 +125,42 @@ public class MockSatelliteService extends SatelliteImplBase {
     private SatelliteNetworkInfo mSatelliteNetworkInfo;
     private PrioritizedNetworkScanRequest mPrioritizedNetworkScanRequest;
     private boolean mIsPrioritizedNetworkScanDisabled;
+    private final Object mBroadcastLock = new Object();
+
+    private interface ListenerAction {
+        void accept(ISatelliteListener listener) throws Exception;
+    }
+
+    private void broadcastToListeners(ListenerAction action) {
+        List<ISatelliteListener> listeners = new ArrayList<>();
+        synchronized (mBroadcastLock) {
+            int count = mSatelliteListenerCallbacks.beginBroadcast();
+            try {
+                for (int i = 0; i < count; i++) {
+                    listeners.add(mSatelliteListenerCallbacks.getBroadcastItem(i));
+                }
+            } finally {
+                mSatelliteListenerCallbacks.finishBroadcast();
+            }
+        }
+        for (ISatelliteListener listener : listeners) {
+            runWithExecutor(
+                    () -> {
+                        try {
+                            action.accept(listener);
+                        } catch (Exception e) {
+                            Log.e(
+                                    TAG,
+                                    "Failed to send to listener. This is likely a"
+                                        + " DeadObjectException caused by the Telephony client"
+                                        + " process crashing or restarting between tests."
+                                        + " RemoteCallbackList will automatically remove this stale"
+                                        + " Binder proxy.",
+                                    e);
+                        }
+                    });
+        }
+    }
 
     /**
      * Create MockSatelliteService using the Executor specified for methods being called from
@@ -171,7 +209,9 @@ public class MockSatelliteService extends SatelliteImplBase {
     @Override
     public void setSatelliteListener(@NonNull ISatelliteListener listener) {
         logd("setSatelliteListener");
-        mRemoteListeners.put(listener.asBinder(), listener);
+        if (listener != null) {
+            mSatelliteListenerCallbacks.register(listener);
+        }
         notifyRemoteServiceConnected();
     }
 
@@ -757,22 +797,18 @@ public class MockSatelliteService extends SatelliteImplBase {
 
     public void sendOnSatelliteDatagramReceived(SatelliteDatagram datagram, int pendingCount) {
         logd("sendOnSatelliteDatagramReceived");
-        mRemoteListeners.values().forEach(listener -> runWithExecutor(() ->
-                listener.onSatelliteDatagramReceived(datagram, pendingCount)));
+        broadcastToListeners(listener -> listener.onSatelliteDatagramReceived(datagram, pendingCount));
         updateSatelliteModemState(SatelliteModemState.SATELLITE_MODEM_STATE_IDLE);
     }
 
     public void sendOnPendingDatagrams() {
         logd("sendOnPendingDatagrams");
-        mRemoteListeners
-                .values()
-                .forEach(listener -> runWithExecutor(listener::onPendingDatagrams));
+        broadcastToListeners(listener -> listener.onPendingDatagrams());
     }
 
     public void sendOnSatellitePositionChanged(PointingInfo pointingInfo) {
         logd("sendOnSatellitePositionChanged");
-        mRemoteListeners.values().forEach(listener -> runWithExecutor(() ->
-                listener.onSatellitePositionChanged(pointingInfo)));
+        broadcastToListeners(listener -> listener.onSatellitePositionChanged(pointingInfo));
     }
 
     /**
@@ -790,8 +826,7 @@ public class MockSatelliteService extends SatelliteImplBase {
     public void sendOnNtnSignalStrengthChanged(NtnSignalStrength ntnSignalStrength) {
         logd("sendOnNtnSignalStrengthChanged");
         mNtnSignalStrength = ntnSignalStrength;
-        mRemoteListeners.values().forEach(listener -> runWithExecutor(() ->
-                listener.onNtnSignalStrengthChanged(ntnSignalStrength)));
+        broadcastToListeners(listener -> listener.onNtnSignalStrengthChanged(ntnSignalStrength));
     }
 
     /**
@@ -799,10 +834,9 @@ public class MockSatelliteService extends SatelliteImplBase {
      * This API is used by CTS test cases to update satellite capabilities.
      * @param satelliteCapabilities The new satellite capabilities.
      */
-    public void sendOnSatelliteCapabilitiesChanged(SatelliteCapabilities satelliteCapabilities) {
+    public void sendOnSatelliteCapabilitiesChanged(SatelliteCapabilities capabilities) {
         logd("sendOnSatelliteCapabilitiesChanged");
-        mRemoteListeners.values().forEach(listener -> runWithExecutor(() ->
-                listener.onSatelliteCapabilitiesChanged(satelliteCapabilities)));
+        broadcastToListeners(listener -> listener.onSatelliteCapabilitiesChanged(capabilities));
     }
 
     /**
@@ -811,8 +845,7 @@ public class MockSatelliteService extends SatelliteImplBase {
      */
     public void sendOnSatelliteSupportedStateChanged(boolean supported) {
         logd("sendOnSatelliteSupportedStateChanged: supported=" + supported);
-        mRemoteListeners.values().forEach(listener -> runWithExecutor(() ->
-                listener.onSatelliteSupportedStateChanged(supported)));
+        broadcastToListeners(listener -> listener.onSatelliteSupportedStateChanged(supported));
     }
 
     public void setWaitToSend(boolean wait) {
@@ -940,8 +973,7 @@ public class MockSatelliteService extends SatelliteImplBase {
      */
     private void updateSatelliteModemState(int modemState) {
         logd("updateSatelliteModemState modemState=" + modemState);
-        mRemoteListeners.values().forEach(listener -> runWithExecutor(() ->
-                listener.onSatelliteModemStateChanged(modemState)));
+        broadcastToListeners(listener -> listener.onSatelliteModemStateChanged(modemState));
         mModemState = modemState;
     }
 
