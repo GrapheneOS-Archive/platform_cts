@@ -201,8 +201,12 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
     @After
     public void tearDown() {
-        final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
-        SystemUtil.runWithShellPermissionIdentity(() -> imm.setStylusWindowIdleTimeoutForTest(0));
+        // mContext may not be initialized if an early setup method skipped the test.
+        if (mContext != null) {
+            final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> imm.setStylusWindowIdleTimeoutForTest(0));
+        }
 
         MockTestActivityUtil.forceStopPackage();
         if (mShouldRestoreInitialHwState) {
