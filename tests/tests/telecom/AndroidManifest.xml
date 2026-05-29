@@ -166,6 +166,7 @@
             <intent-filter>
                 <action android:name="android.telecom.action.PHONE_ACCOUNT_REGISTERED"/>
                 <action android:name="android.telecom.action.PHONE_ACCOUNT_UNREGISTERED"/>
+                <action android:name="android.telecom.action.PHONE_ACCOUNT_CHANGED"/>
             </intent-filter>
         </receiver>
 
