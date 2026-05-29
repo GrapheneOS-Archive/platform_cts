@@ -86,7 +86,24 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
                 getPolicyWithScope(classAnnotations, scope)
             }
 
-        return Policy.canSetPolicyStates(enterprisePolicy, singleTestOnly)
+        // TODO: (b/517906226) - Policy.java currently crashes with NoSuchElementException during
+        // singleTestOnly sweeps for delegate-only policies (policies with permissions/appOps but no
+        // DPC states) because it hardcodes filtering out DynamicParameterizedAnnotation. This
+        // override forces singleTestOnly to false for delegate-only policies as a temporary
+        // workaround until Policy.java is updated to properly support them.
+        val effectiveSingleTestOnly =
+            if (
+                (enterprisePolicy.dpc.isEmpty() ||
+                    enterprisePolicy.dpc.contentEquals(intArrayOf(EnterprisePolicy.NO))) &&
+                    (enterprisePolicy.permissions.isNotEmpty() ||
+                        enterprisePolicy.appOps.isNotEmpty())
+            ) {
+                false
+            } else {
+                singleTestOnly
+            }
+
+        return Policy.canSetPolicyStates(enterprisePolicy, effectiveSingleTestOnly)
     }
 
     private fun CanSetPolicyTest.validate() {
