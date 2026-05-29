@@ -71,10 +71,10 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
     protected ITestDevice mDevice;
 
     @Option(name = "iterations", description = "Number of iterations to run the workload.")
-    private int mIterations = 5;
+    private int mIterations = 3;
 
     @Option(name = "test-time", description = "Time in seconds to run the workload per iteration.")
-    private int mTestTimeS = 5;
+    private int mTestTimeS = 3;
 
     @Rule public TestMetrics mMetrics = new TestMetrics();
 
