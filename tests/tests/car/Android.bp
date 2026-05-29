@@ -71,6 +71,7 @@ android_test {
         ":CtsCarDeprecatedSdkApp",
         ":CtsCarOverlayWindowTestAppSdk22",
         ":CtsCalMediaTestApp",
+        ":CtsCarVoipTestApp",
     ],
     java_resources: [
         ":CarSvcProps_JSON",
