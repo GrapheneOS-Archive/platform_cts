@@ -705,6 +705,7 @@ class AutoRevokeTest {
         context.startActivity(intent, options.toBundle())
 
         waitForIdle()
+        runShellCommandOrThrow("input keyevent KEYCODE_WAKEUP")
         scrollToLabel("Permissions")
 
         click("Permissions")
