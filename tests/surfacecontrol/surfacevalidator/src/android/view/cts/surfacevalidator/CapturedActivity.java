@@ -254,6 +254,9 @@ public class CapturedActivity extends Activity {
 
             assertTrue("Failed to complete creating and setting up VD",
                     setupLatch.await(WAIT_TIMEOUT_S, TimeUnit.SECONDS));
+            assertTrue(
+                    "Failed to wait for first frame",
+                    mSurfacePixelValidator.waitForFirstFrame(WAIT_TIMEOUT_S * 1000));
             assertTrue("Failed to wait for required number of frames",
                     mSurfacePixelValidator.waitForAllFrames(maxCapturedDuration));
             final CountDownLatch testRunLatch = new CountDownLatch(1);

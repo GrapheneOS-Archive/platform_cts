@@ -32,7 +32,6 @@ import android.util.Log;
 import android.util.SparseArray;
 import android.view.Surface;
 
-
 import androidx.annotation.Nullable;
 
 import java.util.concurrent.CountDownLatch;
@@ -63,6 +62,7 @@ public class SurfacePixelValidator2 {
     private final int mRequiredNumFrames;
 
     private final CountDownLatch mRequiredNumFramesDrawnLatch = new CountDownLatch(1);
+    private final CountDownLatch mFirstFrameLatch = new CountDownLatch(1);
 
     private final Handler mHandler;
 
@@ -79,14 +79,15 @@ public class SurfacePixelValidator2 {
 
                     Image.Plane plane = image.getPlanes()[0];
                     if (plane.getPixelStride() != PIXEL_STRIDE) {
-                        throw new IllegalStateException("pixel stride != " + PIXEL_STRIDE + "? "
-                                + plane.getPixelStride());
+                        throw new IllegalStateException(
+                                "pixel stride != " + PIXEL_STRIDE + "? " + plane.getPixelStride());
                     }
                     Trace.endSection();
 
                     int totalFramesSeen;
-                    boolean success = mPixelChecker.validatePlane(plane, mFrameNumber++,
-                            mBoundsToCheck, mWidth, mHeight);
+                    boolean success =
+                            mPixelChecker.validatePlane(
+                                    plane, mFrameNumber++, mBoundsToCheck, mWidth, mHeight);
                     if (success) {
                         mResultSuccessFrames++;
                     } else {
@@ -95,26 +96,38 @@ public class SurfacePixelValidator2 {
 
                     totalFramesSeen = mResultSuccessFrames + mResultFailureFrames;
                     if (DEBUG) {
-                        Log.d(TAG, "Received image " + success + " numSuccess="
-                                + mResultSuccessFrames + " numFail=" + mResultFailureFrames
-                                + " total=" + totalFramesSeen);
+                        Log.d(
+                                TAG,
+                                "Received image "
+                                        + success
+                                        + " numSuccess="
+                                        + mResultSuccessFrames
+                                        + " numFail="
+                                        + mResultFailureFrames
+                                        + " total="
+                                        + totalFramesSeen);
                     }
 
                     if (!success) {
-                        Log.d(TAG, "Failure (" + mPixelChecker.getLastError()
-                                + ") occurred on frame " + totalFramesSeen);
+                        Log.d(
+                                TAG,
+                                "Failure ("
+                                        + mPixelChecker.getLastError()
+                                        + ") occurred on frame "
+                                        + totalFramesSeen);
 
                         if (mFirstFailures.size() < MAX_CAPTURED_FAILURES) {
                             Log.d(TAG, "Capturing bitmap #" + mFirstFailures.size());
                             // error, worth looking at...
-                            Bitmap capture = Bitmap.wrapHardwareBuffer(
-                                            image.getHardwareBuffer(), null)
-                                    .copy(Bitmap.Config.ARGB_8888, false);
+                            Bitmap capture =
+                                    Bitmap.wrapHardwareBuffer(image.getHardwareBuffer(), null)
+                                            .copy(Bitmap.Config.ARGB_8888, false);
                             mFirstFailures.put(totalFramesSeen, capture);
                         }
                     }
 
                     image.close();
+                    mFirstFrameLatch.countDown();
                     if (totalFramesSeen >= mRequiredNumFrames) {
                         mRequiredNumFramesDrawnLatch.countDown();
                     }
@@ -178,6 +191,15 @@ public class SurfacePixelValidator2 {
             assertTrue("Failed to wait for results",
                     countDownLatch.await(5L * HW_TIMEOUT_MULTIPLIER, TimeUnit.SECONDS));
         } catch (InterruptedException e) {
+        }
+    }
+
+    /** Waits for the first frame to be captured. */
+    public boolean waitForFirstFrame(long timeoutMs) {
+        try {
+            return mFirstFrameLatch.await(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            return false;
         }
     }
 
