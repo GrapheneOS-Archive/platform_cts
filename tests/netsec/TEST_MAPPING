@@ -34,9 +34,6 @@
       "name": "CtsNetSecPolicyNetworkSecurityPolicyTestCases"
     },
     {
-      "name": "CtsNetSecPolicyUsesCleartextTrafficDeprecatedTestCases"
-    },
-    {
       "name": "CtsNetSecPolicyUsesCleartextTrafficFalseTestCases"
     },
     {
