@@ -174,7 +174,8 @@ public class PeopleContract_PeopleProviderTest {
             assertThat(result).isNotNull();
             Bundle extras = result.getExtras();
             if (extras != null) {
-                notificationUri = extras.getParcelable("notification_uri", Uri.class);
+                notificationUri =
+                        extras.getParcelable(PeopleContract.EXTRA_NOTIFICATION_URI, Uri.class);
             }
         }
         assertThat(notificationUri).isNotNull();
