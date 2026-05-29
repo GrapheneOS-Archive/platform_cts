@@ -51,7 +51,7 @@ import java.util.regex.Pattern;
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class WattsonHostTest extends BaseHostJUnit4Test {
     protected static final int MAX_MARKER_POLLING_TIME_S = 2;
-    protected static final int POLLING_PERIOD_MS = 500;
+    protected static final int STOP_MARKER_WAIT_TIME_MS= 500;
     protected static final int TRACE_PROCESSOR_TIMEOUT_MS = 1000 * 120;
     protected static final int MAX_MARKERS_TIME_DELTA_NS = (int) 0.5e9;
     protected static final String WATTSON_PERFETTO_CFG_FILE = "wattson.cfg";
@@ -212,20 +212,6 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
         return traceHostFile.getPath();
     }
 
-    protected void busyWaitForTraceMarkerEnd() throws Exception {
-        int totalTimeMs = 0;
-        int maxTimeoutMs = MAX_MARKER_POLLING_TIME_S * 1000;
-        String traceMarker = "";
-        while (traceMarker.trim().isEmpty() && totalTimeMs < maxTimeoutMs) {
-            traceMarker = mDevice.executeShellV2Command(
-                    "tail -n 10 /sys/kernel/tracing/trace | grep wattson_stop")
-                    .getStdout();
-
-            TimeUnit.MILLISECONDS.sleep(POLLING_PERIOD_MS);
-            totalTimeMs += POLLING_PERIOD_MS;
-        }
-    }
-
     protected String runWattson(String traceHostPath) throws Exception {
         CommandResult res = new RunUtil().runTimedCmd(
                 TRACE_PROCESSOR_TIMEOUT_MS,
@@ -278,7 +264,7 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
         mDevice.executeShellV2Command("echo 'I|0|wattson_start' >/sys/kernel/tracing/trace_marker");
         TimeUnit.SECONDS.sleep(timeS);
         mDevice.executeShellV2Command("echo 'I|0|wattson_stop' >/sys/kernel/tracing/trace_marker");
-        busyWaitForTraceMarkerEnd();
+        TimeUnit.MILLISECONDS.sleep(STOP_MARKER_WAIT_TIME_MS);
     }
 
     protected boolean isRunValid(Workload testObj, JSONObject output) throws Exception {
