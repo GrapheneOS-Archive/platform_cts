@@ -2,6 +2,7 @@
   "id": 1,
   "command": "register",
   "name": "Test Buttonpad",
+  "uniq": "test_buttonpad_serial_123",
   "vid": 0x18d1,
   "pid": 0xabcd,
   "bus": "usb",

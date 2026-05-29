@@ -29,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiSelector
 import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.SystemUtil
 import com.android.cts.input.InputJsonParser
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -84,7 +85,48 @@ class HidApiTest {
         mFakeButtonpad?.close()
     }
 
-    @ApiTest(apis = ["android.hardware.hid.HidManager#getDevices"])
+    @ApiTest(apis = ["android.hardware.hid.HidManager#canEnumerateDevices"])
+    @Test
+    fun test_canEnumerateDevices_true() {
+        // AppOpsManager.MODE_ALLOWED is already granted at the package level via
+        // RunCommandTargetPreparer in AndroidTest.xml.
+        assertThat(mHidManager!!.canEnumerateDevices()).isTrue()
+    }
+
+    @ApiTest(apis = ["android.hardware.hid.HidManager#canEnumerateDevices"])
+    @Test
+    fun test_canEnumerateDevices_false() {
+        SystemUtil.runWithShellPermissionIdentity {
+            val appOpsManager = mContext.getSystemService(android.app.AppOpsManager::class.java)!!
+            val uid = mContext.packageManager.getPackageUid(mContext.packageName, 0)
+            try {
+                appOpsManager.setUidMode(
+                    OPSTR_ACCESS_HID,
+                    uid,
+                    android.app.AppOpsManager.MODE_IGNORED
+                )
+                assertThat(mHidManager!!.canEnumerateDevices()).isFalse()
+            } finally {
+                appOpsManager.setUidMode(
+                    OPSTR_ACCESS_HID,
+                    uid,
+                    android.app.AppOpsManager.MODE_ALLOWED
+                )
+            }
+        }
+    }
+
+    @ApiTest(
+        apis = [
+            "android.hardware.hid.HidManager#getDevices",
+            "android.hardware.hid.HidDevice#getVendorId",
+            "android.hardware.hid.HidDevice#getProductId",
+            "android.hardware.hid.HidDevice#getTransport",
+            "android.hardware.hid.HidDevice#getReportDescriptor",
+            "android.hardware.hid.HidDevice#getUniqueId",
+            "android.hardware.hid.HidDevice#getPhysicalAddress",
+        ]
+    )
     @Test
     fun test_getDevices() {
         val parser = InputJsonParser(mContext)
@@ -96,6 +138,7 @@ class HidApiTest {
         val expectedDescriptor = ByteArray(descriptorArray.length()) { i ->
             descriptorArray.getInt(i).toByte()
         }
+        val expectedUniqueId = json.getString("uniq")
 
         var targetDevice: HidDevice? = null
         for (i in 0 until MAX_POLL_ITERATIONS) {
@@ -120,6 +163,16 @@ class HidApiTest {
         assertWithMessage("Report descriptor must match")
             .that(targetDevice.reportDescriptor)
             .isEqualTo(expectedDescriptor)
+
+        assertWithMessage("Unique ID must match")
+            .that(targetDevice.uniqueId)
+            .isEqualTo(expectedUniqueId)
+
+        // Physical address is an empty string for virtual uhid automated devices
+        // because the driver does not bind to physical bus port hierarchy topology.
+        assertWithMessage("Physical address must not be null")
+            .that(targetDevice.physicalAddress)
+            .isNotNull()
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidDevice#open"])
@@ -536,6 +589,9 @@ class HidApiTest {
         allowButton.click()
     }
     companion object {
+      // Redefined here because AppOpsManager.OPSTR_ACCESS_HID is annotated with @hide
+      // and is unavailable when compiling against test_current SDK stubs.
+      private const val OPSTR_ACCESS_HID = "android:access_hid"
       private const val MAX_POLL_ITERATIONS = 50
       private const val POLL_INTERVAL_MS = 100L
       private const val DIALOG_WAIT_MS = 5000L
