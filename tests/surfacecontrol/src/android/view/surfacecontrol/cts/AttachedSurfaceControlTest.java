@@ -567,7 +567,7 @@ public class AttachedSurfaceControlTest {
             final AttachedSurfaceControl asc = activity.getWindow().getRootSurfaceControl();
             final CountDownLatch animEnd = new CountDownLatch(1);
             final CountDownLatch dataReceived = new CountDownLatch(1);
-            final int[] jankCount = new int[] { 0 };
+            final int[] jankCount = new int[] { 0, 0 };
 
             SurfaceControl.OnJankDataListenerRegistration listenerRegistration =
                     asc.registerOnJankDataListener(activity.getMainExecutor(), data -> {
@@ -579,10 +579,11 @@ public class AttachedSurfaceControlTest {
                                     .that(frame.getActualAppFrameTimeNanos())
                                     .isGreaterThan(0);
                             if ((frame.getJankType() & JANK_APPLICATION) != 0) {
-                                assertWithMessage("missed frame timeline mismatch")
-                                        .that(frame.getActualAppFrameTimeNanos())
-                                        .isGreaterThan(frame.getScheduledAppFrameTimeNanos());
                                 jankCount[0]++;
+                                if (frame.getActualAppFrameTimeNanos()
+                                        > frame.getScheduledAppFrameTimeNanos()) {
+                                    jankCount[1]++;
+                                }
                             }
                         }
                         dataReceived.countDown();
@@ -604,6 +605,14 @@ public class AttachedSurfaceControlTest {
 
             assertWithMessage("No frames were marked as janky")
                     .that(jankCount[0])
+                    .isGreaterThan(0);
+
+            // Depending on which version of the jank classification is used, the frame following
+            // the synthetically janky frame may also be marked as janky, due to animaiton time
+            // resync. Such a frame is unlikely to take too much time. So, we count the number of
+            // janky frames where the time is long enough to make the test more stable.
+            assertWithMessage("No janky frames had actual > scheduled app frame time")
+                    .that(jankCount[1])
                     .isGreaterThan(0);
         }
     }
