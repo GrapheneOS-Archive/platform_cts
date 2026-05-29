@@ -21,6 +21,7 @@ import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.SystemClock;
 import android.os.SystemProperties;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Pair;
 import android.view.inputmethod.EditorInfo;
@@ -688,6 +689,16 @@ public final class ImeEventStreamTestUtils {
                 return describe();
             }
         };
+    }
+
+    /**
+     * Returns {@code true} if the {@link EditorInfo#inputType} indicates a password field.
+     */
+    public static boolean isTextPasswordInput(EditorInfo editorInfo) {
+        return editorInfo != null
+                && (editorInfo.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+                && (editorInfo.inputType & InputType.TYPE_MASK_VARIATION)
+                == InputType.TYPE_TEXT_VARIATION_PASSWORD;
     }
 
     public interface DescribedPredicate<T> extends Predicate<ImeEvent> {

@@ -1206,6 +1206,22 @@ public class MockImeSession implements AutoCloseable {
     }
 
     /**
+     * Lets {@link MockIme} to call {@link InputMethodService#sendDefaultEditorAction(boolean)} with
+     * the given parameters.
+     *
+     * @param fromEnterKey to be passed as the {@code fromKey} parameter
+     * @return {@link ImeCommand} object that can be passed to {@link
+     *     ImeEventStreamTestUtils#expectCommand(ImeEventStream, ImeCommand, long)} to wait until
+     *     this event is handled by {@link MockIme}
+     */
+    @NonNull
+    public ImeCommand callSendDefaultEditorAction(boolean fromEnterKey) {
+        final Bundle params = new Bundle();
+        params.putBoolean("fromEnterKey", fromEnterKey);
+        return callCommandInternal("sendDefaultEditorAction", params);
+    }
+
+    /**
      * Lets {@link MockIme} to call {@link InputConnection#performContextMenuAction(int)} with the
      * given parameters.
      *
