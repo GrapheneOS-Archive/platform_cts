@@ -139,7 +139,7 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
         assumeTrue(
                 "Device does not support satellite with mock service",
                 shouldTestSatelliteWithMockService());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assertEquals(getNumberOfActiveSubscriptions(), 0L);
 
         grantSatellitePermission();
