@@ -267,27 +267,6 @@ public class VirtualCameraTest {
                 .onCameraUnavailable(BACK_CAMERA_ID);
     }
 
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_EXTERNAL_CAMERA_DEFAULT_POLICY)
-    public void defaultContext_withVirtualExternalCamera_triggersCameraAvailabilityCallbacks()
-            throws Exception {
-        // Create virtual device with default camera policy.
-        mVirtualDevice = mRule.createManagedVirtualDevice();
-        setupDefaultDeviceCameraManager();
-
-        Set<String> initialCameraIds = Set.of(mCameraManager.getCameraIdListNoLazy());
-
-        VirtualCamera virtualCamera = createVirtualCamera(LENS_FACING_EXTERNAL);
-
-        verify(mMockDefaultContextCameraAvailabilityCallback,
-                timeout(TIMEOUT_MILLIS)).onCameraAvailable(
-                argThat(id -> !initialCameraIds.contains(id)));
-
-        virtualCamera.close();
-        verify(mMockDefaultContextCameraAvailabilityCallback,
-                timeout(TIMEOUT_MILLIS)).onCameraUnavailable(
-                argThat(id -> !initialCameraIds.contains(id)));
-    }
 
     @Test
     public void getCameraIdList_withDefaultContext_withVirtualCamera_doesNotIncludeVirtualCamera()
@@ -553,24 +532,7 @@ public class VirtualCameraTest {
 
         assertThrows(IllegalArgumentException.class, () -> createVirtualCamera(LENS_FACING_FRONT));
         assertThrows(IllegalArgumentException.class, () -> createVirtualCamera(LENS_FACING_BACK));
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_EXTERNAL_CAMERA_DEFAULT_POLICY)
-    public void createExternalVirtualCamera_withDefaultPolicy_succeeds() throws Exception {
-        // Create virtual device with default camera policy.
-        mVirtualDevice = mRule.createManagedVirtualDevice();
-        setupDefaultDeviceCameraManager();
-        List<String> defaultCameraIds = Arrays.asList(mCameraManager.getCameraIdListNoLazy());
-
-        createVirtualCamera(LENS_FACING_EXTERNAL);
-
-        List<String> cameraIds = new ArrayList<>(
-                Arrays.asList(mCameraManager.getCameraIdListNoLazy()));
-        cameraIds.removeAll(defaultCameraIds);
-
-        // only one added virtual external camera on the default device
-        assertThat(cameraIds).hasSize(1);
+        assertThrows(IllegalArgumentException.class, () -> createVirtualCamera(LENS_FACING_EXTERNAL));
     }
 
     @Test
