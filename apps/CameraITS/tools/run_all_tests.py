@@ -1305,7 +1305,8 @@ def main():
             not testing_flash_with_controller):
           print('Turn lights ON in rig and press <ENTER> to continue.')
 
-      print(f'{s} test time: {sum(test_times[s].values())}')
+      if s in test_times:
+        print(f'{s} test time: {sum(test_times[s].values())}')
       # unit is millisecond for execution time record in CtsVerifier
       scene_end_time = int(round(time.time() * 1000))
       skip_string = ''
