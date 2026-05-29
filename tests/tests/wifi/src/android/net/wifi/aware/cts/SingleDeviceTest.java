@@ -2630,5 +2630,134 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         assertEquals(null, request.getDataPathSecurityConfig());
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testAwareAutoPairingPublishConfig() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        PublishConfig publishConfig = new PublishConfig.Builder()
+                .setServiceName("testService")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        assertTrue(publishConfig.isFrameworkOffloadedPairingEnabled());
+
+        Parcel parcelW = Parcel.obtain();
+        publishConfig.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        PublishConfig rereadPublishConfig = PublishConfig.CREATOR.createFromParcel(parcelR);
+        parcelR.recycle();
+
+        assertTrue(rereadPublishConfig.isFrameworkOffloadedPairingEnabled());
+        assertEquals(publishConfig, rereadPublishConfig);
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testAwareAutoPairingSubscribeConfig() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        SubscribeConfig subscribeConfig = new SubscribeConfig.Builder()
+                .setServiceName("testService")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        assertTrue(subscribeConfig.isFrameworkOffloadedPairingEnabled());
+
+        Parcel parcelW = Parcel.obtain();
+        subscribeConfig.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        SubscribeConfig rereadSubscribeConfig = SubscribeConfig.CREATOR.createFromParcel(parcelR);
+        parcelR.recycle();
+
+        assertTrue(rereadSubscribeConfig.isFrameworkOffloadedPairingEnabled());
+        assertEquals(subscribeConfig, rereadSubscribeConfig);
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testAwareAutoPairingCharacteristics() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        Characteristics characteristics = mWifiAwareManager.getCharacteristics();
+        assertNotNull(characteristics);
+        int offloadMethods = characteristics.getSupportedOffloadBootstrappingMethods();
+        assertTrue(offloadMethods >= 0);
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testGetPairedDevicesPrivilegedSecurityException() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        assertThrows(SecurityException.class, () -> {
+            mWifiAwareManager.getPairedDevicesPrivileged(
+                    Executors.newSingleThreadExecutor(),
+                    (map) -> {}
+            );
+        });
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testRemovePairedDevicePrivilegedSecurityException() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        assertThrows(SecurityException.class, () -> {
+            mWifiAwareManager.removePairedDevicePrivileged("packageName", "alias");
+        });
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testGetPairedDevicesPrivilegedWithPermission() throws Exception {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        CountDownLatch latch = new CountDownLatch(1);
+        ShellIdentityUtils.invokeWithShellPermissions(() -> {
+            mWifiAwareManager.getPairedDevicesPrivileged(
+                    Executors.newSingleThreadExecutor(),
+                    (map) -> {
+                        assertNotNull(map);
+                        latch.countDown();
+                    }
+            );
+        });
+        assertTrue("Timeout waiting for getPairedDevicesPrivileged callback",
+                latch.await(10, TimeUnit.SECONDS));
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testRemovePairedDevicePrivilegedWithPermission() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        ShellIdentityUtils.invokeWithShellPermissions(() -> {
+            mWifiAwareManager.removePairedDevicePrivileged("android.net.wifi.aware.cts", null);
+        });
+    }
 
 }
+
