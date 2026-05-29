@@ -37,6 +37,7 @@ import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.DeviceTestRunOptions;
 import com.android.tradefed.util.CommandResult;
+import com.android.tradefed.util.RunUtil;
 
 import org.junit.After;
 import org.junit.Before;
@@ -44,6 +45,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -206,7 +208,12 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
     // custom collection for at least twice this duration.
     private static final long START_CUSTOM_COLLECTION_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(60);
     private static final long DEVICE_RESPONSE_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(2);
-    private static final long WATCHDOG_ACTION_TIMEOUT_MS = 60_000;
+    private static final long WATCHDOG_ACTION_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(60);
+    private static final long READ_NOTIFICATION_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(2);
+    private static final long WATCHDOG_FLUSH_DELAY_MS = TimeUnit.SECONDS.toMillis(5);
+    private static final DateTimeFormatter DATE_SET_FORMATTER =
+            DateTimeFormatter.ofPattern("MMddHHmmyyyy.ss");
+    private static final long DATE_SHIFT_HOURS = 1; // Must be less than 12 hours to avoid AM/PM confusion
 
     /* Used in order to pass instrumentation arguments to the device-side test */
     private DeviceTestRunOptions mDeviceTestRunOptions;
@@ -464,7 +471,7 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
     private long readForegroundBytesFromActivityDump(String packageName) throws Exception {
         AtomicReference<String> notification = new AtomicReference<>();
         PollingCheck.check("No notification received in the activity dump",
-                WATCHDOG_ACTION_TIMEOUT_MS,
+                READ_NOTIFICATION_TIMEOUT_MS,
                 () -> {
                     String dump = fetchActivityDumpsys(packageName);
                     if (dump.startsWith("INFO") && dump.contains("--Notification--")) {
@@ -538,22 +545,36 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
 
     private void checkAndSetDate() throws Exception {
         // Get date in ISO-8601 format
-        LocalDateTime now = LocalDateTime.parse(executeCommand("date +%%FT%%T").trim());
-        if (now.getHour() < 23) {
+        LocalDateTime now = LocalDateTime.parse(executeAndCheckCommand("date +%%FT%%T").trim());
+        if (now.getHour() < (24 - DATE_SHIFT_HOURS)) {
+            // No need to adjust time during this test run.
             return;
         }
-        executeCommand("date %s", now.minusHours(1));
-        CLog.d("DateTime changed from %s to %s", now, now.minusHours(1));
+
+        // Adjust time to give test enough time space.
+        LocalDateTime adjustedTime = now.minusHours(DATE_SHIFT_HOURS);
+        String formattedDate = adjustedTime.format(DATE_SET_FORMATTER);
+        executeAndCheckCommand("date %s", formattedDate);
+        CLog.d("DateTime changed from %s to %s", now, adjustedTime);
+
         mDidModifyDateTime = true;
     }
 
     private void checkAndResetDate() throws Exception {
         if (!mDidModifyDateTime) {
+            // No need to reset time as it was not modified.
             return;
         }
-        LocalDateTime now = LocalDateTime.parse(executeCommand("date +%%FT%%T").trim());
-        executeCommand("date %s", now.plusHours(1));
-        CLog.d("DateTime changed from %s to %s", now, now.plusHours(1));
+        // Get date in ISO-8601 format
+        LocalDateTime now = LocalDateTime.parse(executeAndCheckCommand("date +%%FT%%T").trim());
+
+        // Move time back to original settings.
+        LocalDateTime adjustedTime = now.plusHours(DATE_SHIFT_HOURS);
+        String formattedDate = adjustedTime.format(DATE_SET_FORMATTER);
+        executeAndCheckCommand("date %s", formattedDate);
+        CLog.d("DateTime changed from %s to %s", now, adjustedTime);
+
+        mDidModifyDateTime = false;
     }
 
     private void startCustomCollection() throws Exception {
@@ -575,9 +596,38 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
     private void rebootDeviceAndWait() throws Exception {
         getDevice().executeShellCommand(WATCHDOG_SHUTDOWN_PREPARE_CMD);
         getDevice().executeShellCommand(WATCHDOG_SHUTDOWN_ENTER_CMD);
+        syncBeforeReboot();
         getDevice().reboot();
         getDevice().waitForDeviceAvailable(DEVICE_RESPONSE_TIMEOUT_MS);
+        waitForTestPackageRegistered();
         executeAndCheckCommand(WAIT_FOR_CAR_SERVICE_CMD);
+    }
+
+    private void syncBeforeReboot() throws Exception {
+        // Give the watchdog daemon time to write its state to the filesystem.
+        // This prevents intermittent failures where stats are null after reboot.
+        CLog.i("Waiting for watchdog daemon to flush stats and syncing filesystem...");
+        RunUtil.getDefault().sleep(WATCHDOG_FLUSH_DELAY_MS);
+
+        // Ensure the kernel flushes those writes to the physical storage.
+        getDevice().executeShellCommand("sync");
+    }
+
+    private void waitForTestPackageRegistered() throws Exception {
+        CLog.i("Waiting for test package %s to be registered", WATCHDOG_TEST_PKG);
+        AtomicReference<String> pmOutput = new AtomicReference<>();
+        try {
+            PollingCheck.check("Test package not registered after reboot",
+                    DEVICE_RESPONSE_TIMEOUT_MS,
+                    () -> {
+                        String result = getDevice().executeShellCommand("pm list instrumentation " + WATCHDOG_TEST_PKG);
+                        pmOutput.set(result);
+                        return result.contains(WATCHDOG_TEST_PKG);
+                    });
+        } catch (AssertionError e) {
+            CLog.w("Failed to find test package. Last pm output: %s", pmOutput.get());
+            throw e;
+        }
     }
 
     private String executeAndCheckCommand(String command, Object... args) throws Exception {
