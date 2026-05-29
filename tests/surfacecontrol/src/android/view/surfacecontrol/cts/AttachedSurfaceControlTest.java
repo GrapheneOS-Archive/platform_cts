@@ -466,7 +466,10 @@ public class AttachedSurfaceControlTest {
 
         @Override
         public void surfaceDestroyed(@NonNull SurfaceHolder surfaceHolder) {
-
+            if (mScvh != null) {
+                mScvh.release();
+                mScvh = null;
+            }
         }
 
         public void waitForReady() throws InterruptedException {
