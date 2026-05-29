@@ -35,6 +35,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.filters.SmallTest;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.Preconditions;
 
@@ -46,10 +47,9 @@ import org.junit.Test;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.InputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.BitSet;
 
 @SmallTest
@@ -60,13 +60,22 @@ public class EncoderTestXheAac {
     private static final long K_TIMEOUT_US = 100;
 
     /*
-     * Set this to true to save the encoding results to /data/local/tmp
-     * You will need to make /data/local/tmp writeable, run "setenforce 0",
-     * and remove files left from a previous run.
+     * Set this to true to save the encoding results to
+     * /sdcard/Android/data/android.media.encoder.cts/files/
+     * You will need to make /sdcard/Android/data/android.media.encoder.cts/files
+     * writeable, run "setenforce 0", and remove files left from a previous run.
      */
     private static boolean sSaveResults = false;
 
     static final String mInpPrefix = WorkDir.getMediaDirString();
+
+    private static String getOutputPath(String fileName) {
+        File externalFilesDir =
+                InstrumentationRegistry.getInstrumentation()
+                        .getTargetContext()
+                        .getExternalFilesDir(null);
+        return new File(externalFilesDir, fileName).getAbsolutePath();
+    }
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -207,6 +216,7 @@ public class EncoderTestXheAac {
                 if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
                     if (!muxerStarted) {
                         MediaFormat outFormat = codec.getOutputFormat();
+                        Log.d(TAG, "outFormat (CSD) = " + outFormat);
                         trackIndex = muxer.addTrack(outFormat);
                         muxer.start();
                         muxerStarted = true;
@@ -216,6 +226,7 @@ public class EncoderTestXheAac {
                         (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                     if (!muxerStarted) {
                         MediaFormat outFormat = codec.getOutputFormat();
+                        Log.d(TAG, "outFormat = " + outFormat);
                         trackIndex = muxer.addTrack(outFormat);
                         muxer.start();
                         muxerStarted = true;
@@ -663,9 +674,11 @@ public class EncoderTestXheAac {
         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, AAC_FRAME_SIZE);
         format.setFloat(MediaFormat.KEY_I_FRAME_INTERVAL, .896f);
         format.setLong(MediaFormat.KEY_AUDIO_PRESENTATION_ID, 128);
-        encodeXheAacOnePass("okgoogle123_good.wav",
-                "/data/local/tmp/testXheAacOnePassCBR128.mp4",
-                format, new StreamVerifier(format, 1, 163920, 3 /* FD */, 0, 48000));
+        encodeXheAacOnePass(
+                "okgoogle123_good.wav",
+                getOutputPath("testXheAacOnePassCBR128.mp4"),
+                format,
+                new StreamVerifier(format, 1, 163920, 3 /* FD */, 0, 48000));
     }
 
 
@@ -680,9 +693,11 @@ public class EncoderTestXheAac {
                 MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR);
         format.setInteger(MediaFormat.KEY_QUALITY, 4);
         format.setInteger(MediaFormat.KEY_BIT_RATE, 100000);
-        encodeXheAacOnePass("okgoogle123_good.wav",
-                "/data/local/tmp/testXheAacOnePassVBR4.mp4",
-                format, new StreamVerifier(format, 1, 163920, 3 /* FD */, 0, 48000));
+        encodeXheAacOnePass(
+                "okgoogle123_good.wav",
+                getOutputPath("testXheAacOnePassVBR4.mp4"),
+                format,
+                new StreamVerifier(format, 1, 163920, 3 /* FD */, 0, 48000));
     }
 
     @Test
@@ -707,8 +722,11 @@ public class EncoderTestXheAac {
         format.setInteger(MediaFormat.KEY_SAMPLE_RATE, info.sampleRate);
         format.setInteger(MediaFormat.KEY_CHANNEL_COUNT, info.channels);
 
-        encodeXheAacOnePass(new ByteArrayInputStream(pcm), info,
-                "/data/local/tmp/silence_44100.mp4", format, new StreamVerifier(format, 1, 163920,
-                3 /* FD */, 0, 44100));
+        encodeXheAacOnePass(
+                new ByteArrayInputStream(pcm),
+                info,
+                getOutputPath("silence_44100.mp4"),
+                format,
+                new StreamVerifier(format, 1, 163920, 3 /* FD */, 0, 44100));
     }
 }
