@@ -236,20 +236,17 @@ public class MainHotwordDetectionService extends HotwordDetectionService {
             // We added the fake audio data and set "hotword!" string at the head. Then we simulated
             // to verify the audio data with "hotword!" in HotwordDetectionService. If the audio
             // data includes "hotword!", it means that the hotword is valid.
-            while (fis.available() < 8) {
-                try {
-                    Thread.sleep(10);
-                } catch (InterruptedException e) {
-                    // Nothing
-                }
-                if (System.currentTimeMillis() - startTime > 3000) {
-                    Log.w(TAG, "Over timeout");
+            byte[] buffer = new byte[8];
+            int bytesRead = 0;
+            while (bytesRead < 8) {
+                int read = fis.read(buffer, bytesRead, 8 - bytesRead);
+                if (read < 0) {
+                    Log.w(TAG, "Reached EOF before reading 8 bytes");
+                    callback.onRejected(REJECTED_RESULT);
                     return;
                 }
+                bytesRead += read;
             }
-            Log.d(TAG, "fis.available() = " + fis.available());
-            byte[] buffer = new byte[8];
-            fis.read(buffer, 0, 8);
             if (isSame(buffer, FAKE_HOTWORD_AUDIO_DATA,
                     buffer.length)) {
                 Runnable sendDetect = () -> {
