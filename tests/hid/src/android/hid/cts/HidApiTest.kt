@@ -29,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiSelector
 import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.SystemUtil
 import com.android.cts.input.InputJsonParser
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -82,6 +83,37 @@ class HidApiTest {
     @After
     fun tearDown() {
         mFakeButtonpad?.close()
+    }
+
+    @ApiTest(apis = ["android.hardware.hid.HidManager#canEnumerateDevices"])
+    @Test
+    fun test_canEnumerateDevices_true() {
+        // AppOpsManager.MODE_ALLOWED is already granted at the package level via
+        // RunCommandTargetPreparer in AndroidTest.xml.
+        assertThat(mHidManager!!.canEnumerateDevices()).isTrue()
+    }
+
+    @ApiTest(apis = ["android.hardware.hid.HidManager#canEnumerateDevices"])
+    @Test
+    fun test_canEnumerateDevices_false() {
+        SystemUtil.runWithShellPermissionIdentity {
+            val appOpsManager = mContext.getSystemService(android.app.AppOpsManager::class.java)!!
+            val uid = mContext.packageManager.getPackageUid(mContext.packageName, 0)
+            try {
+                appOpsManager.setUidMode(
+                    OPSTR_ACCESS_HID,
+                    uid,
+                    android.app.AppOpsManager.MODE_IGNORED
+                )
+                assertThat(mHidManager!!.canEnumerateDevices()).isFalse()
+            } finally {
+                appOpsManager.setUidMode(
+                    OPSTR_ACCESS_HID,
+                    uid,
+                    android.app.AppOpsManager.MODE_ALLOWED
+                )
+            }
+        }
     }
 
     @ApiTest(apis = ["android.hardware.hid.HidManager#getDevices"])
@@ -536,6 +568,9 @@ class HidApiTest {
         allowButton.click()
     }
     companion object {
+      // Redefined here because AppOpsManager.OPSTR_ACCESS_HID is annotated with @hide
+      // and is unavailable when compiling against test_current SDK stubs.
+      private const val OPSTR_ACCESS_HID = "android:access_hid"
       private const val MAX_POLL_ITERATIONS = 50
       private const val POLL_INTERVAL_MS = 100L
       private const val DIALOG_WAIT_MS = 5000L
