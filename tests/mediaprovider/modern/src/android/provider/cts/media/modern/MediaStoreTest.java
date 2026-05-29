@@ -25,6 +25,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_EXCEPTION;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.IS_CALL_SUCCESSFUL;
@@ -33,6 +34,7 @@ import static src.android.provider.cts.media.modern.MediaStoreTestUtils.markIsFa
 import android.Manifest;
 import android.app.AppOpsManager;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -43,6 +45,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.SystemClock;
@@ -576,6 +579,126 @@ public class MediaStoreTest {
             for (Uri uri : stagedUris) {
                 resolver.delete(uri, null, null);
             }
+        }
+    }
+
+    /** Verifies create, modify, trash/untrash, deletion of media files. */
+    @Test
+    public void testMediaOperations() throws Exception {
+        // Skip the test for the virtual aggregate "external" volume as it doesn't map to a physical
+        // directory path for staging files.
+        assumeFalse(MediaStore.VOLUME_EXTERNAL.equals(mVolumeName));
+
+        // 1. Image
+        verifyMediaOperations(
+                R.raw.lg_g4_iso_800_jpg,
+                "test_img.jpg",
+                MediaStore.MediaColumns.DATE_TAKEN,
+                Environment.DIRECTORY_DCIM + "/Camera");
+
+        // 2. Video
+        verifyMediaOperations(
+                R.raw.testvideo_meta,
+                "test_vid.mp4",
+                MediaStore.MediaColumns.DATE_TAKEN,
+                Environment.DIRECTORY_DCIM + "/Camera");
+
+        // 3. Audio
+        verifyMediaOperations(
+                R.raw.testmp3,
+                "test_aud.mp3",
+                MediaStore.MediaColumns.DURATION,
+                Environment.DIRECTORY_RECORDINGS);
+    }
+
+    private void verifyMediaOperations(
+            int resId, String fileName, String metadataColumn, String subDirectory)
+            throws Exception {
+        File root = MediaProviderTestUtils.getVolumePath(mVolumeName);
+        File dir = new File(root, subDirectory);
+        if (!dir.exists()) {
+            assertTrue("Failed to create directory: " + dir.getAbsolutePath(), dir.mkdirs());
+        }
+        File file = new File(dir, fileName);
+        MediaProviderTestUtils.stageFile(resId, file);
+        Uri uri = MediaStore.scanFile(mContentResolver, file);
+        assertNotNull("Failed to create file: " + fileName, uri);
+
+        File renamedFile = new File(dir, "modified_" + fileName);
+        try {
+            // 1. Verify Metadata
+            MediaProviderTestUtils.waitForIdle();
+            try (Cursor c =
+                    mContentResolver.query(
+                            uri,
+                            new String[] {metadataColumn},
+                            /* queryArgs= */ null,
+                            /* cancellationSignal= */ null)) {
+                assertTrue("Metadata not indexed for " + fileName, c.moveToFirst());
+                assertThat(c.getLong(0)).isGreaterThan(0);
+            }
+
+            // 2. Modify: Rename the file and verify
+            assertTrue("File rename failed: " + file.getPath(), file.renameTo(renamedFile));
+
+            // Force synchronous database update for FUSE rename interception
+            MediaStore.scanFile(mContentResolver, file); // Sync deletion of old path
+            // Sync insertion of new path
+            Uri renamedUri = MediaStore.scanFile(mContentResolver, renamedFile);
+            assertNotNull("Renamed file Uri is null", renamedUri);
+
+            try (Cursor c =
+                    mContentResolver.query(
+                            renamedUri,
+                            new String[] {MediaStore.MediaColumns.DISPLAY_NAME},
+                            /* queryArgs= */ null,
+                            /* cancellationSignal= */ null)) {
+                assertTrue("Failed to query renamed file's DISPLAY_NAME", c.moveToFirst());
+                assertEquals("modified_" + fileName, c.getString(0));
+            }
+
+            // 3. Trash and Untrash: Update via MediaStore, and verify via MediaStore IS_TRASHED
+            // column
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.IS_TRASHED, 1);
+            assertEquals(
+                    "Trash failed for " + fileName,
+                    1,
+                    mContentResolver.update(renamedUri, values, null));
+
+            try (Cursor c =
+                    mContentResolver.query(
+                            renamedUri,
+                            new String[] {MediaStore.MediaColumns.IS_TRASHED},
+                            /* queryArgs= */ null,
+                            /* cancellationSignal= */ null)) {
+                assertTrue("Failed to query trashed column", c.moveToFirst());
+                assertEquals(1, c.getInt(0));
+            }
+
+            values.put(MediaStore.MediaColumns.IS_TRASHED, 0);
+            assertEquals(
+                    "Untrash failed for " + fileName,
+                    1,
+                    mContentResolver.update(renamedUri, values, null));
+
+            try (Cursor c =
+                    mContentResolver.query(
+                            renamedUri,
+                            new String[] {MediaStore.MediaColumns.IS_TRASHED},
+                            /* queryArgs= */ null,
+                            /* cancellationSignal= */ null)) {
+                assertTrue("Failed to query untrashed column", c.moveToFirst());
+                assertEquals(0, c.getInt(0));
+            }
+
+            // 4. Verify Deletion
+            assertTrue("Failed to delete file via File API", renamedFile.delete());
+
+        } finally {
+            // Cleanup
+            file.delete();
+            renamedFile.delete();
         }
     }
 
