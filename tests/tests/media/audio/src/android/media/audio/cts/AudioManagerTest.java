@@ -43,6 +43,7 @@ import static android.media.AudioManager.VIBRATE_SETTING_ONLY_SILENT;
 import static android.media.AudioManager.VIBRATE_TYPE_NOTIFICATION;
 import static android.media.AudioManager.VIBRATE_TYPE_RINGER;
 import static android.media.AudioTrack.WRITE_BLOCKING;
+import static android.media.audio.Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL;
 import static android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO;
 import static android.media.audio.cts.AudioTestUtil.resetVolumeIndex;
 import static android.media.audio.cts.AudioVolumeTestRule.INIT_VOL;
@@ -70,6 +71,7 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
+import android.app.AppOpsManager;
 import android.app.Instrumentation;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -107,6 +109,7 @@ import android.media.cts.Utils;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Process;
 import android.os.SystemClock;
 import android.os.Vibrator;
 import android.platform.test.annotations.AppModeFull;
@@ -3853,6 +3856,90 @@ public class AudioManagerTest {
             Thread.sleep(REPEATED_CHECK_POLL_PERIOD_MS);
         }
         assertTrue(errorString, result);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL)
+    public void testCanManageAssistantAudio() {
+        assumeTrue(
+                AppOpsManager.permissionToOp(Manifest.permission.MANAGE_ASSISTANT_AUDIO) != null);
+
+        final String packageName = mContext.getPackageName();
+        final AppOpsManager appOpsManager = mContext.getSystemService(AppOpsManager.class);
+        final int myUid = Process.myUid();
+        final int shellUid = Process.SHELL_UID;
+
+        assumeTrue(
+                appOpsManager.unsafeCheckOpNoThrow(
+                                AppOpsManager.OPSTR_MANAGE_ASSISTANT_AUDIO, myUid, packageName)
+                        == AppOpsManager.MODE_DEFAULT);
+
+        // 1. Default state: should be false (no permission, default appop)
+        assertFalse(
+                "Should not be able to manage assistant audio by default",
+                mAudioManager.canManageAssistantAudio());
+
+        // 2. Test with permission granted (via Shell)
+        try {
+            getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity(Manifest.permission.MANAGE_ASSISTANT_AUDIO);
+            assertTrue(
+                    "Should be able to manage assistant audio with permission",
+                    mAudioManager.canManageAssistantAudio());
+        } finally {
+            getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
+        }
+
+        // 3. Test with AppOp allowed (even without permission)
+        try {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () ->
+                            appOpsManager.setUidMode(
+                                    AppOpsManager.OPSTR_MANAGE_ASSISTANT_AUDIO,
+                                    myUid,
+                                    AppOpsManager.MODE_ALLOWED),
+                    Manifest.permission.MANAGE_APP_OPS_MODES);
+            assertTrue(
+                    "Should be able to manage assistant audio with AppOp allowed",
+                    mAudioManager.canManageAssistantAudio());
+        } finally {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () ->
+                            appOpsManager.setUidMode(
+                                    AppOpsManager.OPSTR_MANAGE_ASSISTANT_AUDIO,
+                                    myUid,
+                                    AppOpsManager.MODE_DEFAULT),
+                    Manifest.permission.MANAGE_APP_OPS_MODES);
+        }
+        // 4. Test with AppOp ignored (should override permission)
+        try {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () ->
+                            appOpsManager.setUidMode(
+                                    AppOpsManager.OPSTR_MANAGE_ASSISTANT_AUDIO,
+                                    shellUid,
+                                    AppOpsManager.MODE_IGNORED),
+                    Manifest.permission.MANAGE_APP_OPS_MODES);
+
+            getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity(Manifest.permission.MANAGE_ASSISTANT_AUDIO);
+
+            assertFalse(
+                    "Should NOT be able to manage assistant audio if AppOp is ignored, "
+                            + "even with permission",
+                    mAudioManager.canManageAssistantAudio());
+        } finally {
+            getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
+            SystemUtil.runWithShellPermissionIdentity(
+                    () ->
+                            appOpsManager.setUidMode(
+                                    AppOpsManager.OPSTR_MANAGE_ASSISTANT_AUDIO,
+                                    shellUid,
+                                    AppOpsManager.MODE_DEFAULT),
+                    Manifest.permission.MANAGE_APP_OPS_MODES);
+        }
     }
 
     private void setModeAndWaitForHandler(int mode) {
