@@ -632,9 +632,13 @@ public class ContentSafetyManagerTest {
         Intent intent = mContentSafetyManager.createContentRestrictedIntent(locusId);
 
         assertThat(intent).isNotNull();
-        assertThat(intent.getAction())
-                .isEqualTo("android.settings.SHOW_RESTRICTED_CONTENT");
+        assertThat(intent.getComponent()).isNotNull();
+        assertThat(intent.getComponent().getPackageName()).isEqualTo("android");
+        assertThat(intent.getComponent().getClassName())
+                .isEqualTo("com.android.internal.app.ContentSafetyDialogActivity");
         assertThat(intent.hasExtra(ContentSafetyManager.EXTRA_CONTENT_LOCUS_ID)).isTrue();
+        assertThat(intent.getParcelableExtra(
+                ContentSafetyManager.EXTRA_CONTENT_LOCUS_ID, LocusId.class)).isEqualTo(locusId);
     }
 
     @Test
