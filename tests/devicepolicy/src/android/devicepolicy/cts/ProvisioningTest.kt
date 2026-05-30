@@ -1382,6 +1382,7 @@ class ProvisioningTest {
     @Postsubmit(reason = "New test")
     @Test
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
     fun checkProvisioningPreCondition_actionDO_afterSetupComplete_returnsUserSetupComplete() {
@@ -1399,6 +1400,7 @@ class ProvisioningTest {
     @Postsubmit(reason = "New test")
     @Test
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
     fun checkProvisioningPreCondition_actionDO_returnsOk() {
@@ -1416,6 +1418,7 @@ class ProvisioningTest {
     @Postsubmit(reason = "New test")
     @Test
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
     fun checkProvisioningPreCondition_actionDO_setupComplete_returnsUserSetupCompleted() {
