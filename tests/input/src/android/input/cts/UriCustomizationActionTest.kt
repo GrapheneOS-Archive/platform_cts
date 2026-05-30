@@ -16,7 +16,7 @@
 
 package android.input.cts
 
-import android.hardware.input.UriSystemAction
+import android.hardware.input.UriCustomizationAction
 import android.net.Uri
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 @RequiresFlagsEnabled(FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION)
-class UriSystemActionTest {
+class UriCustomizationActionTest {
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val testUri = Uri.parse("https://www.google.com")
@@ -42,56 +42,56 @@ class UriSystemActionTest {
     @Test
     @ApiTest(
         apis = [
-            "android.hardware.input.UriSystemAction#getType",
-            "android.hardware.input.UriSystemAction#getUri",
+            "android.hardware.input.UriCustomizationAction#getType",
+            "android.hardware.input.UriCustomizationAction#getUri",
         ]
     )
-    fun testUriSystemAction_validCreationAndFields() {
-        val action = UriSystemAction(
-            UriSystemAction.URI_SYSTEM_ACTION_TYPE_OPEN_URL,
+    fun testUriCustomizationAction_validCreationAndFields() {
+        val action = UriCustomizationAction(
+            UriCustomizationAction.TYPE_OPEN_URL,
             testUri
         )
 
-        assertThat(action.type).isEqualTo(UriSystemAction.URI_SYSTEM_ACTION_TYPE_OPEN_URL)
+        assertThat(action.type).isEqualTo(UriCustomizationAction.TYPE_OPEN_URL)
         assertThat(action.uri).isEqualTo(testUri)
     }
 
     @Test
-    fun testUriSystemAction_invalidActionTypeValidation() {
+    fun testUriCustomizationAction_invalidActionTypeValidation() {
         assertThrows(IllegalArgumentException::class.java) {
-            UriSystemAction(0, testUri)
+            UriCustomizationAction(0, testUri)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            UriSystemAction(-1, testUri)
+            UriCustomizationAction(-1, testUri)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            UriSystemAction(1000, testUri)
+            UriCustomizationAction(1000, testUri)
         }
     }
 
     @Test
-    fun testUriSystemAction_equalsAndHashCode() {
+    fun testUriCustomizationAction_equalsAndHashCode() {
         val testUri2 = Uri.parse(
             "content://com.android.externalstorage.documents/document/primary%3ADownload"
         )
 
-        val action1 = UriSystemAction(
-            UriSystemAction.URI_SYSTEM_ACTION_TYPE_OPEN_FILE,
+        val action1 = UriCustomizationAction(
+            UriCustomizationAction.TYPE_OPEN_FILE,
             testUri
         )
 
-        val action2 = UriSystemAction(
-            UriSystemAction.URI_SYSTEM_ACTION_TYPE_OPEN_FILE,
+        val action2 = UriCustomizationAction(
+            UriCustomizationAction.TYPE_OPEN_FILE,
             testUri
         )
 
-        val actionDiffType = UriSystemAction(
-            UriSystemAction.URI_SYSTEM_ACTION_TYPE_OPEN_URL,
+        val actionDiffType = UriCustomizationAction(
+            UriCustomizationAction.TYPE_OPEN_URL,
             testUri
         )
 
-        val actionDiffData = UriSystemAction(
-            UriSystemAction.URI_SYSTEM_ACTION_TYPE_OPEN_FILE,
+        val actionDiffData = UriCustomizationAction(
+            UriCustomizationAction.TYPE_OPEN_FILE,
             testUri2
         )
 
