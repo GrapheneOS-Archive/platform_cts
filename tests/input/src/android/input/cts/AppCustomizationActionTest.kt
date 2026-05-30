@@ -18,7 +18,7 @@ package android.input.cts
 
 import android.content.ComponentName
 import android.content.Intent
-import android.hardware.input.AppAction
+import android.hardware.input.AppCustomizationAction
 import android.net.Uri
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -39,7 +39,7 @@ import org.junit.runner.RunWith
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 @RequiresFlagsEnabled(FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION)
-class AppActionTest {
+class AppCustomizationActionTest {
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val testComponent = ComponentName("com.example.app", "com.example.app.MainActivity")
@@ -51,16 +51,16 @@ class AppActionTest {
     @Test
     @ApiTest(
       apis = [
-        "android.hardware.input.AppAction#getComponent",
-        "android.hardware.input.AppAction#getData",
-        "android.hardware.input.AppAction#getIntentAction",
-        "android.hardware.input.AppAction.Builder#setData",
-        "android.hardware.input.AppAction.Builder#build",
+        "android.hardware.input.AppCustomizationAction#getComponent",
+        "android.hardware.input.AppCustomizationAction#getData",
+        "android.hardware.input.AppCustomizationAction#getIntentAction",
+        "android.hardware.input.AppCustomizationAction.Builder#setData",
+        "android.hardware.input.AppCustomizationAction.Builder#build",
       ]
     )
-    fun testAppAction_validCreationAndFields() {
+    fun testAppCustomizationAction_validCreationAndFields() {
         val action =
-            AppAction.Builder(testComponent, Intent.ACTION_VIEW)
+            AppCustomizationAction.Builder(testComponent, Intent.ACTION_VIEW)
                 .setData(testUri)
                 .build()
 
@@ -73,14 +73,14 @@ class AppActionTest {
     @Test
     @ApiTest(
       apis = [
-        "android.hardware.input.AppAction#getComponent",
-        "android.hardware.input.AppAction#getData",
-        "android.hardware.input.AppAction#getIntentAction",
-        "android.hardware.input.AppAction.Builder#build",
+        "android.hardware.input.AppCustomizationAction#getComponent",
+        "android.hardware.input.AppCustomizationAction#getData",
+        "android.hardware.input.AppCustomizationAction#getIntentAction",
+        "android.hardware.input.AppCustomizationAction.Builder#build",
       ]
     )
-    fun testAppAction_optionalParametersDefaultToNull() {
-        val action = AppAction.Builder(testComponent, Intent.ACTION_MAIN).build()
+    fun testAppCustomizationAction_optionalParametersDefaultToNull() {
+        val action = AppCustomizationAction.Builder(testComponent, Intent.ACTION_MAIN).build()
 
         assertEquals(testComponent, action.component)
         assertEquals(Intent.ACTION_MAIN, action.intentAction)
@@ -88,44 +88,44 @@ class AppActionTest {
     }
 
     @Test
-    fun testAppAction_actionStringValidation() {
+    fun testAppCustomizationAction_actionStringValidation() {
         // Verify builder throws IllegalArgumentException for unsupported action strings
         assertThrows(IllegalArgumentException::class.java) {
-            AppAction.Builder(testComponent, "android.intent.action.UNSUPPORTED")
+            AppCustomizationAction.Builder(testComponent, "android.intent.action.UNSUPPORTED")
         }
     }
 
     @Test
     @ApiTest(
       apis = [
-        "android.hardware.input.AppAction.Builder#build",
-        "android.hardware.input.AppAction.Builder#setData",
+        "android.hardware.input.AppCustomizationAction.Builder#build",
+        "android.hardware.input.AppCustomizationAction.Builder#setData",
       ]
     )
-    fun testAppAction_equalsAndHashCode() {
+    fun testAppCustomizationAction_equalsAndHashCode() {
         val action1 =
-            AppAction.Builder(testComponent, Intent.ACTION_VIEW)
+            AppCustomizationAction.Builder(testComponent, Intent.ACTION_VIEW)
                 .setData(testUri)
                 .build()
 
         val action2 =
-            AppAction.Builder(testComponent, Intent.ACTION_VIEW)
+            AppCustomizationAction.Builder(testComponent, Intent.ACTION_VIEW)
                 .setData(testUri)
                 .build()
 
         // Single-field difference variations
         val actionDiffComponent =
-            AppAction.Builder(testComponent2, Intent.ACTION_VIEW)
+            AppCustomizationAction.Builder(testComponent2, Intent.ACTION_VIEW)
                 .setData(testUri)
                 .build()
 
         val actionDiffAction =
-            AppAction.Builder(testComponent, Intent.ACTION_MAIN)
+            AppCustomizationAction.Builder(testComponent, Intent.ACTION_MAIN)
                 .setData(testUri)
                 .build()
 
         val actionDiffData =
-            AppAction.Builder(testComponent, Intent.ACTION_VIEW)
+            AppCustomizationAction.Builder(testComponent, Intent.ACTION_VIEW)
                 .setData(testUri2)
                 .build()
 
