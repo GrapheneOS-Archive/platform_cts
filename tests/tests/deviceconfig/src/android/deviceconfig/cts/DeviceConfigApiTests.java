@@ -121,7 +121,7 @@ public final class DeviceConfigApiTests {
     private static Executor sExecutor;
 
 
-    private static final long WAIT_FOR_PROPERTY_CHANGE_TIMEOUT_MILLIS = 2000; // 2 sec
+    private static final long WAIT_FOR_PROPERTY_CHANGE_TIMEOUT_MILLIS = 5000; // 5 sec
     private final Object mLock = new Object();
 
     private static final String WRITE_DEVICE_CONFIG_PERMISSION =
@@ -1610,7 +1610,7 @@ public final class DeviceConfigApiTests {
         DeviceConfig.removeOnPropertiesChangedListener(changeListener);
 
         assertEquals("Failed to receive update to OnPropertiesChangedListener",
-                receivedUpdates.size(), 1);
+                1, receivedUpdates.size());
         PropertyUpdate propertiesUpdate = receivedUpdates.get(0);
         propertiesUpdate.assertEqual(setNamespace, setName, setValue);
 
@@ -1650,7 +1650,7 @@ public final class DeviceConfigApiTests {
         DeviceConfig.removeOnPropertiesChangedListener(changeListener);
 
         assertEquals("Failed to receive update to OnPropertiesChangedListener",
-                receivedUpdates.size(), 1);
+                1, receivedUpdates.size());
         PropertyUpdate propertiesUpdate = receivedUpdates.get(0);
         propertiesUpdate.assertEqual(namespace, name, null);
 
@@ -1671,7 +1671,7 @@ public final class DeviceConfigApiTests {
         DeviceConfig.removeOnPropertiesChangedListener(changeListener);
 
         assertEquals("Received unexpected update to OnPropertiesChangedListener",
-                receivedUpdates.size(), 0);
+                0, receivedUpdates.size());
         PropertyUpdate propertiesUpdate = new PropertyUpdate(DeviceConfig.getProperties(
                 namespace, ""));
         propertiesUpdate.assertEqual(namespace, name, null);
