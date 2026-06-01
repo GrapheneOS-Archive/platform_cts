@@ -129,6 +129,7 @@ import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.MediaUtils;
+import com.android.compatibility.common.util.PropertyUtil;
 import com.android.compatibility.common.util.SettingsStateKeeperRule;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
@@ -1339,6 +1340,11 @@ public class AudioManagerTest {
         assumeFalse(
                 "AudioManagerTest testUsageAssistant_controlledByStreamAssistant() skipped",
                 mSkipAssistantDealiasedTests);
+
+        assumeTrue(
+                "AudioManagerTest testUsageAssistant_controlledByStreamAssistant() skipped due to"
+                        + " VSR API level < 202604",
+                PropertyUtil.getVsrApiLevel() >= 202604);
 
         assumeTrue(
                 "AudioManagerTest testUsageAssistant_controlledByStreamAssistant() skipped due to"
