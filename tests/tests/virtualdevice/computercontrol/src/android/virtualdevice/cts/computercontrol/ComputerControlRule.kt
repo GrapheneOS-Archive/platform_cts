@@ -79,11 +79,11 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
 
     private val roleRule =
         object : ExternalResource() {
-            private var roleContext: com.android.bedstead.nene.roles.RoleContext? = null
+            private val roleContexts = mutableListOf<com.android.bedstead.nene.roles.RoleContext>()
 
             override fun before() {
                 TestApis.permissions().withPermission(
-                    "android.permission.INTERACT_ACROSS_USERS_FULL"
+                    "android.permission.INTERACT_ACROSS_USERS_FULL",
                 ).use {
                     val instrumentedUser = TestApis.users().instrumented()
                     val userToSet = instrumentedUser.parent() ?: instrumentedUser
@@ -91,15 +91,29 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
                     val roleManager =
                         userContext.getSystemService(RoleManager::class.java)!!
                     if (roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
-                        roleContext = TestApis.packages()
-                            .instrumented()
-                            .setAsRoleHolder(RoleManager.ROLE_ASSISTANT, userToSet)
+                        roleContexts.add(
+                            TestApis.packages()
+                                .instrumented()
+                                .setAsRoleHolder(RoleManager.ROLE_ASSISTANT, userToSet)
+                        )
+                    }
+                    if (roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                        roleContexts.add(
+                            TestApis.packages()
+                                .instrumented()
+                                .setAsRoleHolder(RoleManager.ROLE_HOME, userToSet)
+                        )
                     }
                 }
             }
 
             override fun after() {
-                roleContext?.close()
+                TestApis.permissions().withPermission(
+                    "android.permission.MANAGE_ROLE_HOLDERS",
+                ).use {
+                    roleContexts.forEach { it.close() }
+                    roleContexts.clear()
+                }
             }
         }
 
