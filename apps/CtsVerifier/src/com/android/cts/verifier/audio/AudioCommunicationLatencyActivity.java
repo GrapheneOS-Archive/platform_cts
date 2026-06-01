@@ -44,7 +44,7 @@ import com.android.compatibility.common.util.ResultUnit;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
-import com.android.cts.verifier.audio.reportlog.TestStatus;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
 import com.google.common.collect.ImmutableList;
 

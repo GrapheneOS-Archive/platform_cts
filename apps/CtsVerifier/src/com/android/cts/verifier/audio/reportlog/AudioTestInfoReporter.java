@@ -1,0 +1,187 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.cts.verifier.audio.reportlog;
+
+import androidx.annotation.NonNull;
+
+import com.android.cts.verifier.CtsVerifierReportLog;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
+
+import java.util.Locale;
+
+/**
+ * Unified contract for tracking, scaling, and reporting the execution metrics of audio tests.
+ * Standardizes status compilation across both manual UI activities and automated test runners via
+ * default interface traits.
+ */
+public interface AudioTestInfoReporter {
+
+    /** Implementing classes instantiate and provide their active AudioTestInfoManager. */
+    AudioTestInfoManager getTestInfoManager();
+
+    /** Implementing classes provide their active CtsVerifierReportLog. */
+    CtsVerifierReportLog getReportLog();
+
+    /**
+     * @return true if the test actually executed physically.
+     */
+    boolean hasRun();
+
+    /**
+     * @return The expected oneof case for the metrics record.
+     */
+    AudioMetricsRecord.MetricsRecordCase getMetricRecordType();
+
+    /** Subclass contract to populate custom metrics into the builder. */
+    void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder);
+
+    /** Subclass contract to record Media Performance Class (MPC) evaluations. */
+    void recordPerformanceClassTestResults();
+
+    /**
+     * Retrieves the canonical snake_case test name used for dashboard tracking and report logging.
+     *
+     * <p>By default, this method automatically derives the test name from the active Protobuf union
+     * case (e.g., {@code AUDIO_WORKLOAD_TEST} becomes {@code "audio_workload_test"}).
+     *
+     * <p><b>Subclass Overriding Rules:</b>
+     *
+     * <ul>
+     *   <li>If {@link #getMetricRecordType()} returns {@code METRICSRECORD_NOT_SET} (such as for
+     *       decoupled custom schemas), subclasses <b>must</b> override this method to provide an
+     *       explicit, non-empty test name.
+     *   <li>Subclasses may optionally override this method at any time to decouple their dashboard
+     *       test name from the underlying Protobuf field name.
+     * </ul>
+     *
+     * @return The canonical test name string.
+     * @throws UnsupportedOperationException if {@code METRICSRECORD_NOT_SET} is active and this
+     *     method was not overridden.
+     */
+    default String getTestName() {
+        AudioMetricsRecord.MetricsRecordCase recordCase = getMetricRecordType();
+        if (recordCase == AudioMetricsRecord.MetricsRecordCase.METRICSRECORD_NOT_SET) {
+            throw new UnsupportedOperationException(
+                    "Subclasses returning METRICSRECORD_NOT_SET must override getTestName()!");
+        }
+        return recordCase.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Universal contract to compile, verify, and submit metrics to disk. */
+    default void reportTestMetrics() {
+        AudioMetricsRecord.Builder recordBuilder =
+                AudioMetricsRecord.newBuilder().setTestInfo(getTestInfo());
+
+        // 1. Subclass contract populates custom metrics and MPC evaluations only if the test
+        // physically ran
+        if (hasRun()) {
+            recordAudioMetrics(recordBuilder);
+
+            // Safeguard: Verify the populated union case exactly matches getMetricRecordType()!
+            if (recordBuilder.getMetricsRecordCase() != getMetricRecordType()) {
+                throw new IllegalStateException(
+                        "Subclass populated incorrect metric record type! Expected: "
+                                + getMetricRecordType().name()
+                                + ", but found: "
+                                + recordBuilder.getMetricsRecordCase().name());
+            }
+
+            recordPerformanceClassTestResults();
+        }
+
+        // 2. Always compile and submit the metrics repository (preserving PASSED, FAILED, NOT_RUN,
+        // and SKIPPED)
+        AudioMetricsRepository.submit(getReportLog(), recordBuilder.build());
+    }
+
+    default AudioTestInfo getTestInfo() {
+        return getTestInfoManager().getTestInfo();
+    }
+
+    default void setTestInfo(AudioTestInfo testInfo) {
+        getTestInfoManager().setTestInfo(testInfo);
+    }
+
+    default void markAsPassed(String detail) {
+        AudioTestInfo.Builder builder =
+                getTestInfo().toBuilder()
+                        .setTestStatus(TestStatus.TEST_STATUS_PASSED)
+                        .clearSkipReason();
+        if (detail != null) {
+            builder.setTestDetail(detail);
+        } else {
+            builder.clearTestDetail();
+        }
+        setTestInfo(builder.build());
+    }
+
+    default void markAsFailed(String detail) {
+        AudioTestInfo.Builder builder =
+                getTestInfo().toBuilder()
+                        .setTestStatus(TestStatus.TEST_STATUS_FAILED)
+                        .clearSkipReason();
+        if (detail != null) {
+            builder.setTestDetail(detail);
+        } else {
+            builder.clearTestDetail();
+        }
+        setTestInfo(builder.build());
+    }
+
+    default void markAsSkipped(@NonNull SkipReason reason, String detail) {
+        AudioTestInfo.Builder builder =
+                getTestInfo().toBuilder()
+                        .setTestStatus(TestStatus.TEST_STATUS_SKIPPED)
+                        .setSkipReason(reason);
+        if (detail != null) {
+            builder.setTestDetail(detail);
+        } else {
+            builder.clearTestDetail();
+        }
+        setTestInfo(builder.build());
+    }
+
+    default void markAsSkipped(@NonNull SkipReason reason) {
+        markAsSkipped(reason, null);
+    }
+
+    default void markAsFailedButNotMandated(String detail) {
+        AudioTestInfo.Builder builder =
+                getTestInfo().toBuilder()
+                        .setTestStatus(TestStatus.TEST_STATUS_PASSED_ON_COMPLETION)
+                        .clearSkipReason();
+        if (detail != null) {
+            builder.setTestDetail(detail);
+        } else {
+            builder.clearTestDetail();
+        }
+        setTestInfo(builder.build());
+    }
+
+    default void resetTestStatus() {
+        setTestInfo(
+                getTestInfo().toBuilder()
+                        .setTestStatus(TestStatus.TEST_STATUS_UNSPECIFIED)
+                        .clearSkipReason()
+                        .clearTestDetail()
+                        .build());
+    }
+}

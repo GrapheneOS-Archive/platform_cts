@@ -107,6 +107,8 @@ android_library {
         "its-service",
         "cts-verifier-usb-common",
         "audio_rts_api_proto_java",
+        "schema_test_metrics_all_test_metrics_java_proto",
+        "gson",
     ],
 
     libs: [
