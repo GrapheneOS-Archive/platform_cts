@@ -690,7 +690,7 @@ public class TestUtils {
 
         boolean success;
         try {
-            success = lock.await(5000, TimeUnit.MILLISECONDS);
+            success = lock.await(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ie) {
             return false;
         }
