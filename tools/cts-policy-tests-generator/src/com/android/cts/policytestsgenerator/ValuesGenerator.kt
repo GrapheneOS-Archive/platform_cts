@@ -255,10 +255,9 @@ object ValuesGenerator {
 
             if (metadata.hasMaxListLength()) {
                 val elementValue = generateValidListElementValues(metadata).first()
-                val invalidList = List(metadata.maxListLength + 1) { elementValue }
                 add(
                     InvalidValueTestCase(
-                        "listOf(${invalidList.joinToString(", ")})",
+                        "List(${metadata.maxListLength + 1}) { $elementValue }",
                         "List length exceeds max list length",
                     )
                 )

@@ -152,7 +152,7 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase(listOf("value \n value"), expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase(listOf("\r\n\t"), expectedError="Pure whitespace or unprintable characters are not allowed"),
-                            InvalidValueTestCase(listOf("", ""), expectedError="List length exceeds max list length"),
+                            InvalidValueTestCase(List(2) { "" }, expectedError="List length exceeds max list length"),
                         )
 
                     override fun getDeviceState() = deviceState
@@ -305,7 +305,7 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 packageListType,
                 ListPolicyMetadata.newBuilder()
                     .setEmptyListAllowed(true)
-                    .setMaxListLength(1)
+                    .setMaxListLength(15)
                     .setPackageMetadata(PackagePolicyMetadata.newBuilder()),
             )
 
@@ -327,7 +327,7 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                     override val invalidValueTestCases =
                         listOf(
                             InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
-                            InvalidValueTestCase(listOf(PackageIdentifier("com.example.app"), PackageIdentifier("com.example.app")), expectedError="List length exceeds max list length"),
+                            InvalidValueTestCase(List(16) { PackageIdentifier("com.example.app") }, expectedError="List length exceeds max list length"),
                         )
 
                     override fun getDeviceState() = deviceState
