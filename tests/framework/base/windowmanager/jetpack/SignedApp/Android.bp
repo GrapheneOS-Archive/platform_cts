@@ -28,10 +28,10 @@ android_test_helper_app {
         "androidx.test.rules",
         "compatibility-device-util-axt",
         "cts-wm-util",
-        "platform-test-annotations",
-        "cts_window-sidecar",
         "cts_window-extensions",
+        "cts_window-sidecar",
         "cts_window_jetpack_utils",
+        "platform-test-annotations",
     ],
     // resource_dirs is the default value: ["res"]
     sdk_version: "test_current",

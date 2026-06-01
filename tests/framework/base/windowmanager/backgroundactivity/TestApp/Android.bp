@@ -24,11 +24,11 @@ java_library {
         "src/**/*.kt",
     ],
     static_libs: [
-        "cts-wm-app-base",
         "cts-background-activity-common",
         "cts-background-activity-common-lib",
-        "cts_window-sidecar",
+        "cts-wm-app-base",
         "cts_window-extensions",
+        "cts_window-sidecar",
         "cts_window_jetpack_utils",
     ],
     visibility: ["//visibility:private"],
@@ -37,7 +37,9 @@ java_library {
 java_defaults {
     name: "CtsBackgroundActivityAppDefault",
     defaults: ["cts_support_defaults"],
-    static_libs: ["bal-testapp"],
+    static_libs: [
+        "bal-testapp",
+    ],
     test_suites: [
         "general-tests",
     ],

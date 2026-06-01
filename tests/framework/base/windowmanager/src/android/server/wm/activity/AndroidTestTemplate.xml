@@ -35,67 +35,24 @@
         <option name="cleanup-apks" value="true"/>
         <option name="install-arg" value="-t" />
         <option name="test-file-name" value="{MODULE}.apk"/>
-        <option name="test-file-name" value="CtsPropertyCompatAllowOrientationOverrideApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowDisplayOrientationOverrideApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowMinAspectRatioOverrideOptInApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowMinAspectRatioOverrideOptOutApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowVirtualGamepadOverrideOptInApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowVirtualGamepadOverrideOptOutApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowIgnoringOrientationRequestWhenLoopDetectedOptInApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowIgnoringOrientationRequestWhenLoopDetectedOptOutApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowIgnoringOrientationRequestWhenLoopDetectedUnsetApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowResizeableActivityOverridesOptInApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowResizeableActivityOverridesOptOutApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowUserAspectRatioFullscreenOverrideOptInApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowUserAspectRatioFullscreenOverrideOptOutApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowUserAspectRatioOverrideOptInApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatAllowUserAspectRatioOverrideOptOutApp.apk" />
-        <option name="test-file-name" value="CtsDragAndDropSourceApp.apk"/>
-        <option name="test-file-name" value="CtsDragAndDropTargetApp.apk"/>
-        <option name="test-file-name" value="CtsDeviceAlertWindowTestApp.apk"/>
-        <option name="test-file-name" value="CtsAlertWindowService.apk"/>
-        <option name="test-file-name" value="CtsPropertyCompatAllowSandboxingViewBoundsApisApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCompatOptOutSandboxingViewBoundsApisApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCompatEnableFakeFocusOptInApp.apk" />
-        <option name="test-file-name" value="CtsPropertyCompatEnableFakeFocusOptOutApp.apk" />
-        <option name="test-file-name" value="CtsPropertyIgnoreOrientationRequestOverrideOptInApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyIgnoreOrientationRequestOverrideOptOutApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCameraCompatAllowForceRotationApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCameraCompatAllowRefreshApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCameraCompatAllowSimulateRequestedOrientationDefaultApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCameraCompatAllowSimulateRequestedOrientationOptInApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCameraCompatAllowSimulateRequestedOrientationOptOutApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCameraCompatEnableRefreshViaPauseOptInApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCameraCompatEnableRefreshViaPauseOptOutApp.apk"/>
-        <option name="test-file-name" value="CtsPropertyCompatAllowExcludeCaptionInsetsOptOutApp.apk"/>
         <option name="test-file-name" value="CtsDeviceServicesTestApp.apk" />
         <option name="test-file-name" value="CtsDeviceServicesTestApp27.apk" />
-        <option name="test-file-name" value="CtsDeviceServicesTestApp30.apk" />
-        <option name="test-file-name" value="CtsDeviceServicesTestAppTv.apk" />
         <option name="test-file-name" value="CtsDeviceServicesTestSecondApp.apk" />
-        <option name="test-file-name" value="CtsDeviceServicesTestThirdApp.apk" />
-        <option name="test-file-name" value="CtsDeviceDeprecatedSdkApp.apk" />
         <option name="test-file-name" value="CtsDeviceDeskResourcesApp.apk" />
-        <option name="test-file-name" value="CtsDeviceDisplaySizeApp.apk" />
         <option name="test-file-name" value="CtsDeviceKeyboardResourcesApp.apk" />
         <option name="test-file-name" value="CtsDeviceNavigationResourcesApp.apk" />
-        <option name="test-file-name" value="CtsDevicePrereleaseSdkApp.apk" />
         <option name="test-file-name" value="CtsDeviceProfileableApp.apk" />
         <option name="test-file-name" value="CtsMockInputMethod.apk" />
         <option name="test-file-name" value="CtsMockInputMethod2.apk" />
         <option name="test-file-name" value="CtsDeviceServicesTestShareUidAppA.apk" />
         <option name="test-file-name" value="CtsDeviceServicesTestShareUidAppB.apk" />
-        <option name="test-file-name" value="CtsWindowManagerJetpackSecondUidApp.apk" />
-        <option name="test-file-name" value="CtsBackLegacyApp.apk" />
         <option name="test-file-name" value="CtsWindowManagerExternalApp.apk" />
-        <option name="test-file-name" value="CtsDeviceDisplayCompatApp.apk" />
+        <option name="test-file-name" value="CtsDeviceServicesTestThirdApp.apk" />
     </target_preparer>
     <!-- Some older apk cannot be installed as instant, so we force them full mode -->
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true"/>
         <option name="force-install-mode" value="FULL"/>
-        <option name="test-file-name" value="CtsDragAndDropTargetAppSdk23.apk"/>
-        <option name="test-file-name" value="CtsDeviceAlertWindowTestAppSdk25.apk"/>
     </target_preparer>
     <!-- Necessary for Automotive devices - no-op for other Android verticals -->
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
@@ -150,10 +107,4 @@
         <option name="collect-on-run-ended-only" value="true" />
         <option name="clean-up" value="true" />
     </metrics_collector>
-
-    <!-- Needed for DeprecatedAbiTest -->
-    <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
-        <option name="cleanup" value="true" />
-        <option name="push-file" key="CtsDeviceDeprecatedAbiApp.apk" value="/data/local/tmp/cts/CtsDeviceDeprecatedAbiApp.apk" />
-    </target_preparer>
 </configuration>
