@@ -865,8 +865,9 @@ public final class AndroidTestUtil {
     }
 
     android.media.MediaCodecInfo encoder = supportedEncoders.get(0);
-    boolean sizeSupported =
-        EncoderUtil.isSizeSupported(encoder, mimeType, format.width, format.height);
+    android.media.MediaCodecInfo.VideoCapabilities videoCapabilities =
+        checkNotNull(encoder.getCapabilitiesForType(mimeType).getVideoCapabilities());
+    boolean sizeSupported = videoCapabilities.isSizeSupported(format.width, format.height);
     boolean bitrateSupported =
         format.averageBitrate == Format.NO_VALUE
             || EncoderUtil.getSupportedBitrateRange(encoder, mimeType)
