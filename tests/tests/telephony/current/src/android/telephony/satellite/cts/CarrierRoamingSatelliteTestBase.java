@@ -615,7 +615,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
 
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, profile));
-        TimeUnit.MILLISECONDS.sleep(TIMEOUT);
+        waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
 
         int subId = SubscriptionManager.getSubscriptionId(slotId);
         // Set phone number
@@ -650,7 +650,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
 
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, profile));
-        TimeUnit.MILLISECONDS.sleep(TIMEOUT);
+        waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
 
         int subId = SubscriptionManager.getSubscriptionId(slotId);
         // Set phone number
@@ -690,7 +690,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         // Insert sim card
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, profile));
-        TimeUnit.MILLISECONDS.sleep(TIMEOUT);
+        waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
 
         logd("HybridTest: insert sim done");
 
@@ -778,7 +778,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         // Insert sim card
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, simProfileId));
-        TimeUnit.MILLISECONDS.sleep(TIMEOUT);
+        waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
 
         int subId = SubscriptionManager.getSubscriptionId(slotId);
         assertTrue("Subscription ID should be valid",
@@ -1251,7 +1251,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         // Insert sim card
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(eSosSlotId, eSosSimProfileId));
-        TimeUnit.MILLISECONDS.sleep(TIMEOUT);
+        waitForSimApplicationState(eSosSlotId, TelephonyManager.SIM_STATE_LOADED);
         if (shouldMoveSimToInService) {
             moveSimToInService(eSosSlotId, eSosSimProfileId);
         }
@@ -2293,7 +2293,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         logd(TAG, "setUpNtnOnlyTestEnvironment");
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, simProfileId));
-        TimeUnit.MILLISECONDS.sleep(TIMEOUT);
+        waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
         moveSimToInService(slotId, simProfileId);
         sNtnOnlySubId = SubscriptionManager.getSubscriptionId(slotId);
         assumeTrue(
@@ -2389,6 +2389,66 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             overrideCarrierConfig(subId, bundle);
 
             logd(TAG, "Added " + ctsPackageName + " to supported SMS apps.");
+        }
+    }
+
+    protected static void waitForSimApplicationState(int slotIndex, int expectedState)
+            throws Exception {
+        final CountDownLatch latch = new CountDownLatch(1);
+        BroadcastReceiver receiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        if (!TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED.equals(
+                                intent.getAction())) {
+                            return;
+                        }
+                        if (intent.getIntExtra(SubscriptionManager.EXTRA_SLOT_INDEX, -1)
+                                == slotIndex) {
+                            int currentState =
+                                    intent.getIntExtra(
+                                            TelephonyManager.EXTRA_SIM_STATE,
+                                            TelephonyManager.SIM_STATE_UNKNOWN);
+                            if (currentState == expectedState) {
+                                latch.countDown();
+                            }
+                        }
+                    }
+                };
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity();
+        try {
+            int physicalSlotIndex = sMockModemManager.getSimPhysicalSlotId(slotIndex);
+            if (sTelephonyManager.getSimApplicationState(physicalSlotIndex) == expectedState) {
+                return;
+            }
+
+            IntentFilter filter =
+                    new IntentFilter(TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED);
+            try {
+                getContext().registerReceiver(receiver, filter);
+
+                if (sTelephonyManager.getSimApplicationState(physicalSlotIndex) == expectedState) {
+                    return;
+                }
+
+                if (!latch.await(30, TimeUnit.SECONDS)) {
+                    fail(
+                            "Timeout waiting for SIM application state "
+                                    + expectedState
+                                    + " on slot "
+                                    + slotIndex
+                                    + ". Current state is "
+                                    + sTelephonyManager.getSimApplicationState(physicalSlotIndex));
+                }
+            } finally {
+                getContext().unregisterReceiver(receiver);
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
         }
     }
 }
