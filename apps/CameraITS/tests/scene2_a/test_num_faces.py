@@ -29,7 +29,7 @@ import opencv_processing_utils
 
 _CV2_FACE_SCALE_FACTOR = 1.05  # 5% step for resizing image to find face
 _CV2_FACE_MIN_NEIGHBORS = 4  # recommended 3-6: higher for less faces
-_CV2_GREEN = (0, 1, 0)
+_CV2_GREEN = (0, 255, 0)
 _FD_MODE_OFF, _FD_MODE_SIMPLE, _FD_MODE_FULL = 0, 1, 2
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _NUM_FACES = 3
@@ -168,7 +168,7 @@ class NumFacesTest(its_base_test.ItsBaseTest):
           # Face detection could take several frames to warm up,
           # but should detect the correct number of faces in last frame
           if i == _NUM_TEST_FRAMES - 1:
-            img = image_processing_utils.convert_capture_to_rgb_image(
+            img = image_processing_utils.convert_capture_to_rgb_uint8_image(
                 cap, props=props)
 
             # Create a copy for drawing rectangles
@@ -186,7 +186,7 @@ class NumFacesTest(its_base_test.ItsBaseTest):
 
             # Save image with green rectangles
             img_name = f'{file_name_stem}_fd_mode_{fd_mode}.jpg'
-            image_processing_utils.write_image(img_with_rectangle, img_name)
+            image_processing_utils.write_uint8_image(img_with_rectangle, img_name)
             if fnd_faces != _NUM_FACES:
               raise AssertionError('Wrong num of faces found! Found: '
                                    f'{fnd_faces}, expected: {_NUM_FACES}')

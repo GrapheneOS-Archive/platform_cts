@@ -64,9 +64,7 @@ CV2_LINE_THICKNESS = 3  # line thickness for drawing on images
 CV2_BLACK = (0, 0, 0)
 CV2_BLUE = (0, 0, 255)
 CV2_RED = (255, 0, 0)  # color in cv2 to draw lines
-CV2_RED_NORM = tuple(numpy.array(CV2_RED) / 255)
 CV2_GREEN = (0, 255, 0)
-CV2_GREEN_NORM = tuple(numpy.array(CV2_GREEN) / 255)
 CV2_WHITE = (255, 255, 255)
 CV2_YELLOW = (255, 255, 0)
 CV2_THRESHOLD_BLOCK_SIZE = 11
@@ -198,7 +196,7 @@ def find_opencv_faces(img, scale_factor, min_neighbors):
   """Finds face rectangles with openCV.
 
   Args:
-    img: numpy array; 3-D RBG image with [0,1] values
+    img: numpy uint8 array; 3-D RGB image with [0, 255] values
     scale_factor: float, specifies how much image size is reduced at each scale
     min_neighbors: int, specifies minimum number of neighbors to keep rectangle
   Returns:
@@ -207,8 +205,7 @@ def find_opencv_faces(img, scale_factor, min_neighbors):
   # prep opencv
   opencv_haarcascade_file = _load_opencv_haarcascade_file()
   face_cascade = cv2.CascadeClassifier(opencv_haarcascade_file)
-  img_uint8 = image_processing_utils.convert_image_to_uint8(img)
-  img_gray = cv2.cvtColor(img_uint8, cv2.COLOR_RGB2GRAY)
+  img_gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
 
   # find face rectangles with opencv
   faces_opencv = face_cascade.detectMultiScale(
@@ -330,11 +327,11 @@ class Chart(object):
     """
     req = capture_request_utils.auto_capture_request()
     cap_chart = capture_request_utils.stationary_lens_capture(cam, req, fmt)
-    img_3a = image_processing_utils.convert_capture_to_rgb_image(
+    img_3a = image_processing_utils.convert_capture_to_rgb_uint8_image(
         cap_chart, props)
     img_3a = image_processing_utils.rotate_img_per_argv(img_3a)
     af_scene_name = os.path.join(log_path, 'af_scene.jpg')
-    image_processing_utils.write_image(img_3a, af_scene_name)
+    image_processing_utils.write_uint8_image(img_3a, af_scene_name)
     template = cv2.imread(self._file, cv2.IMREAD_ANYDEPTH)
     if rotation is not None:
       logging.debug('Rotating template by %d degrees', rotation)
@@ -394,9 +391,8 @@ class Chart(object):
                   scale_start, scale_stop, scale_step)
     logging.debug('Used offset of %.3f to include stop value.', offset)
     max_match = []
-    # convert [0.0, 1.0] image to [0, 255] and then grayscale
-    scene_uint8 = image_processing_utils.convert_image_to_uint8(scene)
-    scene_gray = image_processing_utils.convert_rgb_to_grayscale(scene_uint8)
+    # convert RGB image to grayscale
+    scene_gray = image_processing_utils.convert_rgb_to_grayscale(scene)
 
     # find scene
     logging.debug('Finding chart in scene...')
@@ -443,7 +439,7 @@ class Chart(object):
       self.xnorm = (top_left[0]) / scene.shape[1]
       self.ynorm = (top_left[1]) / scene.shape[0]
       patch = image_processing_utils.get_image_patch(
-          scene_uint8, self.xnorm, self.ynorm, self.wnorm, self.hnorm)
+          scene, self.xnorm, self.ynorm, self.wnorm, self.hnorm)
       image_processing_utils.write_uint8_image(
           patch, os.path.join(log_path, 'template_scene.jpg'))
 
@@ -503,7 +499,7 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
   """Find the circle in the test image.
 
   Args:
-    img: numpy image array in RGB, with pixel values in [0,255].
+    img: numpy uint8 image array in RGB, with pixel values in [0,255].
     img_name: string with image info of format and size.
     min_area: float of minimum area of circle to find
     color: int of [0 or 255] 0 is black, 255 is white
@@ -521,7 +517,7 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
 
   # convert to gray-scale image and binarize using adaptive/global threshold
   if use_adaptive_threshold:
-    img_gray = cv2.cvtColor(img.astype(numpy.uint8), cv2.COLOR_BGR2GRAY)
+    img_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     img_bw = cv2.adaptiveThreshold(img_gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
                                    cv2.THRESH_BINARY, CV2_THRESHOLD_BLOCK_SIZE,
                                    CV2_THRESHOLD_CONSTANT)
@@ -674,7 +670,7 @@ def append_circle_center_to_img(circle, img, img_name, save_img=True):
 
   Args:
     circle: dict with circle location vals.
-    img: numpy float image array in RGB, with pixel values in [0,255].
+    img: numpy uint8 image array in RGB, with pixel values in [0,255].
     img_name: string with image info of format and size.
     save_img: optional boolean to not save image
   """
@@ -748,7 +744,7 @@ def find_white_square(img, min_area):
   """Find the white square in the test image.
 
   Args:
-    img: numpy image array in RGB, with pixel values in [0,255].
+    img: numpy uint8 image array in RGB, with pixel values in [0,255].
     min_area: float of minimum area of circle to find
 
   Returns:
@@ -839,10 +835,8 @@ def get_angle(input_img):
   # Creates copy of image to avoid modifying original.
   img = numpy.array(input_img, copy=True)
 
-  # Scale pixel values from 0-1 to 0-255
-  img_uint8 = image_processing_utils.convert_image_to_uint8(img)
   img_thresh = cv2.adaptiveThreshold(
-      img_uint8, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 201, 2)
+      img, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 201, 2)
 
   # Find all contours.
   contours = find_all_contours(img_thresh)
@@ -987,7 +981,7 @@ def match_face_locations(faces_cropped, faces_opencv, img, img_name):
   Args:
     faces_cropped: list of lists with (l, r, t, b) for each face.
     faces_opencv: list of lists with (x, y, w, h) for each face.
-    img: numpy [0, 1] image array
+    img: numpy uint8 [0, 255] image array
     img_name: text string with path to image file
   """
   # turn faces_opencv into list of center locations
@@ -1015,11 +1009,11 @@ def match_face_locations(faces_cropped, faces_opencv, img, img_name):
         num_centers_aligned += 1
 
   # If test failed, save image with green AND OpenCV red rectangles
-  image_processing_utils.write_image(img, img_name)
+  image_processing_utils.write_uint8_image(img, img_name)
   if num_centers_aligned < FACES_ALIGNED_MIN_NUM:
     for (x, y, w, h) in faces_opencv:
-      cv2.rectangle(img, (x, y), (x+w, y+h), CV2_RED_NORM, 2)
-      image_processing_utils.write_image(img, img_name)
+      cv2.rectangle(img, (x, y), (x+w, y+h), CV2_RED, 2)
+      image_processing_utils.write_uint8_image(img, img_name)
       logging.debug('centered: %s', str(num_centers_aligned))
     raise AssertionError(f'Face rectangles in wrong location(s)!. '
                          f'Found {num_centers_aligned} rectangles near cropped '
@@ -1030,7 +1024,7 @@ def draw_green_boxes_around_faces(img, faces_cropped, img_name):
   """Correct face rectangles for sensor crop.
 
   Args:
-    img: numpy [0, 1] image array
+    img: numpy uint8 [0, 255] image array
     faces_cropped: list of lists with (l, r, t, b) for each face
     img_name: text string with path to image file
   Returns:
@@ -1038,8 +1032,8 @@ def draw_green_boxes_around_faces(img, faces_cropped, img_name):
   """
   # draw boxes around faces in green and save image
   for (l, r, t, b) in faces_cropped:
-    cv2.rectangle(img, (l, t), (r, b), CV2_GREEN_NORM, 2)
-  image_processing_utils.write_image(img, img_name)
+    cv2.rectangle(img, (l, t), (r, b), CV2_GREEN, 2)
+  image_processing_utils.write_uint8_image(img, img_name)
 
 
 def version_agnostic_detect_markers(image):
@@ -1178,7 +1172,7 @@ def get_patch_from_aruco_markers(
                          f'red_green_y_diff: {red_green_y_diff} '
                          f'Expected {IMAGE_ROTATION_THRESHOLD}')
   cv2.rectangle(input_img, red_corner, gray_corner,
-                CV2_RED_NORM, CV2_LINE_THICKNESS)
+                CV2_RED, CV2_LINE_THICKNESS)
   return input_img[red_corner[1]:gray_corner[1],
                    red_corner[0]:gray_corner[0]].copy()
 
@@ -1303,11 +1297,10 @@ def get_chart_boundary_scene3(cap, num_aruco_markers, name_with_log_path):
     patch_w: Normalized width of the chart patch
     patch_h: Normalized height of the chart patch
   """
-  img = image_processing_utils.convert_capture_to_rgb_image(cap)
-  image_processing_utils.write_image(
+  img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
+  image_processing_utils.write_uint8_image(
       img, f'{name_with_log_path}_capture_for_aruco_detection.jpg')
-  img_bgr = cv2.cvtColor(image_processing_utils.convert_image_to_uint8(img),
-                         cv2.COLOR_RGB2BGR)
+  img_bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
   corners, _, _ = find_aruco_markers(
       img_bgr, f'{name_with_log_path}_aruco.jpg',
       num_aruco_markers, save_images=False)
@@ -1465,9 +1458,7 @@ def convert_image_to_high_contrast_black_white(
   Returns:
     high_contrast_img: high contrast black and white image.
   """
-  copy_img = numpy.ndarray.copy(img)
-  uint8_img = image_processing_utils.convert_image_to_uint8(copy_img)
-  gray_img = convert_to_y(uint8_img)
+  gray_img = convert_to_y(img)
   img_bw = cv2.convertScaleAbs(
       gray_img, alpha=contrast, beta=brightness)
   _, high_contrast_img = cv2.threshold(
