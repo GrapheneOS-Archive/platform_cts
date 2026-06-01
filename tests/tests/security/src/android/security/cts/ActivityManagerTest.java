@@ -300,26 +300,33 @@ public class ActivityManagerTest extends StsExtraBusinessLogicTestCase {
         final IApplicationThread[] foundThread = new IApplicationThread[]{null};
         final boolean[] requested = new boolean[]{false};
         try {
-            ITransitionPlayer transitionPlayer = new ITransitionPlayer.Stub() {
-                @Override public void onTransitionReady(IBinder transitionToken,
-                        TransitionInfo info, SurfaceControl.Transaction t,
-                        SurfaceControl.Transaction finishT) {
-                    t.apply();
-                    finishT.apply();
-                    windowOrganizer.finishTransition(transitionToken, null /* wct */);
-                }
-                @Override public void requestStartTransition(IBinder transitionToken,
-                        TransitionRequestInfo request) {
-                    RemoteTransition remoteTransition = request.getRemoteTransition();
-                    if (remoteTransition != null) {
-                        foundThread[0] = remoteTransition.getAppThread();
-                        requested[0] = true;
-                    }
-                    windowOrganizer.startTransition(transitionToken, null /* wct */);
-                }
-                @Override public void removeStartingWindow(StartingWindowRemovalInfo removalInfo) {
-                }
-            };
+            ITransitionPlayer transitionPlayer =
+                    new ITransitionPlayer.Stub() {
+                        @Override
+                        public void onTransitionReady(
+                                IBinder transitionToken,
+                                TransitionInfo info,
+                                SurfaceControl.Transaction t,
+                                SurfaceControl.Transaction finishT) {
+                            t.apply();
+                            finishT.apply();
+                            windowOrganizer.finishTransition(transitionToken, null /* wct */);
+                        }
+
+                        @Override
+                        public void requestStartTransition(
+                                IBinder transitionToken, TransitionRequestInfo request) {
+                            RemoteTransition remoteTransition = request.getRemoteTransition();
+                            if (remoteTransition != null) {
+                                foundThread[0] = remoteTransition.getAppThread();
+                                requested[0] = true;
+                            }
+                            windowOrganizer.startTransition(transitionToken, null /* wct */);
+                        }
+
+                        @Override
+                        public void removeStartingWindow(StartingWindowRemovalInfo removalInfo) {}
+                    };
             windowOrganizer.registerTransitionPlayer(transitionPlayer);
             try {
                 baseActivity = (WaitEnterAnimActivity)
