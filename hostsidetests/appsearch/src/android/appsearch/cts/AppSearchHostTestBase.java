@@ -153,4 +153,25 @@ public abstract class AppSearchHostTestBase extends BaseHostJUnit4Test {
         CLog.i("rebootAndWaitUntilReady()");
         device.reboot(); // reboot() waits for device available
     }
+
+    protected void softRebootAndWaitUntilReady() throws Exception {
+        softRebootAndWaitUntilReady(getDevice());
+    }
+
+    protected static void softRebootAndWaitUntilReady(ITestDevice device) throws Exception {
+        CLog.i("softRebootAndWaitUntilReady()");
+        device.executeShellCommand("setprop sys.boot_completed 0");
+        device.executeShellCommand("setprop dev.bootcomplete 0");
+        for (int i = 0; i < 50; i++) {
+            String sysBoot = device.executeShellCommand("getprop sys.boot_completed").trim();
+            String devBoot = device.executeShellCommand("getprop dev.bootcomplete").trim();
+            if ("0".equals(sysBoot) && "0".equals(devBoot)) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        device.executeShellCommand("setprop ctl.restart zygote");
+        boolean success = device.waitForBootComplete(180_000);
+        assertWithMessage("Soft reboot didn't complete in 3 minutes").that(success).isTrue();
+    }
 }

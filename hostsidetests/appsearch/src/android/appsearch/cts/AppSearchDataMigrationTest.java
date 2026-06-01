@@ -16,19 +16,14 @@
 
 package android.appsearch.cts;
 
-import static com.google.common.truth.Truth.assertWithMessage;
-import static com.google.common.truth.Truth.assertThat;
-
+import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
-import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
 
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-
-import javax.annotation.Nonnull;
 
 /**
  * Test to cover data migration for AppSearch.
@@ -49,11 +44,22 @@ public class AppSearchDataMigrationTest extends AppSearchHostTestBase {
         mVmDisabled =
                 getDevice()
                         .executeShellCommand(
-                                "device_config get appsearch isolated_storage_disabled");
+                                "device_config get appsearch isolated_storage_disabled")
+                        .trim();
         getDevice()
                 .executeShellCommand(
-                        "device_config put appsearch isolated_storage_disabled true");
-        rebootAndWaitUntilReady();
+                        "device_config override appsearch isolated_storage_disabled true");
+        getDevice()
+                .executeShellCommand(
+                        "device_config override appsearch isolated_storage_migration_delay_seconds"
+                                + " 0");
+        getDevice()
+                .executeShellCommand(
+                        "device_config override appsearch"
+                                + " enable_isolated_storage_blocking_migration true");
+        Thread.sleep(
+                3000); // Wait for SettingsProvider to flush to disk before killing system_server
+        softRebootAndWaitUntilReady();
 
         mPrimaryUserId = getDevice().getPrimaryUserId();
         installPackageAsUser(TARGET_APK_A, /* grantPermission= */ true, mPrimaryUserId);
@@ -64,8 +70,18 @@ public class AppSearchDataMigrationTest extends AppSearchHostTestBase {
         uninstallPackage(TARGET_PKG_A);
         getDevice()
                 .executeShellCommand(
-                        "device_config put appsearch isolated_storage_disabled " + mVmDisabled);
-        rebootAndWaitUntilReady();
+                        "device_config override appsearch isolated_storage_disabled "
+                                + mVmDisabled);
+        getDevice()
+                .executeShellCommand(
+                        "device_config delete appsearch isolated_storage_migration_delay_seconds");
+        getDevice()
+                .executeShellCommand(
+                        "device_config delete appsearch"
+                                + " enable_isolated_storage_blocking_migration");
+        Thread.sleep(
+                3000); // Wait for SettingsProvider to flush to disk before killing system_server
+        softRebootAndWaitUntilReady();
     }
 
     @Test
@@ -83,8 +99,19 @@ public class AppSearchDataMigrationTest extends AppSearchHostTestBase {
 
             getDevice()
                     .executeShellCommand(
-                            "device_config put appsearch isolated_storage_disabled false");
-            rebootAndWaitUntilReady();
+                            "device_config override appsearch isolated_storage_disabled false");
+            Thread.sleep(3000); // Wait for SettingsProvider to flush to disk before killing
+            // system_server
+            softRebootAndWaitUntilReady();
+
+            // Trigger AppSearch initialization to kick off the migration process in the background.
+            try {
+                runDeviceTestAsUserInPkgA("closeAndFlush", mPrimaryUserId);
+            } catch (Exception e) {
+                CLog.w(
+                        "Initial AppSearch call failed (this may be expected during migration): "
+                                + e);
+            }
 
             // Wait for at most 5 minutes for the migration to complete.
             int checkCount = 300;
