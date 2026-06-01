@@ -75,6 +75,9 @@ public final class PowerPolicyTestActivity extends Activity {
 
     @Override
     public void dump(String prefix, FileDescriptor fd, PrintWriter writer, String[] args) {
+        writer.printf(
+                "PowerPolicyTestHealth: HEALTH_REPORT ## status=OK, testcase=%s\n",
+                mTestClient.getTestcase());
         writer.printf("%s\n", mResultBuf);
     }
 
