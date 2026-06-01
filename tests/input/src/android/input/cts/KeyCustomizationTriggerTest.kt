@@ -38,7 +38,10 @@ import org.junit.runner.RunWith
  */
 @SmallTest
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION)
+@RequiresFlagsEnabled(
+  Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION,
+  Flags.FLAG_SUPPORT_POEM_INPUT_CUSTOMIZATION,
+)
 class KeyCustomizationTriggerTest {
 
     @get:Rule

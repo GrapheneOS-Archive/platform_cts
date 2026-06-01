@@ -43,6 +43,7 @@ import com.android.cts.input.UinputKeyboard
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
+import com.android.hardware.input.Flags.FLAG_SUPPORT_POEM_INPUT_CUSTOMIZATION
 import java.security.MessageDigest
 import org.hamcrest.Matchers.allOf
 import org.junit.After
@@ -64,7 +65,10 @@ import org.junit.runner.RunWith
  */
 @MediumTest
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION)
+@RequiresFlagsEnabled(
+  FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION,
+  FLAG_SUPPORT_POEM_INPUT_CUSTOMIZATION,
+)
 class PeripheralCustomizationTest {
     @get:Rule
     val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
