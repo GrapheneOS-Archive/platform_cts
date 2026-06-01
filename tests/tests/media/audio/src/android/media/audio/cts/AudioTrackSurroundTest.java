@@ -294,10 +294,11 @@ public class AudioTrackSurroundTest extends CtsAndroidTestCase {
             // Use first and last timestamp to get the most accurate rate.
             AudioTimestamp first = mTimestamps.get(0);
             AudioTimestamp last = mTimestamps.get(mTimestamps.size() - 1);
-            if (AudioHelper.isDesktopDevice()) {
-                // Use the fourth timestamps to get a more stable rate on desktop devices.
+            if (AudioHelper.isDesktopDevice() || AudioHelper.isRelaxedTimingDevice()) {
+                // Use the fourth timestamps to get a more stable rate on desktop or virtual devices.
                 int size = mTimestamps.size();
-                assertTrue("expect at least 4 timestamps for desktop, got " + size, size >= 4);
+                assertTrue("expect at least 4 timestamps for desktop or virtual, got " + size,
+                        size >= 4);
                 first = mTimestamps.get(3);
             }
             return calculateSampleRate(first, last);
