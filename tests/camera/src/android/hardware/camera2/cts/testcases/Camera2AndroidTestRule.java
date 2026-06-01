@@ -34,6 +34,7 @@ import android.hardware.camera2.cts.helpers.StaticMetadata;
 import android.hardware.camera2.cts.helpers.StaticMetadata.CheckLevel;
 import android.hardware.camera2.params.OutputConfiguration;
 import android.hardware.camera2.params.SessionConfiguration;
+import android.hardware.cts.helpers.CameraTestConfig;
 import android.media.Image;
 import android.media.Image.Plane;
 import android.media.ImageReader;
@@ -95,11 +96,14 @@ public class Camera2AndroidTestRule extends ExternalResource {
     private static final String CAMERA_PERF_CLASS_TEST = "perf-class-test";
     private static final String SKIP_EXTERNAL_CAMERA_CHECK = "skip-external-camera-check";
     private static final Bundle mBundle = InstrumentationRegistry.getArguments();
-    private static final String mOverrideCameraId = mBundle.getString(CAMERA_ID_INSTR_ARG_KEY);
-    private static final String mPerfMeasure = mBundle.getString(CAMERA_PERF_MEASURE);
-    private static final String mPerfClassTest = mBundle.getString(CAMERA_PERF_CLASS_TEST);
+    private static final String mOverrideCameraId =
+            CameraTestConfig.SUPPORT_ARGS ? mBundle.getString(CAMERA_ID_INSTR_ARG_KEY) : null;
+    private static final String mPerfMeasure =
+            CameraTestConfig.SUPPORT_ARGS ? mBundle.getString(CAMERA_PERF_MEASURE) : null;
+    private static final String mPerfClassTest =
+            CameraTestConfig.SUPPORT_ARGS ? mBundle.getString(CAMERA_PERF_CLASS_TEST) : null;
     private static final String mSkipExternalCameraCheck =
-            mBundle.getString(SKIP_EXTERNAL_CAMERA_CHECK);
+            CameraTestConfig.SUPPORT_ARGS ? mBundle.getString(SKIP_EXTERNAL_CAMERA_CHECK) : null;
 
     public Camera2AndroidTestRule(Context context) {
         mContext = context;
