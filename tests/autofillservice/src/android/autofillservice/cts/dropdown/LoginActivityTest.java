@@ -1046,7 +1046,7 @@ public class LoginActivityTest extends LoginActivityCommonTestCase {
         mActivity.unregisterCallback();
         requestFocusOnUsername();
         // Blindly sleep - we cannot wait on any event as none should have been sent
-        SystemClock.sleep(MyAutofillCallback.MY_TIMEOUT.ms());
+        SystemClock.sleep(Timeouts.CALLBACK_NOT_CALLED_TIMEOUT_MS);
         callback.assertNumberUnhandledEvents(0);
 
         // Autofill it.
@@ -1582,13 +1582,8 @@ public class LoginActivityTest extends LoginActivityCommonTestCase {
         mActivity.onUsername(View::requestFocus);
         sReplier.getNextFillRequest();
 
-        // Assert that the dataset is not shown
-        assertThrows(RetryableException.class,
-                () -> mUiBot.assertDatasets("The Dude"));
-
-        // Assert that header/footer is not shown
-        assertThrows(RetryableException.class,
-                () -> mUiBot.assertDatasetsWithBorders("hello", "world", "The Dude"));
+        // Assert that the dataset and header/footer are not shown
+        mUiBot.assertNoDatasetsEver();
     }
 
     /**
