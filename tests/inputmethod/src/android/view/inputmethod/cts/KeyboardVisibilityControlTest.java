@@ -130,6 +130,7 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive;
 import com.android.bedstead.harrier.annotations.RequireNotWatch;
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
+import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 import com.android.cts.input.UinputTouchScreen;
@@ -894,7 +895,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest(detail = "slow test")
     public void testShowHideKeyboardWithInterval() throws Exception {
         final InputMethodManager imm = mInstrumentation
                 .getTargetContext().getSystemService(InputMethodManager.class);
@@ -1940,7 +1940,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * is shown implicitly in fullscreen mode, it will not disappear after the user rotates screen.
      */
     @Test
-    @FlakyTest(bugId = 419921374)
+    @RequiresFlagsEnabled(
+            Flags
+                    .FLAG_DISABLE_IME_RESTORE_ON_ACTIVITY_CREATE) // Flaky without flag; see
+                                                                  // b/419921374
     public void testRotateScreenWithKeyboardShownImplicitly() throws Exception {
         // Set FullscreenModePolicy as OS_DEFAULT to call the original
         // InputMethodService#onEvaluateFullscreenMode()
@@ -2335,7 +2338,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * 4. Focus/click on first activity, then click on the editText.
      */
     @Test
-    @FlakyTest
     public void testIMEVisibleInSplitScreenAfterGainingFocus() throws Exception {
         assumeTrue(TestUtils.supportsSplitScreenMultiWindow());
 
