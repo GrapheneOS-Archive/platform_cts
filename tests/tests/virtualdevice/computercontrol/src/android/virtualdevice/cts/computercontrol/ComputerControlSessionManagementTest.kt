@@ -48,15 +48,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ComputerControlSessionManagementTest {
     private class StabilityListenerImpl : ComputerControlSession.StabilityListener {
-        private val future = CompletableFuture<Void>()
 
-        fun waitForSessionStable() {
-            future.getWithMessage(5, TimeUnit.SECONDS, "session stability")
-        }
-
-        override fun onSessionStable() {
-            future.complete(null)
-        }
+        override fun onSessionStable() {}
     }
 
     private class LifecycleCallbackImpl : ComputerControlSession.LifecycleCallback {
@@ -125,7 +118,8 @@ class ComputerControlSessionManagementTest {
         }
     }
 
-    @get:Rule val computerControlRule = ComputerControlRule()
+    @get:Rule
+    val computerControlRule = ComputerControlRule()
 
     private val context = getInstrumentation().context
     private val windowManagerStateHelper = WindowManagerStateHelper()
@@ -174,7 +168,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLaunchApplication_emptyPackageName() {
+    fun launchApplication_emptyPackageName_throws() {
         launchTestAppAgent().use { testAppAgent ->
             assertThrows(IllegalArgumentException::class.java) {
                 testAppAgent.launchApplication("")
@@ -183,7 +177,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLaunchApplication_invalidPackageName() {
+    fun launchApplication_invalidPackageName_throws() {
         launchTestAppAgent().use { testAppAgent ->
             assertThrows(IllegalArgumentException::class.java) {
                 testAppAgent.launchApplication("invalid.package.name")
@@ -192,7 +186,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLaunchApplication_validPackageName() {
+    fun launchApplication_validPackageName_launchesActivity() {
         launchTestAppAgent().use { testAppAgent ->
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
             testAppInteractions.nextAction<Action.ActivityReady>()
@@ -202,7 +196,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLaunchApplication_emptyComponentName() {
+    fun launchApplication_emptyComponentName_throws() {
         launchTestAppAgent().use { testAppAgent ->
             assertThrows(IllegalArgumentException::class.java) {
                 testAppAgent.launchApplication("", "")
@@ -211,7 +205,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLaunchApplication_invalidComponentName() {
+    fun launchApplication_invalidComponentName_throws() {
         launchTestAppAgent().use { testAppAgent ->
             // Invalid package name.
             assertThrows(IllegalArgumentException::class.java) {
@@ -225,7 +219,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLaunchApplication_validComponentName() {
+    fun launchApplication_validComponentName_launchesActivity() {
         launchTestAppAgent().use { testAppAgent ->
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME, TEST_APP_CLASS_NAME)
             testAppInteractions.nextAction<Action.ActivityReady>()
@@ -236,7 +230,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FIX_COMPUTER_CONTROL_START_ACTIVITY_IDENTITY)
-    fun testLaunchApplication_validIntent() {
+    fun launchApplication_validIntent_launchesActivity() {
         launchTestAppAgent().use { testAppAgent ->
             val intent = Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
@@ -249,22 +243,22 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLaunchApplication_multipleLaunchSameApplication() {
+    fun launchApplication_multipleLaunchSameApplication_launchesActivityOnSameDisplay() {
         launchTestAppAgent().use { testAppAgent ->
             // Launch the test app for the first time.
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
-            var displayId1 = assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
+            val displayId1 = assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
 
             // Launch the test app for the second time.
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
-            var displayId2 = assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
+            val displayId2 = assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
             // The display id is the same for the same application.
             assertThat(displayId1).isEqualTo(displayId2)
         }
     }
 
     @Test
-    fun testLaunchApplication_multipleLaunchDifferentApplications() {
+    fun launchApplication_multipleApplications_launchesMultipleActivities() {
         launchTestAppAgent().use { testAppAgent ->
             // Launch the test app for the first time.
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
@@ -285,37 +279,35 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testStabilityListener() {
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
-            testAppInteractions.nextAction<Action.ActivityReady>()
-            waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
-        }
-    }
-
-    @Test
-    fun testStabilityListener_invalid() {
-        val stabilityListener1 = StabilityListenerImpl()
-        val stabilityListener2 = StabilityListenerImpl()
+    fun session_canHaveSingleStabilityListener() {
         val params =
             computerControlRule
                 .createParamsBuilder(context)
                 .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
         computerControlRule.requestSession(params) { session ->
-            session.setStabilityListener(Executors.newSingleThreadExecutor(), stabilityListener1)
+            session.setStabilityListener(
+                Executors.newSingleThreadExecutor(),
+                StabilityListenerImpl()
+            )
             // Assert that stability listener can only be set once.
             assertThrows(IllegalStateException::class.java) {
                 session.setStabilityListener(
                     Executors.newSingleThreadExecutor(),
-                    stabilityListener2,
+                    StabilityListenerImpl(),
                 )
+            }
+
+            session.clearStabilityListener()
+            assertThrows(IllegalStateException::class.java) {
+                // Assert that stability listener can only be cleared once.
+                session.clearStabilityListener()
             }
         }
     }
 
     @Test
-    fun testLifecycleCallback_invalid() {
+    fun session_canHaveSingleLifecycleCallback() {
         val params =
             computerControlRule
                 .createParamsBuilder(context)
@@ -344,14 +336,14 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLifecycleCallback_onActive() {
+    fun sessionCreation_invokesOnActiveLifeCycleCallback() {
         LifecycleCallbackImpl().apply {
             assertInvokeOnActive { launchTestAppAgent(lifecycleCallback = this).use {} }
         }
     }
 
     @Test
-    fun testLifecycleCallback_onBlocked_secureContent() {
+    fun secureContentVisible_invokesOnBlockedLifeCycleCallback() {
         launchTestAppAgent().use { testAppAgent ->
             // Tap to launch the secure content activity.
             val lifecycleCallback = LifecycleCallbackImpl()
@@ -370,7 +362,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLifecycleCallback_onBlocked_disallowedActivityLaunch() {
+    fun disallowedActivityLaunch_invokesOnBlockedLifeCycleCallback() {
         launchTestAppAgent(listOf(TEST_APP2_PACKAGE_NAME)).use { testAppAgent ->
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
@@ -390,7 +382,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLifecycleCallback_onClosed_callerInitiated() {
+    fun callerInitiatedSessionClose_invokesOnClosedLifeCycleCallback() {
         launchTestAppAgent().use { testAppAgent ->
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
@@ -404,7 +396,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testLifecycleCallback_onClosed_callerInitiated_handOver() {
+    fun handover_invokesOnClosedLifeCycleCallback() {
         launchTestAppAgent().use { testAppAgent ->
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
@@ -419,7 +411,7 @@ class ComputerControlSessionManagementTest {
 
     @Ignore("b/491587958")
     @Test
-    fun testHandOver() {
+    fun handOver_succeeds() {
         assumeReferenceDisplayInPortrait()
 
         launchTestAppAgent().use { testAppAgent ->
@@ -453,7 +445,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testClose_multipleClose() {
+    fun sessionClose_calledMultipleTimes_invokesOnClosedCallbackOnce() {
         launchTestAppAgent().use { testAppAgent ->
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
@@ -472,7 +464,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testClose_closeWithoutLaunchApplication() {
+    fun sessionClose_removesActivityFromDisplay() {
         launchTestAppAgent().use { testAppAgent ->
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
@@ -482,7 +474,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testClose_interactionAfterClose() {
+    fun interaction_afterSessionClose_doesNothing() {
         launchTestAppAgent().use { testAppAgent ->
             val lifecycleCallback = LifecycleCallbackImpl()
             testAppAgent.lifecycleCallback.set(lifecycleCallback)
@@ -502,7 +494,7 @@ class ComputerControlSessionManagementTest {
     }
 
     @Test
-    fun testE2E_multipleLaunchAndCloseSession() {
+    fun multipleLaunchAndCloseSession_succeeds() {
         // Launch the test app, tap on the screen and close the session.
         launchTestAppAgent().use { testAppAgent ->
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
@@ -548,7 +540,7 @@ class ComputerControlSessionManagementTest {
         assumeTrue(
             "Reference display is not portrait",
             referenceDisplay.rotation == Surface.ROTATION_0 ||
-                referenceDisplay.rotation == Surface.ROTATION_180,
+                    referenceDisplay.rotation == Surface.ROTATION_180,
         )
     }
 

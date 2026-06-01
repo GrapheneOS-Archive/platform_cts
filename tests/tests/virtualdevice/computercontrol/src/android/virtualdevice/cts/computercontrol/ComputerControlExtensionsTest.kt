@@ -40,14 +40,14 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ComputerControlExtensionsTest {
-    private val TARGET_COMPUTER_CONTROL_VERSION = 5
 
-    @get:Rule val computerControlRule = ComputerControlRule()
+    @get:Rule
+    val computerControlRule = ComputerControlRule()
 
     private val context = getInstrumentation().context
 
     @Test
-    fun testGetInstance_nullContext() {
+    fun getInstance_nullContext_throws() {
         assertThrows(NullPointerException::class.java) {
             ComputerControlExtensions.getInstance(null!!)
         }
@@ -58,7 +58,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testGetInstance_withoutPermission_returnsNonNull() {
+    fun getInstance_withoutPermission_returnsNonNull() {
         getInstrumentation().uiAutomation.dropShellPermissionIdentity()
         assertThat(ComputerControlExtensions.getInstance(context)).isNotNull()
         assertThat(ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION))
@@ -77,7 +77,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_emptySessionName() {
+    fun requestSession_emptySessionName_throws() {
         val params =
             computerControlRule
                 .createParamsBuilder(context)
@@ -90,7 +90,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_multipleLiveSessionSameName() {
+    fun requestSession_duplicateSessionNames_throws() {
         val params =
             computerControlRule
                 .createParamsBuilder(context)
@@ -105,7 +105,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_closeAndReopenSessionWithSameName() {
+    fun requestSession_closeAndReopenSessionWithSameName_doesNotThrow() {
         val params =
             computerControlRule
                 .createParamsBuilder(context)
@@ -118,7 +118,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_emptyTargetPackageNames() {
+    fun requestSession_emptyTargetPackageNames_throws() {
         val params =
             computerControlRule.createParamsBuilder(context).setTargetPackageNames(listOf()).build()
         assertThrows(IllegalArgumentException::class.java) {
@@ -127,7 +127,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_invalidTargetPackageNames() {
+    fun requestSession_invalidTargetPackageNames_throws() {
         val params =
             computerControlRule
                 .createParamsBuilder(context)
@@ -139,7 +139,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_validAndInvalidTargetPackageNames() {
+    fun requestSession_validAndInvalidTargetPackageNames_throws() {
         val params =
             computerControlRule
                 .createParamsBuilder(context)
@@ -151,7 +151,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_packageWithoutLauncher() {
+    fun requestSession_packageWithoutLauncher_throws() {
         val params =
             computerControlRule
                 .createParamsBuilder(context)
@@ -167,7 +167,7 @@ class ComputerControlExtensionsTest {
         Flags.FLAG_COMPUTER_CONTROL_SUPPORT_V5,
         Flags.FLAG_COMPUTER_CONTROL_REQUIRE_V5,
     )
-    fun testRequestSession_belowMinimumVersion_failWithPermissionDenied() {
+    fun requestSession_belowMinimumVersion_failsWithUnknownError() {
         val extensions = ComputerControlExtensions.getInstance(context, 4)!!
         val params =
             computerControlRule
@@ -179,7 +179,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_failWithSessionLimitReached() {
+    fun requestSession_moreThanOneSession_failsWithSessionLimitReached() {
         val params1 =
             computerControlRule
                 .createParamsBuilder(context)
@@ -200,7 +200,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_failWithDeviceLocked() {
+    fun requestSession_deviceLocked_fails() {
         LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { session ->
             session.setLockCredential().gotoKeyguard()
             val params =
@@ -214,7 +214,7 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun testRequestSession_pretendingToRunOnVirtualDevice_failWithDeviceLocked() {
+    fun requestSession_pretendingToRunOnVirtualDevice_failsWithDeviceLocked() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // The agent is claiming to be running on the virtual device but is not.
             val deviceContext = context.createDeviceContext(deviceSession.deviceId)
@@ -239,7 +239,7 @@ class ComputerControlExtensionsTest {
 
     @Test
     @RequiresFlagsDisabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
-    fun testRequestSession_onVirtualDeviceWithFlagOff_failsWithPermissionDenied() {
+    fun requestSession_onVirtualDeviceWithFlagOff_failsWithPermissionDenied() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // The agent has an activity running on the virtual device.
             deviceSession.launchActivity(
@@ -268,7 +268,7 @@ class ComputerControlExtensionsTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
-    fun testRequestSession_activityOnVirtualDevice_succeedWithDeviceLocked() {
+    fun requestSession_activityOnVirtualDevice_deviceLocked_succeeds() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // The agent has an activity running on the virtual device.
             deviceSession.launchActivity(
@@ -295,7 +295,7 @@ class ComputerControlExtensionsTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
-    fun testRequestSession_bindingFromVirtualDeviceOwner_succeedWithDeviceLocked() {
+    fun requestSession_bindingFromVirtualDeviceOwner_deviceLocked_succeeds() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // There is a service binding from the virtual device owner to the agent.
             deviceSession.bindService(
@@ -322,7 +322,7 @@ class ComputerControlExtensionsTest {
 
     @RequiresFlagsEnabled(Flags.FLAG_PUBLIC_DEVICE_PROFILE)
     @Test
-    fun testSession_createsVirtualDeviceWithComputerControlProfile() {
+    fun requestSession_createsVirtualDeviceWithComputerControlProfile() {
         val latch = CountDownLatch(1)
         val vdm = context.getSystemService(VirtualDeviceManager::class.java)
         vdm.registerVirtualDeviceListener(
@@ -353,14 +353,14 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    fun isPackageTargetable_returnsTrueForTargetablePackage() {
+    fun isPackageTargetable_targetablePackage_returnsTrue() {
         val extensions =
             ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION)!!
         assertThat(extensions.isPackageTargetable(context, TEST_APP_PACKAGE_NAME)).isTrue()
     }
 
     @Test
-    fun isPackageTargetable_returnsFalseForUntargetablePackage() {
+    fun isPackageTargetable_untargetablePackage_returnsFalse() {
         val extensions =
             ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION)!!
         assertThat(extensions.isPackageTargetable(context, "invalid.package.name")).isFalse()
@@ -377,10 +377,9 @@ class ComputerControlExtensionsTest {
     }
 
     companion object {
-        private const val TAG = "ComputerControlExtensionsTest"
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
         private const val TEST_APP2_WITHOUT_LAUNCHER_PACKAGE_NAME =
             "android.computercontrol.testapp2withoutlauncher"
-        private const val DEADLINE_SECONDS = 5L
+        private const val TARGET_COMPUTER_CONTROL_VERSION = 5
     }
 }

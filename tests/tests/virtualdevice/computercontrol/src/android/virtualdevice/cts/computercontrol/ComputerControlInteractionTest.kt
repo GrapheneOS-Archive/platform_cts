@@ -73,8 +73,8 @@ class ComputerControlInteractionTest {
 
     fun launchTestApp(className: String? = null): TestAppAgent {
         // TODO(b/463464798): Added failure test case to verify the behavior
-        // when permission dialog is pending on the screen or permission is
-        // refused from the settings.
+        // when consent dialog is pending on the screen or consent is
+        // denied from Settings.
         return computerControlRule.launchTestAppAgent(listOf(TEST_APP_PACKAGE_NAME)).apply {
             runCatching {
                 launchApplication(TEST_APP_PACKAGE_NAME, className)
@@ -86,7 +86,7 @@ class ComputerControlInteractionTest {
     }
 
     @Test
-    fun testTap() =
+    fun tap_succeeds() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
             val x = size.width / 2
@@ -99,7 +99,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testLongPress() =
+    fun longPress_succeeds() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
             val x = size.width / 2
@@ -112,7 +112,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testLongPress_edge() =
+    fun longPress_edge_succeeds() =
         launchTestApp().use { testAppAgent ->
             // Test long pressing at the corners and edges of the screen.
             val size = getSessionSize(testAppAgent)
@@ -126,7 +126,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testLongPress_outOfBounds() =
+    fun longPress_outOfBounds_throws() =
         launchTestApp().use { testAppAgent ->
             // Test long pressing outside the screen bounds.
             val size = getSessionSize(testAppAgent)
@@ -136,7 +136,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testSwipe() =
+    fun swipe_succeeds() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
             val x1 = size.width / 2
@@ -153,7 +153,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testSwipe_edge() =
+    fun swipe_edge_succeeds() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
             val centerX = size.width / 2
@@ -189,7 +189,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testSwipe_outOfBounds() =
+    fun swipe_outOfBounds_throws() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
             val centerX = size.width / 2
@@ -229,7 +229,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testPerformAction_GoBack() =
+    fun performAction_goBack_succeeds() =
         launchTestApp().use { testAppAgent ->
             // 1 is the action code for GoBack.
             testAppAgent.performAction(1)
@@ -238,7 +238,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testTap_edge() =
+    fun tap_edge_succeeds() =
         launchTestApp().use { testAppAgent ->
             // Test tapping at the corners and edges of the screen.
             val size = getSessionSize(testAppAgent)
@@ -252,7 +252,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testTap_outOfBounds() =
+    fun tap_outOfBounds_throws() =
         launchTestApp().use { testAppAgent ->
             // Test tapping outside the screen bounds.
             val size = getSessionSize(testAppAgent)
@@ -262,7 +262,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testGetScreenshot() =
+    fun getScreenshot_returnsScreenshot() =
         launchTestApp().use { testAppAgent ->
             val size = getSessionSize(testAppAgent)
             val screenshot = testAppAgent.getScreenshot()
@@ -274,7 +274,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testInsertText() =
+    fun insertText_succeeds() =
         launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
             // Insert text1 to text field 1.
             val text1 = "Hello World"
@@ -306,7 +306,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testInsertText_combinations() =
+    fun insertText_combinations_succeeds() =
         launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
             val textFieldId = Constants.TEXT_FIELD_1
             focusRequester.requestFocus(textFieldId)
@@ -403,7 +403,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testInsertText_noFocus_isNoOp() =
+    fun insertText_noFocus_doesNothing() =
         launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
             // Insert text without focusing on any text field.
             testAppAgent.insertText("should not appear", replaceExisting = false, commitText = true)
@@ -420,7 +420,7 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun testLaunchMultipleTimes() {
+    fun launchMultipleTimes_succeeds() {
         for (i in 1..5) {
             launchTestApp().use { testAppAgent ->
                 assertThat(testAppAgent).isNotNull()

@@ -18,11 +18,12 @@ package android.virtualdevice.cts.computercontrol
 
 import android.companion.virtual.VirtualDeviceManager
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assume.assumeTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -32,22 +33,42 @@ class ComputerControlSetupTest {
     private val context = getInstrumentation().context
 
     @Test
-    fun testComputerControl_isSetupCorrectly() {
+    fun computerControl_isSetupCorrectly() {
         val packageManager = context.packageManager
 
         ComputerControlRule.assumeComputerControlIsAvailable(context)
 
         assertThat(context.getSystemService(VirtualDeviceManager::class.java)).isNotNull()
         assertThat(
-                packageManager.hasSystemFeature(
-                    PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS
-                )
+            packageManager.hasSystemFeature(
+                PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS
             )
+        )
             .isTrue()
         assertThat(packageManager.getSharedLibraries(0).map { it.name })
             .contains("com.android.extensions.computercontrol")
         assertThat(packageManager.getPackageInfo("com.android.virtualdevicemanager", 0)).isNotNull()
 
         assertThat(ComputerControlExtensions.getInstance(context)).isNotNull()
+    }
+
+    @Test
+    fun computerControlSuperAgents_nonDebuggableBuild_shouldBeEmpty() {
+        assumeFalse(Build.isDebuggable())
+
+        val resources = getInstrumentation().getTargetContext().getResources()
+        val resId =
+            resources.getIdentifier(
+                "config_computerControlKnownSuperAgents",
+                "array",
+                "android"
+            )
+        // If the resource is not found, getIdentifier returns 0. Early return to avoid crashing.
+        if (resId == 0) {
+            return
+        }
+        val superAgents = resources.getStringArray(resId)
+
+        assertThat<String?>(superAgents).isEmpty()
     }
 }
