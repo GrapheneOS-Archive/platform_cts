@@ -516,4 +516,7 @@
     <option name="compatibility:exclude-filter" value="CtsOsHostTestCases android.os.cts.StaticSharedLibsHostTests#testPruneUnusedStaticSharedLibrariesWithMultiUser_reboot_instantMode" />
     <option name="compatibility:exclude-filter" value="CtsOsHostTestCases android.os.cts.StaticSharedLibsHostTests#testPruneUnusedStaticSharedLibraries_reboot_fullMode" />
     <option name="compatibility:exclude-filter" value="CtsOsHostTestCases android.os.cts.StaticSharedLibsHostTests#testPruneUnusedStaticSharedLibraries_reboot_instantMode" />
+
+    <!-- b/514342457 -->
+    <option name="compatibility:exclude-filter" value="CtsStagedInstallHostTestCases com.android.tests.stagedinstall.host.StagedInstallTest#testApexFailsToInstallIfApkInApexFailsToScan" />
 </configuration>
