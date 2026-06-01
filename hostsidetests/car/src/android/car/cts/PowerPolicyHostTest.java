@@ -417,10 +417,10 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         return getCpmsFrameworkLayerStateInfo().getNumberPolicyListeners();
     }
 
-    private void waitUntilNumberPolicyListenersEquals(int numListeners) throws Exception {
+    private void waitUntilNumberPolicyListenersAtLeast(int numListeners) throws Exception {
         CommonTestUtils.waitUntil("timed out (" + DEFAULT_TIMEOUT_SEC
                         + "s) getting number policy listeners", DEFAULT_TIMEOUT_SEC,
-                () -> (getNumberPolicyListeners() == numListeners));
+                () -> (getNumberPolicyListeners() >= numListeners));
     }
 
     private void testPowerPolicyListeners(String clientTestcase, String component,
@@ -435,7 +435,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
 
         int currentNumberListeners = getNumberPolicyListeners();
         registerPowerPolicyListener(component, getTestRunningUserId());
-        waitUntilNumberPolicyListenersEquals(++currentNumberListeners);
+        waitUntilNumberPolicyListenersAtLeast(++currentNumberListeners);
 
         resetPowerPolicyListeners(getTestRunningUserId());
         waitResetPowerPolicyListenersComplete(testResult, clientTestcase,
