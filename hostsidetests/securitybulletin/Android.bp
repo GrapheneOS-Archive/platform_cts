@@ -37,6 +37,8 @@ java_test_host {
         ":CtsHostLaunchAnyWhereApp",
         ":MainlineModuleDetector",
         ":hotspot",
+        ":Bug-465446148-helperApp",
+        ":Bug-465446148-testApp",
     ],
     per_testcase_directory: true,
 }
