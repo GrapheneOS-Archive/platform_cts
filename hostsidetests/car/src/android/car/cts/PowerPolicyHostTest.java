@@ -229,14 +229,19 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void waitForOnState() throws Exception {
+        // In addition to waiting for ON state, we must also wait for system_power_policy_all_on to
+        // be applied. Otherwise, we might return just right after system_power_policy_initial_on is
+        // applied, which may impact tests that expect otherwise.
         CommonTestUtils.waitUntil("timed out (" + BOOT_TIMEOUT_SEC
                         + "s) waiting for ON state", BOOT_TIMEOUT_SEC,
                 () -> {
                     CpmsFrameworkLayerStateInfo frameworkLayerStateInfo =
                             getCpmsFrameworkLayerStateInfo();
                     return frameworkLayerStateInfo != null
-                            && frameworkLayerStateInfo.getCurrentState()
-                            == PowerPolicyConstants.CarPowerState.ON;
+                            && frameworkLayerStateInfo.getCurrentState() ==
+                                    PowerPolicyConstants.CarPowerState.ON
+                            && PowerPolicyDef.IdSet.DEFAULT_ALL_ON.equals(
+                                    frameworkLayerStateInfo.getCurrentPolicyId());
                 });
     }
 
