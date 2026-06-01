@@ -69,7 +69,7 @@ public class PrivilegedMediaRoutingDeviceTest {
     public void requestScan_discoversRoutes() {
         mScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
-                        mContext, mCallback, /* registerDiscoveryPreference= */ true);
+                        mContext, mCallback, /* registerDiscoveryPreference= */ false);
 
         mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE, DISPLAY_MIRRORING_ROUTE));
 
@@ -85,7 +85,7 @@ public class PrivilegedMediaRoutingDeviceTest {
     public void cancelScanRequest_stopsRouteDiscovery() {
         mScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
-                        mContext, mCallback, /* registerDiscoveryPreference= */ true);
+                        mContext, mCallback, /* registerDiscoveryPreference= */ false);
         mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE, DISPLAY_MIRRORING_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
@@ -109,7 +109,7 @@ public class PrivilegedMediaRoutingDeviceTest {
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
                         mCallback,
-                        /* registerDiscoveryPreference= */ true,
+                        /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
 
         mScanState.service.notifyRoutes(List.of(DISPLAY_MIRRORING_ROUTE));
@@ -128,7 +128,7 @@ public class PrivilegedMediaRoutingDeviceTest {
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
                         mCallback,
-                        /* registerDiscoveryPreference= */ true,
+                        /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
 
         mScanState.service.notifyRoutes(List.of(MULTI_TYPE_ROUTE));
