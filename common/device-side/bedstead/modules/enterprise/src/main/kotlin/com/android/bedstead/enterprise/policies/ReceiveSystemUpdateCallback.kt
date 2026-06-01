@@ -19,16 +19,18 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_PROFILE
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_PARENT
 
-/**
- * Policy for receiving a callback when a system update is available.
- */
+/** Policy for receiving a callback when a system update is available. */
 @EnterprisePolicy(
     dpc =
         [
-            APPLIED_BY_DEVICE_OWNER or APPLIED_BY_PROFILE_OWNER_ON_USER0 or APPLIES_TO_OWN_USER,
+            APPLIED_BY_DEVICE_OWNER or
+                APPLIED_BY_PROFILE_OWNER_ON_USER0 or
+                APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO or
+                APPLIES_TO_OWN_USER,
             APPLIED_BY_PROFILE_OWNER_PROFILE or APPLIES_TO_PARENT,
         ]
 )
@@ -38,5 +40,4 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_P
 //        appliedWith = MANAGE_DEVICE_POLICY_QUERY_SYSTEM_UPDATES,
 //        appliesTo = APPLIES_TO_OWN_USER
 //    )])
-class ReceiveSystemUpdateCallback {
-}
+class ReceiveSystemUpdateCallback {}
