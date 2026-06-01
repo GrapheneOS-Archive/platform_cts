@@ -12515,7 +12515,7 @@
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAppLaunchTestCases android.virtualdevice.cts.applaunch.VirtualDeviceViewConfigurationTest#viewConfiguration_defaultValuesOnVirtualDevice"/>
     <!-- CtsVirtualDevicesAudioTestCases -->
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAudioTestCases android.virtualdevice.cts.audio.AudioPolicyBuilderTest#createAudioTrackSource_withBuilder_succeedsAndInitializes"/>
-    <option name="compatibility:include-filter" value="CtsVirtualDevicesAudioTestCases android.virtualdevice.cts.audio.SpeechRecognizerTest#speechRecognizer_fromVirtualContext_usesVirtualAudioSource"/>
+    <option name="compatibility:include-filter" value="CtsVirtualDevicesAudioTestCases android.virtualdevice.cts.audio.AudioRolesTest#speechRecognizer_fromVirtualContext_usesVirtualAudioSource"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAudioTestCases android.virtualdevice.cts.audio.VirtualAudioPermissionTest#audioInjection_defaultDevice_works"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAudioTestCases android.virtualdevice.cts.audio.VirtualAudioPermissionTest#audioInjection_virtualDeviceWithCustomAudioPolicy_permissionOnlyOnDefaultDevice"/>
     <option name="compatibility:include-filter" value="CtsVirtualDevicesAudioTestCases android.virtualdevice.cts.audio.VirtualAudioPermissionTest#audioInjection_virtualDeviceWithDefaultAudioPolicy_permissionOnBothDevices"/>
