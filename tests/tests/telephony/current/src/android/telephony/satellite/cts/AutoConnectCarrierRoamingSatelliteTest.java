@@ -55,6 +55,7 @@ import android.telephony.satellite.EnableRequestAttributes;
 import android.telephony.satellite.EnableResponse;
 import android.telephony.satellite.PlmnSatelliteConfig;
 import android.telephony.satellite.SatelliteManager;
+import android.telephony.mockmodem.MockModemManager;
 
 import androidx.annotation.RequiresPermission;
 
@@ -116,8 +117,56 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         sActiveSubscriptionRequired = false;
         if (!shouldTestSatelliteWithMockService()) return;
 
-        TimeUnit.MILLISECONDS.sleep(30000);
-        beforeAllCarrierRoamingTestsBase();
+        // Fail-fast check before loop
+        MockModemManager.enforceMockModemDeveloperSetting();
+
+        boolean initialized = false;
+        for (int retry = 0; retry < 30; retry++) {
+            try {
+                beforeAllCarrierRoamingTestsBase();
+                initialized = true;
+                break;
+            } catch (Throwable e) {
+                logd(TAG, "Waiting for MockModem binder connection... retry "
+                        + retry + ", err: " + e.getMessage());
+
+                // Local cleanup to completely reset state
+                cleanupLocalInitialization();
+
+                TimeUnit.SECONDS.sleep(1);
+            }
+        }
+        assertTrue("Failed to initialize test environment after retries", initialized);
+    }
+
+    // Helper method to clean up local resources and prevent leaks
+    private static void cleanupLocalInitialization() {
+        // 1. Safely disconnect MockModem and reset its state
+        if (sMockModemManager != null) {
+            try {
+                sMockModemManager.disconnectMockModemService();
+            } catch (Throwable t) {
+                logd(TAG, "Failed to disconnect mock modem: " + t.getMessage());
+            }
+            sMockModemManager = null; // Force null to prevent reuse
+        }
+
+        // 2. Safely unregister WifiStateReceiver
+        if (sWifiStateReceiver != null) {
+            try {
+                getContext().unregisterReceiver(sWifiStateReceiver);
+            } catch (Throwable t) {
+                // ignore
+            }
+            sWifiStateReceiver = null;
+        }
+
+        // 3. Clean up base class resources (includes sCarrierConfigReceiver)
+        try {
+            afterAllTestsBase();
+        } catch (Throwable t) {
+            logd(TAG, "afterAllTestsBase failed: " + t.getMessage());
+        }
     }
 
     /**
