@@ -469,10 +469,13 @@ public class BaseHdmiCecCtsTest extends BaseHostJUnit4Test {
         int waitTimeSeconds = 0;
         LogicalAddress cecClientDevice = hdmiCecClient.getSelfDevice();
         int transitionState;
+        int initialState;
         if (finalState == HdmiCecConstants.CEC_POWER_STATUS_STANDBY) {
             transitionState = HdmiCecConstants.CEC_POWER_STATUS_IN_TRANSITION_TO_STANDBY;
+            initialState = HdmiCecConstants.CEC_POWER_STATUS_ON;
         } else if (finalState == HdmiCecConstants.CEC_POWER_STATUS_ON) {
             transitionState = HdmiCecConstants.CEC_POWER_STATUS_IN_TRANSITION_TO_ON;
+            initialState = HdmiCecConstants.CEC_POWER_STATUS_STANDBY;
         } else {
             throw new Exception("Unsupported final power state!");
         }
@@ -501,7 +504,7 @@ public class BaseHdmiCecCtsTest extends BaseHostJUnit4Test {
             if (powerStatus == finalState) {
                 return;
             }
-        } while (powerStatus == transitionState
+        } while ((powerStatus == transitionState || powerStatus == initialState)
                 && waitTimeSeconds <= HdmiCecConstants.MAX_SLEEP_TIME_SECONDS);
         if (powerStatus != finalState) {
             // Transition not complete even after wait, throw an Exception.
