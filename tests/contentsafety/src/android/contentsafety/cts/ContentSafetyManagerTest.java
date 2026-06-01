@@ -453,6 +453,8 @@ public class ContentSafetyManagerTest {
         Log.i(TAG, "Test isFeatureEnabledFailed:  started");
         isFeatureEnabledTestFlagFailureCase = true;
 
+        clearFeatureEnabledMap();
+
         CountDownLatch latch = new CountDownLatch(1);
 
         mContentSafetyManager.requestIsFeatureEnabled(
@@ -709,6 +711,10 @@ public class ContentSafetyManagerTest {
 
     private void clearFeatureMap() {
         runShellCommand("cmd content_safety clear-feature-bundle-map %s", "");
+    }
+
+    private void clearFeatureEnabledMap() {
+        runShellCommand("cmd content_safety clear-feature-enabled-map %s", "");
     }
 
     private void setIsServiceEnabled(boolean val) {
