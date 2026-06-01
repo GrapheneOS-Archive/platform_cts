@@ -40,7 +40,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-@SuppressLint("MissingCheckFlagsRule") // TODO: b/463342925 - remove once fixed
 @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_TOUCH_MODE)
 @RunWith(AndroidJUnit4.class)
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")

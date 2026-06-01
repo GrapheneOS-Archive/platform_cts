@@ -16,26 +16,302 @@
 
 package android.virtualdevice.cts.computercontrol
 
+import android.app.Activity
+import android.app.AppInteractionAttribution
+import android.app.Notification
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.IntentSender
+import android.os.Binder
+import android.os.IBinder
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.AdoptShellPermissionsRule
+import com.android.extensions.computercontrol.ComputerControlExtensions
+import com.android.extensions.computercontrol.ComputerControlSession
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.annotation.concurrent.GuardedBy
 import org.junit.Assume.assumeTrue
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.rules.TestName
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 
-class ComputerControlRule : TestRule {
-    override fun apply(base: Statement, description: Description): Statement {
-        return object : Statement() {
-            override fun evaluate() {
-                assumeComputerControlIsAvailable()
-                base.evaluate()
+class ComputerControlRule(vararg extraPermissions: String) : TestRule {
+    val context: Context = InstrumentationRegistry.getInstrumentation().context
+    val extension: ComputerControlExtensions by lazy {
+        ComputerControlExtensions.getInstance(context, ComputerControlExtensions.getVersion())!!
+    }
+
+    private val permissions =
+        arrayOf(
+            "android.permission.ACCESS_COMPUTER_CONTROL",
+            "android.permission.POST_NOTIFICATIONS",
+            *extraPermissions,
+        )
+
+    private val sessions = mutableSetOf<ComputerControlSession>()
+
+    private val testNameRule = TestName()
+
+    // Public to prevent lint errors
+    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    private val trackingRule =
+        object : ExternalResource() {
+            override fun after() {
+                sessions.toList().forEach { session ->
+                    session.clearLifecycleCallback()
+                    awaitSessionToBeClosed(session)
+                }
+
+                assertWithMessage(
+                        "Leftover ComputerControlSession. Test has not closed all sessions?"
+                    )
+                    .that(sessions)
+                    .isEmpty()
             }
         }
+
+    private val roleRule =
+        object : ExternalResource() {
+            private var roleContext: com.android.bedstead.nene.roles.RoleContext? = null
+
+            override fun before() {
+                roleContext =
+                    com.android.bedstead.nene.TestApis.packages()
+                        .instrumented()
+                        .setAsRoleHolder(android.app.role.RoleManager.ROLE_ASSISTANT)
+            }
+
+            override fun after() {
+                roleContext?.close()
+            }
+        }
+
+    private val notificationRule =
+        object : ExternalResource() {
+            private val notificationManager =
+                context.getSystemService(android.app.NotificationManager::class.java)!!
+
+            override fun before() {
+                val channel =
+                    android.app.NotificationChannel(
+                        NOTIFICATION_CHANNEL_ID,
+                        NOTIFICATION_CHANNEL_NAME,
+                        android.app.NotificationManager.IMPORTANCE_DEFAULT,
+                    )
+                notificationManager.createNotificationChannel(channel)
+            }
+
+            override fun after() {
+                notificationManager.cancel(NOTIFICATION_ID)
+                notificationManager.deleteNotificationChannel(NOTIFICATION_CHANNEL_ID)
+            }
+        }
+
+    val testName: String
+        get() = testNameRule.methodName
+
+    fun createParamsBuilder(sessionContext: Context): ComputerControlSession.Params.Builder {
+        val previewIntent =
+            android.app.PendingIntent.getActivity(
+                sessionContext,
+                0,
+                Intent(sessionContext, ComputerControlAgentActivity::class.java),
+                android.app.PendingIntent.FLAG_IMMUTABLE,
+            )
+        return ComputerControlSession.Params.Builder(sessionContext)
+            .setName(testName)
+            .setPreviewIntent(previewIntent)
+            .setAppInteractionAttribution(
+                AppInteractionAttribution.Builder(
+                        AppInteractionAttribution.INTERACTION_TYPE_USER_QUERY
+                    )
+                    .build()
+            )
+            .setNotificationParams(
+                ComputerControlSession.NotificationParams.Builder(
+                        Notification.Builder(sessionContext, NOTIFICATION_CHANNEL_ID)
+                            .setContentTitle(NOTIFICATION_TITLE)
+                            .setSmallIcon(android.R.drawable.ic_dialog_info)
+                            .setOngoing(true)
+                            .setRequestPromotedOngoing(true)
+                            .build(),
+                        NOTIFICATION_ID,
+                    )
+                    .build()
+            )
+    }
+
+    override fun apply(base: Statement, description: Description): Statement {
+        assumeComputerControlIsAvailable()
+        return RuleChain.outerRule(checkFlagsRule)
+            .around(notificationRule)
+            .around(roleRule)
+            .around(
+                AdoptShellPermissionsRule(
+                    InstrumentationRegistry.getInstrumentation().uiAutomation,
+                    *permissions,
+                )
+            )
+            .around(trackingRule)
+            .around(testNameRule)
+            .around(activityRule)
+            .apply(base, description)
     }
 
     private fun assumeComputerControlIsAvailable() {
-        val context = InstrumentationRegistry.getInstrumentation().context
         val packageManager = context.packageManager
         val hasFeature = packageManager.hasSystemFeature("com.android.extensions.computercontrol")
         assumeTrue("Device does not support computer control", hasFeature)
     }
+
+    /**
+     * Request a [ComputerControlSession] for the given params.
+     *
+     * To use the [ComputerControlSession] use the block callback.
+     *
+     * Session is automatically closed when the block finishes.
+     */
+    fun requestSession(
+        params: ComputerControlSession.Params,
+        extension: ComputerControlExtensions = this.extension,
+        block: (ComputerControlSession) -> Unit = {},
+    ) {
+        val callback = ComputerControlSessionCallbackImpl()
+        extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
+        val session = callback.awaitSession()
+        session.use { block.invoke(it) }
+        awaitSessionToBeClosed(session)
+    }
+
+    private fun awaitSessionToBeClosed(session: ComputerControlSession) {
+        val latch = CountDownLatch(1)
+        session.setLifecycleCallback(Executors.newSingleThreadExecutor(),
+            object : ComputerControlSession.LifecycleCallback {
+                override fun onActive() {}
+
+                override fun onBlocked(reason: Int, blockingPackage: String?) {}
+
+                override fun onClosed(reason: Int) {
+                    sessions.remove(session)
+                    latch.countDown()
+                }
+            },)
+        latch.await(SESSION_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    }
+
+    /** Request a [ComputerControlSession] for the given params and await an error. */
+    fun requestSessionAndAwaitError(
+        params: ComputerControlSession.Params,
+        extension: ComputerControlExtensions = this.extension,
+    ): Int {
+        val callback = ComputerControlSessionCallbackImpl()
+        extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
+        return callback.awaitSessionCreationError()
+    }
+
+    /**
+     * Launch a [TestAppAgent] that uses a [ComputerControlSession]
+     *
+     * Caller needs to close the [TestAppAgent] which internally closes the [ComputerControlSession]
+     */
+    fun launchTestAppAgent(
+        packageNames: List<String>,
+        extension: ComputerControlExtensions = this.extension,
+    ): TestAppAgent {
+        val params = createParamsBuilder(context).setTargetPackageNames(packageNames).build()
+        val callback = ComputerControlSessionCallbackImpl()
+        extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
+        val session = callback.awaitSession()
+        return TestAppAgent(context, session)
+    }
+
+    private inner class ComputerControlSessionCallbackImpl : ComputerControlSession.Callback {
+        private val sessionFuture = CompletableFuture<ComputerControlSession?>()
+        private var currentSession: ComputerControlSession? = null
+        private var errorCode = ComputerControlSession.ERROR_UNKNOWN
+
+        fun awaitSession(): ComputerControlSession {
+            val session = sessionFuture.getWithMessage(
+                SESSION_CREATION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "session creation"
+            )
+            assertWithMessage("Session should not be null").that(session).isNotNull()
+            return session!!
+        }
+
+        fun awaitSessionCreationError(): Int {
+            val session = sessionFuture.getWithMessage(
+                SESSION_CREATION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "session creation error"
+            )
+            session?.close()
+            assertThat(session).isNull()
+            return errorCode
+        }
+
+        override fun onSessionPending(intentSender: IntentSender) {
+            sessionFuture.complete(null)
+        }
+
+        override fun onSessionCreated(session: ComputerControlSession) {
+            currentSession = session
+            sessions.add(session)
+            sessionFuture.complete(session)
+        }
+
+        override fun onSessionCreationFailed(errorCode: Int) {
+            this.errorCode = errorCode
+            sessionFuture.complete(null)
+        }
+
+        @Deprecated("Use LifecycleCallback instead") override fun onSessionClosed() {}
+    }
+
+    companion object {
+        private const val NOTIFICATION_CHANNEL_ID = "channel"
+        private const val NOTIFICATION_CHANNEL_NAME = "Test Channel"
+        private const val NOTIFICATION_ID = 123
+        private const val NOTIFICATION_TITLE = "ComputerControl CTS Test"
+
+        private val HW_TIMEOUT_MULTIPLIER =
+            android.os.SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
+        private val SESSION_CREATION_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
+        private val SESSION_CLOSE_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
+
+        /**
+         * Gets the result of this future with a timeout, wrapping TimeoutException with a
+         * specific message.
+         */
+        fun <T> CompletableFuture<T>.getWithMessage(
+            timeout: Long,
+            unit: TimeUnit,
+            waitingFor: String
+        ): T {
+            try {
+                return get(timeout, unit)
+            } catch (e: TimeoutException) {
+                throw AssertionError("Timed out waiting for $waitingFor", e)
+            }
+        }
+    }
+}
+
+class ComputerControlAgentActivity : Activity()
+
+class ComputerControlAgentService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = Binder()
 }

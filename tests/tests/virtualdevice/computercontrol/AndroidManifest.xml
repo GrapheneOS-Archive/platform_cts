@@ -25,12 +25,20 @@
         <package android:name="android.virtualdevice.cts.virtualdevicesessionapp" />
     </queries>
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application android:testOnly="true">
         <uses-library android:name="android.test.runner" />
         <uses-library android:name="com.android.extensions.computercontrol" android:required="false" />
 
-        <activity android:name=".ComputerControlExtensionsTest$AgentActivity" />
-        <service android:name=".ComputerControlExtensionsTest$AgentService"
+        <activity android:name=".ComputerControlAgentActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <service android:name=".ComputerControlAgentService"
             android:exported="true"/>
     </application>
 

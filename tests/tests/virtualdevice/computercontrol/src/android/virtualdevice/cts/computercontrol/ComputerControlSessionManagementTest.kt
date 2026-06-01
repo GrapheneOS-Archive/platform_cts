@@ -21,8 +21,6 @@ import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
 import android.hardware.display.DisplayManager
 import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.server.wm.WindowManagerState
 import android.server.wm.WindowManagerStateHelper
 import android.text.TextUtils
@@ -31,7 +29,6 @@ import android.view.Display
 import android.view.Surface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
-import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CompletableFuture
@@ -43,7 +40,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestName
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -127,24 +123,10 @@ class ComputerControlSessionManagementTest {
         }
     }
 
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
-    @Rule
-    @JvmField
-    val adoptShellPermissionsRule: AdoptShellPermissionsRule =
-        AdoptShellPermissionsRule(
-            getInstrumentation().getUiAutomation(),
-            "android.permission.ACCESS_COMPUTER_CONTROL",
-            "android.permission.POST_NOTIFICATIONS",
-        )
-
-    @get:Rule val testName = TestName()
-
     @get:Rule val computerControlRule = ComputerControlRule()
 
     private val context = getInstrumentation().context
     private val windowManagerStateHelper = WindowManagerStateHelper()
-    private val launcher = TestAppAgentLauncher()
     private val testAppInteractions = TestAppInteractionReceiver(context)
 
     @After
@@ -155,26 +137,10 @@ class ComputerControlSessionManagementTest {
     private fun launchTestAppAgent(
         packageNames: List<String> = listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME)
     ): TestAppAgent {
-        return TestAppAgent(
-            context,
-            launcher.requestComputerControlSession(testName.methodName, packageNames),
+        return computerControlRule.launchTestAppAgent(
+            packageNames = packageNames,
+            lifecycleCallback = lifecycleCallback
         )
-    }
-
-    private fun withSession(
-        methodName: String,
-        packageNames: List<String>,
-        block: (ComputerControlSession) -> Unit,
-    ) {
-        val sessionClosedFuture = CompletableFuture<Void>()
-        val session =
-            launcher.requestComputerControlSession(
-                methodName,
-                packageNames,
-                onClose = { sessionClosedFuture.complete(null) },
-            )
-        session.use { block(it) }
-        sessionClosedFuture.get(TestAppAgent.SESSION_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     }
 
     // Returns the display id of the given component name.
@@ -189,6 +155,9 @@ class ComputerControlSessionManagementTest {
         windowManagerStateHelper.waitAndAssertActivityState(
             componentName,
             WindowManagerState.STATE_RESUMED,
+        )
+        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(
+            getDisplayId(componentName)
         )
     }
 
@@ -313,7 +282,12 @@ class ComputerControlSessionManagementTest {
     fun testStabilityListener_invalid() {
         val stabilityListener1 = StabilityListenerImpl()
         val stabilityListener2 = StabilityListenerImpl()
-        withSession(testName.methodName, listOf(TEST_APP_PACKAGE_NAME)) { session ->
+        val params =
+            computerControlRule
+                .createParamsBuilder(context)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                .build()
+        computerControlRule.requestSession(params) { session ->
             session.setStabilityListener(Executors.newSingleThreadExecutor(), stabilityListener1)
             // Assert that stability listener can only be set once.
             assertThrows(IllegalStateException::class.java) {
@@ -327,15 +301,22 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun testLifecycleCallback_invalid() {
-        val lifecycleCallback1 = LifecycleCallbackImpl()
-        val lifecycleCallback2 = LifecycleCallbackImpl()
-        withSession(testName.methodName, listOf(TEST_APP_PACKAGE_NAME)) { session ->
-            session.setLifecycleCallback(Executors.newSingleThreadExecutor(), lifecycleCallback1)
+        val params =
+            computerControlRule
+                .createParamsBuilder(context)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                .build()
+
+        computerControlRule.requestSession(params) { session ->
+            session.setLifecycleCallback(
+                Executors.newSingleThreadExecutor(),
+                LifecycleCallbackImpl(),
+            )
             // Assert that lifecycle callback can only be set once.
             assertThrows(IllegalStateException::class.java) {
                 session.setLifecycleCallback(
                     Executors.newSingleThreadExecutor(),
-                    lifecycleCallback2,
+                    LifecycleCallbackImpl(),
                 )
             }
 
@@ -349,10 +330,9 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun testLifecycleCallback_onActive() {
-        val lifecycleCallback = LifecycleCallbackImpl()
-        withSession(testName.methodName, listOf(TEST_APP_PACKAGE_NAME)) { session ->
-            lifecycleCallback.assertInvokeOnActive {
-                session.setLifecycleCallback(Executors.newSingleThreadExecutor(), lifecycleCallback)
+        LifecycleCallbackImpl().apply {
+            assertInvokeOnActive {
+                launchTestAppAgent(lifecycleCallback = this).use {}
             }
         }
     }
@@ -549,7 +529,7 @@ class ComputerControlSessionManagementTest {
         assumeTrue(
             "Reference display is not portrait",
             referenceDisplay.rotation == Surface.ROTATION_0 ||
-                    referenceDisplay.rotation == Surface.ROTATION_180,
+                referenceDisplay.rotation == Surface.ROTATION_180,
         )
     }
 
