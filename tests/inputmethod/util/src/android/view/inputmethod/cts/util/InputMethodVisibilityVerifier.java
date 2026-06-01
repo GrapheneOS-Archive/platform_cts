@@ -51,7 +51,7 @@ public final class InputMethodVisibilityVerifier {
     @NonNull
     private static boolean containsWatermark(@NonNull UiAutomation uiAutomation) {
         final Bitmap screenshot = uiAutomation.takeScreenshot();
-        assertNotNull(screenshot);
+        assertNotNull("The screenshot provided by UiAutomation is null", screenshot);
         return Watermark.detect(screenshot);
     }
 
@@ -116,7 +116,10 @@ public final class InputMethodVisibilityVerifier {
      * @param timeout timeout duration
      */
     public static void expectImeVisible(@NonNull Duration timeout) {
-        assertTrue(waitUntil(timeout, InputMethodVisibilityVerifier::containsWatermark));
+        assertNotNull("Timeout provided to expectImeVisible is null", timeout);
+        assertTrue(
+                "MockIme did not become visible within " + timeout.toMillis() + " ms.",
+                waitUntil(timeout, InputMethodVisibilityVerifier::containsWatermark));
     }
 
     /**
@@ -138,6 +141,7 @@ public final class InputMethodVisibilityVerifier {
      * @see #expectImeVisible(long)
      */
     public static void expectImeVisible(@NonNull Duration timeout, String message) {
+        assertNotNull("Timeout provided to expectImeVisible is null", timeout);
         assertTrue(message, waitUntil(timeout, InputMethodVisibilityVerifier::containsWatermark));
     }
 
@@ -164,6 +168,9 @@ public final class InputMethodVisibilityVerifier {
      * @param timeout timeout duration
      */
     public static void expectImeInvisible(@NonNull Duration timeout) {
-        assertTrue(waitUntil(timeout, InputMethodVisibilityVerifier::notContainsWatermark));
+        assertNotNull("Timeout provided to expectImeInvisible is null", timeout);
+        assertTrue(
+                "MockIme did not become invisible within " + timeout.toMillis() + " ms.",
+                waitUntil(timeout, InputMethodVisibilityVerifier::notContainsWatermark));
     }
 }
