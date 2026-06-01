@@ -22,7 +22,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import android.os.Handler;
 import android.os.Handler.Callback;
@@ -46,6 +45,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
@@ -61,19 +62,22 @@ public class HandlerTest {
     // time when check whether the message is handled.
     static final long DELAYED = RUNTIME + 50;
 
+    private static final long TIMEOUT_SEC = 5;
+
     // Handler
     private Handler mHandler;
-    private MockHandler mHandler1;
-    private final Object mLock = new Object();
+    private TestHandler mHandler1;
 
     @Before
     public void setUp() throws Exception {
         mHandler = new Handler(Looper.getMainLooper());
-        mHandler1 = new MockHandler(Looper.getMainLooper());
+        mHandler1 = new TestHandler(Looper.getMainLooper());
     }
 
     @After
     public void tearDown() throws Exception {
+        mHandler.removeCallbacksAndMessages(null);
+        mHandler1.removeCallbacksAndMessages(null);
         mHandler1.reset();
     }
 
@@ -99,32 +103,41 @@ public class HandlerTest {
     }
 
     @Test
-    public void testPostAtTime1() {
-        MockRunnable r = new MockRunnable();
-        assertTrue(mHandler.postAtTime(r, SystemClock.uptimeMillis() + RUNTIME));
+    public void testPostAtTime1() throws Exception {
+        TestRunnable r = new TestRunnable();
+        long startTime = SystemClock.uptimeMillis();
+        assertTrue(mHandler.postAtTime(r, startTime + RUNTIME));
         assertFalse(r.isRun());
-        sleep(DELAYED);
+        r.await();
+        long endTime = SystemClock.uptimeMillis();
+        assertTrue("Executed too early", (endTime - startTime) >= RUNTIME);
         assertTrue(r.isRun());
         mHandler.removeCallbacks(r);
     }
 
     @Test
-    public void testPostAtTime2() {
-        MockRunnable r = new MockRunnable();
+    public void testPostAtTime2() throws Exception {
+        TestRunnable r = new TestRunnable();
         Object token = new Object();
-        assertTrue(mHandler.postAtTime(r, token, SystemClock.uptimeMillis() + RUNTIME));
+        long startTime = SystemClock.uptimeMillis();
+        assertTrue(mHandler.postAtTime(r, token, startTime + RUNTIME));
         assertFalse(r.isRun());
-        sleep(DELAYED);
+        r.await();
+        long endTime = SystemClock.uptimeMillis();
+        assertTrue("Executed too early", (endTime - startTime) >= RUNTIME);
         assertTrue(r.isRun());
         mHandler.removeCallbacks(r);
     }
 
     @Test
-    public void testSendMessageAtTime() {
+    public void testSendMessageAtTime() throws Exception {
         Message msg = mHandler1.obtainMessage();
-        assertTrue(mHandler1.sendMessageAtTime(msg, SystemClock.uptimeMillis() + RUNTIME));
+        long startTime = SystemClock.uptimeMillis();
+        assertTrue(mHandler1.sendMessageAtTime(msg, startTime + RUNTIME));
         assertNull(mHandler1.message);
-        sleep(DELAYED);
+        mHandler1.awaitMessage();
+        long endTime = SystemClock.uptimeMillis();
+        assertTrue("Executed too early", (endTime - startTime) >= RUNTIME);
         assertSame(msg, mHandler1.message);
         mHandler1.removeMessages(msg.what);
     }
@@ -172,7 +185,7 @@ public class HandlerTest {
 
         // Test callback
         final Object obj = new Object();
-        final MockRunnable mr = new MockRunnable();
+        final TestRunnable mr = new TestRunnable();
         mHandler.postAtTime(mr, obj, SystemClock.uptimeMillis() + RUNTIME);
         assertTrue(mHandler.hasMessagesOrCallbacks());
 
@@ -181,43 +194,49 @@ public class HandlerTest {
     }
 
     @Test
-    public void testRemoveCallbacksAndMessages() {
+    public void testRemoveCallbacksAndMessages() throws Exception {
         Message msg = mHandler1.obtainMessage();
-        mHandler1.sendMessageAtTime(msg, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(RUNTIME / 2);
+        long uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler1.sendMessageAtTime(msg, uptime);
 
         // Test the obj == null
         mHandler1.removeCallbacksAndMessages(null);
-        sleep(RUNTIME / 2);
+        TestRunnable sentinel = new TestRunnable();
+        mHandler.postAtTime(sentinel, uptime);
+        sentinel.await();
         assertNull(mHandler1.message);
         mHandler1.reset();
 
         msg = mHandler1.obtainMessage();
         msg.obj = new Object();
-        mHandler1.sendMessageAtTime(msg, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(RUNTIME / 2);
+        uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler1.sendMessageAtTime(msg, uptime);
 
         // Test the obj == p.obj for message
         mHandler1.removeCallbacksAndMessages(msg.obj);
-        sleep(RUNTIME / 2);
+        sentinel = new TestRunnable();
+        mHandler.postAtTime(sentinel, uptime);
+        sentinel.await();
         assertNull(mHandler1.message);
         mHandler1.reset();
 
         // Test remove a callback
         final Object obj = new Object();
-        MockRunnable mr1 = new MockRunnable();
-        mHandler1.postAtTime(mr1, obj, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(RUNTIME / 2);
+        TestRunnable mr1 = new TestRunnable();
+        uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler1.postAtTime(mr1, obj, uptime);
         mHandler1.removeCallbacksAndMessages(obj);
-        sleep(RUNTIME / 2);
+        sentinel = new TestRunnable();
+        mHandler.postAtTime(sentinel, uptime);
+        sentinel.await();
         assertFalse(mr1.isRun());
 
         // test remove a wrong callback
-        mr1 = new MockRunnable();
-        mHandler1.postAtTime(mr1, obj, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        mr1 = new TestRunnable();
+        uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler1.postAtTime(mr1, obj, uptime);
         mHandler1.removeCallbacksAndMessages(new Object());
-        sleep(DELAYED / 2);
+        mr1.await();
         assertTrue(mr1.isRun());
     }
 
@@ -257,7 +276,7 @@ public class HandlerTest {
         // Test remove a Callback
         final int objectIdForCb = 2;
         final Object cbObj = new TestObject(objectIdForCb);
-        final MockRunnable mr = new MockRunnable();
+        final TestRunnable mr = new TestRunnable();
 
         mHandler.postAtTime(mr, cbObj, SystemClock.uptimeMillis() + RUNTIME);
         assertTrue(mHandler.hasCallbacks(mr));
@@ -266,11 +285,13 @@ public class HandlerTest {
     }
 
     @Test
-    public void testSendEmptyMessageAtTime() {
-        long uptime = SystemClock.uptimeMillis() + RUNTIME;
-        assertTrue(mHandler1.sendEmptyMessageAtTime(MESSAGE_WHAT, uptime));
+    public void testSendEmptyMessageAtTime() throws Exception {
+        long startTime = SystemClock.uptimeMillis();
+        assertTrue(mHandler1.sendEmptyMessageAtTime(MESSAGE_WHAT, startTime + RUNTIME));
         assertEquals(0, mHandler1.what);
-        sleep(DELAYED);
+        mHandler1.awaitMessage();
+        long endTime = SystemClock.uptimeMillis();
+        assertTrue("Executed too early", (endTime - startTime) >= RUNTIME);
         assertEquals(MESSAGE_WHAT, mHandler1.what);
         mHandler1.removeMessages(MESSAGE_WHAT);
     }
@@ -284,64 +305,70 @@ public class HandlerTest {
     }
 
     @Test
-    public void testRemoveCallbacks() {
+    public void testRemoveCallbacks() throws Exception {
         // test remove right object.
-        MockRunnable r = new MockRunnable();
-        mHandler.postAtTime(r, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        TestRunnable r = new TestRunnable();
+        TestRunnable sentinel = new TestRunnable();
+        long uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler.postAtTime(r, uptime);
+        mHandler.postAtTime(sentinel, uptime);
         mHandler.removeCallbacks(r);
-        sleep(DELAYED / 2);
+        sentinel.await();
         assertFalse(r.isRun());
 
         // test remove wrong object.
-        r = new MockRunnable();
-        MockRunnable mr = new MockRunnable();
-        mHandler.postAtTime(r, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        r = new TestRunnable();
+        TestRunnable mr = new TestRunnable();
+        uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler.postAtTime(r, uptime);
         mHandler.removeCallbacks(mr);
-        sleep(DELAYED / 2);
+        r.await();
         assertTrue(r.isRun());
     }
 
     @Test
-    public void testRemoveCallbacksWithObject() {
+    public void testRemoveCallbacksWithObject() throws Exception {
         // test remove right object.
-        MockRunnable r1 = new MockRunnable();
+        TestRunnable r1 = new TestRunnable();
+        TestRunnable sentinel = new TestRunnable();
         Object token = new Object();
-        mHandler.postAtTime(r1, token, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        long uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler.postAtTime(r1, token, uptime);
+        mHandler.postAtTime(sentinel, token, uptime);
         mHandler.removeCallbacks(r1, token);
-        sleep(DELAYED / 2);
+        sentinel.await();
         assertFalse(r1.isRun());
 
         // test remove wrong object.
-        r1 = new MockRunnable();
-        MockRunnable r2 = new MockRunnable();
-
-        mHandler.postAtTime(r1, token, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        r1 = new TestRunnable();
+        TestRunnable r2 = new TestRunnable();
+        uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler.postAtTime(r1, token, uptime);
         mHandler.removeCallbacks(r2, token);
-        sleep(DELAYED / 2);
+        r1.await();
         assertTrue(r1.isRun());
 
         // test remove with right callback and wrong token
-        mHandler.postAtTime(r1, token, SystemClock.uptimeMillis() + RUNTIME);
+        r1 = new TestRunnable();
+        uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler.postAtTime(r1, token, uptime);
         Object wrongToken = new Object();
-        sleep(DELAYED / 2);
         mHandler.removeCallbacks(r1, wrongToken);
-        sleep(DELAYED / 2);
+        r1.await();
         assertTrue(r1.isRun());
     }
 
     @Test
-    public void testRemoveMessages() {
+    public void testRemoveMessages() throws Exception {
         // test remove right message
         Message msg = mHandler1.obtainMessage();
         msg.what = 100;
-        mHandler1.sendMessageAtTime(msg, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        long uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler1.sendMessageAtTime(msg, uptime);
         mHandler1.removeMessages(msg.what);
-        sleep(DELAYED / 2);
+        TestRunnable sentinel = new TestRunnable();
+        mHandler.postAtTime(sentinel, uptime);
+        sentinel.await();
         assertNull(mHandler1.message);
         assertEquals(0, mHandler1.what);
         mHandler1.reset();
@@ -349,23 +376,25 @@ public class HandlerTest {
         // test remove wrong message
         msg = mHandler1.obtainMessage();
         msg.what = 100;
-        mHandler1.sendMessageAtTime(msg, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler1.sendMessageAtTime(msg, uptime);
         mHandler1.removeMessages(101);
-        sleep(DELAYED / 2);
+        mHandler1.awaitMessage();
         assertEquals(100, mHandler1.what);
     }
 
     @Test
-    public void testRemoveMessagesWithObject() {
+    public void testRemoveMessagesWithObject() throws Exception {
         // test remove right message
         Message msg = mHandler1.obtainMessage();
         msg.obj = new Object();
         msg.what = 100;
-        mHandler1.sendMessageAtTime(msg, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        long uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler1.sendMessageAtTime(msg, uptime);
         mHandler1.removeMessages(msg.what, msg.obj);
-        sleep(DELAYED / 2);
+        TestRunnable sentinel = new TestRunnable();
+        mHandler.postAtTime(sentinel, uptime);
+        sentinel.await();
         assertNull(mHandler1.message);
         assertEquals(0, mHandler1.what);
         mHandler1.reset();
@@ -377,10 +406,10 @@ public class HandlerTest {
         Message wrongMessage = mHandler1.obtainMessage();
         wrongMessage.obj = new Object();
         wrongMessage.what = 111;
-        mHandler1.sendMessageAtTime(msg, SystemClock.uptimeMillis() + RUNTIME);
-        sleep(DELAYED / 2);
+        uptime = SystemClock.uptimeMillis() + RUNTIME;
+        mHandler1.sendMessageAtTime(msg, uptime);
         mHandler1.removeMessages(msg.what, wrongMessage.obj);
-        sleep(DELAYED / 2);
+        mHandler1.awaitMessage();
         assertEquals(100, mHandler1.what);
     }
 
@@ -398,10 +427,10 @@ public class HandlerTest {
     }
 
     @Test
-    public void testSendMessage() {
+    public void testSendMessage() throws Exception {
         Message msg = mHandler1.obtainMessage();
         assertTrue(mHandler1.sendMessage(msg));
-        sleep(DELAYED);
+        mHandler1.awaitMessage();
         assertSame(msg, mHandler1.message);
         mHandler1.removeMessages(msg.what);
     }
@@ -473,65 +502,73 @@ public class HandlerTest {
     }
 
     @Test
-    public void testSendMessageAtFrontOfQueue() {
+    public void testSendMessageAtFrontOfQueue() throws Exception {
         Message lateMsg = mHandler1.obtainMessage();
         mHandler1.sendEmptyMessageAtTime(lateMsg.what, SystemClock.uptimeMillis() + RUNTIME * 5);
         Message msg = mHandler1.obtainMessage();
         msg.what = 100;
         assertTrue(mHandler1.sendMessageAtFrontOfQueue(msg));
-        sleep(DELAYED);
+        mHandler1.awaitMessage();
         assertSame(msg, mHandler1.message);
         mHandler1.removeMessages(msg.what);
     }
 
     @Test
-    public void testPostDelayed() {
-        MockRunnable r = new MockRunnable();
+    public void testPostDelayed() throws Exception {
+        TestRunnable r = new TestRunnable();
+        long startTime = SystemClock.uptimeMillis();
         assertTrue(mHandler.postDelayed(r, DELAYED));
         assertFalse(r.isRun());
-        sleep(DELAYED + 500);
+        r.await();
+        long endTime = SystemClock.uptimeMillis();
+        assertTrue("Executed too early", (endTime - startTime) >= DELAYED);
         assertTrue(r.isRun());
         mHandler.removeCallbacks(r);
     }
 
     @Test
-    public void testPostAtFrontOfQueue() {
-        MockRunnable r = new MockRunnable();
-        MockRunnable mr = new MockRunnable();
+    public void testPostAtFrontOfQueue() throws Exception {
+        TestRunnable r = new TestRunnable();
+        TestRunnable mr = new TestRunnable();
         assertFalse(r.isRun());
         assertTrue(mHandler.postDelayed(mr, DELAYED));
         assertTrue(mHandler.postAtFrontOfQueue(r));
-        sleep(DELAYED / 2);
+        r.await();
         assertTrue(r.isRun());
-        mHandler.removeCallbacks(r);
     }
 
     @Test
-    public void testSendMessageDelayed() {
+    public void testSendMessageDelayed() throws Exception {
         Message msg = mHandler1.obtainMessage();
+        long startTime = SystemClock.uptimeMillis();
         assertTrue(mHandler1.sendMessageDelayed(msg, DELAYED));
         assertNull(mHandler1.message);
-        sleep(DELAYED + 500);
+        mHandler1.awaitMessage();
+        long endTime = SystemClock.uptimeMillis();
+        assertTrue("Executed too early", (endTime - startTime) >= DELAYED);
         assertSame(msg, mHandler1.message);
         mHandler1.removeMessages(msg.what);
     }
 
     @Test
-    public void testPost() {
-        MockRunnable r = new MockRunnable();
+    public void testPost() throws Exception {
+        TestRunnable r = new TestRunnable();
         assertFalse(r.isRun());
         assertTrue(mHandler.post(r));
-        sleep(DELAYED);
+        r.await();
         assertTrue(r.isRun());
         mHandler.removeCallbacks(r);
     }
 
     @Test
-    public void testSendEmptyMessageDelayed() {
+    public void testSendEmptyMessageDelayed() throws Exception {
         Message msg = mHandler1.obtainMessage();
         msg.what = 100;
+        long startTime = SystemClock.uptimeMillis();
         assertTrue(mHandler1.sendEmptyMessageDelayed(msg.what, DELAYED));
-        sleep(DELAYED + 500);
+        mHandler1.awaitMessage();
+        long endTime = SystemClock.uptimeMillis();
+        assertTrue("Executed too early", (endTime - startTime) >= DELAYED);
         assertEquals(msg.what, mHandler1.what);
         mHandler1.removeMessages(msg.what);
     }
@@ -539,8 +576,8 @@ public class HandlerTest {
     @Test
     public void testDispatchMessage1() {
         // new the Handler instance
-        MockHandler handler = new MockHandler();
-        MockRunnable callback = new MockRunnable();
+        TestHandler handler = new TestHandler();
+        TestRunnable callback = new TestRunnable();
         Message msg = Message.obtain(handler, callback);
         handler.dispatchMessage(msg);
         assertNotNull(msg.getCallback());
@@ -552,7 +589,7 @@ public class HandlerTest {
     @Test
     public void testDispatchMessage2() {
         // new the Handler instance
-        MockHandler handler = new MockHandler();
+        TestHandler handler = new TestHandler();
         Message msg = handler.obtainMessage();
         handler.dispatchMessage(msg);
 
@@ -561,11 +598,11 @@ public class HandlerTest {
     }
 
     @Test
-    public void testSendEmptyMessage() {
+    public void testSendEmptyMessage() throws Exception {
         Message msg = mHandler1.obtainMessage();
         msg.what = 100;
         assertTrue(mHandler1.sendEmptyMessage(msg.what));
-        sleep(DELAYED);
+        mHandler1.awaitMessage();
         assertEquals(msg.what, mHandler1.what);
         mHandler1.removeMessages(msg.what);
     }
@@ -576,18 +613,25 @@ public class HandlerTest {
     }
 
     /**
-     * MockRunnable
+     * TestRunnable
      */
-    private class MockRunnable implements Runnable {
-        // MockRunnable run
-        private boolean mIsRun;
+    private class TestRunnable implements Runnable {
+        // TestRunnable run
+        private volatile boolean mIsRun;
+        private final CountDownLatch mLatch = new CountDownLatch(1);
 
         public void run() {
             mIsRun = true;
+            mLatch.countDown();
         }
 
-        public boolean isRun() {
+        boolean isRun() {
             return mIsRun;
+        }
+
+        void await() throws InterruptedException {
+            assertTrue("Timeout waiting for runnable to run",
+                    mLatch.await(TIMEOUT_SEC, TimeUnit.SECONDS));
         }
     }
 
@@ -607,17 +651,18 @@ public class HandlerTest {
     }
 
     /**
-     * MockHandler
+     * TestHandler
      */
-    private class MockHandler extends Handler {
-        public Message message;
-        public int what;
+    private class TestHandler extends Handler {
+        volatile Message message;
+        volatile int what;
+        private volatile CountDownLatch mLatch = new CountDownLatch(1);
 
-        MockHandler() {
+        TestHandler() {
             super(Looper.getMainLooper());
         }
 
-        MockHandler(Looper looper) {
+        TestHandler(Looper looper) {
             super(looper);
         }
 
@@ -625,19 +670,20 @@ public class HandlerTest {
         public void handleMessage(Message msg) {
             message = msg;
             what = message.what;
+            mLatch.countDown();
         }
 
-        public void reset() {
+        void reset() {
             message = null;
             what = 0;
+            mLatch = new CountDownLatch(1);
+        }
+
+        void awaitMessage() throws InterruptedException {
+            assertTrue("Timeout waiting for message to be handled",
+                    mLatch.await(TIMEOUT_SEC, TimeUnit.SECONDS));
         }
     }
 
-    public void sleep(long time) {
-        try {
-            Thread.sleep(time);
-        } catch (InterruptedException e) {
-            fail(e.getMessage());
-        }
-    }
+
 }
