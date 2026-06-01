@@ -62,6 +62,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.List;
+import android.content.pm.LauncherApps.ShortcutQuery;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
@@ -512,5 +513,95 @@ public class ShortcutManagerLauncherApiTest extends ShortcutManagerCtsTestsBase 
             mLauncherContext1, mPackageContext1.getPackageName(), "s1", false));
         assertIconDimensions(icon2, getIconAsLauncher(
             mLauncherContext1, mPackageContext1.getPackageName(), "s2", false));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.pm.Flags.FLAG_SHORTCUT_PREFIX_MATCHING)
+    @ApiTest(apis = {"android.content.pm.LauncherApps.ShortcutQuery#setPrefix"})
+    public void testSetPrefixShortcut() throws Exception {
+        runWithCallerWithStrictMode(mPackageContext1, () -> {
+            assertTrue(getManager().setDynamicShortcuts(list(
+                    makeShortcut("s1", "Apple"),
+                    makeShortcut("s2", "Banana"),
+                    makeShortcut("s3", "Appricot")
+            )));
+        });
+
+        setDefaultLauncher(getInstrumentation(), mLauncherContext1);
+
+        runWithCallerWithStrictMode(mLauncherContext1, () -> {
+            ShortcutQuery q = new ShortcutQuery();
+            q.setQueryFlags(FLAG_MATCH_DYNAMIC);
+            q.setPackage(mPackageContext1.getPackageName());
+            q.setPrefix("App");
+
+            List<ShortcutInfo> shortcuts = getLauncherApps().getShortcuts(q, getUserHandle());
+            assertWith(shortcuts).haveIds("s1", "s3");
+
+            q.setPrefix("Ban");
+            shortcuts = getLauncherApps().getShortcuts(q, getUserHandle());
+            assertWith(shortcuts).haveIds("s2");
+
+            q.setPrefix("NonExistent");
+            shortcuts = getLauncherApps().getShortcuts(q, getUserHandle());
+            assertWith(shortcuts).isEmpty();
+        });
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.pm.Flags.FLAG_SHORTCUT_PREFIX_MATCHING)
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getShortcuts"})
+    public void testAccessBasicShortcutInfoPermission() throws Exception {
+         runWithCallerWithStrictMode(mPackageContext1, () -> {
+            assertTrue(getManager().setDynamicShortcuts(list(
+                    makeShortcut("s1", "Apple")
+            )));
+        });
+
+        // Case 1: An app with only this permission gets only key fields when using the flag.
+        com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity(() -> {
+             ShortcutQuery q = new ShortcutQuery();
+             q.setQueryFlags(FLAG_MATCH_DYNAMIC | FLAG_GET_KEY_FIELDS_ONLY);
+             q.setPackage(mPackageContext1.getPackageName());
+
+             List<ShortcutInfo> shortcuts = getLauncherApps().getShortcuts(q, getUserHandle());
+             assertWith(shortcuts)
+                     .haveIds("s1")
+                     .areAllWithKeyFieldsOnly();
+
+             // Case 2: An app with only this permission CANNOT get full fields, even if it omits the flag.
+             ShortcutQuery q2 = new ShortcutQuery();
+             q2.setQueryFlags(FLAG_MATCH_DYNAMIC);
+             q2.setPackage(mPackageContext1.getPackageName());
+
+             try {
+                 getLauncherApps().getShortcuts(q2, getUserHandle());
+                 org.junit.Assert.fail("Should have thrown SecurityException");
+             } catch (SecurityException e) {
+                 // Expected
+             }
+        }, "android.permission.ACCESS_BASIC_SHORTCUT_INFO");
+
+        // Case 3: An app with full ACCESS_SHORTCUTS still gets all fields, regardless of the new flag.
+        com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity(() -> {
+             ShortcutQuery q = new ShortcutQuery();
+             q.setQueryFlags(FLAG_MATCH_DYNAMIC);
+             q.setPackage(mPackageContext1.getPackageName());
+
+             List<ShortcutInfo> shortcuts = getLauncherApps().getShortcuts(q, getUserHandle());
+             assertWith(shortcuts)
+                     .haveIds("s1")
+                     .areAllNotWithKeyFieldsOnly();
+
+             // Also with the new flag
+             ShortcutQuery q2 = new ShortcutQuery();
+             q2.setQueryFlags(FLAG_MATCH_DYNAMIC | FLAG_GET_KEY_FIELDS_ONLY);
+             q2.setPackage(mPackageContext1.getPackageName());
+
+             shortcuts = getLauncherApps().getShortcuts(q2, getUserHandle());
+             assertWith(shortcuts)
+                     .haveIds("s1")
+                     .areAllWithKeyFieldsOnly();
+        }, "android.permission.ACCESS_SHORTCUTS");
     }
 }
