@@ -30,11 +30,11 @@ import android.util.Log;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
-import androidx.car.app.activity.CarAppActivity;
-
 /** Activity that is not Distraction Optimized. Launches CarAppActivity if DO required */
 public class MainActivity extends Activity {
     private static final String TAG = "CalMediaTestApp";
+    private static final String SHOW_MEDIA_PLAYBACK =
+            "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK";
 
     private Car mCar;
     private CarUxRestrictionsManager mUxRestrictionsManager;
@@ -110,6 +110,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (SHOW_MEDIA_PLAYBACK.equals(getIntent().getAction())) {
+            launchCarAppActivity();
+        }
+
         setContentView(R.layout.media_test_activity_layout);
 
         mStatusTextView = findViewById(R.id.status_text_view);
@@ -164,8 +169,25 @@ public class MainActivity extends Activity {
                         });
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (SHOW_MEDIA_PLAYBACK.equals(intent.getAction())) {
+            launchCarAppActivity();
+        }
+    }
+
     private void launchCarAppActivity() {
-        Intent intent = new Intent(this, CarAppActivity.class);
+        Intent receivedIntent = getIntent();
+        String action;
+        if (SHOW_MEDIA_PLAYBACK.equals(receivedIntent.getAction())) {
+            action = SHOW_MEDIA_PLAYBACK;
+        } else {
+            action = Intent.ACTION_MAIN;
+        }
+        Intent intent = new Intent(action);
+        intent.setClassName(getPackageName(), "androidx.car.app.activity.CarAppActivity");
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         startActivity(intent);
         finish();
