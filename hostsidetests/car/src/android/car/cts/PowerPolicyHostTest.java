@@ -49,6 +49,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.lang.reflect.Method;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
@@ -58,7 +60,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     private static final String ANDROID_CLIENT_ACTIVITY = ANDROID_CLIENT_PKG
             + "/.PowerPolicyTestActivity";
     private static final String TEST_COMMAND_HEADER =
-            "am start -n " + ANDROID_CLIENT_ACTIVITY + " --es powerpolicy ";
+            "am start -W -n " + ANDROID_CLIENT_ACTIVITY + " --es powerpolicy ";
 
     private static final int[] DEFAULT_STATE_MACHINE_AT_ON_VHAL_REQS = {
             PowerPolicyConstants.VhalPowerStateReq.ON,
@@ -70,6 +72,9 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
             "trigger VHAL CANCEL_SHUTDOWN",
             "trigger VHAL FINISHED"
     };
+
+    private static final Pattern HEALTH_REPORT_OK_PATTERN =
+            Pattern.compile("HEALTH_REPORT ## status=OK, testcase=([^, \n]+)");
 
     private final PowerPolicyTestAnalyzer mTestAnalyzer = new PowerPolicyTestAnalyzer(this);
 
@@ -416,6 +421,13 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     private void testPowerPolicyListeners(String clientTestcase, String component,
             PowerPolicyTestResult testResult, String clientAction) throws Exception {
         setClientTestcase(clientTestcase, getTestRunningUserId());
+
+        // Verify client app successfully started up and has our exact active testcase configured.
+        CommonTestUtils.waitUntil(
+                "timed out waiting for client app to report a HEALTH_REPORT status=OK",
+                DEFAULT_TIMEOUT_SEC,
+                () -> verifyActiveTestcase(this.fetchActivityDumpsys(), clientTestcase));
+
         int currentNumberListeners = getNumberPolicyListeners();
         registerPowerPolicyListener(component, getTestRunningUserId());
         waitUntilNumberPolicyListenersEquals(++currentNumberListeners);
@@ -442,6 +454,21 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         testResult.checkLastTestResultEntry(clientTestcase, clientAction,
                 component, "not_registered");
         clearClientTestcase(getTestRunningUserId());
+    }
+
+    private boolean verifyActiveTestcase(String dumpsys, String expectedTestcase) {
+        if (!dumpsys.contains("HEALTH_REPORT ##")) {
+            return false;
+        }
+
+        // Extract and verify active testcase using regex pattern matching.
+        Matcher matcher = HEALTH_REPORT_OK_PATTERN.matcher(dumpsys);
+        if (matcher.find()) {
+            String activeTestcase = matcher.group(1).trim();
+            return activeTestcase.equals(expectedTestcase);
+        } else {
+            return false;
+        }
     }
 
     private void waitUntilForcedSilentModeChangeTo(boolean expected) throws Exception {
