@@ -23,6 +23,7 @@ import android.os.Looper;
 import android.os.ResultReceiver;
 import android.server.wm.backgroundactivity.common.Components.Event;
 
+import java.time.Duration;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -66,5 +67,11 @@ public class EventReceiver {
         if (!mEventReceivedVariable.block(timeoutMs)) {
             throw new TimeoutException("Timed out waiting for event " + mEvent);
         }
+    }
+
+    /** Waits for registered event or throws {@link TimeoutException}. */
+    public void waitForEventOrThrow(Duration timeout) throws TimeoutException {
+        java.util.Objects.requireNonNull(timeout, "timeout must not be null");
+        waitForEventOrThrow(timeout.toMillis());
     }
 }
