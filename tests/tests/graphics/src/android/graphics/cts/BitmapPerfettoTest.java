@@ -18,6 +18,7 @@ package android.graphics.cts;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -206,15 +207,23 @@ public class BitmapPerfettoTest {
 
     private void stopPerfetto(int perfettoPid) throws Exception {
         if (perfettoPid > 0) {
-            SystemUtil.runShellCommand("kill -INT " + perfettoPid);
+            SystemUtil.runShellCommandOrThrow("kill -INT " + perfettoPid);
             long startTimeMillis = System.currentTimeMillis();
-            while (System.currentTimeMillis() - startTimeMillis < 5_000) {
-                String ps = SystemUtil.runShellCommand("ps -A");
-                if (!ps.contains(String.valueOf(perfettoPid))) {
-                    return;
+            long timeoutMillis = 20_000; // 20s
+            while (System.currentTimeMillis() - startTimeMillis < timeoutMillis) {
+                try {
+                    SystemUtil.runShellCommandOrThrow("ls -d /proc/" + perfettoPid);
+                } catch (AssertionError e) {
+                    String msg = e.getMessage();
+                    if (msg != null && msg.contains("No such file or directory")) {
+                        // Process is dead (ls failed because directory doesn't exist)
+                        return;
+                    }
+                    System.out.println("ls -d failed, continuing wait: " + (msg != null ? msg.trim() : "null"));
                 }
                 Thread.sleep(100);
             }
+            fail("stopPerfetto timed out waiting for Perfetto (PID " + perfettoPid + ") to exit");
         }
     }
 
