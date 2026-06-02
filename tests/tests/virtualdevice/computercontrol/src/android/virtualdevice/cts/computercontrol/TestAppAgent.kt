@@ -18,7 +18,9 @@ package android.virtualdevice.cts.computercontrol
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.media.Image
+import android.os.Bundle
 import android.os.SystemProperties
 import android.util.Log
 import android.util.Size
@@ -68,6 +70,14 @@ class TestAppAgent(private val context: Context, private val session: ComputerCo
                 session.launchApplication(packageName)
                 Log.d("TestAppAgent", "Launched application: $packageName")
             }
+        }
+    }
+
+    fun startActivity(intent: Intent, options: Bundle? = null) {
+        Log.d("TestAppAgent", "Started an activity with intent: $intent")
+        actAndWaitForStable {
+            session.startActivity(intent, options)
+            Log.d("TestAppAgent", "Started an activity with intent: $intent")
         }
     }
 
