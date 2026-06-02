@@ -2085,4 +2085,35 @@ public class SmsManagerTest {
         permissions.addAll(Arrays.asList(additionalPermissions));
         return callWithShellPermissionIdentity(callable, permissions.toArray(new String[0]));
     }
+
+    @Test
+    public void testCreateAppSpecificSmsToken_nullIntent() {
+        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)) {
+            return;
+        }
+        SmsManager smsManager = mContext.getSystemService(SmsManager.class);
+        assertNotNull("smsManager cannot be null", smsManager);
+        try {
+            smsManager.createAppSpecificSmsToken(null);
+            fail("Expected NullPointerException for null intent in createAppSpecificSmsToken");
+        } catch (NullPointerException expected) {
+            // Pass
+        }
+    }
+
+    @Test
+    public void testCreateAppSpecificSmsTokenWithPackageInfo_nullIntent() {
+        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)) {
+            return;
+        }
+        SmsManager smsManager = mContext.getSystemService(SmsManager.class);
+        assertNotNull("smsManager cannot be null", smsManager);
+        try {
+            smsManager.createAppSpecificSmsTokenWithPackageInfo("prefix", null);
+            fail("Expected NullPointerException for null intent in "
+                    + "createAppSpecificSmsTokenWithPackageInfo");
+        } catch (NullPointerException expected) {
+            // Pass
+        }
+    }
 }
