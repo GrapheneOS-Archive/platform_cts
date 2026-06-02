@@ -39,6 +39,7 @@ _CMAP_RED = ('black', 'red', 'lightcoral')
 _CMAP_SIZE = 6  # 6 inches
 _NATURAL_ORIENTATION_PORTRAIT = (90, 270)  # orientation in "normal position"
 _NUM_RAW_CHANNELS = 4  # R, Gr, Gb, B
+_RAW10_QUAD_BAYER = 'raw10QuadBayer'
 ORIENTATION_TAG_ID = next(
     tag for tag, name in ExifTags.TAGS.items() if name == 'Orientation'
 )
@@ -364,7 +365,7 @@ def convert_capture_to_rgb_uint8_image(cap,
                                        apply_ccm_raw_to_rgb=True):
   """Convert a captured image object directly to a RGB uint8 image.
 
-  Natively converts YUV, JPEG, & Y8 capturing states directly to uint8 arrays
+  Converts YUV, JPEG, & Y8 capturing states directly to uint8 arrays
   without going through floating-point [0.0, 1.0] intermediates, maximizing
   processing speed and avoiding redundant allocations. RAW streams are processed
   using floating-point CCM calculations, and then scaled and cast to uint8.
@@ -380,35 +381,42 @@ def convert_capture_to_rgb_uint8_image(cap,
   """
   w = cap['width']
   h = cap['height']
-  if cap['format'] == 'raw10' or cap['format'] == 'raw10QuadBayer':
-    assert_props_is_not_none(props)
-    is_quad_bayer = cap['format'] == 'raw10QuadBayer'
-    cap = unpack_raw10_capture(cap, is_quad_bayer)
+  fmt = cap['format']
 
-  if cap['format'] == 'raw12':
-    assert_props_is_not_none(props)
-    cap = unpack_raw12_capture(cap)
+  # Handle raw unpacking pre-processing steps
+  match fmt:
+    case fmt_val if fmt_val in ('raw10', _RAW10_QUAD_BAYER):
+      assert_props_is_not_none(props)
+      is_quad_bayer = (fmt == _RAW10_QUAD_BAYER)
+      cap = unpack_raw10_capture(cap, is_quad_bayer)
+      fmt = cap['format']
+    case 'raw12':
+      assert_props_is_not_none(props)
+      cap = unpack_raw12_capture(cap)
+      fmt = cap['format']
+    case 'raw14':
+      assert_props_is_not_none(props)
+      cap = unpack_raw14_capture(cap)
+      fmt = cap['format']
 
-  if cap['format'] == 'raw14':
-    assert_props_is_not_none(props)
-    cap = unpack_raw14_capture(cap)
-
-  if cap['format'] == 'yuv':
-    y = cap['data'][0: w * h]
-    u = cap['data'][w * h: w * h * 5//4]
-    v = cap['data'][w * h * 5//4: w * h * 6//4]
-    return convert_yuv420_planar_to_rgb_uint8_image(y, u, v, w, h)
-  elif cap['format'] in ('jpeg', 'jpeg_r', 'heic_ultrahdr'):
-    return decompress_jpeg_to_rgb_uint8_image(cap['data'])
-  elif (cap['format'] in ('raw', 'rawQuadBayer') or
-        cap['format'] in noise_model_constants.VALID_RAW_STATS_FORMATS):
-    img_float = convert_capture_to_rgb_image(cap, props, apply_ccm_raw_to_rgb)
-    return convert_image_to_uint8(img_float)
-  elif cap['format'] == 'y8':
-    y = cap['data'][0: w * h]
-    return convert_y8_to_rgb_uint8_image(y, w, h)
-  else:
-    raise error_util.CameraItsError(f"Invalid format {cap['format']}")
+  # Match unpacked capture format to the correct uint8 converter
+  match fmt:
+    case 'yuv':
+      y = cap['data'][0: w * h]
+      u = cap['data'][w * h: w * h * 5//4]
+      v = cap['data'][w * h * 5//4: w * h * 6//4]
+      return convert_yuv420_planar_to_rgb_uint8_image(y, u, v, w, h)
+    case 'jpeg' | 'jpeg_r' | 'heic_ultrahdr':
+      return decompress_jpeg_to_rgb_uint8_image(cap['data'])
+    case 'y8':
+      y = cap['data'][0: w * h]
+      return convert_y8_to_rgb_uint8_image(y, w, h)
+    case fmt_raw if (fmt_raw in ('raw', 'rawQuadBayer') or
+                     fmt_raw in noise_model_constants.VALID_RAW_STATS_FORMATS):
+      img_float = convert_capture_to_rgb_image(cap, props, apply_ccm_raw_to_rgb)
+      return convert_image_to_uint8(img_float)
+    case _:
+      raise error_util.CameraItsError(f'Invalid format {fmt}')
 
 
 def unpack_raw10_capture(cap, is_quad_bayer=False):
