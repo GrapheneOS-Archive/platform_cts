@@ -326,6 +326,8 @@ public class VideoEncoderAvailabilityTest extends CodecEncoderGLSurface {
     private static final String LOG_TAG = VideoEncoderAvailabilityTest.class.getSimpleName();
     private static List<CodecResource> GLOBAL_AVBL_RESOURCES;
 
+    private final List<CodecEncoderGLSurface> mEncoderInstances = new ArrayList<>();
+
     public VideoEncoderAvailabilityTest(String encoder, String mediaType,
             EncoderConfigParams cfgParams, String allTestParams) {
         super(encoder, mediaType, cfgParams, allTestParams);
@@ -345,10 +347,18 @@ public class VideoEncoderAvailabilityTest extends CodecEncoderGLSurface {
     }
 
     @Before
-    public void prerequisite() {
+    public void setUp() {
         Assume.assumeTrue("Skipping! Requires devices with board_first_sdk >= 202504",
                 BOARD_FIRST_SDK_IS_AT_LEAST_202504);
         GLOBAL_AVBL_RESOURCES = getCurrentGlobalCodecResources();
+    }
+
+    @After
+    public void tearDown() {
+        for (CodecEncoderGLSurface instance : mEncoderInstances) {
+            instance.releaseInstance();
+        }
+        mEncoderInstances.clear();
     }
 
     private static EncoderConfigParams getVideoEncoderCfgParam(String mediaType, int width,
@@ -552,6 +562,7 @@ public class VideoEncoderAvailabilityTest extends CodecEncoderGLSurface {
                                           .build();
                     codec = new CodecEncoderGLSurface(codecName, mediaType, configParam,
                             mAllTestParams);
+                    mEncoderInstances.add(codec);
                     codec.launchInstance();
                     // launchInstance internally calls start() and this is expected to raise
                     // MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE if required resources
@@ -711,6 +722,7 @@ public class VideoEncoderAvailabilityTest extends CodecEncoderGLSurface {
                     videoSize.getWidth() * videoSize.getHeight() * pp.getMaxFrameRate();
             CodecEncoderGLSurface codec =
                     new CodecEncoderGLSurface(mCodecName, mMediaType, configParam, mAllTestParams);
+            mEncoderInstances.add(codec);
             codec.launchInstance();
             List<CodecResource> usedResources = getCurrentGlobalCodecResources();
             double consumption = computeConsumption(globalResources, usedResources);
@@ -760,6 +772,7 @@ public class VideoEncoderAvailabilityTest extends CodecEncoderGLSurface {
         // get real time resource requirements
         CodecEncoderGLSurface codec =
                 new CodecEncoderGLSurface(mCodecName, mMediaType, rtConfig, mAllTestParams);
+        mEncoderInstances.add(codec);
         codec.launchInstance();
         codec.doWork(5);
         codec.queueEOS();
@@ -770,6 +783,7 @@ public class VideoEncoderAvailabilityTest extends CodecEncoderGLSurface {
 
         // get non real time resource requirements
         codec = new CodecEncoderGLSurface(mCodecName, mMediaType, nrtConfig, mAllTestParams);
+        mEncoderInstances.add(codec);
         codec.launchInstance();
         codec.doWork(5);
         codec.queueEOS();
@@ -786,6 +800,7 @@ public class VideoEncoderAvailabilityTest extends CodecEncoderGLSurface {
 
         // launch codec in nrt mode
         codec = new CodecEncoderGLSurface(mCodecName, mMediaType, nrtConfig, mAllTestParams);
+        mEncoderInstances.add(codec);
         codec.launchInstance();
         codec.doWork(10);
 

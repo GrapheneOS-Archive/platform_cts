@@ -117,7 +117,7 @@ public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase
     }
 
     @Before
-    public void prerequisite() {
+    public void setUp() {
         Assume.assumeTrue("Skipping! Requires devices with board_first_sdk >= 202504",
                 BOARD_FIRST_SDK_IS_AT_LEAST_202504);
         GLOBAL_AVBL_RESOURCES = getCurrentGlobalCodecResources();
