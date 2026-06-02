@@ -121,7 +121,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionState_functionDoesNotExist_returnsEmptyOrNull() = doBlocking {
@@ -134,7 +133,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -155,7 +153,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -184,7 +181,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
@@ -194,7 +190,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
@@ -220,7 +215,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionStates_readAllFromOtherPackage() = doBlocking {
@@ -234,7 +228,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionStates_reflectsRuntimeChangesAfterDisabled() = doBlocking {
@@ -261,7 +254,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionStates_reflectsRuntimeChangesAfterDisabledThenEnabled() = doBlocking {
@@ -293,7 +285,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionState_dynamicRegistrationAfterRegister() = doBlocking {
@@ -316,7 +307,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionState_dynamicRegistrationAfterRegisterThenUnregister() = doBlocking {
@@ -342,7 +332,6 @@ class GetAppFunctionStatesTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
     @EnsureHasAdditionalUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @EnsureDoesNotHavePermission(Manifest.permission.INTERACT_ACROSS_USERS_FULL)
@@ -394,7 +383,6 @@ class GetAppFunctionStatesTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
     @EnsureHasAdditionalUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -516,7 +504,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionState_registerFromSeparateAppActivity_enabledStateIsCorrect() = doBlocking {
