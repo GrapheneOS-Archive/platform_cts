@@ -284,6 +284,8 @@ public class ContentSafetyManagerTest {
     public void isFeatureEnabledPass() throws InterruptedException {
         Log.i(TAG, "Test isFeatureEnabledPass:  started");
 
+        clearFeatureEnabledMap();
+
         CountDownLatch latch = new CountDownLatch(1);
         mContentSafetyManager.requestIsFeatureEnabled(
                 SENSITIVE_VIDEO,
@@ -393,6 +395,8 @@ public class ContentSafetyManagerTest {
             throws InterruptedException {
         Log.i(TAG, "Test isFeatureEnabledPass:  started");
 
+        clearFeatureEnabledMap();
+
         CountDownLatch latch = new CountDownLatch(1);
         CancellationSignal cancellationSignal = new CancellationSignal();
         mContentSafetyManager.requestIsFeatureEnabled(
@@ -421,6 +425,8 @@ public class ContentSafetyManagerTest {
     public void cancellationSignalInvokedBeforeRequestIsFeatureEnabled()
             throws InterruptedException {
         Log.i(TAG, "Test isFeatureEnabledPass:  started");
+
+        clearFeatureEnabledMap();
 
         CountDownLatch latch = new CountDownLatch(1);
         CancellationSignal cancellationSignal = new CancellationSignal();
