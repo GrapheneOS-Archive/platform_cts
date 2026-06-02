@@ -26,6 +26,10 @@
         <option name="set-secure-setting" key="odi_captions_enabled" value="0" />
         <option name="set-secure-setting" key="odi_captions_volume_ui_enabled" value="0" />
         <option name="restore-settings" value="true" />
+        <!-- settings put global verifier_engprod 1 -->
+        <option name="set-global-setting" key="verifier_engprod" value="1" />
+        <!-- settings put global verifier_verify_adb_installs 0 -->
+        <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <!-- Turn off Live Caption to avoid flakiness in tests -->
