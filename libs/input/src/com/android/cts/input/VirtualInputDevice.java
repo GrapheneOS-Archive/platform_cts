@@ -25,6 +25,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemProperties;
+import android.system.OsConstants;
 import android.util.JsonReader;
 import android.util.JsonToken;
 import android.util.Log;
@@ -36,8 +37,10 @@ import androidx.annotation.Nullable;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.atomic.AtomicReference;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
@@ -55,6 +58,8 @@ public abstract class VirtualInputDevice implements
             "ro.hw_timeout_multiplier", 1);
     private InputStream mInputStream;
     private OutputStream mOutputStream;
+    private final ByteArrayOutputStream mStderrCapture = new ByteArrayOutputStream();
+    private final AtomicReference<Throwable> mResultThreadException = new AtomicReference<>();
     private final Instrumentation mInstrumentation;
     private final Thread mResultThread;
     private final HandlerThread mHandlerThread;
@@ -102,15 +107,18 @@ public abstract class VirtualInputDevice implements
         mDeviceAddedSignal = new CountDownLatch(1);
         mDeviceRemovedSignal = new CountDownLatch(1);
 
-        mResultThread = new Thread(() -> {
-            try {
-                while (mReader.peek() != JsonToken.END_DOCUMENT) {
-                    readResults();
-                }
-            } catch (IOException ex) {
-                Log.w(TAG, "Exiting JSON Result reader. " + ex);
-            }
-        });
+        mResultThread =
+                new Thread(
+                        () -> {
+                            try {
+                                while (mReader.peek() != JsonToken.END_DOCUMENT) {
+                                    readResults();
+                                }
+                            } catch (Throwable ex) {
+                                Log.e(TAG, "JSON Result reader failed", ex);
+                                mResultThreadException.set(ex);
+                            }
+                        });
         // Start result reader thread
         mResultThread.start();
         // Register input device listener
@@ -161,7 +169,12 @@ public abstract class VirtualInputDevice implements
             // Wait for input device added callback.
             mDeviceAddedSignal.await(20L, TimeUnit.SECONDS);
             if (mDeviceAddedSignal.getCount() != 0) {
-                throw new RuntimeException("Did not receive device added notification in time");
+                String stderr;
+                synchronized (mStderrCapture) {
+                    stderr = mStderrCapture.toString();
+                }
+                throw new RuntimeException(
+                        "Did not receive device added notification in time. Stderr: " + stderr);
             }
         } catch (InterruptedException ex) {
             throw new RuntimeException(
@@ -192,6 +205,7 @@ public abstract class VirtualInputDevice implements
      */
     @Override
     public void close() {
+        checkException();
         closeQuietly(mInputStream);
         closeQuietly(mOutputStream);
         // mResultThread should exit when stream is closed.
@@ -238,10 +252,30 @@ public abstract class VirtualInputDevice implements
 
     private void setupPipes() {
         UiAutomation ui = mInstrumentation.getUiAutomation();
-        ParcelFileDescriptor[] pipes = ui.executeShellCommandRw(getShellCommand());
+        ParcelFileDescriptor[] pipes = ui.executeShellCommandRwe(getShellCommand());
 
         mInputStream = new ParcelFileDescriptor.AutoCloseInputStream(pipes[0]);
         mOutputStream = new ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]);
+        InputStream errorStream =
+                new ParcelFileDescriptor.AutoCloseInputStream(pipes[OsConstants.STDERR_FILENO]);
+
+        // Spawn a thread to read from errorStream
+        new Thread(
+                        () -> {
+                            try {
+                                byte[] buffer = new byte[4096];
+                                int read;
+                                while ((read = errorStream.read(buffer)) != -1) {
+                                    synchronized (mStderrCapture) {
+                                        mStderrCapture.write(buffer, 0, read);
+                                    }
+                                }
+                            } catch (IOException e) {
+                                Log.e(TAG, "Error reading from stderr", e);
+                            }
+                        })
+                .start();
+
         try {
             mReader = new JsonReader(new InputStreamReader(mInputStream, "UTF-8"));
         } catch (UnsupportedEncodingException e) {
@@ -250,7 +284,19 @@ public abstract class VirtualInputDevice implements
         mReader.setLenient(true);
     }
 
+    private void checkException() {
+        Throwable ex = mResultThreadException.get();
+        if (ex != null) {
+            String stderr;
+            synchronized (mStderrCapture) {
+                stderr = mStderrCapture.toString();
+            }
+            throw new RuntimeException("Result reader thread failed. Stderr: " + stderr, ex);
+        }
+    }
+
     protected void writeCommands(byte[] bytes) {
+        checkException();
         try {
             mOutputStream.write(bytes);
             mOutputStream.flush();
