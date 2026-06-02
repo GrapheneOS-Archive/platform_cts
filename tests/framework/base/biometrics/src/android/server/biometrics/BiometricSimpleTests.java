@@ -60,7 +60,6 @@ import android.hardware.biometrics.SensorProperties;
 import android.os.CancellationSignal;
 import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.server.biometrics.util.BiometricServiceState;
 import android.server.biometrics.util.SensorStates;
@@ -1366,7 +1365,6 @@ public class BiometricSimpleTests extends BiometricTestBase {
                         + "BiometricPrompt.AuthenticationResult#getAuthenticationType"
             })
     @Test
-    @RequiresFlagsDisabled(com.android.systemui.Flags.FLAG_LARGE_SCREEN_BP)
     public void testSimpleCredentialAuth() throws Exception {
         assumeTrue(Utils.isFirstApiLevel29orGreater());
         //TODO: b/331955301 need to update Auto biometric UI
@@ -1397,9 +1395,9 @@ public class BiometricSimpleTests extends BiometricTestBase {
 
             // These views aren't available on wear devices.
             if (!isWatch()) {
-                final UiObject2 actualTitle = waitForView(TITLE_VIEW);
-                final UiObject2 actualSubtitle = waitForView(SUBTITLE_VIEW);
-                final UiObject2 actualDescription = waitForView(DESCRIPTION_VIEW);
+                final UiObject2 actualTitle = findView(TITLE_VIEW);
+                final UiObject2 actualSubtitle = findView(SUBTITLE_VIEW);
+                final UiObject2 actualDescription = findView(DESCRIPTION_VIEW);
                 assertEquals(randomTitle, actualTitle.getText());
                 assertEquals(randomSubtitle, actualSubtitle.getText());
                 assertEquals(randomDescription, actualDescription.getText());

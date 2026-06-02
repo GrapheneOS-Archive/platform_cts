@@ -44,7 +44,6 @@ import android.hardware.biometrics.SensorProperties;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.server.biometrics.util.Utils;
 import android.util.Log;
@@ -453,7 +452,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsDisabled(com.android.systemui.Flags.FLAG_LARGE_SCREEN_BP)
     @Test
     public void testCredentialOnly_singleFallback() throws Exception {
         try (CredentialSession credentialSession = new CredentialSession()) {
@@ -493,7 +491,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsDisabled(com.android.systemui.Flags.FLAG_LARGE_SCREEN_BP)
     @Test
     public void testCredentialOnly_multipleFallbacks() throws Exception {
         try (CredentialSession credentialSession = new CredentialSession()) {
