@@ -80,9 +80,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Class to hold helper methods that are repeated across wifi CTS tests.
- */
+/** Class to hold helper methods that are repeated across wifi CTS tests. */
 public class TestHelper {
     private static final String TAG = "WifiTestHelper";
 
@@ -145,18 +143,19 @@ public class TestHelper {
      *
      * @param wifiManager WifiManager service
      * @param savedNetworks List of saved networks on the device.
-     * @param capabilities Network capabilities to be matched. This parameter is ignored if set
-     *                     to 0. See AP_CAPABILITIES_BIT_XXX for the supported capabilities.
+     * @param capabilities Network capabilities to be matched. This parameter is ignored if set to
+     *     0. See AP_CAPABILITIES_BIT_XXX for the supported capabilities.
      * @return WifiConfiguration for the network
      */
-    public static WifiConfiguration findFirstAvailableSavedNetwork(@NonNull WifiManager wifiManager,
+    public static WifiConfiguration findFirstAvailableSavedNetwork(
+            @NonNull WifiManager wifiManager,
             @NonNull List<WifiConfiguration> savedNetworks,
             long capabilities) {
         if (savedNetworks.isEmpty()) return null;
         List<WifiConfiguration> matchingNetworks = new ArrayList<>();
         Map<Integer, List<WifiConfiguration>> networksMap =
-                findMatchingSavedNetworksWithBssidByBand(wifiManager, savedNetworks,
-                        capabilities, 1);
+                findMatchingSavedNetworksWithBssidByBand(
+                        wifiManager, savedNetworks, capabilities, 1);
         for (List<WifiConfiguration> configs : networksMap.values()) {
             matchingNetworks.addAll(configs);
         }
@@ -168,22 +167,22 @@ public class TestHelper {
      * Loops through all the saved networks available in the scan results. Returns a list of
      * WifiConfiguration with the matching bssid filled in {@link WifiConfiguration#BSSID}.
      *
-     * Note:
-     * a) If there are more than 2 networks with the same SSID, but different credential type, then
-     * this matching may pick the wrong one.
+     * <p>Note: a) If there are more than 2 networks with the same SSID, but different credential
+     * type, then this matching may pick the wrong one.
      *
-     * @param wifiManager   WifiManager service
+     * @param wifiManager WifiManager service
      * @param savedNetworks List of saved networks on the device.
      * @return List of WifiConfiguration with matching bssid.
      */
     public static List<WifiConfiguration> findMatchingSavedNetworksWithBssid(
-            @NonNull WifiManager wifiManager, @NonNull List<WifiConfiguration> savedNetworks,
+            @NonNull WifiManager wifiManager,
+            @NonNull List<WifiConfiguration> savedNetworks,
             int numberOfApRequested) {
         if (savedNetworks.isEmpty()) return Collections.emptyList();
         List<WifiConfiguration> matchingNetworksWithBssids = new ArrayList<>();
         Map<Integer, List<WifiConfiguration>> networksMap =
-                findMatchingSavedNetworksWithBssidByBand(wifiManager, savedNetworks,
-                        0, numberOfApRequested);
+                findMatchingSavedNetworksWithBssidByBand(
+                        wifiManager, savedNetworks, 0, numberOfApRequested);
         for (List<WifiConfiguration> configs : networksMap.values()) {
             matchingNetworksWithBssids.addAll(configs);
         }
@@ -197,15 +196,14 @@ public class TestHelper {
      * Check whether scan result matches with the capabilities provided.
      *
      * @param scanResult Scan result
-     * @param capabilities Capabilities to be matched. See AP_CAPABILITY_BIT_XXX for the
-     *                     available bits.
+     * @param capabilities Capabilities to be matched. See AP_CAPABILITY_BIT_XXX for the available
+     *     bits.
      * @return true if the scan result matches or capabilities is 0 , otherwise false.
      */
     public static boolean isMatchedScanResult(ScanResult scanResult, long capabilities) {
         if (capabilities == 0) return true;
-        if ((capabilities & AP_CAPABILITY_BIT_WIFI7) == AP_CAPABILITY_BIT_WIFI7 && (
-                scanResult.getWifiStandard()
-                        != ScanResult.WIFI_STANDARD_11BE)) {
+        if ((capabilities & AP_CAPABILITY_BIT_WIFI7) == AP_CAPABILITY_BIT_WIFI7
+                && (scanResult.getWifiStandard() != ScanResult.WIFI_STANDARD_11BE)) {
             return false;
         }
         if ((capabilities & AP_CAPABILITY_BIT_TWT_RESPONDER) == AP_CAPABILITY_BIT_TWT_RESPONDER
@@ -219,21 +217,21 @@ public class TestHelper {
      * Loops through all the saved networks available in the scan results. Returns a map of lists of
      * WifiConfiguration with the matching bssid filled in {@link WifiConfiguration#BSSID}.
      *
-     * Note:
-     * a) If there are more than 2 networks with the same SSID, but different credential type, then
-     * this matching may pick the wrong one.
+     * <p>Note: a) If there are more than 2 networks with the same SSID, but different credential
+     * type, then this matching may pick the wrong one.
      *
-     * @param wifiManager   WifiManager service
+     * @param wifiManager WifiManager service
      * @param savedNetworks List of saved networks on the device.
-     * @param  capabilities AP capabilities to be matched. See AP_CAPABILITY_BIT_XXX for the
-     *                     supported capabilities. This parameter is ignored if set to 0.
-     *
+     * @param capabilities AP capabilities to be matched. See AP_CAPABILITY_BIT_XXX for the
+     *     supported capabilities. This parameter is ignored if set to 0.
      * @param numberOfApRequested Number of APs requested
      * @return Map from band to the list of WifiConfiguration with matching bssid.
      */
     public static Map<Integer, List<WifiConfiguration>> findMatchingSavedNetworksWithBssidByBand(
-            @NonNull WifiManager wifiManager, @NonNull List<WifiConfiguration> savedNetworks,
-            long capabilities, int numberOfApRequested) {
+            @NonNull WifiManager wifiManager,
+            @NonNull List<WifiConfiguration> savedNetworks,
+            long capabilities,
+            int numberOfApRequested) {
         if (savedNetworks.isEmpty()) return Collections.emptyMap();
         Set<String> bssidSet = new HashSet<>();
         Map<Integer, List<WifiConfiguration>> matchingNetworksWithBssids = new ArrayMap<>();
@@ -255,15 +253,19 @@ public class TestHelper {
             sScanResults = wifiManager.getScanResults();
             if (sScanResults == null || sScanResults.isEmpty()) continue;
             for (ScanResult scanResult : sScanResults) {
-                if (!isMatchedScanResult(scanResult, capabilities) || bssidSet.contains(
-                        scanResult.BSSID)) {
+                if (!isMatchedScanResult(scanResult, capabilities)
+                        || bssidSet.contains(scanResult.BSSID)) {
                     continue;
                 }
-                WifiConfiguration matchingNetwork = savedNetworks.stream()
-                        .filter(network -> TextUtils.equals(
-                                scanResult.SSID, WifiInfo.sanitizeSsid(network.SSID)))
-                        .findAny()
-                        .orElse(null);
+                WifiConfiguration matchingNetwork =
+                        savedNetworks.stream()
+                                .filter(
+                                        network ->
+                                                TextUtils.equals(
+                                                        scanResult.SSID,
+                                                        WifiInfo.sanitizeSsid(network.SSID)))
+                                .findAny()
+                                .orElse(null);
                 if (matchingNetwork != null) {
                     // make a copy in case we have 2 bssid's for the same network.
                     WifiConfiguration matchingNetworkCopy = new WifiConfiguration(matchingNetwork);
@@ -275,20 +277,18 @@ public class TestHelper {
                     bandConfigs.add(matchingNetworkCopy);
                 }
             }
-            if (bssidSet.size() >= numberOfApRequested
-                    && !matchingNetworksWithBssids.isEmpty()) break;
+            if (bssidSet.size() >= numberOfApRequested && !matchingNetworksWithBssids.isEmpty())
+                break;
         }
         return matchingNetworksWithBssids;
     }
 
-    /**
-     * Convert the provided saved network to a corresponding suggestion builder.
-     */
+    /** Convert the provided saved network to a corresponding suggestion builder. */
     public static WifiNetworkSuggestion.Builder
             createSuggestionBuilderWithCredentialFromSavedNetwork(
-            @NonNull WifiConfiguration network) {
-        WifiNetworkSuggestion.Builder suggestionBuilder = new WifiNetworkSuggestion.Builder()
-                .setSsid(WifiInfo.sanitizeSsid(network.SSID));
+                    @NonNull WifiConfiguration network) {
+        WifiNetworkSuggestion.Builder suggestionBuilder =
+                new WifiNetworkSuggestion.Builder().setSsid(WifiInfo.sanitizeSsid(network.SSID));
         if (network.preSharedKey != null) {
             if (network.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.WPA_PSK)) {
                 suggestionBuilder.setWpa2Passphrase(WifiInfo.sanitizeSsid(network.preSharedKey));
@@ -306,14 +306,11 @@ public class TestHelper {
         return suggestionBuilder;
     }
 
-
-    /**
-     * Convert the provided saved network to a corresponding specifier builder.
-     */
+    /** Convert the provided saved network to a corresponding specifier builder. */
     public static WifiNetworkSpecifier.Builder createSpecifierBuilderWithCredentialFromSavedNetwork(
             @NonNull WifiConfiguration network, boolean useChannel) {
-        WifiNetworkSpecifier.Builder specifierBuilder = new WifiNetworkSpecifier.Builder()
-                .setSsid(WifiInfo.sanitizeSsid(network.SSID));
+        WifiNetworkSpecifier.Builder specifierBuilder =
+                new WifiNetworkSpecifier.Builder().setSsid(WifiInfo.sanitizeSsid(network.SSID));
         if (network.preSharedKey != null) {
             if (network.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.WPA_PSK)) {
                 specifierBuilder.setWpa2Passphrase(WifiInfo.sanitizeSsid(network.preSharedKey));
@@ -329,33 +326,38 @@ public class TestHelper {
         }
         specifierBuilder.setIsHiddenSsid(network.hiddenSSID);
         if (sScanResults != null && useChannel) {
-            Optional<ScanResult> matchedResult = sScanResults
-                    .stream()
-                    .filter(scanResult -> TextUtils.equals(scanResult.SSID,
-                            WifiInfo.sanitizeSsid(network.SSID))
-                            && TextUtils.equals(scanResult.BSSID, network.BSSID)).findAny();
+            Optional<ScanResult> matchedResult =
+                    sScanResults.stream()
+                            .filter(
+                                    scanResult ->
+                                            TextUtils.equals(
+                                                            scanResult.SSID,
+                                                            WifiInfo.sanitizeSsid(network.SSID))
+                                                    && TextUtils.equals(
+                                                            scanResult.BSSID, network.BSSID))
+                            .findAny();
             matchedResult.ifPresent(
-                    scanResult -> specifierBuilder.setPreferredChannelsFrequenciesMhz(
-                            new int[]{scanResult.frequency}));
+                    scanResult ->
+                            specifierBuilder.setPreferredChannelsFrequenciesMhz(
+                                    new int[] {scanResult.frequency}));
         }
         return specifierBuilder;
     }
 
-    /**
-     * Convert the provided saved network to a corresponding specifier builder.
-     */
+    /** Convert the provided saved network to a corresponding specifier builder. */
     public static WifiNetworkSpecifier.Builder
             createSpecifierBuilderWithCredentialFromSavedNetworkWithBssid(
-            @NonNull WifiConfiguration network) {
+                    @NonNull WifiConfiguration network) {
         return createSpecifierBuilderWithCredentialFromSavedNetwork(network, false)
                 .setBssid(MacAddress.fromString(network.BSSID));
     }
 
-    private static class TestLocalOnlyListener implements WifiManager
-            .LocalOnlyConnectionFailureListener {
+    private static class TestLocalOnlyListener
+            implements WifiManager.LocalOnlyConnectionFailureListener {
         private CountDownLatch mBlocker;
         public boolean onFailureCalled = false;
         public int failureReason = STATUS_LOCAL_ONLY_CONNECTION_FAILURE_UNKNOWN;
+
         TestLocalOnlyListener() {
             mBlocker = new CountDownLatch(1);
         }
@@ -372,7 +374,6 @@ public class TestHelper {
         public boolean await(long timeout) throws Exception {
             return mBlocker.await(timeout, TimeUnit.MILLISECONDS);
         }
-
     }
 
     public static class TestNetworkCallback extends ConnectivityManager.NetworkCallback {
@@ -416,8 +417,8 @@ public class TestHelper {
         }
 
         @Override
-        public void onCapabilitiesChanged(Network network,
-                NetworkCapabilities networkCapabilities) {
+        public void onCapabilitiesChanged(
+                Network network, NetworkCapabilities networkCapabilities) {
             Log.i(TAG, "onCapabilitiesChanged " + network);
             synchronized (mLock) {
                 this.networkCapabilities = networkCapabilities;
@@ -561,8 +562,8 @@ public class TestHelper {
         }
     }
 
-    private static void assertConnectionEquals(@NonNull WifiConfiguration network,
-            @NonNull WifiInfo wifiInfo) {
+    private static void assertConnectionEquals(
+            @NonNull WifiConfiguration network, @NonNull WifiInfo wifiInfo) {
         assertThat(network.SSID).isEqualTo(wifiInfo.getSSID());
     }
 
@@ -593,9 +594,8 @@ public class TestHelper {
      * WifiConfiguration, WifiManager.ActionListener)}
      *
      * @param network saved network from the device to use for the connection.
-     *
      * @return NetworkCallback used for the connection (can be used by client to release the
-     * connection.
+     *     connection.
      */
     public ConnectivityManager.NetworkCallback testConnectionFlowWithConnect(
             @NonNull WifiConfiguration network) throws Exception {
@@ -669,55 +669,64 @@ public class TestHelper {
     /**
      * Tests the entire connection success flow using the provided suggestion.
      *
-     * Note: The caller needs to invoke this after acquiring shell identity.
+     * <p>Note: The caller needs to invoke this after acquiring shell identity.
      *
      * @param network saved network from the device to use for the connection.
      * @param suggestion suggestion to use for the connection.
      * @param executorService Excutor service to run scan periodically (to trigger connection).
-     * @param restrictedNetworkCapabilities Whether this connection should be restricted with
-     *                                    the provided capability.
-     *
+     * @param restrictedNetworkCapabilities Whether this connection should be restricted with the
+     *     provided capability.
      * @param isRestricted whether the suggestion is for a restricted network
      * @return NetworkCallback used for the connection (can be used by client to release the
-     * connection.
+     *     connection.
      */
     public ConnectivityManager.NetworkCallback testConnectionFlowWithSuggestionWithShellIdentity(
-            WifiConfiguration network, WifiNetworkSuggestion suggestion,
+            WifiConfiguration network,
+            WifiNetworkSuggestion suggestion,
             @NonNull ScheduledExecutorService executorService,
             @NonNull Set<Integer> restrictedNetworkCapabilities,
-            boolean isRestricted) throws Exception {
+            boolean isRestricted)
+            throws Exception {
         return testConnectionFlowWithSuggestionInternal(
-                network, suggestion, executorService, restrictedNetworkCapabilities, true,
+                network,
+                suggestion,
+                executorService,
+                restrictedNetworkCapabilities,
+                true,
                 isRestricted);
     }
 
     /**
      * Tests the entire connection success flow using the provided suggestion.
      *
-     * Note: The helper method drops the shell identity, so don't use this if the caller already
+     * <p>Note: The helper method drops the shell identity, so don't use this if the caller already
      * adopted shell identity.
      *
      * @param network saved network from the device to use for the connection.
      * @param suggestion suggestion to use for the connection.
      * @param executorService Excutor service to run scan periodically (to trigger connection).
-     * @param restrictedNetworkCapabilities Whether this connection should be restricted with
-     *                                    the provided capability.
-     *
+     * @param restrictedNetworkCapabilities Whether this connection should be restricted with the
+     *     provided capability.
      * @param isRestricted whether the suggestion is for a restricted network
      * @return NetworkCallback used for the connection (can be used by client to release the
-     * connection.
+     *     connection.
      */
     public ConnectivityManager.NetworkCallback testConnectionFlowWithSuggestion(
-            WifiConfiguration network, WifiNetworkSuggestion suggestion,
+            WifiConfiguration network,
+            WifiNetworkSuggestion suggestion,
             @NonNull ScheduledExecutorService executorService,
             @NonNull Set<Integer> restrictedNetworkCapabilities,
-            boolean isRestricted) throws Exception {
+            boolean isRestricted)
+            throws Exception {
         final UiAutomation uiAutomation =
                 InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             uiAutomation.adoptShellPermissionIdentity(NETWORK_SETTINGS, CONNECTIVITY_INTERNAL);
             return testConnectionFlowWithSuggestionWithShellIdentity(
-                    network, suggestion, executorService, restrictedNetworkCapabilities,
+                    network,
+                    suggestion,
+                    executorService,
+                    restrictedNetworkCapabilities,
                     isRestricted);
         } finally {
             uiAutomation.dropShellPermissionIdentity();
@@ -730,23 +739,28 @@ public class TestHelper {
      * @param network saved network from the device to use for the connection.
      * @param suggestion suggestion to use for the connection.
      * @param executorService Excutor service to run scan periodically (to trigger connection).
-     * @param restrictedNetworkCapabilities Whether this connection should be restricted with
-     *                                    the provided capability.
-     *
+     * @param restrictedNetworkCapabilities Whether this connection should be restricted with the
+     *     provided capability.
      * @return NetworkCallback used for the connection (can be used by client to release the
-     * connection.
+     *     connection.
      */
     public ConnectivityManager.NetworkCallback testConnectionFailureFlowWithSuggestion(
-            WifiConfiguration network, WifiNetworkSuggestion suggestion,
+            WifiConfiguration network,
+            WifiNetworkSuggestion suggestion,
             @NonNull ScheduledExecutorService executorService,
-            @NonNull Set<Integer> restrictedNetworkCapabilities) throws Exception {
+            @NonNull Set<Integer> restrictedNetworkCapabilities)
+            throws Exception {
         final UiAutomation uiAutomation =
                 InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             uiAutomation.adoptShellPermissionIdentity(NETWORK_SETTINGS, CONNECTIVITY_INTERNAL);
             return testConnectionFlowWithSuggestionInternal(
-                    network, suggestion, executorService, restrictedNetworkCapabilities, false,
-                    false/* restrictedNetwork */);
+                    network,
+                    suggestion,
+                    executorService,
+                    restrictedNetworkCapabilities,
+                    false,
+                    false /* restrictedNetwork */);
         } finally {
             uiAutomation.dropShellPermissionIdentity();
         }
@@ -758,27 +772,30 @@ public class TestHelper {
      * @param network saved network from the device to use for the connection.
      * @param suggestion suggestion to use for the connection.
      * @param executorService Excutor service to run scan periodically (to trigger connection).
-     * @param restrictedNetworkCapabilities Whether this connection should be restricted with
-     *                                    the provided capability.
+     * @param restrictedNetworkCapabilities Whether this connection should be restricted with the
+     *     provided capability.
      * @param expectConnectionSuccess Whether to expect connection success or not.
-     *
      * @param isRestricted whether the suggestion is for a restricted network
      * @return NetworkCallback used for the connection (can be used by client to release the
-     * connection.
+     *     connection.
      */
     private ConnectivityManager.NetworkCallback testConnectionFlowWithSuggestionInternal(
-            WifiConfiguration network, WifiNetworkSuggestion suggestion,
+            WifiConfiguration network,
+            WifiNetworkSuggestion suggestion,
             @NonNull ScheduledExecutorService executorService,
             @NonNull Set<Integer> restrictedNetworkCapabilities,
-            boolean expectConnectionSuccess, boolean isRestricted) throws Exception {
+            boolean expectConnectionSuccess,
+            boolean isRestricted)
+            throws Exception {
         // File the network request & wait for the callback.
         TestNetworkCallback testNetworkCallback = createTestNetworkCallback();
         boolean success = false;
         try {
             // File a request for restricted (oem paid) wifi network.
-            NetworkRequest.Builder nrBuilder = new NetworkRequest.Builder()
-                    .addTransportType(TRANSPORT_WIFI)
-                    .addCapability(NET_CAPABILITY_INTERNET);
+            NetworkRequest.Builder nrBuilder =
+                    new NetworkRequest.Builder()
+                            .addTransportType(TRANSPORT_WIFI)
+                            .addCapability(NET_CAPABILITY_INTERNET);
             if (restrictedNetworkCapabilities.isEmpty() && !isRestricted) {
                 // If not a restricted connection, a network callback is sufficient.
                 mConnectivityManager.registerNetworkCallback(
@@ -796,28 +813,35 @@ public class TestHelper {
             // Wait for the request to reach the wifi stack before kick-start periodic scans.
             Thread.sleep(100);
             // Step: Trigger scans periodically to trigger network selection quicker.
-            executorService.scheduleAtFixedRate(() -> {
-                if (!mWifiManager.startScan()) {
-                    Log.w(TAG, "Failed to trigger scan");
-                }
-            }, 0, DURATION_MILLIS, TimeUnit.MILLISECONDS);
+            executorService.scheduleAtFixedRate(
+                    () -> {
+                        if (!mWifiManager.startScan()) {
+                            Log.w(TAG, "Failed to trigger scan");
+                        }
+                    },
+                    0,
+                    DURATION_MILLIS,
+                    TimeUnit.MILLISECONDS);
             if (expectConnectionSuccess) {
                 // now wait for connection to complete and wait for callback
-                assertThat(testNetworkCallback
-                        .waitForAnyCallback(DURATION_NETWORK_CONNECTION_MILLIS)).isTrue();
+                assertThat(
+                                testNetworkCallback.waitForAnyCallback(
+                                        DURATION_NETWORK_CONNECTION_MILLIS))
+                        .isTrue();
                 assertThat(testNetworkCallback.onAvailableCalled).isTrue();
                 final WifiInfo wifiInfo = getWifiInfo(testNetworkCallback.networkCapabilities);
                 assertConnectionEquals(network, wifiInfo);
                 assertThat(wifiInfo.isTrusted()).isTrue();
                 assertThat(wifiInfo.isRestricted()).isEqualTo(isRestricted);
-                WifiInfo redact = wifiInfo
-                        .makeCopy(NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION);
+                WifiInfo redact =
+                        wifiInfo.makeCopy(NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION);
                 assertThat(wifiInfo.getInformationElements()).isNotNull();
                 assertThat(redact.getInformationElements()).isNull();
-                assertThat(redact.getApplicableRedactions()).isEqualTo(
-                        NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION
-                                | NetworkCapabilities.REDACT_FOR_LOCAL_MAC_ADDRESS
-                                | NetworkCapabilities.REDACT_FOR_NETWORK_SETTINGS);
+                assertThat(redact.getApplicableRedactions())
+                        .isEqualTo(
+                                NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION
+                                        | NetworkCapabilities.REDACT_FOR_LOCAL_MAC_ADDRESS
+                                        | NetworkCapabilities.REDACT_FOR_NETWORK_SETTINGS);
                 if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.S)) {
                     // If STA concurrency for restricted connection is supported, this should not
                     // be the primary connection.
@@ -830,8 +854,10 @@ public class TestHelper {
                 }
             } else {
                 // now wait for connection to timeout.
-                assertThat(testNetworkCallback
-                        .waitForAnyCallback(DURATION_NETWORK_CONNECTION_TIMEOUT_MILLIS)).isFalse();
+                assertThat(
+                                testNetworkCallback.waitForAnyCallback(
+                                        DURATION_NETWORK_CONNECTION_TIMEOUT_MILLIS))
+                        .isFalse();
             }
             success = true;
         } finally {
@@ -847,29 +873,55 @@ public class TestHelper {
         return testNetworkCallback;
     }
 
-    private static class TestNetworkRequestMatchCallback implements
-            WifiManager.NetworkRequestMatchCallback {
-        public boolean onRegistrationCalled = false;
-        public boolean onAbortCalled = false;
-        public boolean onMatchCalled = false;
-        public boolean onConnectSuccessCalled = false;
-        public boolean onConnectFailureCalled = false;
-        private CountDownLatch mBlocker;
+    private static class TestNetworkRequestMatchCallback
+            implements WifiManager.NetworkRequestMatchCallback {
+        public volatile boolean onRegistrationCalled = false;
+        public volatile boolean onAbortCalled = false;
+        public volatile boolean onMatchCalled = false;
+        public volatile boolean onConnectSuccessCalled = false;
+        public volatile boolean onConnectFailureCalled = false;
+        private final Object mLock = new Object();
 
         public WifiManager.NetworkRequestUserSelectionCallback userSelectionCallback = null;
         public List<ScanResult> matchedScanResults = null;
 
-        TestNetworkRequestMatchCallback() {
-            mBlocker = new CountDownLatch(1);
+        TestNetworkRequestMatchCallback() {}
+
+        public void waitForRegistrationAndMatch(int timeout) {
+            synchronized (mLock) {
+                long startTime = SystemClock.elapsedRealtime();
+                long elapsedTime = 0;
+                while (!(onRegistrationCalled && onMatchCalled)
+                        && !onAbortCalled
+                        && (elapsedTime = SystemClock.elapsedRealtime() - startTime) < timeout) {
+                    try {
+                        mLock.wait(timeout - elapsedTime);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                }
+            }
         }
 
-        public boolean waitForAnyCallback(int timeout) {
-            try {
-                boolean noTimeout = mBlocker.await(timeout, TimeUnit.MILLISECONDS);
-                mBlocker = new CountDownLatch(1);
-                return noTimeout;
-            } catch (InterruptedException e) {
-                return false;
+        public void waitForConnectSuccessOrAbort(int timeout) {
+            synchronized (mLock) {
+                long startTime = SystemClock.elapsedRealtime();
+                long elapsedTime = 0;
+                while (!onConnectSuccessCalled
+                        && !onAbortCalled
+                        && (elapsedTime = SystemClock.elapsedRealtime() - startTime) < timeout) {
+                    try {
+                        mLock.wait(timeout - elapsedTime);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        public void resetOnAbort() {
+            synchronized (mLock) {
+                onAbortCalled = false;
             }
         }
 
@@ -877,41 +929,51 @@ public class TestHelper {
         public void onUserSelectionCallbackRegistration(
                 WifiManager.NetworkRequestUserSelectionCallback userSelectionCallback) {
             Log.d(TAG, "onUserSelectionCallbackRegistration");
-            onRegistrationCalled = true;
-            this.userSelectionCallback = userSelectionCallback;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                onRegistrationCalled = true;
+                this.userSelectionCallback = userSelectionCallback;
+                mLock.notifyAll();
+            }
         }
 
         @Override
         public void onAbort() {
             Log.d(TAG, "onAbort");
-            onAbortCalled = true;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                onAbortCalled = true;
+                mLock.notifyAll();
+            }
         }
 
         @Override
         public void onMatch(List<ScanResult> scanResults) {
             Log.d(TAG, "onMatch");
-            // This can be invoked multiple times. So, ignore after the first one to avoid
-            // disturbing the rest of the test sequence.
-            if (onMatchCalled) return;
-            onMatchCalled = true;
-            matchedScanResults = scanResults;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                // This can be invoked multiple times. So, ignore after the first one to avoid
+                // disturbing the rest of the test sequence.
+                if (onMatchCalled) return;
+                onMatchCalled = true;
+                matchedScanResults = scanResults;
+                mLock.notifyAll();
+            }
         }
 
         @Override
         public void onUserSelectionConnectSuccess(WifiConfiguration config) {
             Log.d(TAG, "onUserSelectionConnectSuccess");
-            onConnectSuccessCalled = true;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                onConnectSuccessCalled = true;
+                mLock.notifyAll();
+            }
         }
 
         @Override
         public void onUserSelectionConnectFailure(WifiConfiguration config) {
             Log.d(TAG, "onUserSelectionConnectFailure");
-            onConnectFailureCalled = true;
-            mBlocker.countDown();
+            synchronized (mLock) {
+                onConnectFailureCalled = true;
+                mLock.notifyAll();
+            }
         }
     }
 
@@ -920,19 +982,19 @@ public class TestHelper {
                 new TestNetworkRequestMatchCallback();
         mWifiManager.registerNetworkRequestMatchCallback(
                 Executors.newSingleThreadExecutor(), networkRequestMatchCallback);
-        networkRequestMatchCallback.waitForAnyCallback(DURATION_UI_INTERACTION_MILLIS);
         long start = SystemClock.elapsedRealtime();
         try {
             // 1. Wait for registration callback and matching scan results.
+            networkRequestMatchCallback.waitForRegistrationAndMatch(DURATION_UI_INTERACTION_MILLIS);
             while (!(networkRequestMatchCallback.onRegistrationCalled
-                    && networkRequestMatchCallback.onMatchCalled)
+                            && networkRequestMatchCallback.onMatchCalled)
                     && SystemClock.elapsedRealtime() - start < DURATION_UI_INTERACTION_MILLIS) {
-                networkRequestMatchCallback.waitForAnyCallback(1000);
                 if (networkRequestMatchCallback.onAbortCalled) {
-                    networkRequestMatchCallback.onAbortCalled = false;
+                    networkRequestMatchCallback.resetOnAbort();
                     mWifiManager.registerNetworkRequestMatchCallback(
                             Executors.newSingleThreadExecutor(), networkRequestMatchCallback);
                 }
+                networkRequestMatchCallback.waitForRegistrationAndMatch(1000);
             }
             assertThat(networkRequestMatchCallback.onRegistrationCalled).isTrue();
             assertThat(networkRequestMatchCallback.userSelectionCallback).isNotNull();
@@ -950,7 +1012,8 @@ public class TestHelper {
             }
 
             // 4. Wait for connection success or abort.
-            networkRequestMatchCallback.waitForAnyCallback(DURATION_UI_INTERACTION_MILLIS);
+            networkRequestMatchCallback.waitForConnectSuccessOrAbort(
+                    DURATION_UI_INTERACTION_MILLIS);
             if (shouldUserReject) {
                 assertThat(networkRequestMatchCallback.onAbortCalled).isTrue();
             } else {
@@ -964,13 +1027,12 @@ public class TestHelper {
     /**
      * Tests the entire connection flow using the provided specifier,
      *
-     * Note: The caller needs to invoke this after acquiring shell identity.
+     * <p>Note: The caller needs to invoke this after acquiring shell identity.
      *
      * @param specifier Specifier to use for network request.
      * @param shouldUserReject Whether to simulate user rejection or not.
-     *
      * @return NetworkCallback used for the connection (can be used by client to release the
-     * connection.
+     *     connection.
      */
     public ConnectivityManager.NetworkCallback testConnectionFlowWithSpecifierWithShellIdentity(
             WifiConfiguration network, WifiNetworkSpecifier specifier, boolean shouldUserReject)
@@ -978,8 +1040,8 @@ public class TestHelper {
         // File the network request & wait for the callback.
         TestNetworkCallback testNetworkCallback = createTestNetworkCallback();
         TestLocalOnlyListener localOnlyListener = new TestLocalOnlyListener();
-        mWifiManager.addLocalOnlyConnectionFailureListener(Executors.newSingleThreadExecutor(),
-                localOnlyListener);
+        mWifiManager.addLocalOnlyConnectionFailureListener(
+                Executors.newSingleThreadExecutor(), localOnlyListener);
         boolean success = false;
         try {
             // File a request for wifi network.
@@ -1036,14 +1098,13 @@ public class TestHelper {
     /**
      * Tests the entire connection flow using the provided specifier.
      *
-     * Note: The helper method drops the shell identity, so don't use this if the caller already
+     * <p>Note: The helper method drops the shell identity, so don't use this if the caller already
      * adopted shell identity.
      *
      * @param specifier Specifier to use for network request.
      * @param shouldUserReject Whether to simulate user rejection or not.
-     *
      * @return NetworkCallback used for the connection (can be used by client to release the
-     * connection.
+     *     connection.
      */
     public ConnectivityManager.NetworkCallback testConnectionFlowWithSpecifier(
             WifiConfiguration network, WifiNetworkSpecifier specifier, boolean shouldUserReject)
@@ -1059,21 +1120,22 @@ public class TestHelper {
         }
     }
 
-    /**
-     * Returns the number of wifi connections visible at the networking layer.
-     */
+    /** Returns the number of wifi connections visible at the networking layer. */
     public long getNumWifiConnections() {
         Network[] networks = mConnectivityManager.getAllNetworks();
         return Arrays.stream(networks)
-                .filter(n -> mConnectivityManager.getNetworkCapabilities(n) != null
-                        && mConnectivityManager.getNetworkCapabilities(n)
-                                .hasTransport(TRANSPORT_WIFI))
+                .filter(
+                        n ->
+                                mConnectivityManager.getNetworkCapabilities(n) != null
+                                        && mConnectivityManager
+                                                .getNetworkCapabilities(n)
+                                                .hasTransport(TRANSPORT_WIFI))
                 .count();
     }
 
     /**
-     * Registers a network callback for internet connectivity via wifi and asserts that a network
-     * is available within {@link #DURATION_NETWORK_CONNECTION_MILLIS}.
+     * Registers a network callback for internet connectivity via wifi and asserts that a network is
+     * available within {@link #DURATION_NETWORK_CONNECTION_MILLIS}.
      *
      * @throws Exception
      */
@@ -1081,9 +1143,10 @@ public class TestHelper {
         TestNetworkCallback testNetworkCallback = createTestNetworkCallback();
         try {
             // File a callback for wifi network.
-            NetworkRequest.Builder builder = new NetworkRequest.Builder()
-                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                    .addCapability(NET_CAPABILITY_INTERNET);
+            NetworkRequest.Builder builder =
+                    new NetworkRequest.Builder()
+                            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                            .addCapability(NET_CAPABILITY_INTERNET);
             if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.S)) {
                 // Needed to ensure that the restricted concurrent connection does not
                 // match this request.
@@ -1119,40 +1182,39 @@ public class TestHelper {
         }
     }
 
-    /**
-     * Create a network request for specified band in a network specifier.
-     */
+    /** Create a network request for specified band in a network specifier. */
     private NetworkRequest createNetworkRequestForInternet(int band) {
-        final NetworkRequest networkRequest = new NetworkRequest.Builder()
-                .clearCapabilities()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addTransportType(TRANSPORT_WIFI)
-                .setNetworkSpecifier(new WifiNetworkSpecifier.Builder()
-                        .setBand(band).build())
-                .build();
+        final NetworkRequest networkRequest =
+                new NetworkRequest.Builder()
+                        .clearCapabilities()
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        .addTransportType(TRANSPORT_WIFI)
+                        .setNetworkSpecifier(
+                                new WifiNetworkSpecifier.Builder().setBand(band).build())
+                        .build();
         return networkRequest;
     }
 
     /**
      * Check if a wifi network info is as expected for multi internet connections.
+     *
      * @return the WifiInfo of the network.
      */
-    private WifiInfo checkWifiNetworkInfo(TestNetworkCallback testNetworkCallback,
-            int band) {
+    private WifiInfo checkWifiNetworkInfo(TestNetworkCallback testNetworkCallback, int band) {
         if (testNetworkCallback.networkCapabilities == null) {
             return null;
         }
         WifiInfo wifiInfo = getWifiInfo(testNetworkCallback.networkCapabilities);
         assertTrue(wifiInfo.isTrusted());
         assertFalse(wifiInfo.isRestricted());
-        WifiInfo redact = wifiInfo
-                .makeCopy(NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION);
+        WifiInfo redact = wifiInfo.makeCopy(NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION);
         assertNotNull(wifiInfo.getInformationElements());
         assertNull(redact.getInformationElements());
-        assertEquals(NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION
+        assertEquals(
+                NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION
                         | NetworkCapabilities.REDACT_FOR_LOCAL_MAC_ADDRESS
                         | NetworkCapabilities.REDACT_FOR_NETWORK_SETTINGS,
-                        redact.getApplicableRedactions());
+                redact.getApplicableRedactions());
         assertEquals(band, getBandFromFrequency(wifiInfo.getFrequency()));
 
         return wifiInfo;
@@ -1165,23 +1227,25 @@ public class TestHelper {
      * @param expectConnectionSuccess Whether to expect connection success or not.
      */
     private void testMultiInternetConnectionFlowInternal(
-            @NonNull ScheduledExecutorService executorService,
-            boolean expectConnectionSuccess) throws Exception {
+            @NonNull ScheduledExecutorService executorService, boolean expectConnectionSuccess)
+            throws Exception {
         // File the network request & wait for the callback.
         TestNetworkCallback testNetworkCallback2G = createTestNetworkCallback();
         TestNetworkCallback testNetworkCallback5G = createTestNetworkCallback();
         TestNetworkCallback testNetworkCallback5GLow = createTestNetworkCallback();
         TestNetworkCallback testNetworkCallback5GHigh = createTestNetworkCallback();
-        final NetworkRequest networkRequest2G = createNetworkRequestForInternet(
-                ScanResult.WIFI_BAND_24_GHZ);
-        final NetworkRequest networkRequest5G = createNetworkRequestForInternet(
-                ScanResult.WIFI_BAND_5_GHZ);
-        final NetworkRequest networkRequest5GLow = createNetworkRequestForInternet(
-                1 << 29 /*WIFI_BAND_INDEX_5_GHZ_LOW*/);
-        final NetworkRequest networkRequest5GHigh = createNetworkRequestForInternet(
-                1 << 30 /*WIFI_BAND_INDEX_5_GHZ_HIGH*/);
-         // Make sure wifi is connected to primary after wifi enabled with saved network.
-        PollingCheck.check("Wifi not connected", DURATION_NETWORK_CONNECTION_MILLIS,
+        final NetworkRequest networkRequest2G =
+                createNetworkRequestForInternet(ScanResult.WIFI_BAND_24_GHZ);
+        final NetworkRequest networkRequest5G =
+                createNetworkRequestForInternet(ScanResult.WIFI_BAND_5_GHZ);
+        final NetworkRequest networkRequest5GLow =
+                createNetworkRequestForInternet(1 << 29 /*WIFI_BAND_INDEX_5_GHZ_LOW*/);
+        final NetworkRequest networkRequest5GHigh =
+                createNetworkRequestForInternet(1 << 30 /*WIFI_BAND_INDEX_5_GHZ_HIGH*/);
+        // Make sure wifi is connected to primary after wifi enabled with saved network.
+        PollingCheck.check(
+                "Wifi not connected",
+                DURATION_NETWORK_CONNECTION_MILLIS,
                 () -> getNumWifiConnections() > 0);
         try {
             // Request both 2G and 5G wifi networks.
@@ -1199,8 +1263,8 @@ public class TestHelper {
             WifiInfo primaryInfo = null;
             WifiInfo secondaryInfo = null;
             if (testNetworkCallback2G.await(DURATION_NETWORK_CONNECTION_MILLIS)) {
-                WifiInfo info2g = checkWifiNetworkInfo(testNetworkCallback2G,
-                        ScanResult.WIFI_BAND_24_GHZ);
+                WifiInfo info2g =
+                        checkWifiNetworkInfo(testNetworkCallback2G, ScanResult.WIFI_BAND_24_GHZ);
                 if (info2g != null) {
                     if (info2g.isPrimary()) {
                         primaryInfo = info2g;
@@ -1211,8 +1275,8 @@ public class TestHelper {
                 }
             }
             if (testNetworkCallback5G.await(DURATION_NETWORK_CONNECTION_MILLIS)) {
-                WifiInfo info5g = checkWifiNetworkInfo(testNetworkCallback5G,
-                        ScanResult.WIFI_BAND_5_GHZ);
+                WifiInfo info5g =
+                        checkWifiNetworkInfo(testNetworkCallback5G, ScanResult.WIFI_BAND_5_GHZ);
                 if (info5g != null) {
                     if (info5g.isPrimary()) {
                         primaryInfo = info5g;
@@ -1223,8 +1287,8 @@ public class TestHelper {
                 }
             }
             if (testNetworkCallback5GLow.await(DURATION_NETWORK_CONNECTION_MILLIS)) {
-                WifiInfo info5g = checkWifiNetworkInfo(testNetworkCallback5GLow,
-                        ScanResult.WIFI_BAND_5_GHZ);
+                WifiInfo info5g =
+                        checkWifiNetworkInfo(testNetworkCallback5GLow, ScanResult.WIFI_BAND_5_GHZ);
                 if (info5g != null) {
                     if (info5g.isPrimary()) {
                         primaryInfo = info5g;
@@ -1235,8 +1299,8 @@ public class TestHelper {
                 }
             }
             if (testNetworkCallback5GHigh.await(DURATION_NETWORK_CONNECTION_MILLIS)) {
-                WifiInfo info5g = checkWifiNetworkInfo(testNetworkCallback5GHigh,
-                        ScanResult.WIFI_BAND_5_GHZ);
+                WifiInfo info5g =
+                        checkWifiNetworkInfo(testNetworkCallback5GHigh, ScanResult.WIFI_BAND_5_GHZ);
                 if (info5g != null) {
                     if (info5g.isPrimary()) {
                         primaryInfo = info5g;
@@ -1252,25 +1316,27 @@ public class TestHelper {
                     // Expect a 2.4Ghz connection and a 5Ghz connection
                     assertTrue("Network not found on 2g", band2gFound);
                     assertTrue("Network not found on 5g", band5gFound);
-                    assertFalse("Network unavailable on 2g",
-                            testNetworkCallback2G.onUnavailableCalled);
-                    assertFalse("Network unavailable on 5g",
-                            testNetworkCallback5G.onUnavailableCalled);
+                    assertFalse(
+                            "Network unavailable on 2g", testNetworkCallback2G.onUnavailableCalled);
+                    assertFalse(
+                            "Network unavailable on 5g", testNetworkCallback5G.onUnavailableCalled);
                 } else {
                     // If there's no 2.4Ghz connection, then expect a 5Ghz low and a 5Ghz high
                     // connection
                     assertTrue("Network not found on 5g", band5gFound);
-                    assertTrue("Network not found on secondary 5g",
-                            band5gLowFound || band5gHighFound);
-                    assertFalse("Network unavailable on 5g",
-                            testNetworkCallback5G.onUnavailableCalled);
-                    assertFalse("Network unavailable on secondary 5G",
+                    assertTrue(
+                            "Network not found on secondary 5g", band5gLowFound || band5gHighFound);
+                    assertFalse(
+                            "Network unavailable on 5g", testNetworkCallback5G.onUnavailableCalled);
+                    assertFalse(
+                            "Network unavailable on secondary 5G",
                             testNetworkCallback5GLow.onUnavailableCalled
                                     || testNetworkCallback5GHigh.onUnavailableCalled);
                 }
                 assertNotNull("No primary network info", primaryInfo);
                 assertNotNull("No secondary network info", secondaryInfo);
-                assertFalse("Primary and secondary networks are same",
+                assertFalse(
+                        "Primary and secondary networks are same",
                         primaryInfo.equals(secondaryInfo));
                 // Ensure that there are 2 wifi connections available for apps.
                 assertEquals("Expecting 2 Wifi networks", 2, getNumWifiConnections());
@@ -1279,19 +1345,31 @@ public class TestHelper {
                 if (mode == mWifiManager.WIFI_MULTI_INTERNET_MODE_MULTI_AP) {
                     // Multi AP state allows connecting to same network or multi APs in other
                     // networks, with different BSSIDs.
-                    assertFalse("Can not connect to same bssid" + primaryInfo.getBSSID()
-                            + " / " + secondaryInfo.getBSSID(),
+                    assertFalse(
+                            "Can not connect to same bssid"
+                                    + primaryInfo.getBSSID()
+                                    + " / "
+                                    + secondaryInfo.getBSSID(),
                             TextUtils.equals(primaryInfo.getBSSID(), secondaryInfo.getBSSID()));
                 } else if (mode == mWifiManager.WIFI_MULTI_INTERNET_MODE_DBS_AP) {
-                    assertTrue("NETWORK_DBS mode can only connect to the same SSID but got "
-                            + primaryInfo.getSSID() + " / " + secondaryInfo.getSSID(),
+                    assertTrue(
+                            "NETWORK_DBS mode can only connect to the same SSID but got "
+                                    + primaryInfo.getSSID()
+                                    + " / "
+                                    + secondaryInfo.getSSID(),
                             TextUtils.equals(primaryInfo.getSSID(), secondaryInfo.getSSID()));
-                    assertEquals("NETWORK_DBS mode can only connect to the same network Id but got"
-                            + primaryInfo.getNetworkId() + " / " + secondaryInfo.getNetworkId(),
-                            primaryInfo.getNetworkId(), secondaryInfo.getNetworkId());
-                    assertEquals("NETWORK_DBS mode can only connect to same security type but got"
-                            + primaryInfo.getCurrentSecurityType() + " / "
-                            + secondaryInfo.getCurrentSecurityType(),
+                    assertEquals(
+                            "NETWORK_DBS mode can only connect to the same network Id but got"
+                                    + primaryInfo.getNetworkId()
+                                    + " / "
+                                    + secondaryInfo.getNetworkId(),
+                            primaryInfo.getNetworkId(),
+                            secondaryInfo.getNetworkId());
+                    assertEquals(
+                            "NETWORK_DBS mode can only connect to same security type but got"
+                                    + primaryInfo.getCurrentSecurityType()
+                                    + " / "
+                                    + secondaryInfo.getCurrentSecurityType(),
                             primaryInfo.getCurrentSecurityType(),
                             secondaryInfo.getCurrentSecurityType());
                 } else {
@@ -1299,11 +1377,14 @@ public class TestHelper {
                 }
             } else {
                 // Ensure no band specified wifi connection is created.
-                assertTrue(testNetworkCallback2G.onUnavailableCalled
-                        || testNetworkCallback5G.onUnavailableCalled);
+                assertTrue(
+                        testNetworkCallback2G.onUnavailableCalled
+                                || testNetworkCallback5G.onUnavailableCalled);
                 // Only one wifi network
-                assertEquals("There should be only one wifi network but got "
-                        + getNumWifiConnections(), 1, getNumWifiConnections());
+                assertEquals(
+                        "There should be only one wifi network but got " + getNumWifiConnections(),
+                        1,
+                        getNumWifiConnections());
             }
         } finally {
             mConnectivityManager.unregisterNetworkCallback(testNetworkCallback2G);
@@ -1317,20 +1398,19 @@ public class TestHelper {
     /**
      * Tests the entire connection success flow using the provided suggestion.
      *
-     * Note: The caller needs to invoke this after acquiring shell identity.
+     * <p>Note: The caller needs to invoke this after acquiring shell identity.
      *
      * @param executorService Excutor service to run scan periodically (to trigger connection).
      * @param expectConnectionSuccess Whether to expect connection success or not.
      */
     public void testMultiInternetConnectionFlowWithShellIdentity(
-            @NonNull ScheduledExecutorService executorService,
-            boolean expectConnectionSuccess) throws Exception {
+            @NonNull ScheduledExecutorService executorService, boolean expectConnectionSuccess)
+            throws Exception {
         final UiAutomation uiAutomation =
                 InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             uiAutomation.adoptShellPermissionIdentity(NETWORK_SETTINGS, CONNECTIVITY_INTERNAL);
-            testMultiInternetConnectionFlowInternal(
-                    executorService, expectConnectionSuccess);
+            testMultiInternetConnectionFlowInternal(executorService, expectConnectionSuccess);
         } finally {
             uiAutomation.dropShellPermissionIdentity();
         }
