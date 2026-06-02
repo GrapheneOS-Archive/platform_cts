@@ -31,6 +31,9 @@ import java.util.ArrayList;
 public class CtsFakePeopleDirectoryProvider extends ContentProvider {
 
     public static final String VALID_LOOKUP_KEY = "cts_key_valid";
+    public static final String VALID_PHONE = "555-1234";
+    public static final String VALID_EMAIL = "cts@android.com";
+    public static final String VALID_GROUP_KEY = "cts_group_valid";
     public static final String VALID_DISPLAY_NAME = "CTS Integrated Person";
     public static final String VALID_PHOTO_URI = "content://cts_photo";
     public static final int VALID_CAPABILITY = 3;
@@ -68,6 +71,48 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
             if (PeopleContract.Persons.Query.SELECTION_TYPE_LOOKUP_KEY.equals(type)) {
                 for (String val : values) {
                     if (VALID_LOOKUP_KEY.equals(val)) {
+                        cursor.addRow(
+                                new Object[] {
+                                    VALID_DISPLAY_NAME,
+                                    VALID_LOOKUP_KEY,
+                                    VALID_PHOTO_URI,
+                                    VALID_CAPABILITY,
+                                    type,
+                                    val
+                                });
+                    }
+                }
+            } else if (PeopleContract.Persons.Query.SELECTION_TYPE_PHONE.equals(type)) {
+                for (String val : values) {
+                    if (VALID_PHONE.equals(val)) {
+                        cursor.addRow(
+                                new Object[] {
+                                    VALID_DISPLAY_NAME,
+                                    VALID_LOOKUP_KEY,
+                                    VALID_PHOTO_URI,
+                                    VALID_CAPABILITY,
+                                    type,
+                                    val
+                                });
+                    }
+                }
+            } else if (PeopleContract.Persons.Query.SELECTION_TYPE_EMAIL.equals(type)) {
+                for (String val : values) {
+                    if (VALID_EMAIL.equals(val)) {
+                        cursor.addRow(
+                                new Object[] {
+                                    VALID_DISPLAY_NAME,
+                                    VALID_LOOKUP_KEY,
+                                    VALID_PHOTO_URI,
+                                    VALID_CAPABILITY,
+                                    type,
+                                    val
+                                });
+                    }
+                }
+            } else if (PeopleContract.Persons.Query.SELECTION_TYPE_GROUP_LOOKUP_KEY.equals(type)) {
+                for (String val : values) {
+                    if (VALID_GROUP_KEY.equals(val)) {
                         cursor.addRow(
                                 new Object[] {
                                     VALID_DISPLAY_NAME,

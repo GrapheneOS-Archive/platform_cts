@@ -18,8 +18,11 @@ package android.provider.cts.people;
 
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
+import static android.provider.cts.people.CtsPeopleQueryUtils.assertQueriesEqual;
 
+import android.app.PendingIntent;
 import android.content.ContentResolver;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -40,6 +43,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -102,60 +106,60 @@ public class PeopleContract_PeopleProviderTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
-    public void testQuery_routesAndPreservesComprehensiveColumns() {
+    public void testQuery_routesAndPreservesComprehensiveColumns_lookupKey() {
         Bundle queryArgs =
                 new PeopleContract.Persons.Query.Builder()
                         .addLookupQuery(
                                 TARGET_PACKAGE,
                                 List.of(CtsFakePeopleDirectoryProvider.VALID_LOOKUP_KEY))
                         .build();
+        verifyQueryResult(
+                queryArgs,
+                PeopleContract.Persons.Query.SELECTION_TYPE_LOOKUP_KEY,
+                CtsFakePeopleDirectoryProvider.VALID_LOOKUP_KEY);
+    }
 
-        String[] comprehensiveProjection = {
-            PeopleContract.Persons.DISPLAY_NAME,
-            PeopleContract.Persons.LOOKUP_KEY,
-            PeopleContract.Persons.PHOTO_URI,
-            PeopleContract.Persons.CAPABILITY,
-            PeopleContract.QUERY_ARG_SELECTION_TYPE,
-            PeopleContract.QUERY_ARG_SELECTION_VALUE,
-            PeopleContract.Directory.DIRECTORY_AUTHORITY,
-            PeopleContract.Directory.PACKAGE_NAME
-        };
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testQuery_routesAndPreservesComprehensiveColumns_phone() {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addPhoneQuery(
+                                TARGET_PACKAGE, List.of(CtsFakePeopleDirectoryProvider.VALID_PHONE))
+                        .build();
+        verifyQueryResult(
+                queryArgs,
+                PeopleContract.Persons.Query.SELECTION_TYPE_PHONE,
+                CtsFakePeopleDirectoryProvider.VALID_PHONE);
+    }
 
-        try (Cursor result =
-                mResolver.query(
-                        PeopleContract.Persons.CONTENT_URI,
-                        comprehensiveProjection,
-                        queryArgs,
-                        null)) {
-            assertThat(result).isNotNull();
-            assertThat(result.getCount()).isEqualTo(1);
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testQuery_routesAndPreservesComprehensiveColumns_email() {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addEmailQuery(
+                                TARGET_PACKAGE, List.of(CtsFakePeopleDirectoryProvider.VALID_EMAIL))
+                        .build();
+        verifyQueryResult(
+                queryArgs,
+                PeopleContract.Persons.Query.SELECTION_TYPE_EMAIL,
+                CtsFakePeopleDirectoryProvider.VALID_EMAIL);
+    }
 
-            result.moveToFirst();
-
-            int nameIdx = result.getColumnIndex(PeopleContract.Persons.DISPLAY_NAME);
-            int keyIdx = result.getColumnIndex(PeopleContract.Persons.LOOKUP_KEY);
-            int photoIdx = result.getColumnIndex(PeopleContract.Persons.PHOTO_URI);
-            int capIdx = result.getColumnIndex(PeopleContract.Persons.CAPABILITY);
-            int typeIdx = result.getColumnIndex(PeopleContract.QUERY_ARG_SELECTION_TYPE);
-            int valIdx = result.getColumnIndex(PeopleContract.QUERY_ARG_SELECTION_VALUE);
-            int authIdx = result.getColumnIndex(PeopleContract.Directory.DIRECTORY_AUTHORITY);
-            int pkgIdx = result.getColumnIndex(PeopleContract.Directory.PACKAGE_NAME);
-
-            assertThat(result.getString(nameIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_DISPLAY_NAME);
-            assertThat(result.getString(keyIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_LOOKUP_KEY);
-            assertThat(result.getString(photoIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_PHOTO_URI);
-            assertThat(result.getInt(capIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_CAPABILITY);
-            assertThat(result.getString(typeIdx))
-                    .isEqualTo(PeopleContract.Persons.Query.SELECTION_TYPE_LOOKUP_KEY);
-            assertThat(result.getString(valIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_LOOKUP_KEY);
-            assertThat(result.getString(authIdx)).isEqualTo(TARGET_AUTHORITY);
-            assertThat(result.getString(pkgIdx)).isEqualTo(TARGET_PACKAGE);
-        }
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testQuery_routesAndPreservesComprehensiveColumns_groupLookupKey() {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addGroupQuery(
+                                TARGET_PACKAGE,
+                                List.of(CtsFakePeopleDirectoryProvider.VALID_GROUP_KEY))
+                        .build();
+        verifyQueryResult(
+                queryArgs,
+                PeopleContract.Persons.Query.SELECTION_TYPE_GROUP_LOOKUP_KEY,
+                CtsFakePeopleDirectoryProvider.VALID_GROUP_KEY);
     }
 
     @Test
@@ -260,5 +264,189 @@ public class PeopleContract_PeopleProviderTest {
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> mResolver.delete(PeopleContract.Persons.CONTENT_URI, null, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testCreatePeopleInteractionRequest_routesToDirectoryActivity_lookupKey()
+            throws Exception {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addLookupQuery(
+                                TARGET_PACKAGE,
+                                List.of(CtsFakePeopleDirectoryProvider.VALID_LOOKUP_KEY))
+                        .build();
+        verifyIntentRoutedToDirectoryActivity(queryArgs);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testCreatePeopleInteractionRequest_routesToDirectoryActivity_phone()
+            throws Exception {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addPhoneQuery(
+                                TARGET_PACKAGE, List.of(CtsFakePeopleDirectoryProvider.VALID_PHONE))
+                        .build();
+        verifyIntentRoutedToDirectoryActivity(queryArgs);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testCreatePeopleInteractionRequest_routesToDirectoryActivity_email()
+            throws Exception {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addEmailQuery(
+                                TARGET_PACKAGE, List.of(CtsFakePeopleDirectoryProvider.VALID_EMAIL))
+                        .build();
+        verifyIntentRoutedToDirectoryActivity(queryArgs);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testCreatePeopleInteractionRequest_routesToDirectoryActivity_groupLookupKey()
+            throws Exception {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addGroupQuery(
+                                TARGET_PACKAGE,
+                                List.of(CtsFakePeopleDirectoryProvider.VALID_GROUP_KEY))
+                        .build();
+        verifyIntentRoutedToDirectoryActivity(queryArgs);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testCreatePeopleInteractionRequest_invalidTargetPackage_throwsException() {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addLookupQuery("com.not.a.real.package.name", List.of("some_key"))
+                        .build();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        PeopleContract.createPeopleInteractionRequest(
+                                mResolver,
+                                PeopleContract.Intents.PEOPLE_INTERACTION_TYPE_VOICE,
+                                queryArgs));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testCreatePeopleInteractionRequest_multipleQueries_throwsException() {
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addLookupQuery(TARGET_PACKAGE, List.of("some_key"))
+                        .addPhoneQuery(TARGET_PACKAGE, List.of("555-1234"))
+                        .build();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        PeopleContract.createPeopleInteractionRequest(
+                                mResolver,
+                                PeopleContract.Intents.PEOPLE_INTERACTION_TYPE_VOICE,
+                                queryArgs));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
+    public void testCreatePeopleInteractionRequest_emptyQueryArgs_throwsException() {
+        Bundle queryArgs = new Bundle();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        PeopleContract.createPeopleInteractionRequest(
+                                mResolver,
+                                PeopleContract.Intents.PEOPLE_INTERACTION_TYPE_VOICE,
+                                queryArgs));
+    }
+
+    private void verifyQueryResult(
+            Bundle queryArgs, String expectedSelectionType, String expectedSelectionValue) {
+        String[] comprehensiveProjection = {
+            PeopleContract.Persons.DISPLAY_NAME,
+            PeopleContract.Persons.LOOKUP_KEY,
+            PeopleContract.Persons.PHOTO_URI,
+            PeopleContract.Persons.CAPABILITY,
+            PeopleContract.QUERY_ARG_SELECTION_TYPE,
+            PeopleContract.QUERY_ARG_SELECTION_VALUE,
+            PeopleContract.Directory.DIRECTORY_AUTHORITY,
+            PeopleContract.Directory.PACKAGE_NAME
+        };
+
+        try (Cursor result =
+                mResolver.query(
+                        PeopleContract.Persons.CONTENT_URI,
+                        comprehensiveProjection,
+                        queryArgs,
+                        null)) {
+            assertThat(result).isNotNull();
+            assertThat(result.getCount()).isEqualTo(1);
+
+            result.moveToFirst();
+
+            int nameIdx = result.getColumnIndex(PeopleContract.Persons.DISPLAY_NAME);
+            int keyIdx = result.getColumnIndex(PeopleContract.Persons.LOOKUP_KEY);
+            int photoIdx = result.getColumnIndex(PeopleContract.Persons.PHOTO_URI);
+            int capIdx = result.getColumnIndex(PeopleContract.Persons.CAPABILITY);
+            int typeIdx = result.getColumnIndex(PeopleContract.QUERY_ARG_SELECTION_TYPE);
+            int valIdx = result.getColumnIndex(PeopleContract.QUERY_ARG_SELECTION_VALUE);
+            int authIdx = result.getColumnIndex(PeopleContract.Directory.DIRECTORY_AUTHORITY);
+            int pkgIdx = result.getColumnIndex(PeopleContract.Directory.PACKAGE_NAME);
+
+            assertThat(result.getString(nameIdx))
+                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_DISPLAY_NAME);
+            assertThat(result.getString(keyIdx))
+                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_LOOKUP_KEY);
+            assertThat(result.getString(photoIdx))
+                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_PHOTO_URI);
+            assertThat(result.getInt(capIdx))
+                    .isEqualTo(CtsFakePeopleDirectoryProvider.VALID_CAPABILITY);
+            assertThat(result.getString(typeIdx)).isEqualTo(expectedSelectionType);
+            assertThat(result.getString(valIdx)).isEqualTo(expectedSelectionValue);
+            assertThat(result.getString(authIdx)).isEqualTo(TARGET_AUTHORITY);
+            assertThat(result.getString(pkgIdx)).isEqualTo(TARGET_PACKAGE);
+        }
+    }
+
+    private void verifyIntentRoutedToDirectoryActivity(Bundle queryArgs) throws Exception {
+        CtsFakePeopleInteractionActivity.reset();
+
+        PendingIntent pendingIntent =
+                PeopleContract.createPeopleInteractionRequest(
+                        mResolver, PeopleContract.Intents.PEOPLE_INTERACTION_TYPE_VOICE, queryArgs);
+
+        assertThat(pendingIntent).isNotNull();
+
+        // Launch the PendingIntent and verify it starts our Activity with correct extras.
+        android.app.ActivityOptions options = android.app.ActivityOptions.makeBasic();
+        options.setPendingIntentBackgroundActivityStartMode(
+                android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        pendingIntent.send(null, 0, null, null, null, null, options.toBundle());
+
+        boolean launched = CtsFakePeopleInteractionActivity.sLatch.await(5, TimeUnit.SECONDS);
+        assertThat(launched).isTrue();
+
+        Intent launchedIntent = CtsFakePeopleInteractionActivity.sLastIntent;
+        assertThat(launchedIntent).isNotNull();
+        assertThat(launchedIntent.getAction())
+                .isEqualTo(PeopleContract.Intents.ACTION_START_PEOPLE_INTERACTION);
+        assertThat(launchedIntent.getPackage()).isEqualTo(TARGET_PACKAGE);
+
+        // Verify extras
+        assertThat(
+                        launchedIntent.getStringExtra(
+                                PeopleContract.Intents.EXTRA_PEOPLE_INTERACTION_TYPE))
+                .isEqualTo(PeopleContract.Intents.PEOPLE_INTERACTION_TYPE_VOICE);
+
+        // Verify E2E query arguments matches the original queryArgs builder input
+        Bundle receivedQueryArgs =
+                launchedIntent.getParcelableExtra(
+                        PeopleContract.Intents.EXTRA_PEOPLE_QUERY_ARGS, Bundle.class);
+        assertQueriesEqual(receivedQueryArgs, queryArgs);
     }
 }
