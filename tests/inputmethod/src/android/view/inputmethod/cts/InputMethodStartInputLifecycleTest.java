@@ -168,7 +168,7 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
             if (imeSession.isFinishInputNoFallbackConnectionEnabled()) {
                 // Expected only onFinishInput and the EditText is inactive for input method.
                 expectEvent(stream, onFinishInputMatcher(), DEFAULT_TIMEOUT);
-                notExpectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+                notExpectEvent(stream, editorMatcher("onStartInput", marker), NOT_EXPECT_TIMEOUT);
                 assertFalse(TestUtils.getOnMainSync(() -> imm.hasActiveInputConnection(editText)));
             } else {
                 expectEvent(stream, onFinishInputMatcher(), DEFAULT_TIMEOUT);
@@ -193,7 +193,7 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
             expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             if (imeSession.isFinishInputNoFallbackConnectionEnabled()) {
                 // Expected only onStartInput and the EditText is active for input method.
-                notExpectEvent(stream, onFinishInputMatcher(), DEFAULT_TIMEOUT);
+                notExpectEvent(stream, onFinishInputMatcher(), NOT_EXPECT_TIMEOUT);
             }
             assertTrue(TestUtils.getOnMainSync(() -> imm.hasActiveInputConnection(editText)));
             final ImeCommand commit1 = imeSession.callCommitText("Hello!", 1);
