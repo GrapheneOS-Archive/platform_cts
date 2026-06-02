@@ -255,8 +255,8 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         //Init bands for Tone test
         mBandSpecsTone[0] = new AudioBandSpecs(
                 30, 900,          /* frequency start,stop */
-                -10.0, -100.0,     /* start top,bottom value */
-                -10.0, -100.0      /* stop top,bottom value */);
+                -6.0, -100.0,     /* start top,bottom value */
+                -6.0, -100.0      /* stop top,bottom value */);
 
         mBandSpecsTone[1] = new AudioBandSpecs(
                 900, 1100,       /* frequency start,stop */

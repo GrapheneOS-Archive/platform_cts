@@ -102,7 +102,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
     private short[] mAudioShortArray;
     private short[] mAudioShortArray2;
 
-    private final int mBlockSizeSamples = 1024;
+    private final int mBlockSizeSamples = 4096;
     private final int mSamplingRate = 48000;
     private final int mSelectedRecordSource = MediaRecorder.AudioSource.VOICE_RECOGNITION;
     private final int mChannelConfig = AudioFormat.CHANNEL_IN_MONO;
@@ -179,45 +179,45 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
 
         //Init bands for BuiltIn/Reference test
         bandSpecsArray[0] = new AudioBandSpecs(
-                50, 500,        /* frequency start,stop */
-                4.0, -50,     /* start top,bottom value */
-                4.0, -4.0       /* stop top,bottom value */);
+                30, 100,        /* frequency start,stop */
+                20.0, -20.0,     /* start top,bottom value */
+                20.0, -20.0       /* stop top,bottom value */);
 
         bandSpecsArray[1] = new AudioBandSpecs(
-                500,4000,       /* frequency start,stop */
-                4.0, -4.0,      /* start top,bottom value */
-                4.0, -4.0        /* stop top,bottom value */);
+                100, 4000,       /* frequency start,stop */
+                6.0, -6.0,      /* start top,bottom value */
+                6.0, -6.0        /* stop top,bottom value */);
 
         bandSpecsArray[2] = new AudioBandSpecs(
                 4000, 12000,    /* frequency start,stop */
-                4.0, -4.0,      /* start top,bottom value */
-                10.0, -10.0       /* stop top,bottom value */);
+                30.0, -30.0,      /* start top,bottom value */
+                30.0, -30.0       /* stop top,bottom value */);
 
         bandSpecsArray[3] = new AudioBandSpecs(
                 12000, 20000,   /* frequency start,stop */
-                10.0, -10.0,      /* start top,bottom value */
-                10.0, -40.0      /* stop top,bottom value */);
+                30.0, -30.0,      /* start top,bottom value */
+                30.0, -30.0      /* stop top,bottom value */);
 
         //Init base bands for silence
         baseBandSpecsArray[0] = new AudioBandSpecs(
-                50, 500,        /* frequency start,stop */
-                40.0, -50.0,     /* start top,bottom value */
-                5.0, -50.0       /* stop top,bottom value */);
+                50, 100,         /* frequency start,stop */
+                50.0, -50.0,     /* start top,bottom value */
+                20.0, -50.0       /* stop top,bottom value */);
 
         baseBandSpecsArray[1] = new AudioBandSpecs(
-                500,4000,       /* frequency start,stop */
-                5.0, -50.0,      /* start top,bottom value */
-                5.0, -50.0        /* stop top,bottom value */);
+                100, 4000,        /* frequency start,stop */
+                6.0, -50.0,      /* start top,bottom value */
+                6.0, -50.0        /* stop top,bottom value */);
 
         baseBandSpecsArray[2] = new AudioBandSpecs(
                 4000, 12000,    /* frequency start,stop */
-                5.0, -50.0,      /* start top,bottom value */
-                5.0, -50.0       /* stop top,bottom value */);
+                30.0, -50.0,      /* start top,bottom value */
+                30.0, -50.0       /* stop top,bottom value */);
 
         baseBandSpecsArray[3] = new AudioBandSpecs(
                 12000, 20000,   /* frequency start,stop */
-                5.0, -50.0,      /* start top,bottom value */
-                5.0, -50.0      /* stop top,bottom value */);
+                30.0, -50.0,      /* start top,bottom value */
+                30.0, -50.0      /* stop top,bottom value */);
 
         connectRefMicUI();
     }
