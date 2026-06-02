@@ -21,6 +21,8 @@ import static com.android.bedstead.nene.userrestrictions.CommonUserRestrictions.
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static com.android.bedstead.permissions.CommonPermissions.SET_TIME;
+import static com.android.bedstead.permissions.CommonPermissions.SET_TIME_ZONE;
 import static org.junit.Assume.assumeTrue;
 import static org.testng.Assert.assertThrows;
 
@@ -52,6 +54,7 @@ import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.annotations.Interactive;
 
@@ -748,6 +751,7 @@ public final class TimeTest {
 
     @Postsubmit(reason = "New test")
     @CannotSetPolicyTest(policy = Time.class, includeNonDeviceAdminStates = false)
+    @EnsureDoesNotHavePermission(SET_TIME)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTime")
     public void setTime_notAllowed_throwsException() {
         assertThrows(SecurityException.class,
@@ -886,6 +890,7 @@ public final class TimeTest {
     @Postsubmit(reason = "New test")
     @CannotSetPolicyTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class,
             includeNonDeviceAdminStates = false)
+    @EnsureDoesNotHavePermission(SET_TIME_ZONE)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_notAllowed_throwsException() {
         assertThrows(SecurityException.class,
