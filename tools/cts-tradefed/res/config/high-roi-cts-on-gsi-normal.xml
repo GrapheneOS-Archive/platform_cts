@@ -1141,10 +1141,10 @@
     <!-- CtsInputTestCases -->
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.A11yStickyKeysTest#testLockedShiftModifierKey"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AbsoluteMouseTest#testHoverAndClick"/>
-    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppActionTest#testAppAction_actionStringValidation"/>
-    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppActionTest#testAppAction_equalsAndHashCode"/>
-    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppActionTest#testAppAction_optionalParametersDefaultToNull"/>
-    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppActionTest#testAppAction_validCreationAndFields"/>
+    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppCustomizationActionTest#testAppCustomizationAction_actionStringValidation"/>
+    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppCustomizationActionTest#testAppCustomizationAction_equalsAndHashCode"/>
+    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppCustomizationActionTest#testAppCustomizationAction_optionalParametersDefaultToNull"/>
+    <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppCustomizationActionTest#testAppCustomizationAction_validCreationAndFields"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.AppKeyCombinationsTest#testCtrlSpace"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.ButtonCustomizationTriggerTest#testConstructorAndGetters"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.ButtonCustomizationTriggerTest#testConstructor_unsupportedButton_throwsException"/>

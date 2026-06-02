@@ -22,7 +22,7 @@ import android.app.AppOpsManager.MODE_DEFAULT
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.hardware.input.KeyCustomizationTrigger
-import android.hardware.input.SystemAction
+import android.hardware.input.SimpleCustomizationAction
 import android.os.SystemClock
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -311,7 +311,7 @@ class PeripheralCustomizationTest {
             val trigger = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
 
@@ -338,7 +338,7 @@ class PeripheralCustomizationTest {
             val trigger = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
             verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_BACK)
@@ -368,11 +368,11 @@ class PeripheralCustomizationTest {
             val trigger1 = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action1 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+            val action1 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
             val trigger2 = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
             )
-            val action2 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_MEDIA_PLAY_PAUSE)
+            val action2 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_MEDIA_PLAY_PAUSE)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
             inputManager.addPeripheralCustomization(vendorId, productId, trigger2, action2)
@@ -403,7 +403,7 @@ class PeripheralCustomizationTest {
             val trigger = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
 
@@ -411,11 +411,11 @@ class PeripheralCustomizationTest {
 
             // Use type-casting and field comparison to ensure values match
             assertNotNull(result)
-            assertTrue(result is SystemAction)
+            assertTrue(result is SimpleCustomizationAction)
             assertEquals(
-                "System action type should match",
-                action.systemActionType,
-                (result as SystemAction).systemActionType
+                "Simple customization action type should match",
+                action.type,
+                (result as SimpleCustomizationAction).type
             )
 
             inputManager.removeAllPeripheralCustomizations(vendorId, productId)
@@ -462,11 +462,11 @@ class PeripheralCustomizationTest {
             val trigger1 = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action1 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BACK)
+            val action1 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
             val trigger2 = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
             )
-            val action2 = SystemAction(SystemAction.SYSTEM_ACTION_TYPE_BRIGHTNESS_UP)
+            val action2 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BRIGHTNESS_UP)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
             inputManager.addPeripheralCustomization(vendorId, productId, trigger2, action2)
@@ -474,13 +474,13 @@ class PeripheralCustomizationTest {
 
             assertEquals(2, allCustomizations.size)
 
-            val resultAction1 = allCustomizations[trigger1] as? SystemAction
+            val resultAction1 = allCustomizations[trigger1] as? SimpleCustomizationAction
             assertNotNull("Trigger 1 should exist in map", resultAction1)
-            assertEquals(action1.systemActionType, resultAction1?.systemActionType)
+            assertEquals(action1.type, resultAction1?.type)
 
-            val resultAction2 = allCustomizations[trigger2] as? SystemAction
+            val resultAction2 = allCustomizations[trigger2] as? SimpleCustomizationAction
             assertNotNull("Trigger 2 should exist in map", resultAction2)
-            assertEquals(action2.systemActionType, resultAction2?.systemActionType)
+            assertEquals(action2.type, resultAction2?.type)
 
             inputManager.removeAllPeripheralCustomizations(vendorId, productId)
             val emptyResults = inputManager.getAllPeripheralCustomizations(vendorId, productId)
