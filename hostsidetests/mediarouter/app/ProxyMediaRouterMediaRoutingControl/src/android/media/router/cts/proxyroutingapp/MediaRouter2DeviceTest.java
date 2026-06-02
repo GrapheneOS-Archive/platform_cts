@@ -593,10 +593,12 @@ public class MediaRouter2DeviceTest {
                 fetchRoutes(
                         instance,
                         discoveryPreference,
-                        Set.of(ROUTE_ID_APP_1_ROUTE_1, ROUTE_ID_VISIBILITY_RESTRICTED),
+                        Set.of(ROUTE_ID_APP_1_ROUTE_1),
                         mExecutor,
                         TIMEOUT_MS);
         assertThat(routes).containsKey(ROUTE_ID_APP_1_ROUTE_1);
+        // We assume here that the provider publishes both ROUTE_ID_APP_1_ROUTE_1 and
+        // ROUTE_ID_VISIBILITY_RESTRICTED as part of the same route bundle.
         assertThat(routes).doesNotContainKey(ROUTE_ID_VISIBILITY_RESTRICTED);
     }
 
