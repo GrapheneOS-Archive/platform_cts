@@ -338,6 +338,8 @@
 
         <activity android:name="android.security.cts.BUG_293602970.PocActivity" />
 
+        <activity android:name="android.security.cts.BUG_432251617.PocActivity" />
+
         <activity android:name="android.security.cts.bug_383328827.PocActivity" />
 
         <!-- CVE-2024-31316 -->
