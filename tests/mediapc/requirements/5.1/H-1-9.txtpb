@@ -31,7 +31,9 @@ specification:
   "(SDR) and 10-bit HDR content{{end}}.{{if .frame_drops_per_sec}} For all "
   "sessions, there MUST NOT be more than {{.frame_drops_per_sec}} frame "
   "dropped per second.{{end}}"
-comment: "frame_drops_per_sec is only required for MPC 35 and higher."
+comment:
+  "frame_drops_per_sec is only required for MPC 35 and higher. concurrent_fps "
+  "is calculated as instance_count * 30 * .95 = 57.0"
 specs {
   key: 33
   value {
