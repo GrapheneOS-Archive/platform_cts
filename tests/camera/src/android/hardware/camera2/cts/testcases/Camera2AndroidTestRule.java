@@ -17,25 +17,23 @@
 package android.hardware.camera2.cts.testcases;
 
 import static android.hardware.camera2.cts.CameraTestUtils.*;
+
 import static com.android.ex.camera2.blocking.BlockingStateCallback.*;
 
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.graphics.Rect;
-
-import android.hardware.camera2.cts.CameraTestUtils;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCaptureSession.CaptureCallback;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
-import android.hardware.camera2.params.OutputConfiguration;
-import android.hardware.camera2.params.SessionConfiguration;
-import android.util.Size;
+import android.hardware.camera2.cts.CameraTestUtils;
 import android.hardware.camera2.cts.helpers.CameraErrorCollector;
 import android.hardware.camera2.cts.helpers.StaticMetadata;
 import android.hardware.camera2.cts.helpers.StaticMetadata.CheckLevel;
+import android.hardware.camera2.params.OutputConfiguration;
+import android.hardware.camera2.params.SessionConfiguration;
 import android.media.Image;
 import android.media.Image.Plane;
 import android.media.ImageReader;
@@ -43,6 +41,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Log;
+import android.util.Size;
 import android.view.Surface;
 import android.view.WindowManager;
 
@@ -94,10 +93,13 @@ public class Camera2AndroidTestRule extends ExternalResource {
     private static final String CAMERA_ID_INSTR_ARG_KEY = "camera-id";
     private static final String CAMERA_PERF_MEASURE = "perf-measure";
     private static final String CAMERA_PERF_CLASS_TEST = "perf-class-test";
+    private static final String SKIP_EXTERNAL_CAMERA_CHECK = "skip-external-camera-check";
     private static final Bundle mBundle = InstrumentationRegistry.getArguments();
     private static final String mOverrideCameraId = mBundle.getString(CAMERA_ID_INSTR_ARG_KEY);
     private static final String mPerfMeasure = mBundle.getString(CAMERA_PERF_MEASURE);
     private static final String mPerfClassTest = mBundle.getString(CAMERA_PERF_CLASS_TEST);
+    private static final String mSkipExternalCameraCheck =
+            mBundle.getString(SKIP_EXTERNAL_CAMERA_CHECK);
 
     public Camera2AndroidTestRule(Context context) {
         mContext = context;
@@ -116,7 +118,9 @@ public class Camera2AndroidTestRule extends ExternalResource {
         // under test. If the external camera is not connected, an exception will be thrown to
         // prevent bypassing CTS testing for external camera.
         // Skip the verification if the camera Id has been overridden.
-        if (!isCameraIdOverriddenForTest()) {
+        if (!isCameraIdOverriddenForTest()
+                && !CameraTestUtils.isSkipExternalCameraCheck(
+                        mSkipExternalCameraCheck, mCameraManager)) {
             CameraTestUtils.verifyExternalCameraConnected(mCameraIdsUnderTest,
                     mContext.getPackageManager(), mCameraManager);
         }

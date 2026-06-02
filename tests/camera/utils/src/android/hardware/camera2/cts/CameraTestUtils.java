@@ -5727,4 +5727,31 @@ public class CameraTestUtils extends Assert {
         }
         return zoomRatios.stream().mapToDouble(d -> d).toArray();
     }
+
+    /**
+     * Skip external camera check if:
+     *
+     * The "skip-external-camera-check" test parameter is "on", and at least one built-in camera
+     * is available.
+     */
+    public static boolean isSkipExternalCameraCheck(
+            String skipExternalCameraCheck, CameraManager manager) {
+        if (skipExternalCameraCheck == null || !skipExternalCameraCheck.equals("on")) {
+            return false;
+        }
+        try {
+            String[] cameraIds = manager.getCameraIdList();
+            for (String id : cameraIds) {
+                CameraCharacteristics props = manager.getCameraCharacteristics(id);
+                Integer lensFacing = props.get(CameraCharacteristics.LENS_FACING);
+                if (lensFacing != null
+                        && lensFacing != CameraCharacteristics.LENS_FACING_EXTERNAL) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to check built-in camera for skip external check", e);
+        }
+        return false;
+    }
 }
