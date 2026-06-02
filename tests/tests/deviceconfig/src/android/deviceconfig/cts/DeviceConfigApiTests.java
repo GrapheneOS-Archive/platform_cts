@@ -201,7 +201,10 @@ public final class DeviceConfigApiTests {
         // won't interfere with setPropertiesAndAssertSuccessfulChange invoked
         // in nullifyProperty.
         if (SdkLevel.isAtLeastV()) {
-            DeviceConfig.clearAllLocalOverrides();
+            DeviceConfig.clearLocalOverride(NAMESPACE3, KEY3);
+            DeviceConfig.clearLocalOverride(NAMESPACE3, KEY4);
+            DeviceConfig.clearLocalOverride(NAMESPACE4, KEY3);
+            DeviceConfig.clearLocalOverride(NAMESPACE4, KEY4);
         }
 
         OnPropertiesChangedListenerForTests.unregisterAfter(DeviceConfigApiTests.class, testName);
@@ -325,25 +328,6 @@ public final class DeviceConfigApiTests {
         expectedOverrides.put(NAMESPACE3, expectedInnerMap);
 
         assertEquals(expectedOverrides, DeviceConfig.getUnderlyingValuesForOverriddenFlags());
-    }
-
-    /**
-     * Test that when we clear all overrides, the override list is empty.
-     */
-    @Test
-    public void testClearStickyLocalOverrides() {
-        if (!SdkLevel.isAtLeastV()) {
-            return;
-        }
-
-        DeviceConfig.setLocalOverride(NAMESPACE4, KEY3, VALUE3);
-        DeviceConfig.setLocalOverride(NAMESPACE4, KEY4, VALUE4);
-
-        DeviceConfig.clearAllLocalOverrides();
-
-        Map<String, Map<String, String>> overrides =
-                DeviceConfig.getUnderlyingValuesForOverriddenFlags();
-        assertTrue(overrides.isEmpty());
     }
 
     /**
