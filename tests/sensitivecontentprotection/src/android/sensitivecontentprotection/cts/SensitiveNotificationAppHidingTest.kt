@@ -29,9 +29,7 @@ import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.media.cts.MediaProjectionRule
 import android.os.UserManager
-import android.permission.flags.Flags
 import android.platform.test.annotations.AppModeFull
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -225,7 +223,6 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS)
     fun testScreenCaptureIsBlocked_notifyBeforeAppLaunch_withToast() {
         sendSensitiveNotification()
 
@@ -263,7 +260,6 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS)
     fun testScreenCaptureIsBlocked_notifyAfterAppLaunch_withToast() {
         uiAutomation.adoptShellPermissionIdentity()
         val mediaProjection = mediaProjectionRule.startMediaProjection()
@@ -308,7 +304,6 @@ class SensitiveNotificationAppHidingTest {
 
     @Test
     @CddTest(requirements = ["9.8.2"])
-    @RequiresFlagsEnabled(Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS)
     fun testScreenCaptureIsBlocked_notifyAppInBackground_withToast() {
         uiAutomation.adoptShellPermissionIdentity()
         val mediaProjection = mediaProjectionRule.startMediaProjection()

@@ -16,7 +16,6 @@
 
 package android.sensitivecontentprotection.cts;
 
-import static android.permission.flags.Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS;
 import static android.view.flags.Flags.FLAG_SENSITIVE_CONTENT_APP_PROTECTION;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -172,8 +171,7 @@ public class ViewSensitiveContentTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_SENSITIVE_CONTENT_APP_PROTECTION,
-            FLAG_SENSITIVE_CONTENT_IMPROVEMENTS})
+    @RequiresFlagsEnabled(FLAG_SENSITIVE_CONTENT_APP_PROTECTION)
     public void testToastIsShown() {
         try (ActivityScenario<SensitiveContentActivity> ignored =
                      ActivityScenario.launch(SensitiveContentActivity.class)) {
