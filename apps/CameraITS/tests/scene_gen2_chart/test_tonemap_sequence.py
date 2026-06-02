@@ -22,6 +22,7 @@ from matplotlib import pyplot as plt
 from mobly import test_runner
 
 import its_base_test
+import its_device_utils
 import camera_properties_utils
 import capture_request_utils
 import image_processing_utils
@@ -272,8 +273,11 @@ class TonemapSequence(its_base_test.ItsBaseTest):
       first_api_level = its_session_utils.get_first_api_level(self.dut.serial)
       max_curve_points = props['android.tonemap.maxCurvePoints']
       logging.debug('Max curve points: %s', max_curve_points)
+      is_dut_tablet_or_desktop = its_device_utils.is_dut_tablet_or_desktop(
+          self.dut.serial)
 
       camera_properties_utils.skip_unless(
+          not is_dut_tablet_or_desktop and
           first_api_level >= its_session_utils.ANDROID17_API_LEVEL and
           camera_properties_utils.tonemap_mode(props, _FAST) and
           camera_properties_utils.tonemap_contrast_curve(props) and
