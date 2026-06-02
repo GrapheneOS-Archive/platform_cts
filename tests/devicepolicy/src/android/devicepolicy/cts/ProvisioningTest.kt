@@ -86,6 +86,7 @@ import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.appops.AppOpsMode
 import com.android.bedstead.nene.devicepolicy.DeviceAdmin
 import com.android.bedstead.nene.packages.CommonPackages
+import com.android.bedstead.nene.types.OptionalBoolean.FALSE
 import com.android.bedstead.nene.types.OptionalBoolean.TRUE
 import com.android.bedstead.nene.userrestrictions.CommonUserRestrictions
 import com.android.bedstead.nene.users.UserReference
@@ -777,6 +778,10 @@ class ProvisioningTest {
         configName = "config_enableMultiuserManagement",
         requiredValue = true
     )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
     @Test
     @ApiTest(
         apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedDevice",
@@ -798,6 +803,147 @@ class ProvisioningTest {
         }
     }
 
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasDevicePolicyManagerRoleHolder(onUser = SYSTEM_USER)
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        Manifest.permission.MANAGE_MULTIUSER_DEVICE_PROVISIONING_STATE
+    )
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires interactive HSUM",
+        interactive = TRUE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = true
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedDevice",
+        "android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser",
+        "android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"]
+    )
+    fun provisionMultiuserManagedDevice_isMainUserPermanentAdmin_throwsException() {
+        val dmrh = deviceState.dpmRoleHolder()
+        val dmrhComponent = getAdminReceiverComponent(dmrh.testApp())
+        val dmrhPackageName = dmrh.packageName()
+        try {
+            withIncompleteSetupOnAllUsers {
+                val deviceParams =
+                    MultiuserManagedDeviceProvisioningParams.Builder(dmrhPackageName).build()
+                val deviceException = assertThrows(ProvisioningException::class.java) {
+                    localDevicePolicyManager.provisionMultiuserManagedDevice(deviceParams)
+                }
+                assertThat(deviceException.provisioningError)
+                    .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+
+                val userParams = MultiuserManagedUserProvisioningParams.Builder(dmrhComponent)
+                    .setLeaveAllSystemAppsEnabled(true)
+                    .build()
+                val userException = assertThrows(ProvisioningException::class.java) {
+                    localDevicePolicyManager.provisionMultiuserManagedUser(userParams)
+                }
+                assertThat(userException.provisioningError)
+                    .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+
+                assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                        dmrhPackageName
+                    )
+                ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+
+                assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                        dmrhPackageName
+                    )
+                ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+            }
+        } finally {
+            try {
+                TestApis.devicePolicy().clearMultiuserDeviceManagement(dmrhPackageName)
+            } catch (e: Exception) {}
+        }
+    }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasDevicePolicyManagerRoleHolder(onUser = SYSTEM_USER)
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        Manifest.permission.MANAGE_MULTIUSER_DEVICE_PROVISIONING_STATE
+    )
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires HSUM",
+        interactive = FALSE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedDevice",
+        "android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser",
+        "android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"]
+    )
+    fun provisionMultiuserManagedDevice_nonInteractiveHsum_throwsException() {
+        val dmrh = deviceState.dpmRoleHolder()
+        val dmrhComponent = getAdminReceiverComponent(dmrh.testApp())
+        val dmrhPackageName = dmrh.packageName()
+        try {
+            withIncompleteSetupOnAllUsers {
+                val deviceParams =
+                    MultiuserManagedDeviceProvisioningParams.Builder(dmrhPackageName).build()
+                val deviceException = assertThrows(ProvisioningException::class.java) {
+                    localDevicePolicyManager.provisionMultiuserManagedDevice(deviceParams)
+                }
+                assertThat(deviceException.provisioningError)
+                    .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+
+                val userParams = MultiuserManagedUserProvisioningParams.Builder(dmrhComponent)
+                    .setLeaveAllSystemAppsEnabled(true)
+                    .build()
+                val userException = assertThrows(ProvisioningException::class.java) {
+                    localDevicePolicyManager.provisionMultiuserManagedUser(userParams)
+                }
+                assertThat(userException.provisioningError)
+                    .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+
+                assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                        dmrhPackageName
+                    )
+                ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+                assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                        dmrhPackageName
+                    )
+                ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+            }
+        } finally {
+            try {
+                TestApis.devicePolicy().clearMultiuserDeviceManagement(dmrhPackageName)
+            } catch (e: Exception) {}
+        }
+    }
+
     @Postsubmit(reason = "new test")
     @EnsureDoesNotHavePermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
@@ -815,10 +961,17 @@ class ProvisioningTest {
     @Postsubmit(reason = "new test")
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
-    @RequireHeadlessSystemUserMode(reason = "Device must be in headless system user mode")
+    @RequireHeadlessSystemUserMode(
+        reason = "Device must be in headless system user mode",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @RequireRunOnSystemUser
     @Test
@@ -866,7 +1019,7 @@ class ProvisioningTest {
                     DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
                     params.profileAdminComponentName.packageName
                 )
-            ).isEqualTo(DevicePolicyManager.STATUS_HEADLESS_SYSTEM_USER_MODE_REQUIRED)
+            ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
             assertThat(
                 exception.provisioningError
             ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
@@ -878,10 +1031,17 @@ class ProvisioningTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasProfileOwner
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @RequireRunOnInitialUser
     @Test
@@ -911,10 +1071,17 @@ class ProvisioningTest {
     @EnsureHasNoProfileOwner
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @RequireRunOnInitialUser
     @Test
@@ -946,10 +1113,17 @@ class ProvisioningTest {
     @EnsureHasNoProfileOwner
     @EnsureHasWorkProfile
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @RequireRunOnInitialUser
     @Test
@@ -982,10 +1156,17 @@ class ProvisioningTest {
     @EnsureHasNoProfileOwner
     @EnsureHasNoWorkProfile
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @RequireRunOnInitialUser
     @Test
@@ -1016,7 +1197,14 @@ class ProvisioningTest {
     )
     @EnsureHasPrivateProfile
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
     @RequireRunOnInitialUser
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
@@ -1050,10 +1238,17 @@ class ProvisioningTest {
         Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING,
         Flags.FLAG_SECURE_ADB_ROLE_BYPASSING
     )
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @EnsureHasDevicePolicyManagerRoleHolder
     @RequireRunOnInitialUser
@@ -1088,10 +1283,17 @@ class ProvisioningTest {
         Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING,
         Flags.FLAG_SECURE_ADB_ROLE_BYPASSING
     )
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @EnsureHasDevicePolicyManagerRoleHolder
     @RequireRunOnInitialUser
@@ -1126,10 +1328,17 @@ class ProvisioningTest {
         Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING,
         Flags.FLAG_SECURE_ADB_ROLE_BYPASSING
     )
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @EnsureHasDevicePolicyManagerRoleHolder
     @RequireRunOnInitialUser
@@ -1158,10 +1367,17 @@ class ProvisioningTest {
         CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
     )
     @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
-    @RequireHeadlessSystemUserMode(reason = "Multi-user user provisioning requires HSUM")
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @RequireRunOnInitialUser
     @Test
@@ -1481,6 +1697,10 @@ class ProvisioningTest {
         configName = "config_enableMultiuserManagement",
         requiredValue = true
     )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
     @Test
     @ApiTest(
         apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPreCondition",
@@ -1559,7 +1779,7 @@ class ProvisioningTest {
                     DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
                     DEVICE_ADMIN_COMPONENT_NAME.packageName
                 )
-            ).isEqualTo(DevicePolicyManager.STATUS_HEADLESS_SYSTEM_USER_MODE_REQUIRED)
+            ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
         }
 
     @Postsubmit(reason = "New test")
@@ -1574,6 +1794,10 @@ class ProvisioningTest {
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @Test
     @ApiTest(
@@ -1603,6 +1827,10 @@ class ProvisioningTest {
     @RequireResourcesBooleanValue(
         configName = "config_enableMultiuserManagement",
         requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
     )
     @Test
     @ApiTest(
