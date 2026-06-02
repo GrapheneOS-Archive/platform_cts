@@ -37,9 +37,6 @@ import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUser
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
@@ -86,9 +83,6 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @EnsureDoesNotHavePermission(
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
@@ -100,9 +94,6 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -114,9 +105,6 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     @EnsureDoesNotHavePermission(
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
@@ -128,9 +116,6 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @EnsureDoesNotHavePermission(
         Manifest.permission.DISCOVER_APP_FUNCTIONS,
@@ -142,9 +127,6 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -156,9 +138,6 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -351,7 +330,6 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
 
     private companion object {
         @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
-
         private fun uninstallPackage(packageName: String) {
             SystemUtil.runShellCommand("pm uninstall $packageName")
         }

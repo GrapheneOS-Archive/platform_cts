@@ -177,8 +177,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     fun register_disabledByDefaultFunction_success() {
         registerAppFunction(
             DISABLED_BY_DEFAULT_FUNCTION_ID,
@@ -188,8 +186,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_theSameIdTwice_fail() {
         registerConcatStringsAppFunction()
@@ -197,8 +193,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_theSameIdTwiceDifferentProcesses_fail() {
         val service = bindToRegistrationService(CURRENT_PKG)
@@ -209,8 +203,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_twoFunctionsAtOnce_success() {
         registerAppFunctions(
@@ -221,8 +213,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_theSameIdsInABatchedRegistrationRequest_fail() {
         assertFailsWith<IllegalArgumentException>() {
@@ -235,8 +225,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_theSameIdTwiceDifferentProcesses_failAllBatchRegistration() = doBlocking {
         val service = bindToRegistrationService(CURRENT_PKG)
@@ -279,8 +267,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_sameIdInDifferentProcessAfterBatchedRegistration_fail() {
         registerAppFunctions(
@@ -294,8 +280,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_emptyBatch_reportsInvalidArgumentError() {
         assertFailsWith<IllegalArgumentException>() {
@@ -304,8 +288,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_serviceLevelFunction_reportsInvalidArgumentError() {
         assertFailsWith<IllegalArgumentException>() {
@@ -318,8 +300,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_unknownFunction_reportsInvalidArgumentError() {
         assertFailsWith<IllegalArgumentException>() {
@@ -328,8 +308,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_activityScopedFunctionFromAppContext_fails() {
         assertFailsWith<IllegalStateException>() {
@@ -342,8 +320,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_globalScopedFunctionFromAppContext_fails() {
         assertFailsWith<IllegalStateException>() {
@@ -367,8 +343,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_rightAfterInstalledPackage_success() = doBlocking {
         try {
@@ -388,8 +362,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_rightAfterIndexedFunctionsDuringUpdate_success() = doBlocking {
         try {
@@ -415,8 +387,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_rightAfterIndexedFunctionsDuringUpdate_fromStaticFunctions_success() = doBlocking {
         try {
@@ -442,8 +412,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_unbindService_unregistersAppFunction() = doBlocking {
         val serviceIntent = Intent(context, TestLocalAppFunctionRegistrationService::class.java)
@@ -482,8 +450,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_finishActivity_unregistersAppFunction() = doBlocking {
         var registration: AppFunctionRegistration? = null
@@ -524,8 +490,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun unregister_callTwice_shouldNotAffectActiveRegistrationWithSameId() = doBlocking {
         val staleRegistration = registerConcatStringsAppFunction()
@@ -543,8 +507,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun unregister_callTwice_shouldNotAffectActiveRegistrationWithSameIdAndFunction() = doBlocking {
         val function = ConcatStrings()
@@ -573,8 +535,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun unregister_callTwice_shouldNotAffectActiveRegistrationInTheOtherProcess() = doBlocking {
         val staleRegistration = registerConcatStringsAppFunction()
@@ -593,8 +553,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun execute_unregisteredFunction_returnsError() = doBlocking {
         val request = createConcatStringsRequest(CURRENT_PKG)
@@ -621,8 +579,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun execute_functionFromDifferentPackage_success() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -638,8 +594,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun execute_functionFromFrozenProcess_fail() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -667,8 +621,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun execute_functionFromUnfrozenProcess_success() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -700,8 +652,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun execute_outputsInvalidArgumentException_propagatesToCaller() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -724,8 +674,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun execute_batchRegistration_canExecuteBothFunctions() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -762,8 +710,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun execute_throwsUnknownException_reportsAppError() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -787,8 +733,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun execute_throwsInvalidArgument_convertsToAppFunctionException() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -812,8 +756,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun execute_sendCancellationSignal_cancelled() = doBlocking {
         val service = bindToRegistrationService(CURRENT_PKG)
@@ -847,8 +789,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     fun execute_disabledByDefaultFunction_success() = doBlocking {
         val service = bindToRegistrationService(CURRENT_PKG)
         service.registerAppFunction(DISABLED_BY_DEFAULT_FUNCTION_ID)
@@ -863,8 +803,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun unregisterAndReregister_duringExecution_doesNotBlockOrInterrupt() {
         val executionStartedLatch = CountDownLatch(1)
@@ -919,8 +857,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun register_registrationProcessDied_functionIsDisabled() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -941,8 +877,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @Throws(Exception::class)
     fun execute_toolProviderProcessStopped_reportsAppError() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -965,8 +899,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @RequiresFlagsEnabled(
         android.app.appfunctions.flags.Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2
     )
@@ -999,8 +931,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     fun isAppFunctionEnabled_shouldReturnFalse_whenFunctionNotRegistered() = doBlocking {
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val result =
@@ -1032,8 +962,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun isAppFunctionEnabled_shouldReturnFalse_whenProcessIsFrozen() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -1062,8 +990,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun isAppFunctionEnabled_shouldReturnTrue_whenProcessIsUnfrozen() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
@@ -1097,8 +1023,6 @@ class AppFunctionRegistrationTest {
     }
 
     @Test
-    @IncludeRunOnPrimaryUser
-
     @RequiresFlagsEnabled(android.app.appfunctions.flags.Flags.FLAG_ENABLE_APP_INTERACTION_API)
     fun execute_withAttribution_attributionNotPropagated() = doBlocking {
         val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)

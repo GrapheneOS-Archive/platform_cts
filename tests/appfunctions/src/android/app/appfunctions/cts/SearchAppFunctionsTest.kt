@@ -110,8 +110,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -140,8 +138,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -171,8 +167,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -238,8 +232,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_appLevelAppFunctionsWithV1Xml_shouldSeeAllPlatformFields() = doBlocking {
@@ -280,8 +272,6 @@ class SearchAppFunctionsTest {
     }
 
     @Test
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_searchByScopeWithSingleScope_seeFilteredResult() = doBlocking {
@@ -298,8 +288,6 @@ class SearchAppFunctionsTest {
     }
 
     @Test
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_searchByScopeWithTwoScopes_seeFilteredResult() = doBlocking {
@@ -319,8 +307,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
@@ -358,8 +344,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
@@ -390,8 +374,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctionsFromLegacySchema_shouldSucceedWithPermission() = doBlocking {
@@ -409,8 +391,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctionsFromLegacySchema_shouldReturnCorrectMetadata() = doBlocking {
@@ -440,8 +420,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_withCustomProperties_setsAllProperties() = doBlocking {
@@ -467,8 +445,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_functionNamesStricterThanPackages_noSchema_succeeds() = doBlocking {
@@ -503,8 +479,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_packagesStricterThanFunctionNames_noSchema_succeeds() = doBlocking {
@@ -531,8 +505,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_disjointFunctionNamesAndPackageNames_noResult() = doBlocking {
@@ -555,8 +527,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_schemaNameOnly_succeeds() = doBlocking {
@@ -582,8 +552,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_schemaCategoryOnly_succeeds() = doBlocking {
@@ -609,8 +577,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_highMinSchemaVersion_filtersLowerVersions() = doBlocking {
@@ -629,8 +595,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_packageNamesSpecified_noFunctionNames_succeeds() = doBlocking {
@@ -660,8 +624,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_functionNamesSpecified_noPackageNames_success() = doBlocking {
@@ -695,8 +657,6 @@ class SearchAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
-
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_functionNotExist_returnsEmptyList() = doBlocking {
@@ -712,7 +672,6 @@ class SearchAppFunctionsTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
     @EnsureHasAdditionalUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -877,7 +836,6 @@ class SearchAppFunctionsTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
     @EnsureHasAdditionalUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun testSearchSpecBuilder_emptyPackageNames_throwsIllegalArgumentException() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -888,7 +846,6 @@ class SearchAppFunctionsTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
     @EnsureHasAdditionalUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun testSearchSpecBuilder_emptyFunctionNames_throwsIllegalArgumentException() {
         assertThrows(IllegalArgumentException::class.java) {
