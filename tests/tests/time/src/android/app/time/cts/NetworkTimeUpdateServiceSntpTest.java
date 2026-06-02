@@ -24,6 +24,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.app.time.cts.shell.DeviceConfigShellHelper;
 import android.app.time.cts.shell.DeviceShellCommandExecutor;
@@ -32,6 +33,9 @@ import android.app.time.cts.shell.TimeDetectorShellHelper;
 import android.app.time.cts.shell.TimeDetectorShellHelper.TestNetworkTime;
 import android.app.time.cts.shell.device.InstrumentationShellCommandExecutor;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.os.Build;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.util.Range;
@@ -52,6 +56,9 @@ import org.junit.runner.RunWith;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public class NetworkTimeUpdateServiceSntpTest {
@@ -99,6 +106,7 @@ public class NetworkTimeUpdateServiceSntpTest {
                 new NetworkTimeUpdateServiceShellHelper(mShellCommandExecutor);
 
         skipIfNetworkTimeUpdateServiceIsDisabled(mNetworkTimeUpdateServiceShellHelper);
+        requireNetworkConnection();
 
         mSetupInstant = Instant.now();
         mSetupElapsedRealtimeMillis = SystemClock.elapsedRealtime();
@@ -250,6 +258,79 @@ public class NetworkTimeUpdateServiceSntpTest {
         assertInRange("Latest network time elapsed realtime",
                 networkTime.unixEpochTime.elapsedRealtimeMillis,
                 beforeRefreshElapsedMillis, afterRefreshElapsedMillis);
+    }
+
+    private boolean hasNetworkHardware() {
+        PackageManager pm = ApplicationProvider.getApplicationContext().getPackageManager();
+        return pm.hasSystemFeature(PackageManager.FEATURE_WIFI)
+                || pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+                || pm.hasSystemFeature(PackageManager.FEATURE_ETHERNET);
+    }
+
+    private void requireNetworkConnection() throws InterruptedException {
+        ConnectivityManager cm =
+                ApplicationProvider.getApplicationContext()
+                        .getSystemService(ConnectivityManager.class);
+        if (cm == null || !hasNetworkHardware()) {
+            throw new AssumptionViolatedException(
+                    "Skipping test: Device physically lacks network hardware capabilities.");
+        }
+
+        if (!waitForDefaultNetwork(cm, Duration.ofSeconds(10))) {
+            if (isTargetFormFactorSuppressed() || isGsiOrEmulator()) {
+                throw new AssumptionViolatedException(
+                        "Skipping test: Network unavailable on constrained/virtual platform.");
+            } else {
+                fail(
+                        "ENVIRONMENT ERROR: The device has network hardware but does not have an "
+                                + "active default network connection. This test requires an active "
+                                + "internet connection to test SNTP sync. Please verify lab "
+                                + "Wi-Fi/Ethernet connectivity or check for upstream test "
+                                + "isolation leaks.");
+            }
+        }
+    }
+
+    private boolean isTargetFormFactorSuppressed() {
+        PackageManager pm = ApplicationProvider.getApplicationContext().getPackageManager();
+        return pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
+                || pm.hasSystemFeature(PackageManager.FEATURE_WATCH)
+                || pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+                || pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    }
+
+    private boolean isGsiOrEmulator() {
+        String hardware = Build.HARDWARE;
+        String product = Build.PRODUCT != null ? Build.PRODUCT.toLowerCase(Locale.ROOT) : "";
+        return (hardware != null
+                        && (hardware.contains("goldfish")
+                                || hardware.contains("ranchu")
+                                || hardware.contains("emulator")))
+                || product.contains("gsi")
+                || product.contains("aosp_shared");
+    }
+
+    private boolean waitForDefaultNetwork(ConnectivityManager cm, Duration timeout)
+            throws InterruptedException {
+        if (cm.getActiveNetwork() != null) {
+            return true;
+        }
+
+        CountDownLatch latch = new CountDownLatch(1);
+        ConnectivityManager.NetworkCallback callback =
+                new ConnectivityManager.NetworkCallback() {
+                    @Override
+                    public void onAvailable(Network network) {
+                        latch.countDown();
+                    }
+                };
+
+        cm.registerDefaultNetworkCallback(callback);
+        try {
+            return latch.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } finally {
+            cm.unregisterNetworkCallback(callback);
+        }
     }
 
     private static void skipIfNetworkTimeUpdateServiceIsDisabled(
