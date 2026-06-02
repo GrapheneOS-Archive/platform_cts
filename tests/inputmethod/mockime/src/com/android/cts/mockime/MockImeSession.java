@@ -1806,6 +1806,18 @@ public class MockImeSession implements AutoCloseable {
     }
 
     /**
+     * Lets {@link MockIme} call {@link InputMethodService#hideWindow()}.
+     *
+     * @return {@link ImeCommand} object that can be passed to {@link
+     *     ImeEventStreamTestUtils#expectCommand(ImeEventStream, ImeCommand, long)} to wait until
+     *     this event is handled by {@link MockIme}.
+     */
+    @NonNull
+    public ImeCommand callHideWindow() {
+        return callCommandInternal("hideWindow", new Bundle());
+    }
+
+    /**
      * Requests hiding the current soft input window, with the request origin on the server side.
      *
      * @see InputMethodManager#hideSoftInputFromServerForTest()
@@ -1906,6 +1918,18 @@ public class MockImeSession implements AutoCloseable {
         final Bundle params = new Bundle();
         params.putInt("height", height);
         return callCommandInternal("setHeight", params);
+    }
+
+    /**
+     * Lets {@link MockIme} return the padding bottom of its KeyboardLayoutView.
+     *
+     * @return {@link ImeCommand} object that can be passed to {@link
+     *     ImeEventStreamTestUtils#expectCommand(ImeEventStream, ImeCommand, long)} to wait until
+     *     this event is handled by {@link MockIme}.
+     */
+    @NonNull
+    public ImeCommand callGetKeyboardLayoutViewPaddingBottom() {
+        return callCommandInternal("getKeyboardLayoutViewPaddingBottom", new Bundle());
     }
 
     @NonNull
@@ -2069,5 +2093,17 @@ public class MockImeSession implements AutoCloseable {
     @NonNull
     public ImeCommand callCanChangeGlobalTouchMode() {
         return callCommandInternal("canChangeGlobalTouchMode", new Bundle());
+    }
+
+    /**
+     * Lets {@link MockIme} record "onNextFrame" event on the next frame.
+     *
+     * @return {@link ImeCommand} object that can be passed to {@link
+     *     ImeEventStreamTestUtils#expectCommand(ImeEventStream, ImeCommand, long)} to wait until
+     *     this event is handled by {@link MockIme}.
+     */
+    @NonNull
+    public ImeCommand callSignalNextFrame() {
+        return callCommandInternal("signalNextFrame", new Bundle());
     }
 }

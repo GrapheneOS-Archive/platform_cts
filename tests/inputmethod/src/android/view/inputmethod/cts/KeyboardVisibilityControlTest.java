@@ -133,6 +133,7 @@ import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersN
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 import com.android.cts.input.UinputTouchScreen;
+import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEvent;
 import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.ImeEventStreamTestUtils.DescribedPredicate;
@@ -3165,6 +3166,71 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         }
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_REQUEST_APPLY_INSETS_ON_SHOW)
+    public void testShowSoftInputAfterHideWindow() throws Exception {
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        mInstrumentation.getContext(),
+                        mInstrumentation.getUiAutomation(),
+                        new ImeSettings.Builder())) {
+            final ImeEventStream stream = imeSession.openEventStream();
+
+            final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
+            final EditText editText = launchTestActivity(marker);
+
+            // Confirm startInput but no startInputView, and IME is invisible.
+            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
+            expectImeInvisible(TIMEOUT);
+
+            // Call hideWindow() on the IME.
+            final ImeCommand hideWindowCommand = imeSession.callHideWindow();
+            expectCommand(stream, hideWindowCommand, TIMEOUT);
+
+            // Wait for the next frame to ensure hideWindow layout finished.
+            final ImeCommand frameCommand = imeSession.callSignalNextFrame();
+            expectCommand(stream, frameCommand, TIMEOUT);
+            expectEvent(stream, eventMatcher("onNextFrame"), TIMEOUT);
+
+            // Call InputMethodManager.showSoftInput to show IME.
+            final InputMethodManager imm = mTestActivity.getSystemService(InputMethodManager.class);
+            assertTrue(
+                    "showSoftInput must succeed if the View has IME focus",
+                    getOnMainSync(() -> imm.showSoftInput(editText, 0)));
+
+            // Verify it's correctly shown.
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
+            expectImeVisible(TIMEOUT);
+
+            // Verify that correct bottom insets are delivered to the IME.
+            final int expectedPadding =
+                    getOnMainSync(
+                            () -> {
+                                final WindowInsets insets =
+                                        mTestActivity
+                                                .getWindow()
+                                                .getDecorView()
+                                                .getRootWindowInsets();
+                                return insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                            });
+
+            final ImeCommand paddingCommand = imeSession.callGetKeyboardLayoutViewPaddingBottom();
+            final ImeEvent paddingEvent = expectCommand(stream, paddingCommand, TIMEOUT);
+            final int actualPadding = paddingEvent.getReturnIntegerValue();
+
+            assertTrue(
+                    "IME padding bottom ("
+                            + actualPadding
+                            + ") must be at least expected ("
+                            + expectedPadding
+                            + ")",
+                    actualPadding >= expectedPadding);
+        }
+    }
 
     private static ImeSettings.Builder getFloatingImeSettings(@ColorInt int navigationBarColor) {
         final ImeSettings.Builder builder = new ImeSettings.Builder();
