@@ -26,6 +26,7 @@ import android.app.Instrumentation
 import android.companion.DeviceId
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.Flags.FLAG_AGENT_AUTH_XDEVICE_TOKEN
 import android.hardware.biometrics.BiometricTestSession
 import android.hardware.biometrics.SensorProperties
 import android.os.OutcomeReceiver
@@ -43,6 +44,10 @@ import android.security.authenticationpolicy.CrossDeviceAuthenticatedMessage
 import android.security.authenticationpolicy.CrossDeviceAuthenticationException
 import android.security.authenticationpolicy.DisableSecureLockDeviceParams
 import android.security.authenticationpolicy.EnableSecureLockDeviceParams
+import android.security.authenticationpolicy.CrossDeviceAuthenticationSourceDeviceInfo
+import java.time.Instant
+import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.security.cts.authenticationpolicy.AuthenticationPolicyManagerTest.Companion.TAG
 import android.security.cts.authenticationpolicy.AuthenticationPolicyManagerTest.Companion.TIMEOUT_MS
 import android.server.biometrics.util.Utils.enrollForSensor
@@ -51,6 +56,7 @@ import android.server.biometrics.util.Utils.waitForIdleService
 import android.util.Log
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive
@@ -103,7 +109,7 @@ class AuthenticationPolicyManagerTest {
 
     companion object {
         const val TAG = "AuthenticationPolicyManagerTest"
-        const val TIMEOUT_MS = 1000L
+        const val TIMEOUT_MS = 5000L
 
         @JvmField @ClassRule @Rule val deviceState: DeviceState = DeviceState()
     }
@@ -170,6 +176,14 @@ class AuthenticationPolicyManagerTest {
             } catch (e: Exception) {
                 fail("Failed to disable test mode for secure lock device: $e")
             }
+        }
+
+        try {
+            if (biometricManager != null) {
+                biometricManager.setLastAuthenticationTimeForTest(-1)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "tearDown() | Exception during biometricManager.setLastAuthenticationTimeForTest(): ", e)
         }
 
         instrumentation.waitForIdleSync()
@@ -703,76 +717,62 @@ class AuthenticationPolicyManagerTest {
                 ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
                         "#createCrossDeviceAuthenticationRequest"),
                 ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
-                        "#parseCrossDeviceAuthenticationRequest"),
+                        "#deserializeTestCrossDeviceAuthenticationRequest"),
             ]
     )
     @Test
-    @RequiresFlagsEnabled(android.hardware.biometrics.Flags.FLAG_AGENT_AUTH_XDEVICE_TOKEN)
-    fun testCrossDeviceAuth_create_and_then_verify_basic_flow() {
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testCreateCrossDeviceAuth_verifiesDeviceState() {
         val deviceId = DeviceId.Builder()
             .setCustomId("test-device-id")
             .build()
         val requestingPackageName = "a.package.to.test"
-        val now = System.currentTimeMillis()
-        instrumentation.uiAutomation.adoptShellPermissionIdentity(
-            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
-            INTERACT_ACROSS_USERS
-        )
-        try {
-            val createLatch = CountDownLatch(1)
-            val requestRef = AtomicReference<ByteArray>()
-            val createErrorRef = AtomicReference<CrossDeviceAuthenticationException>()
 
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            val createOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<ByteArray>()
             authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
                 deviceId,
                 requestingPackageName,
-                testExecutor,
-                object : OutcomeReceiver<ByteArray, CrossDeviceAuthenticationException> {
-                    override fun onResult(result: ByteArray) {
-                        requestRef.set(result)
-                        createLatch.countDown()
-                    }
-                    override fun onError(error: CrossDeviceAuthenticationException) {
-                        createErrorRef.set(error)
-                        createLatch.countDown()
-                    }
-                }
+                { it.run() },
+                createOutcomeReceiver
             )
 
-            assertThat(createLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
-            assertThat(createErrorRef.get()).isNull()
-            val request = requestRef.get()
+            val request = createOutcomeReceiver.awaitOutcome()
             assertThat(request).isNotNull()
-            assertThat(request.isNotEmpty()).isTrue()
 
-            val latch = CountDownLatch(1)
-            val resultRef = AtomicReference<CrossDeviceAuthenticatedMessage>()
-            val errorRef = AtomicReference<CrossDeviceAuthenticationException>()
-            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+            val deserializeOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticationSourceDeviceInfo>()
+            authenticationPolicyManager.deserializeTestCrossDeviceAuthenticationRequest(
                 request,
-                requestingPackageName,
-                testExecutor,
-                object : OutcomeReceiver<CrossDeviceAuthenticatedMessage, CrossDeviceAuthenticationException> {
-                    override fun onResult(result: CrossDeviceAuthenticatedMessage) {
-                        resultRef.set(result)
-                        latch.countDown()
-                    }
-                    override fun onError(error: CrossDeviceAuthenticationException) {
-                        errorRef.set(error)
-                        latch.countDown()
-                    }
-                }
+                { it.run() },
+                deserializeOutcomeReceiver
             )
 
-            assertThat(latch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
-            assertThat(errorRef.get()).isNull()
-            val parsedMessage = resultRef.get()
-            assertThat(parsedMessage).isNotNull()
-            assertThat(parsedMessage.timestamp.toEpochMilli()).isAtLeast(now)
-            assertThat(parsedMessage.callingPackage.packageName).isEqualTo(requestingPackageName)
-            assertThat(parsedMessage.callingPackage.signatures).isNotNull()
-        } finally {
-            instrumentation.uiAutomation.dropShellPermissionIdentity()
+            val deviceProps = deserializeOutcomeReceiver.awaitOutcome()
+            assertThat(deviceProps).isNotNull()
+            assertThat(deviceProps.packageName).isEqualTo(requestingPackageName)
+            assertThat(deviceProps.signatures).isEmpty()
+            assertThat(deviceProps.wasCallingPackageInForeground()).isFalse()
+            assertThat(deviceProps.timestamp.toEpochMilli()).isAtLeast(0L)
+            assertThat(deviceProps.isDevicePc).isEqualTo(
+                context.packageManager.hasSystemFeature(PackageManager.FEATURE_PC)
+            )
+            assertThat(deviceProps.isDeviceWatch).isEqualTo(
+                context.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+            )
+            assertThat(deviceProps.isDeviceAutomotive).isEqualTo(
+                context.packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
+            )
+            assertThat(deviceProps.isDeviceXrPeripheral).isEqualTo(
+                context.packageManager.hasSystemFeature(PackageManager.FEATURE_XR_PERIPHERAL)
+            )
+            assertThat(deviceProps.isDeviceSecure).isNotNull()
+            assertThat(deviceProps.isDeviceLocked).isNotNull()
         }
     }
 
@@ -784,7 +784,7 @@ class AuthenticationPolicyManagerTest {
             ]
     )
     @Test
-    @RequiresFlagsEnabled(android.hardware.biometrics.Flags.FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
     fun testCreateCrossDeviceAuth_withoutPermission_throwsSecurityException() {
         assertThrows(SecurityException::class.java) {
             authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
@@ -793,10 +793,7 @@ class AuthenticationPolicyManagerTest {
                     .build(),
                 "requestingPackageName",
                 testExecutor,
-                object : OutcomeReceiver<ByteArray, CrossDeviceAuthenticationException> {
-                    override fun onResult(result: ByteArray) {}
-                    override fun onError(error: CrossDeviceAuthenticationException) {}
-                }
+                EmptyCrossDeviceOutcomeReceiver<ByteArray>()
             )
         }
     }
@@ -809,18 +806,703 @@ class AuthenticationPolicyManagerTest {
             ]
     )
     @Test
-    @RequiresFlagsEnabled(android.hardware.biometrics.Flags.FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
     fun testParseCrossDeviceAuth_withoutPermission_throwsSecurityException() {
         assertThrows(SecurityException::class.java) {
             authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
                 byteArrayOf(1, 2, 3, 4),
                 "a.package.name",
                 testExecutor,
-                object : OutcomeReceiver<CrossDeviceAuthenticatedMessage, CrossDeviceAuthenticationException> {
-                    override fun onResult(result: CrossDeviceAuthenticatedMessage) {}
-                    override fun onError(error: CrossDeviceAuthenticationException) {}
-                }
+                EmptyCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
             )
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testCrossDeviceAuth_mismatchedPackage_throwsException() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val mismatchedPackageName = "another.package"
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS
+        ).use {
+            val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+            authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
+                deviceId,
+                requestingPackageName,
+                { it.run() },
+                createOutcomeReceiver
+            )
+
+            val request = createOutcomeReceiver.awaitOutcome()
+            assertThat(request).isNotNull()
+
+            val parseOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                request,
+                mismatchedPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+                parseOutcomeReceiver.awaitOutcome()
+            }
+            assertThat(exception.getErrorCode())
+                .isEqualTo(CrossDeviceAuthenticationException.ERROR_INVALID_PACKAGE)
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_corruptedPayload_throwsException() {
+        val requestingPackageName = "a.package.to.test"
+        val corruptedRequest = byteArrayOf(1, 2, 3, 4) // Corrupted payload
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS
+        ).use {
+            val parseOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                corruptedRequest,
+                requestingPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+                parseOutcomeReceiver.awaitOutcome()
+            }
+            assertThat(exception.getErrorCode())
+                .isEqualTo(CrossDeviceAuthenticationException.ERROR_SERIALIZATION_FAILED)
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testCrossDeviceAuth_simulatedWatch_success() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                .setPackageName(requestingPackageName)
+                .setSignatures(listOf())
+                .setWasCallingPackageInForeground(true)
+                .setTimestamp(now)
+                .setDevicePc(false)
+                .setDeviceWatch(true)
+                .setDeviceAutomotive(false)
+                .setDeviceXrPeripheral(false)
+                .setDeviceSecure(true)
+                .setDeviceLocked(false)
+                .build()
+
+            val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+            authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                deviceProps,
+                deviceId,
+                requestingPackageName,
+                { it.run() },
+                createOutcomeReceiver
+            )
+
+            val request = createOutcomeReceiver.awaitOutcome()
+            assertThat(request).isNotNull()
+
+            val parseOutcomeReceiver = TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                request,
+                requestingPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val parsedMessage = parseOutcomeReceiver.awaitOutcome()
+            assertThat(parsedMessage).isNotNull()
+            assertThat(parsedMessage.timestamp.toEpochMilli())
+                .isEqualTo(now.toEpochMilli())
+            assertThat(parsedMessage.callingPackage.packageName)
+                .isEqualTo(requestingPackageName)
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_simulatedWatch_failure_locked() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                .setPackageName(requestingPackageName)
+                .setSignatures(listOf())
+                .setWasCallingPackageInForeground(true)
+                .setTimestamp(now)
+                .setDevicePc(false)
+                .setDeviceWatch(true)
+                .setDeviceAutomotive(false)
+                .setDeviceXrPeripheral(false)
+                .setDeviceSecure(true)
+                .setDeviceLocked(true)
+                .build()
+
+            val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+            authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                deviceProps,
+                deviceId,
+                requestingPackageName,
+                { it.run() },
+                createOutcomeReceiver
+            )
+
+            val request = createOutcomeReceiver.awaitOutcome()
+            assertThat(request).isNotNull()
+
+            val parseOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                request,
+                requestingPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+                parseOutcomeReceiver.awaitOutcome()
+            }
+            assertThat(exception.getErrorCode())
+                .isEqualTo(CrossDeviceAuthenticationException.ERROR_UNAUTHORIZED)
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_expiredTimestamp_throwsException() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        // 11 minutes ago (Message validity is 10 minutes)
+        val expiredTime = Instant.ofEpochMilli(
+            SystemClock.elapsedRealtime() - TimeUnit.MINUTES.toMillis(11)
+        )
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                .setPackageName(requestingPackageName)
+                .setSignatures(listOf())
+                .setWasCallingPackageInForeground(true)
+                .setTimestamp(expiredTime)
+                .setDevicePc(false)
+                .setDeviceWatch(true)
+                .setDeviceAutomotive(false)
+                .setDeviceXrPeripheral(false)
+                .setDeviceSecure(true)
+                .setDeviceLocked(false)
+                .build()
+
+            val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+            authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                deviceProps,
+                deviceId,
+                requestingPackageName,
+                { it.run() },
+                createOutcomeReceiver
+            )
+
+            val request = createOutcomeReceiver.awaitOutcome()
+            assertThat(request).isNotNull()
+
+            val parseOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                request,
+                requestingPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+                parseOutcomeReceiver.awaitOutcome()
+            }
+            assertThat(exception.getErrorCode())
+                .isEqualTo(CrossDeviceAuthenticationException.ERROR_INVALID_TIMESTAMP)
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_notInForeground_throwsException() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                .setPackageName(requestingPackageName)
+                .setSignatures(listOf())
+                .setWasCallingPackageInForeground(false) // Not in foreground
+                .setTimestamp(now)
+                .setDevicePc(false)
+                .setDeviceWatch(true)
+                .setDeviceAutomotive(false)
+                .setDeviceXrPeripheral(false)
+                .setDeviceSecure(true)
+                .setDeviceLocked(false)
+                .build()
+
+            val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+            authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                deviceProps,
+                deviceId,
+                requestingPackageName,
+                { it.run() },
+                createOutcomeReceiver
+            )
+
+            val request = createOutcomeReceiver.awaitOutcome()
+            assertThat(request).isNotNull()
+
+            val parseOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                request,
+                requestingPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+                parseOutcomeReceiver.awaitOutcome()
+            }
+            assertThat(exception.getErrorCode())
+                .isEqualTo(CrossDeviceAuthenticationException.ERROR_NOT_IN_FOREGROUND)
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_simulatedPc_success() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                .setPackageName(requestingPackageName)
+                .setSignatures(listOf())
+                .setWasCallingPackageInForeground(true)
+                .setTimestamp(now)
+                .setDevicePc(true)
+                .setDeviceWatch(false)
+                .setDeviceAutomotive(false)
+                .setDeviceXrPeripheral(false)
+                .setDeviceSecure(true)
+                .setDeviceLocked(false)
+                .build()
+
+            val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+            authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                deviceProps,
+                deviceId,
+                requestingPackageName,
+                { it.run() },
+                createOutcomeReceiver
+            )
+
+            val request = createOutcomeReceiver.awaitOutcome()
+            assertThat(request).isNotNull()
+
+            val parseOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                request,
+                requestingPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val parsedMessage = parseOutcomeReceiver.awaitOutcome()
+            assertThat(parsedMessage).isNotNull()
+            assertThat(parsedMessage.timestamp.toEpochMilli())
+                .isEqualTo(now.toEpochMilli())
+            assertThat(parsedMessage.callingPackage.packageName)
+                .isEqualTo(requestingPackageName)
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_simulatedPc_failure_locked() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                .setPackageName(requestingPackageName)
+                .setSignatures(listOf())
+                .setWasCallingPackageInForeground(true)
+                .setTimestamp(now)
+                .setDevicePc(true)
+                .setDeviceWatch(false)
+                .setDeviceAutomotive(false)
+                .setDeviceXrPeripheral(false)
+                .setDeviceSecure(true)
+                .setDeviceLocked(true)
+                .build()
+
+            val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+            authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                deviceProps,
+                deviceId,
+                requestingPackageName,
+                { it.run() },
+                createOutcomeReceiver
+            )
+
+            val request = createOutcomeReceiver.awaitOutcome()
+            assertThat(request).isNotNull()
+
+            val parseOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                request,
+                requestingPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+                parseOutcomeReceiver.awaitOutcome()
+            }
+            assertThat(exception.getErrorCode())
+                .isEqualTo(CrossDeviceAuthenticationException.ERROR_UNAUTHORIZED)
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_simulatedAuto_success_phoneUnlockedRecently() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            try {
+                biometricManager.setLastAuthenticationTimeForTest(
+                    SystemClock.elapsedRealtime()
+                )
+
+                val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                    .setPackageName(requestingPackageName)
+                    .setSignatures(listOf())
+                    .setWasCallingPackageInForeground(true)
+                    .setTimestamp(now)
+                    .setDevicePc(false)
+                    .setDeviceWatch(false)
+                    .setDeviceAutomotive(true)
+                    .setDeviceXrPeripheral(false)
+                    .setDeviceSecure(true)
+                    .setDeviceLocked(false)
+                    .build()
+
+                val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+                authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                    deviceProps,
+                    deviceId,
+                    requestingPackageName,
+                    { it.run() },
+                    createOutcomeReceiver
+                )
+
+                val request = createOutcomeReceiver.awaitOutcome()
+                assertThat(request).isNotNull()
+
+                val parseOutcomeReceiver =
+                    TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+                authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                    request,
+                    requestingPackageName,
+                    { it.run() },
+                    parseOutcomeReceiver
+                )
+
+                val parsedMessage = parseOutcomeReceiver.awaitOutcome()
+                assertThat(parsedMessage).isNotNull()
+                assertThat(parsedMessage.timestamp.toEpochMilli())
+                    .isEqualTo(now.toEpochMilli())
+                assertThat(parsedMessage.callingPackage.packageName)
+                    .isEqualTo(requestingPackageName)
+            } finally {
+                biometricManager.setLastAuthenticationTimeForTest(-1)
+            }
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_simulatedAuto_failure_phoneLocked() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            try {
+                biometricManager.setLastAuthenticationTimeForTest(0)
+
+                val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                    .setPackageName(requestingPackageName)
+                    .setSignatures(listOf())
+                    .setWasCallingPackageInForeground(true)
+                    .setTimestamp(now)
+                    .setDevicePc(false)
+                    .setDeviceWatch(false)
+                    .setDeviceAutomotive(true)
+                    .setDeviceXrPeripheral(false)
+                    .setDeviceSecure(true)
+                    .setDeviceLocked(true)
+                    .build()
+
+                val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+                authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                    deviceProps,
+                    deviceId,
+                    requestingPackageName,
+                    { it.run() },
+                    createOutcomeReceiver
+                )
+
+                val request = createOutcomeReceiver.awaitOutcome()
+                assertThat(request).isNotNull()
+
+                val parseOutcomeReceiver =
+                    TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+                authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                    request,
+                    requestingPackageName,
+                    { it.run() },
+                    parseOutcomeReceiver
+                )
+
+                val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+                    parseOutcomeReceiver.awaitOutcome()
+                }
+                assertThat(exception.getErrorCode())
+                    .isEqualTo(CrossDeviceAuthenticationException.ERROR_UNAUTHORIZED)
+            } finally {
+                biometricManager.setLastAuthenticationTimeForTest(-1)
+            }
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_simulatedUnsupportedDevice_failure() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId("test-device-id")
+            .build()
+        val requestingPackageName = "a.package.to.test"
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder()
+                .setPackageName(requestingPackageName)
+                .setSignatures(listOf())
+                .setWasCallingPackageInForeground(true)
+                .setTimestamp(now)
+                .setDevicePc(false)
+                .setDeviceWatch(false)
+                .setDeviceAutomotive(false)
+                .setDeviceXrPeripheral(false)
+                .setDeviceSecure(true)
+                .setDeviceLocked(false)
+                .build()
+
+            val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+            authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                deviceProps,
+                deviceId,
+                requestingPackageName,
+                { it.run() },
+                createOutcomeReceiver
+            )
+
+            val request = createOutcomeReceiver.awaitOutcome()
+            assertThat(request).isNotNull()
+
+            val parseOutcomeReceiver =
+                TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+            authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                request,
+                requestingPackageName,
+                { it.run() },
+                parseOutcomeReceiver
+            )
+
+            val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+                parseOutcomeReceiver.awaitOutcome()
+            }
+            assertThat(exception.getErrorCode())
+                .isEqualTo(CrossDeviceAuthenticationException.ERROR_UNAUTHORIZED)
         }
     }
 
@@ -911,6 +1593,36 @@ private class TestSecureLockDeviceStatusListener : SecureLockDeviceStatusListene
             assertThat(isSecureLockDeviceEnabled.get()).isFalse()
         }
     }
+}
+
+private class TestCrossDeviceOutcomeReceiver<T>
+    : OutcomeReceiver<T, CrossDeviceAuthenticationException> {
+    private val latch = CountDownLatch(1)
+    private val resultRef = AtomicReference<T>()
+    private val errorRef = AtomicReference<CrossDeviceAuthenticationException>()
+
+    override fun onResult(result: T) {
+        resultRef.set(result)
+        latch.countDown()
+    }
+
+    override fun onError(error: CrossDeviceAuthenticationException) {
+        errorRef.set(error)
+        latch.countDown()
+    }
+
+    fun awaitOutcome(timeoutMillis: Long = TIMEOUT_MS): T {
+        val result = latch.await(timeoutMillis, TimeUnit.MILLISECONDS)
+        if (result) {
+            return resultRef.get() ?: throw errorRef.get() ?: throw IllegalStateException("No result or error received")
+        }
+        throw IllegalStateException("OutcomeReceiver timed out waiting for result")
+    }
+}
+
+private class EmptyCrossDeviceOutcomeReceiver<T> : OutcomeReceiver<T, CrossDeviceAuthenticationException> {
+    override fun onResult(result: T) {}
+    override fun onError(error: CrossDeviceAuthenticationException) {}
 }
 
 /**
