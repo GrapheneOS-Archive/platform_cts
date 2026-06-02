@@ -24,6 +24,7 @@ import static org.junit.Assert.assertTrue;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
+import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.media.swcodec.flags.Flags;
@@ -34,6 +35,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -176,14 +178,18 @@ public class EncoderTestXheAac {
                         StreamVerifier verifier) throws IOException {
         codec.start();
 
+        final int inputBytesPerSample = wavInfo.channels * (wavInfo.bitsPerSample / 8);
+
         boolean sawInputEOS = false;
         boolean sawOutputEOS = false;
         boolean muxerStarted = false;
         int trackIndex = -1;
 
         long presentationTimeUs = 0;
-        byte[] buffer = new byte[AAC_FRAME_SIZE * wavInfo.channels * (wavInfo.bitsPerSample / 8)];
+        long totalSamplesQueued = 0;
+        byte[] buffer = new byte[AAC_FRAME_SIZE * inputBytesPerSample];
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        MediaFormat outputFormat = null;
 
         while (!sawOutputEOS) {
             // Feed input
@@ -194,6 +200,7 @@ public class EncoderTestXheAac {
                     inputBuffer.clear();
 
                     int read = fis.read(buffer);
+                    presentationTimeUs = totalSamplesQueued * 1000000L / wavInfo.sampleRate;
 
                     if (read == -1) {
                         codec.queueInputBuffer(inputBufferId, 0, 0, presentationTimeUs,
@@ -202,7 +209,9 @@ public class EncoderTestXheAac {
                     } else {
                         inputBuffer.put(buffer, 0, read);
                         codec.queueInputBuffer(inputBufferId, 0, read, presentationTimeUs, 0);
-                        presentationTimeUs += AAC_FRAME_SIZE * 1000000L / wavInfo.sampleRate;
+                        totalSamplesQueued += (read / inputBytesPerSample);
+                        presentationTimeUs += (read / inputBytesPerSample) *
+                                1000000L / wavInfo.sampleRate;
                     }
                 }
             }
@@ -211,6 +220,8 @@ public class EncoderTestXheAac {
             int outputBufferId = codec.dequeueOutputBuffer(info, K_TIMEOUT_US);
 
             if (outputBufferId >= 0) {
+                assertTrue("The output timestamp is larger than the input timestamp",
+                        presentationTimeUs >= info.presentationTimeUs);
                 ByteBuffer outputBuffer = codec.getOutputBuffer(outputBufferId);
 
                 if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
@@ -247,8 +258,27 @@ public class EncoderTestXheAac {
                     sawOutputEOS = true;
                     verifier.checkEndOfStream();
                 }
+            } else if (outputBufferId == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                outputFormat = codec.getOutputFormat();
             }
         }
+
+        assertNotNull("No INFO_OUTPUT_FORMAT_CHANGED event was fired", outputFormat);
+        assertEquals("The output sample format does not match", MediaFormat.MIMETYPE_AUDIO_AAC,
+                outputFormat.getString(MediaFormat.KEY_MIME));
+        assertEquals("The number of input and output channels does not match", wavInfo.channels,
+                outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT));
+        int sampleRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+        assertTrue("The output sample rate does not match the expected values: " +
+                Integer.toString(sampleRate), sampleRate == 44100 || sampleRate == 48000);
+
+        // The PTS of the last output frame must differ by no more than 1 frame length from the
+        // total input duration
+        long tolerance = AAC_FRAME_SIZE * 1000000L /
+                outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+        assertTrue("The last output timestamp does not match the end-of-stream timestamp",
+                info.presentationTimeUs <= presentationTimeUs &&
+                        (info.presentationTimeUs + tolerance) >= presentationTimeUs);
     }
 
     private void encodeXheAacOnePass(String inputFileName, String outputPath,
@@ -261,23 +291,50 @@ public class EncoderTestXheAac {
         encodeXheAacOnePass(fis, wavInfo, outputPath, format, verifier);
     }
 
+    private void checkMp4(String inputPath, WavInfo wavInfo,
+            StreamVerifier verifier) throws IOException {
+        MediaExtractor extractor = new MediaExtractor();
+        extractor.setDataSource(inputPath);
+
+        assertEquals("Invalid number of tracks in written MP4 file", 1, extractor.getTrackCount());
+        MediaFormat outputFormat = extractor.getTrackFormat(0);
+        assertEquals("The output sample format does not match", MediaFormat.MIMETYPE_AUDIO_AAC,
+                outputFormat.getString(MediaFormat.KEY_MIME));
+        assertEquals("The number of input and output channels does not match", wavInfo.channels,
+                outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT));
+        int sampleRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+        assertTrue("The output sample rate does not match the expected values: " +
+                Integer.toString(sampleRate), sampleRate == 44100 || sampleRate == 48000);
+
+        extractor.selectTrack(0);
+        verifier.checkDecoderConfig(outputFormat.getByteBuffer("csd-0"));
+        ByteBuffer buffer = ByteBuffer.allocate(8192);
+        while (extractor.readSampleData(buffer, 0) >= 0) {
+            verifier.checkFrame(buffer, (extractor.getSampleFlags() &
+                    MediaExtractor.SAMPLE_FLAG_SYNC) != 0);
+            extractor.advance();
+        }
+    }
+
     private void encodeXheAacOnePass(InputStream fis, WavInfo wavInfo, String outputPath,
             MediaFormat format, StreamVerifier verifier) throws Exception {
         MediaCodec codec = createCodec(format);
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
 
         MediaMuxer muxer = null;
+        File tempOutputFile = null;
         if (sSaveResults) {
             new File(outputPath).delete();
             muxer = new MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+        } else {
+            tempOutputFile = File.createTempFile("xheaac", ".mp4",
+                    ApplicationProvider.getApplicationContext().getCacheDir());
+            muxer = new MediaMuxer(tempOutputFile.getPath(),
+                    MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
         }
 
         try {
-            if (sSaveResults) {
-                encode(codec, muxer, fis, wavInfo, verifier);
-            } else {
-                encodeWithoutMuxer(codec, fis, wavInfo, verifier);
-            }
+            encode(codec, muxer, fis, wavInfo, verifier);
         } finally {
             if (fis != null) {
                 fis.close();
@@ -299,90 +356,15 @@ public class EncoderTestXheAac {
                 muxer.release();
             }
         }
-    }
 
-    private void encodeWithoutMuxer(MediaCodec codec, InputStream fis, WavInfo wavInfo,
-                                    StreamVerifier verifier) throws IOException {
-        codec.start();
-
-        final int inputBytesPerSample = wavInfo.channels * (wavInfo.bitsPerSample / 8);
-
-        boolean sawInputEOS = false;
-        boolean sawOutputEOS = false;
-
-        long presentationTimeUs = 0;
-        long totalSamplesQueued = 0;
-        byte[] buffer = new byte[AAC_FRAME_SIZE * inputBytesPerSample];
-        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-        MediaFormat outputFormat = null;
-
-        while (!sawOutputEOS) {
-            // Feed input
-            if (!sawInputEOS) {
-                int inputBufferId = codec.dequeueInputBuffer(K_TIMEOUT_US);
-                if (inputBufferId >= 0) {
-                    ByteBuffer inputBuffer = codec.getInputBuffer(inputBufferId);
-                    inputBuffer.clear();
-
-                    int read = fis.read(buffer);
-                    presentationTimeUs = totalSamplesQueued * 1000000L / wavInfo.sampleRate;
-
-                    if (read == -1) {
-                        codec.queueInputBuffer(inputBufferId, 0, 0, presentationTimeUs,
-                                MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-                        sawInputEOS = true;
-                    } else {
-                        inputBuffer.put(buffer, 0, read);
-                        codec.queueInputBuffer(inputBufferId, 0, read, presentationTimeUs, 0);
-                        totalSamplesQueued += (read / inputBytesPerSample);
-                        presentationTimeUs += (read / inputBytesPerSample)
-                                * 1000000L / wavInfo.sampleRate;
-                    }
-                }
-            }
-
-            // Get output
-            int outputBufferId = codec.dequeueOutputBuffer(info, K_TIMEOUT_US);
-
-            if (outputBufferId >= 0) {
-                assertTrue("The output timestamp is larger than the input timestamp",
-                        presentationTimeUs >= info.presentationTimeUs);
-
-                ByteBuffer outputBuffer = codec.getOutputBuffer(outputBufferId);
-                if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
-                    verifier.checkDecoderConfig(outputBuffer);
-                } else {
-                    outputBuffer.position(info.offset);
-                    outputBuffer.limit(info.offset + info.size);
-                    verifier.checkFrame(outputBuffer,
-                            (info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0);
-                }
-                codec.releaseOutputBuffer(outputBufferId, false);
-
-                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                    sawOutputEOS = true;
-                    verifier.checkEndOfStream();
-                }
-            } else if (outputBufferId == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                outputFormat = codec.getOutputFormat();
+        try {
+            verifier.reset();
+            checkMp4(sSaveResults ? outputPath : tempOutputFile.getPath(), wavInfo, verifier);
+        } finally {
+            if (tempOutputFile != null) {
+                tempOutputFile.delete();
             }
         }
-        assertNotNull("No INFO_OUTPUT_FORMAT_CHANGED event was fired", outputFormat);
-        assertEquals("The output sample format does not match", MediaFormat.MIMETYPE_AUDIO_AAC,
-                outputFormat.getString(MediaFormat.KEY_MIME));
-        assertEquals("The number of input and output channels does not match", wavInfo.channels,
-                outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT));
-        int sampleRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE);
-        assertTrue("The output sample rate does not match the expected values: "
-                + Integer.toString(sampleRate), sampleRate == 44100 || sampleRate == 48000);
-
-        // The PTS of the last output frame must differ by no more than 1 frame length from the
-        // total input duration
-        long tolerance = AAC_FRAME_SIZE * 1000000L /
-                outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE);
-        assertTrue("The last output timestamp does not match the end-of-stream timestamp",
-                info.presentationTimeUs <= presentationTimeUs
-                        && (info.presentationTimeUs + tolerance) >= presentationTimeUs);
     }
 
     private static class BitParser {
@@ -456,6 +438,16 @@ public class EncoderTestXheAac {
             this.expectedCoreMode = coreMode;
             this.expectedStereoConfigIndex = stereoConfigIndex;
             this.expectedSampleRate = sampleRate;
+        }
+
+        void reset() {
+            elementTypes = null;
+            defaultLengths = null;
+            payloadFragmentations = null;
+            extElementTypes = null;
+            accumulatedBits = 0;
+            accumulatedDuration = 0;
+            firstFrame = false;
         }
 
         public void checkDecoderConfig(ByteBuffer buffer) {
