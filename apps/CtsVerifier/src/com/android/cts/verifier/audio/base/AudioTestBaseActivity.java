@@ -1,0 +1,170 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.cts.verifier.audio.base;
+
+import android.content.res.Configuration;
+import android.os.Bundle;
+
+import com.android.cts.verifier.PassFailButtons;
+import com.android.cts.verifier.TestListActivity;
+import com.android.cts.verifier.audio.reportlog.AudioMetricsRepository;
+import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
+import com.android.cts.verifier.audio.reportlog.AudioTestInfoReporter;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.AudioTestHarness;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
+
+/**
+ * Universal abstract parent class designed to manage and standardize all manual CTS-V UI audio
+ * tests. Ensures uniform test status extraction and guarantees state injection directly into the
+ * CtsVerifierReportLog.
+ */
+public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
+        implements AudioTestInfoReporter {
+
+    private AudioTestInfoManager mTestInfoManager;
+
+    @Override
+    public AudioTestInfoManager getTestInfoManager() {
+        return mTestInfoManager;
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        mTestInfoManager =
+                new AudioTestInfoManager(
+                        getTestName(),
+                        TestListActivity.sCurrentDisplayMode,
+                        AudioTestHarness.MANUAL);
+
+        getTestInfoManager().addListener(newInfo -> updateUiState());
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // Ensure display mode remains perfectly synchronized if CtsVerifier retains instance
+        setTestInfo(
+                getTestInfo().toBuilder()
+                        .setDisplayMode(TestListActivity.sCurrentDisplayMode)
+                        .build());
+    }
+
+    /** Safely synchronizes the standard PassFailButtons UI with the active TestInfo state. */
+    private void updateUiState() {
+        if (getPassButton() == null) {
+            return;
+        }
+
+        boolean canPass = false;
+        switch (getTestInfo().getTestStatus()) {
+            case TEST_STATUS_PASSED:
+            case TEST_STATUS_SKIPPED:
+            case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
+            case TEST_STATUS_PASSED_ON_COMPLETION:
+                canPass = true;
+                break;
+            case TEST_STATUS_FAILED:
+            case TEST_STATUS_NOT_RUN:
+            case TEST_STATUS_UNSPECIFIED:
+            default:
+                canPass = false;
+                break;
+        }
+        getPassButton().setEnabled(canPass && isReportLogOkToPass());
+    }
+
+
+
+    @Override
+    public final boolean requiresReportLog() {
+        return true; // Enables PassFailButtons storage permission and UI checks
+    }
+
+    @Override
+    public final String getReportFileName() {
+        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    }
+
+    @Override
+    public final String getReportSectionName() {
+        return AudioMetricsRepository.ROOT_METRICS_FIELD_NAME;
+    }
+
+
+
+    @Override
+    public final void recordTestResults() {
+        reportTestMetrics();
+    }
+
+    @Override
+    public void setTestResultAndFinish(boolean passed) {
+        TestStatus currentStatus = getTestInfo().getTestStatus();
+
+        if (!passed) {
+            // If passed is false, ensure status is FAILED with descriptive details
+            switch (currentStatus) {
+                case TEST_STATUS_PASSED:
+                case TEST_STATUS_SKIPPED:
+                case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
+                case TEST_STATUS_PASSED_ON_COMPLETION:
+                    // User pressed FAIL button despite passing or skipped metrics
+                    markAsFailed("Explicit failure despite passing/skipped metrics.");
+                    break;
+                case TEST_STATUS_UNSPECIFIED:
+                case TEST_STATUS_NOT_RUN:
+                    // User pressed FAIL button without completing test
+                    markAsFailed("Explicit failure without completing test.");
+                    break;
+                case TEST_STATUS_FAILED:
+                default:
+                    // Already failed. Preserve existing custom failure details and metrics.
+                    break;
+            }
+        } else {
+            // passed is true
+            switch (currentStatus) {
+                case TEST_STATUS_FAILED:
+                    // Contradiction! A tester pressed Pass or a test explicitly called
+                    // setTestResultAndFinish(true)
+                    // despite failing underlying metrics. Record as a soft-fail audit trail
+                    // (PASSED_ON_COMPLETION)
+                    // to avoid production crashes by throwing exceptions.
+                    markAsFailedButNotMandated("Explicit pass despite failed metrics.");
+                    break;
+                case TEST_STATUS_UNSPECIFIED:
+                case TEST_STATUS_NOT_RUN:
+                    // Transition to passed
+                    markAsPassed("Explicit pass without completing test.");
+                    break;
+                case TEST_STATUS_PASSED:
+                case TEST_STATUS_SKIPPED:
+                case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
+                case TEST_STATUS_PASSED_ON_COMPLETION:
+                default:
+                    // Preserve existing passing/skipped/soft-pass status
+                    break;
+            }
+        }
+
+        super.setTestResultAndFinish(passed);
+    }
+}

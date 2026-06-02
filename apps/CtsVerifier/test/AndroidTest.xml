@@ -14,7 +14,7 @@
      limitations under the License.
 -->
 
-<configuration description="Config for CtsVerifierMegaAudioTest">
+<configuration description="Config for CtsVerifierAudioLibTest">
     <option name="test-suite-tag" value="cts" />
     <option name="config-descriptor:metadata" key="component" value="media" />
     <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
@@ -23,11 +23,12 @@
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <option name="test-file-name" value="CtsVerifierMegaAudioTest.apk" />
+        <option name="test-file-name" value="CtsVerifierAudioLibTest.apk" />
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
-        <option name="package" value="org.hyphonate.megaaudio.duplex.test" />
+        <option name="package" value="com.android.cts.verifier.audio.test" />
         <option name="include-filter" value="org.hyphonate.megaaudio" />
+        <option name="include-filter" value="com.android.cts.verifier.audio" />
     </test>
 </configuration>

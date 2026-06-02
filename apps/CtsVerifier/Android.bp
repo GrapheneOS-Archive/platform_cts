@@ -107,6 +107,8 @@ android_library {
         "its-service",
         "cts-verifier-usb-common",
         "audio_rts_api_proto_java",
+        "schema_test_metrics_all_test_metrics_java_proto",
+        "gson",
     ],
 
     libs: [
@@ -133,30 +135,14 @@ android_library {
     },
 }
 
-android_library {
-    name: "CtsVerifierAudioLib",
-    srcs: [
-        "src/com/android/cts/verifier/audio/analyzers/*.java",
-        "src/com/android/cts/verifier/audio/audiolib/*.java",
-        "src/com/android/cts/verifier/audio/ui/*.java",
-        "src/com/android/cts/verifier/audio/wavelib/*.java",
-        "src/org/hyphonate/megaaudio/**/*.java",
-    ],
-    libs: [
-        "guava",
-        "androidx.annotation_annotation",
-    ],
-    platform_apis: true,
-    manifest: "AndroidManifestAudioLib.xml",
-}
-
 android_test {
-    name: "CtsVerifierMegaAudioTest",
+    name: "CtsVerifierAudioLibTest",
     srcs: [
-        "test/src/**/*.java",
+        "test/src/com/android/cts/verifier/audio/**/*.java",
+        "test/src/org/hyphonate/megaaudio/**/*.java",
     ],
     static_libs: [
-        "CtsVerifierAudioLib",
+        "CtsVerifierLibT",
         "androidx.test.core",
         "androidx.test.rules",
         "androidx.test.ext.junit",
