@@ -19,6 +19,7 @@
 id: "5.1/H-1-10"
 group: GROUP_MEDIA
 name: "Video Decoder Sessions"
+comment: "concurrent_fps is calculated as instance_count * 30 * .95 = 114.0"
 abbreviated_spec:
   "Total 4; {{if eq .resolution 2160}}3@4K30 (incl 1 secure) + 1@1080p30; ≤2 "
   "sessions in 10-bit HDR{{else}}4 instances @ 1080p30, incl 1 "
