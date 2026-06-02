@@ -23,6 +23,7 @@ import static com.google.common.truth.TruthJUnit.assume;
 
 import android.content.Context;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.platform.test.annotations.AsbSecurityTest;
 import android.view.InputChannel;
 import android.view.KeyEvent;
@@ -87,8 +88,10 @@ public class CVE_2025_26450 extends StsExtraBusinessLogicTestCase {
                                             }
                                         });
 
-                // Instantiate 'IInputMethodSessionWrapper' via reflection using 'context', proxy
-                // 'InputMethodSession', and InputChannel 'channels[0]' for event injection.
+                // Instantiate 'IInputMethodSessionWrapper' via reflection. We pass null for the
+                // InputChannel to prevent the wrapper's constructor from creating its own
+                // internal receiver, which would consume the native channel. This allows the test
+                // to manually register its own receiver and control event injection.
                 Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
                 Constructor<?> IInputMethodSessionWrapperClassCtor =
                         IInputMethodSessionWrapperClass.getDeclaredConstructor(
@@ -96,7 +99,7 @@ public class CVE_2025_26450 extends StsExtraBusinessLogicTestCase {
                 IInputMethodSessionWrapperClassCtor.setAccessible(true);
                 Object IInputMethodSessionWrapperClassObject =
                         IInputMethodSessionWrapperClassCtor.newInstance(
-                                context.getApplicationContext(), inputMethodSession, channels[0]);
+                                context.getApplicationContext(), inputMethodSession, null);
 
                 // Reflectively instantiate 'ImeInputEventReceiver' (inner class) with the outer
                 // class instance, client-side 'InputChannel', and main 'Looper' to prepare for
@@ -125,13 +128,20 @@ public class CVE_2025_26450 extends StsExtraBusinessLogicTestCase {
                     }
                 }
 
+                // Ensure uptime is at least 'DEFAULT_MAX_POLL_TIME_MS' to avoid future timestamps.
+                long uptime = SystemClock.uptimeMillis();
+                if (uptime < DEFAULT_MAX_POLL_TIME_MS) {
+                    SystemClock.sleep(DEFAULT_MAX_POLL_TIME_MS - uptime);
+                }
+
                 // Set event 'downTime' and  'eventTime' far enough to exceed
                 // 'KEY_EVENT_ALLOW_PERIOD_MS', with a margin to accommodate any future increase in
                 // the threshold.
+                long eventTime = SystemClock.uptimeMillis() - DEFAULT_MAX_POLL_TIME_MS;
                 KeyEvent injectedKeyEvent =
                         new KeyEvent(
-                                DEFAULT_MAX_POLL_TIME_MS, // downTime
-                                DEFAULT_MAX_POLL_TIME_MS, // eventTime
+                                eventTime, // downTime
+                                eventTime, // eventTime
                                 KeyEvent.ACTION_DOWN, // action
                                 KeyEvent.KEYCODE_A, // code
                                 0, // repeat
