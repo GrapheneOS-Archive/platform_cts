@@ -239,20 +239,20 @@ public abstract class BaseVoiceInteractionService extends VoiceInteractionServic
     @Override
     public void onPrepareToShowSession(Bundle args, int flags) {
         Log.d(mTag, "onPrepareToShowSession args = " + args + ", flags =" + flags);
+        mPrepareToShowSessionArgs = args;
+        mPrepareToShowSessionFlags = flags;
         if (sPrepareToShowSessionLatch != null) {
             sPrepareToShowSessionLatch.countDown();
         }
-        mPrepareToShowSessionArgs = args;
-        mPrepareToShowSessionFlags = flags;
     }
 
     @Override
     public void onShowSessionFailed(Bundle args) {
         Log.d(mTag, "onShowSessionFailed args = " + args);
+        mShowSessionFailedArgs = args;
         if (sShowSessionFailedLatch != null) {
             sShowSessionFailedLatch.countDown();
         }
-        mShowSessionFailedArgs = args;
     }
 
     /**
