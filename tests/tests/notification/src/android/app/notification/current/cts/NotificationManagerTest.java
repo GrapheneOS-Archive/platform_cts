@@ -1113,6 +1113,8 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 true);
         // wait for notification listener to get response
         notificationRankingLatch.await(500, TimeUnit.MILLISECONDS);
+        mListener = TestNotificationListener.getInstance();
+        assertNotNull(mListener);
         NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
         Ranking outRanking = new Ranking();
         for (String key : rankingMap.getOrderedKeys()) {
@@ -1129,6 +1131,8 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 false);
         // wait for notification listener to get response
         notificationRankingLatch.await(500, TimeUnit.MILLISECONDS);
+        mListener = TestNotificationListener.getInstance();
+        assertNotNull(mListener);
         rankingMap = mListener.mRankingMap;
         for (String key : rankingMap.getOrderedKeys()) {
             if (key.contains(mListener.getPackageName())) {
@@ -1370,6 +1374,8 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
         sendNotification(1, R.drawable.black);
         // wait for notification listener to receive notification
         postedLatch.await(500, TimeUnit.MILLISECONDS);
+        mListener = TestNotificationListener.getInstance();
+        assertNotNull(mListener);
         assertEquals(1, mListener.mPosted.size()); // apps targeting P receive notification
         NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
         Ranking outRanking = new Ranking();

@@ -83,7 +83,6 @@ public class NotificationHelper {
 
     private final Context mContext;
     private final NotificationManager mNotificationManager;
-    private TestNotificationListener mNotificationListener;
     private TestNotificationAssistant mAssistant;
 
     public NotificationHelper(Context context) {
@@ -188,7 +187,7 @@ public class NotificationHelper {
      */
     public boolean isNotificationGone(String key) {
         for (long totalWait = 0; totalWait < MAX_WAIT_TIME; totalWait += SHORT_WAIT_TIME) {
-            if (mNotificationListener.mRemovedReasons.containsKey(key)) {
+            if (TestNotificationListener.getInstance().mRemovedReasons.containsKey(key)) {
                 return true;
             }
             try {
@@ -216,25 +215,27 @@ public class NotificationHelper {
                 return new ArrayList<>(
                         Arrays.asList(mNotificationManager.getActiveNotifications()));
             case POSTED:
-                return new ArrayList(mNotificationListener.mPosted);
+                return new ArrayList(TestNotificationListener.getInstance().mPosted);
             case REMOVED:
-                return new ArrayList<>(mNotificationListener.mRemoved);
+                return new ArrayList<>(TestNotificationListener.getInstance().mRemoved);
             case SNOOZED:
                 return new ArrayList<>(
-                        Arrays.asList(mNotificationListener.getSnoozedNotifications()));
+                        Arrays.asList(
+                                TestNotificationListener.getInstance().getSnoozedNotifications()));
             case LISTENER:
             default:
                 return new ArrayList<>(
-                        Arrays.asList(mNotificationListener.getActiveNotifications()));
+                        Arrays.asList(
+                                TestNotificationListener.getInstance().getActiveNotifications()));
         }
     }
 
     private NotificationListenerService.RankingMap getRankingMap(SEARCH_TYPE searchType) {
         switch (searchType) {
             case POSTED:
-                return mNotificationListener.mRankingMap;
+                return TestNotificationListener.getInstance().mRankingMap;
             case LISTENER:
-                return mNotificationListener.getCurrentRanking();
+                return TestNotificationListener.getInstance().getCurrentRanking();
             default:
                 return null;
         }
@@ -244,11 +245,10 @@ public class NotificationHelper {
         String command = " cmd notification allow_listener "
                 + pkg + "/" + TestNotificationListener.class.getName() + " " + mContext.getUserId();
         runCommand(command, InstrumentationRegistry.getInstrumentation());
-        mNotificationListener = TestNotificationListener.getInstance();
-        if (mNotificationListener != null) {
-            mNotificationListener.addTestPackage(pkg);
+        if (TestNotificationListener.getInstance() != null) {
+            TestNotificationListener.getInstance().addTestPackage(pkg);
         }
-        return mNotificationListener;
+        return TestNotificationListener.getInstance();
     }
 
     public void disableListener(String pkg) throws IOException {
