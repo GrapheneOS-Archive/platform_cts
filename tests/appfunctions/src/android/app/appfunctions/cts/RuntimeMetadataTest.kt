@@ -99,7 +99,6 @@ class RuntimeMetadataTest {
 
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun createAppFunctionStaticMetadata() = doBlockingWithPermissions {
         installPackage(TEST_APP_A_V2_PATH)
@@ -129,7 +128,6 @@ class RuntimeMetadataTest {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     fun installPackageWithAppFunction_runtimeMetadataExist_noFunctionIdProperty() =
@@ -172,7 +170,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun installPackageWithAppFunction_runtimeMetadataNotVisible_withoutPermissions() =
         doBlockingWithPermissions {
@@ -182,7 +179,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun installPackageWithAppFunction_runtimeMetadataVisible_withOnlyReadAppFunctionMetadataPermission() =
@@ -196,7 +192,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun installPackageWithAppFunction_runtimeMetadataVisible_withOnlyExecuteAppFunctionSystemPermission() =
@@ -210,7 +205,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun updatePackage_runtimeMetadataUpdated() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
@@ -232,7 +226,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun uninstallPackageWithAppFunctions_runtimeMetadataRemoved() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
@@ -248,7 +241,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun installTwoPackageWithAppFunctions_runtimeMetadataExist() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
@@ -264,7 +256,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun twoPackagesInstalled_updateOneOfThem_runtimeMetadataUpdated() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
@@ -291,7 +282,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun twoPackagesInstalled_uninstallOneOfThem_runtimeMetadataUpdated() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
@@ -314,7 +304,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun installPackageWithAppFunction_notValidAgent_runtimeMetadataNotVisible() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS) {

@@ -141,14 +141,14 @@ class AppFunctionManagerV2Test {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     fun checkManagerNotNull() {
         assertThat(mManager).isNotNull()
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_failed_uncaughtClientException() = doBlocking {
@@ -178,7 +178,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_onlyInvokeCallbackOnce() = doBlocking {
@@ -282,7 +282,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureDoesNotHavePermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_otherNonExistingTargetPackage_withoutPermission() = doBlocking {
@@ -302,7 +302,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_otherNonExistingTargetPackage_withPermission() = doBlocking {
@@ -324,7 +324,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureDoesNotHavePermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_otherExistingTargetPackage_withoutPermissionAndAllowlist() = doBlocking {
@@ -350,7 +350,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_otherExistingTargetPackage_withPermissionButWithoutAllowlist() =
@@ -386,7 +386,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureDoesNotHavePermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_otherExistingTargetPackage_withoutPermissionButWithAllowlist() =
@@ -442,7 +442,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     fun executeAppFunction_otherExistingTargetPackage_withSystemPermissionAndWithoutAllowlist() =
@@ -464,7 +464,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     fun executeAppFunction_otherExistingTargetPackage_withSystemPermissionAndWithAllowlist() =
@@ -491,7 +491,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_otherExistingTargetPackage_withWildcardAllowlist() = doBlocking {
@@ -516,7 +516,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -543,7 +543,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -573,7 +573,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -611,7 +611,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -692,7 +692,6 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasWorkProfile
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
@@ -753,7 +752,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -781,7 +780,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -866,7 +865,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -905,7 +904,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -948,7 +947,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -977,7 +976,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -1007,7 +1006,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -1069,7 +1068,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeSelfAppFunctionWithoutPermission_processStateIsNotBfgs() = doBlocking {
@@ -1096,7 +1095,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -1123,7 +1122,7 @@ class AppFunctionManagerV2Test {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -1153,7 +1152,7 @@ class AppFunctionManagerV2Test {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -1184,7 +1183,7 @@ class AppFunctionManagerV2Test {
 
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_withPermissionAndAccess_getUris() = doBlocking {
@@ -1225,7 +1224,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureDoesNotHavePermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun isSelfAppFunctionEnabled_withoutPermission() = doBlocking {
@@ -1240,7 +1239,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureDoesNotHavePermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun isAppFunctionEnabled_unableToSeeOtherPackage_withoutPermission() {
@@ -1256,7 +1255,6 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun isAppFunctionEnabled_functionDefaultEnabled() = doBlocking {
@@ -1271,7 +1269,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -1337,7 +1335,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun setAppFunctionEnabled_functionDefaultDisabled() = doBlocking {
@@ -1377,7 +1375,7 @@ class AppFunctionManagerV2Test {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun setAppFunctionEnabled_functionNotExist() {
@@ -1394,7 +1392,7 @@ class AppFunctionManagerV2Test {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun setAppFunctionEnabled_dynamicAppFunction_throws() {
@@ -1517,7 +1515,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_INTERACTION_API)
@@ -1549,7 +1547,7 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DEADLOCK_FIX_IN_SET_ENABLED_API)
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)

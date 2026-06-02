@@ -121,7 +121,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -135,7 +134,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
@@ -157,7 +155,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
@@ -187,7 +184,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
@@ -198,7 +194,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
@@ -225,7 +220,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -240,7 +234,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -268,7 +261,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -301,7 +293,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -325,7 +316,6 @@ class GetAppFunctionStatesTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)

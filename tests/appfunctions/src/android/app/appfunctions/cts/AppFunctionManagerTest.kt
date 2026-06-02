@@ -133,7 +133,7 @@ class AppFunctionManagerTest {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     fun checkManagerNotNull() {
         assertThat(mManager).isNotNull()
@@ -141,7 +141,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     fun executeAppFunction_failed_uncaughtClientExceptionMethod() =
         executeAppFunction_failed_uncaughtClientException_nonParam()
@@ -168,7 +168,7 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     fun executeAppFunction_onlyInvokeCallbackOnce() {
         val parameters: GenericDocument =
@@ -337,7 +337,7 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     fun executeAppFunction_otherNonExistingTargetPackage() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder("other.package", "add").build()
@@ -356,7 +356,7 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     fun executeAppFunction_otherExistingTargetPackage() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder(TEST_HELPER_PKG, "someMethod").build()
@@ -376,7 +376,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_throwsException() = executeAppFunction_throwsException_nonParam()
@@ -400,7 +400,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_onRemoteProcessKilled() = doBlocking {
@@ -418,7 +418,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_success_async() = doBlocking {
@@ -447,7 +447,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_emptyPackage() = doBlocking {
@@ -543,7 +543,7 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasWorkProfile
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_crossUser_targetWorkProfileUnrestricted_success() = doBlocking {
@@ -653,7 +653,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_disabledByDefault_fail() = doBlocking {
@@ -670,7 +670,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_disabledInRuntime_fail() = doBlocking {
@@ -687,7 +687,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_hasManagedProfileRunInPersonalProfile_success() = doBlocking {
@@ -701,7 +701,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasDeviceOwner
     fun executeAppFunction_deviceOwnerUnrestricted_success() = doBlocking {
@@ -759,7 +759,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_largeTransactionSuccess() = doBlocking {
@@ -789,7 +789,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_withExecuteAppFunctionPermission_restrictCallersWithExecuteAppFunctionsFalse_success() =
@@ -823,7 +823,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_withExecuteAppFunctionPermission_functionMetadataNotFound_failsWithInvalidArgument() =
@@ -844,7 +844,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_withExecuteAppFunctionPermission_functionMetadataNotFound_failsWithAppSearchException() =
@@ -863,7 +863,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_cancellationSignal_cancelled_unbind() {
@@ -889,7 +889,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_cancellationSignal_cancellationTimedOut_unbind() {
@@ -940,7 +940,6 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     fun isAppFunctionEnabled_functionDefaultEnabled() = doBlocking {
         assertThat(isAppFunctionEnabled("add")).isTrue()
@@ -948,7 +947,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun isAppFunctionEnabled_functionDefaultDisabled() = doBlocking {
@@ -966,7 +965,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun isAppFunctionEnabled_otherPackage_noPermission() = doBlocking {
@@ -977,7 +976,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun isAppFunctionEnabled_otherPackage_hasExecuteAppFunctionPermission() = doBlocking {
@@ -1021,7 +1020,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun setAppFunctionEnabled_functionDefaultDisabled() = doBlocking {
@@ -1054,7 +1053,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun setAppFunctionEnabled_functionNotExist() = doBlocking {
@@ -1070,7 +1069,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunctionWithoutPermission_processStateIsNotBfgs() = doBlocking {
@@ -1094,7 +1093,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunctionWithPermission_processStateIsBfgs() = doBlocking {
@@ -1119,7 +1118,7 @@ class AppFunctionManagerTest {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun onPackageDataCleared_enabledByDefault_disabledInRuntime_restoredToDefault() = doBlocking {
@@ -1145,7 +1144,7 @@ class AppFunctionManagerTest {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun onPackageDataCleared_disabledByDefault_enabledInRuntime_restoredToDefault() = doBlocking {

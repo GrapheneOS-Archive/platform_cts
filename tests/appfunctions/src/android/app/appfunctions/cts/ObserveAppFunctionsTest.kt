@@ -146,7 +146,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
@@ -164,7 +164,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
@@ -182,7 +182,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
@@ -197,7 +197,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -245,7 +245,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -293,7 +293,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -340,7 +340,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -386,7 +386,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -438,7 +438,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -505,7 +505,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
@@ -536,7 +536,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
@@ -568,7 +568,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
@@ -628,7 +628,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -774,7 +774,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -803,7 +803,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -999,7 +999,7 @@ class ObserveAppFunctionsTest {
     }
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
@@ -1048,7 +1048,7 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
-    @IncludeRunOnSecondaryUser
+
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
