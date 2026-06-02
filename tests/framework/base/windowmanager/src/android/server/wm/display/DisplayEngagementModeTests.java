@@ -19,6 +19,7 @@ package android.server.wm.display;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 
 import android.content.Context;
 import android.content.Intent;
@@ -26,6 +27,8 @@ import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.os.Process;
+import android.os.UserManager;
 import android.server.wm.WindowContextTestActivity;
 import android.server.wm.WindowManagerState;
 import android.view.WindowManager;
@@ -241,6 +244,9 @@ public class DisplayEngagementModeTests extends WindowContextTestBase {
     @Test
     public void testRequestEngagementControlState_dispatchesToConsumer()
             throws InterruptedException {
+        assumeFalse("Non-system Activity cannot be launched on headless system user",
+                UserManager.isHeadlessSystemUserMode()
+                        && Process.myUserHandle().isSystem());
         final WindowManagerState.DisplayContent display =
                 createManagedVirtualDisplaySession()
                         .setSimulateDisplay(true)
