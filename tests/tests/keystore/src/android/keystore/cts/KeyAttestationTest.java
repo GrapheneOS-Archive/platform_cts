@@ -85,6 +85,7 @@ import android.security.keystore.DeviceIdAttestationException;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.security.keystore.KeyStoreManager;
+import android.security.keystore.SecureKeyImportUnavailableException;
 import android.util.ArraySet;
 import android.util.Log;
 
@@ -2474,10 +2475,22 @@ public class KeyAttestationTest {
     // will throw a new exception if the error is an ID attestation failure that can't
     // be ignored.
     private boolean isIgnorableIdAttestationFailure(Throwable e) throws Exception {
-        if (!(e.getCause() instanceof KeyStoreException)) {
+        // When `generateKeyPair` fails during ID attestation:
+        //   - Typically, a `ProviderException` is thrown, with the underlying `KeyStoreException`
+        //     as its cause.
+        //   - However, when `PURPOSE_WRAP_KEY` is used, a `SecureKeyImportUnavailableException` is
+        //     thrown instead. This exception wraps the `ProviderException`, which in turn wraps
+        //     the `KeyStoreException`.
+        Throwable cause = e.getCause();
+        if (e instanceof SecureKeyImportUnavailableException) {
+            if (cause != null) {
+                cause = cause.getCause();
+            }
+        }
+        if (!(cause instanceof KeyStoreException)) {
             return false;
         }
-        if (((KeyStoreException) e.getCause()).getNumericErrorCode()
+        if (((KeyStoreException) cause).getNumericErrorCode()
                 != KeyStoreException.ERROR_ID_ATTESTATION_FAILURE) {
             return false;
         }
