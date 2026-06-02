@@ -54,7 +54,6 @@ public class DisplayEngagementModeTests extends WindowContextTestBase {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_ENGAGEMENT_MODE)
     @ApiTest(
             apis = {
                 "android.view.WindowManager#setDisplayEngagementMode",
@@ -132,7 +131,6 @@ public class DisplayEngagementModeTests extends WindowContextTestBase {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_ENGAGEMENT_MODE)
     @ApiTest(
             apis = {
                 "android.view.WindowManager#registerDisplayEngagementModeCallback",
@@ -180,7 +178,6 @@ public class DisplayEngagementModeTests extends WindowContextTestBase {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_ENGAGEMENT_MODE)
     @ApiTest(
             apis = {
                 "android.view.WindowManager#registerDisplayEngagementModeCallback",
