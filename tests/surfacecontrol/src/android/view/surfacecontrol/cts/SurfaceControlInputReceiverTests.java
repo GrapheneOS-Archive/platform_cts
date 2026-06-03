@@ -23,6 +23,7 @@ import static android.server.wm.CtsWindowInfoUtils.sendTap;
 import static android.server.wm.CtsWindowInfoUtils.tapOnWindowCenter;
 import static android.server.wm.CtsWindowInfoUtils.waitForNthWindowFromTop;
 import static android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry;
+import static android.server.wm.CtsWindowInfoUtils.waitForWindowInfo;
 import static android.server.wm.CtsWindowInfoUtils.waitForWindowInfos;
 import static android.server.wm.CtsWindowInfoUtils.waitForWindowOnTop;
 import static android.server.wm.CtsWindowInfoUtils.waitForWindowVisible;
@@ -346,6 +347,9 @@ public class SurfaceControlInputReceiverTests {
             });
             Point tappedCoords = new Point();
             IBinder clientToken = mWm.getSurfaceControlInputClientToken(helper.mEmbeddedSc);
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .syncInputTransactions(true);
             tapOnWindowCenter(InstrumentationRegistry.getInstrumentation(),
                     () -> clientToken, tappedCoords, mDisplayId);
             assertTrue("Failed to receive touch event on host",
@@ -693,6 +697,13 @@ public class SurfaceControlInputReceiverTests {
             assertAndDumpWindowState(TAG,
                     "Failed to wait for SurfaceControl with Input to be visible",
                     waitForWindowVisible(clientToken, mActivity.getDisplayId()));
+            assertTrue(
+                    "Failed to wait for host window to be touchable",
+                    waitForWindowInfo(
+                            windowInfo -> windowInfo.isTouchable,
+                            Duration.ofSeconds(WAIT_TIME_S),
+                            () -> mActivity.getWindow().getDecorView().getWindowToken(),
+                            mActivity.getDisplayId()));
         }
 
         private void tearDown() {
