@@ -108,8 +108,19 @@ class YuvPlusJpegTest(its_base_test.ItsBaseTest):
           rgb_means_yuv, rgb_means_jpg)
       msg = f'RMS diff: {rms_diff:.4f}'
       logging.debug('%s', msg)
+      marginal_pass_msgs = []
       if rms_diff >= _THRESHOLD_MAX_RMS_DIFF:
         raise AssertionError(msg + f', spec: {_THRESHOLD_MAX_RMS_DIFF}')
+      else:
+        marginal_pass_tol = (_THRESHOLD_MAX_RMS_DIFF *
+                             its_session_utils.MARGINAL_PASS_FACTOR)
+        if rms_diff >= marginal_pass_tol:
+          marginal_pass_msgs.append(f'{msg}, ATOL: {marginal_pass_tol:.4f}')
+
+      if marginal_pass_msgs:
+        for msg in marginal_pass_msgs:
+          logging.warning('%s\n%s',
+                          its_session_utils.MARGINAL_PASSING_MESSAGE, msg)
 
       # Log rms-diff, so that it can be written to the report log.
       print(f'test_yuv_plus_jpeg_rms_diff:{rms_diff:.4f}')

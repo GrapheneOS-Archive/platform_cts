@@ -79,6 +79,7 @@ class YuvPlusDngTest(its_base_test.ItsBaseTest):
       # Transform/Matrix check: note value can return None
       first_api_level = its_session_utils.get_first_api_level(self.dut.serial)
       e_msg = ''
+      marginal_pass_msgs = []
       if first_api_level >= its_session_utils.ANDROID15_API_LEVEL:
         for i in (1, 2):
           if props.get(f'android.sensor.calibrationTransform{i}'):
@@ -89,14 +90,26 @@ class YuvPlusDngTest(its_base_test.ItsBaseTest):
                 calibration_xform)
             logging.debug('Float Cal Transform%d: %s',
                           i, str(calibration_xform))
-            if not np.allclose(calibration_xform, _UNITY_MATRIX,
-                               atol=_SENSOR_CALIBRATION_XFORM_ATOL):
+            diff = np.abs(calibration_xform - _UNITY_MATRIX)
+            if not np.all(diff <= _SENSOR_CALIBRATION_XFORM_ATOL):
               e_msg += (
                   f'SENSOR_CALIBRATION_TRANSFORM{i} {calibration_xform} !~= '
                   f'{_UNITY_MATRIX}, ATOL: {_SENSOR_CALIBRATION_XFORM_ATOL}\n'
               )
+            else:
+              marginal_pass_tol = (_SENSOR_CALIBRATION_XFORM_ATOL *
+                                   its_session_utils.MARGINAL_PASS_FACTOR)
+              if np.any(diff >= marginal_pass_tol):
+                marginal_pass_msgs.append(
+                    f'SENSOR_CALIBRATION_TRANSFORM{i} marginally passed. '
+                    f'Max diff: {np.max(diff):.4f}, ATOL: {marginal_pass_tol:.4f}'
+                )
           else:
             logging.debug('Check skipped: no SENSOR_CALIBRATION_TRANSFORM%d', i)
+      if marginal_pass_msgs:
+        for msg in marginal_pass_msgs:
+          logging.warning('%s\n%s',
+                          its_session_utils.MARGINAL_PASSING_MESSAGE, msg)
       if e_msg:
         raise AssertionError(e_msg)
 

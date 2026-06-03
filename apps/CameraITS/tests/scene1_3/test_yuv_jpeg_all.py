@@ -219,6 +219,7 @@ class YuvJpegAllTest(its_base_test.ItsBaseTest):
         max_diff = max(max_diff, rms_diff)
       msg = f'Max RMS difference: {max_diff:.4f}'
       logging.debug('%s', msg)
+      marginal_pass_msgs = []
       if max_diff >= _THRESHOLD_MAX_RMS_DIFF:
         for img in yuv_imgs:
           image_processing_utils.write_image(
@@ -231,6 +232,18 @@ class YuvJpegAllTest(its_base_test.ItsBaseTest):
               f'{name_with_log_path}_jpg_{img.shape[1]}x{img.shape[0]}.png'
           )
         raise AssertionError(f'{msg} spec: {_THRESHOLD_MAX_RMS_DIFF}')
+      else:
+        marginal_pass_tol = (_THRESHOLD_MAX_RMS_DIFF *
+                             its_session_utils.MARGINAL_PASS_FACTOR)
+        if max_diff >= marginal_pass_tol:
+          marginal_pass_msgs.append(
+              f'Max RMS diff: {max_diff:.4f}, spec: {marginal_pass_tol:.4f}'
+          )
+
+      if marginal_pass_msgs:
+        for msg in marginal_pass_msgs:
+          logging.warning('%s\n%s',
+                          its_session_utils.MARGINAL_PASSING_MESSAGE, msg)
 
 if __name__ == '__main__':
   test_runner.main()
