@@ -161,18 +161,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         return editTextRef.get();
     }
 
-    public EditText launchTestActivity(String marker,
-            @NonNull AtomicBoolean outEditHasWindowFocusRef) {
-        final EditText editText = launchTestActivity(marker);
-        editText.post(() -> {
-            final ViewTreeObserver observerForEditText = editText.getViewTreeObserver();
-            observerForEditText.addOnWindowFocusChangeListener((hasFocus) ->
-                    outEditHasWindowFocusRef.set(editText.hasWindowFocus()));
-            outEditHasWindowFocusRef.set(editText.hasWindowFocus());
-        });
-        return editText;
-    }
-
     @Test
     public void testOnStartInputCalledOnceIme() throws Exception {
         try (MockImeSession imeSession = createTestImeSession()) {
@@ -895,13 +883,10 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         try (CloseOnce session = CloseOnce.of(new ServiceSession(instrumentation));
              MockImeSession imeSession = createTestImeSession()) {
             final ImeEventStream stream = imeSession.openEventStream();
-            final AtomicBoolean popupTextHasWindowFocus = new AtomicBoolean(false);
-            final AtomicBoolean popupTextHasViewFocus = new AtomicBoolean(false);
-            final AtomicBoolean editTextHasWindowFocus = new AtomicBoolean(false);
 
             // Start a TestActivity and verify the edit text will receive focus and keyboard shown.
             final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
-            final EditText editText = launchTestActivity(marker1, editTextHasWindowFocus);
+            final EditText editText = launchTestActivity(marker1);
 
             // Wait until the MockIme gets bound to the TestActivity.
             expectBindInput(stream, Process.myPid(), TIMEOUT);
@@ -915,34 +900,35 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
              */
             try (var touch = new UinputTouchScreen(instrumentation, display)) {
                 touch.tapOnViewCenter(editText);
-                TestUtils.waitOnMainUntil(editTextHasWindowFocus::get, TIMEOUT);
+                TestUtils.waitOnMainUntil(editText::hasWindowFocus, TIMEOUT);
 
                 expectEvent(stream, editorMatcher("onStartInput", marker1), TIMEOUT);
                 expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
 
                 // Create a popupTextView which from Service with different UI thread.
                 final ServiceSession serviceSession = (ServiceSession) session.mAutoCloseable;
-                final EditText popupTextView = serviceSession.getService().getPopupTextView(
-                        popupTextHasWindowFocus);
-                assertNotSame(popupTextView.getHandler().getLooper(),
-                        serviceSession.getService().getMainLooper());
+                final WindowFocusHandleService service = serviceSession.getService();
+                final EditText popupTextView = service.getPopupTextView();
+                assertNotSame(popupTextView.getHandler().getLooper(), service.getMainLooper());
 
                 // Verify popupTextView will also receive window focus change and soft keyboard
                 // shown after tapping the view.
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
-                popupTextView.post(() -> {
-                    popupTextView.setPrivateImeOptions(marker2);
-                    popupTextHasViewFocus.set(popupTextView.requestFocus());
-                });
-                TestUtils.waitOnMainUntil(popupTextHasViewFocus::get, TIMEOUT);
+                popupTextView.post(
+                        () -> {
+                            popupTextView.setPrivateImeOptions(marker2);
+                            popupTextView.requestFocus();
+                        });
+                TestUtils.waitOnMainUntil(service::hasPopupTextViewFocus, TIMEOUT);
 
                 // Calling requestFocus() triggers WindowFocusHandleService's focus listener,
                 // which clears FLAG_NOT_FOCUSABLE and makes the window focusable.
                 // We must wait for the resulting window focus and onStartInput before tapping,
                 // otherwise the showSoftInput request from the tap might be rejected by WMS
                 // if it arrives before the IME input target is updated.
-                TestUtils.waitOnMainUntil(() -> popupTextHasWindowFocus.get()
-                        && !editTextHasWindowFocus.get(), TIMEOUT);
+                TestUtils.waitOnMainUntil(
+                        () -> service.hasPopupTextWindowFocus() && !editText.hasWindowFocus(),
+                        TIMEOUT);
                 expectEvent(stream, editorMatcher("onStartInput", marker2), TIMEOUT);
 
                 touch.tapOnViewCenter(popupTextView);
@@ -950,8 +936,9 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
 
                 // Tap editText again, verify soft keyboard and window focus will come back.
                 touch.tapOnViewCenter(editText);
-                TestUtils.waitOnMainUntil(() -> editTextHasWindowFocus.get()
-                        && !popupTextHasWindowFocus.get(), TIMEOUT);
+                TestUtils.waitOnMainUntil(
+                        () -> editText.hasWindowFocus() && !service.hasPopupTextWindowFocus(),
+                        TIMEOUT);
                 expectEvent(stream, editorMatcher("onStartInput", marker1), TIMEOUT);
 
                 // Remove the popTextView window and back to test activity, and then verify if
@@ -1022,16 +1009,13 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         final CountDownLatch uiThreadSignal = new CountDownLatch(1);
         try (CloseOnce session = CloseOnce.of(new ServiceSession(instrumentation))) {
-            final AtomicBoolean popupTextHasWindowFocus = new AtomicBoolean(false);
-
             // Create a popupTextView which from Service with different UI thread and set a
             // countDownLatch to verify onCheckIsTextEditor run on UI thread.
             final ServiceSession serviceSession = (ServiceSession) session.mAutoCloseable;
-            serviceSession.getService().setUiThreadSignal(uiThreadSignal);
-            final EditText popupTextView = serviceSession.getService().getPopupTextView(
-                    popupTextHasWindowFocus);
-            assertTrue(popupTextView.getHandler().getLooper()
-                    != serviceSession.getService().getMainLooper());
+            final WindowFocusHandleService service = serviceSession.getService();
+            service.setUiThreadSignal(uiThreadSignal);
+            final EditText popupTextView = service.getPopupTextView();
+            assertNotSame(popupTextView.getHandler().getLooper(), service.getMainLooper());
 
             clickOnViewCenter(popupTextView);
 

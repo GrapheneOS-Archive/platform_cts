@@ -38,7 +38,6 @@ import android.os.IBinder;
 import android.util.Log;
 import android.view.Display;
 import android.view.MotionEvent;
-import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.widget.EditText;
 
@@ -65,9 +64,11 @@ public class WindowFocusHandleService extends Service {
 
     private volatile EditText mPopupTextView;
     private Handler mThreadHandler;
-    private CountDownLatch mUiThreadSignal;
+    private volatile CountDownLatch mUiThreadSignal;
 
     private final UserHelper mUserHelper = new UserHelper();
+    private final AtomicBoolean mPopupTextHasWindowFocus = new AtomicBoolean(false);
+    private final AtomicBoolean mPopupTextHasViewFocus = new AtomicBoolean(false);
 
     @Override
     public void onCreate() {
@@ -121,19 +122,22 @@ public class WindowFocusHandleService extends Service {
                 return true;
             }
         };
-        editText.setOnFocusChangeListener((v, hasFocus) -> {
-            if (v == editText) {
-                WindowManager.LayoutParams params =
-                        (WindowManager.LayoutParams) editText.getLayoutParams();
-                if (hasFocus) {
-                    params.flags &= ~FLAG_NOT_FOCUSABLE;
-                    params.flags |= FLAG_LAYOUT_IN_SCREEN
-                                    | FLAG_WATCH_OUTSIDE_TOUCH
-                                    | FLAG_NOT_TOUCH_MODAL;
-                    wm.updateViewLayout(editText, params);
-                }
-            }
-        });
+        editText.setOnFocusChangeListener(
+                (v, hasFocus) -> {
+                    mPopupTextHasViewFocus.set(hasFocus);
+                    if (v == editText) {
+                        WindowManager.LayoutParams params =
+                                (WindowManager.LayoutParams) editText.getLayoutParams();
+                        if (hasFocus) {
+                            params.flags &= ~FLAG_NOT_FOCUSABLE;
+                            params.flags |=
+                                    FLAG_LAYOUT_IN_SCREEN
+                                            | FLAG_WATCH_OUTSIDE_TOUCH
+                                            | FLAG_NOT_TOUCH_MODAL;
+                            wm.updateViewLayout(editText, params);
+                        }
+                    }
+                });
         editText.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
                 WindowManager.LayoutParams params =
@@ -157,6 +161,8 @@ public class WindowFocusHandleService extends Service {
         // forward to next window.
         // TODO(Bug 77152727): Remove the following code once we define how
         params.softInputMode = SOFT_INPUT_STATE_HIDDEN;
+        editText.getViewTreeObserver()
+                .addOnWindowFocusChangeListener(mPopupTextHasWindowFocus::set);
         wm.addView(editText, params);
         return editText;
     }
@@ -178,21 +184,30 @@ public class WindowFocusHandleService extends Service {
                 () -> mPopupTextView != null, TIMEOUT, "PopupTextView should be created");
     }
 
+    /** Returns whether the popup text view has window focus. */
     @AnyThread
-    public EditText getPopupTextView(
-            @Nullable AtomicBoolean outPopupTextHasWindowFocusRef) throws Exception {
-        if (outPopupTextHasWindowFocusRef != null) {
-            TestUtils.waitOnMainUntil(() -> mPopupTextView != null,
-                    TIMEOUT, "PopupTextView should be created");
+    public boolean hasPopupTextWindowFocus() {
+        return mPopupTextHasWindowFocus.get();
+    }
 
-            mPopupTextView.post(() -> {
-                final ViewTreeObserver observerForPopupTextView =
-                        mPopupTextView.getViewTreeObserver();
-                observerForPopupTextView.addOnWindowFocusChangeListener((hasFocus) ->
-                        outPopupTextHasWindowFocusRef.set(hasFocus));
-            });
+    /** Returns whether the popup text view has view focus. */
+    @AnyThread
+    public boolean hasPopupTextViewFocus() {
+        return mPopupTextHasViewFocus.get();
+    }
+
+    /**
+     * Returns the popup text view.
+     *
+     * @throws IllegalStateException if the popup text view has not been created yet.
+     */
+    @AnyThread
+    public EditText getPopupTextView() {
+        final EditText popup = mPopupTextView;
+        if (popup == null) {
+            throw new IllegalStateException("PopupTextView should be created");
         }
-        return mPopupTextView;
+        return popup;
     }
 
     /**
@@ -214,6 +229,8 @@ public class WindowFocusHandleService extends Service {
             wm.removeView(mPopupTextView);
             mPopupTextView = null;
         }
+        mPopupTextHasViewFocus.set(false);
+        mPopupTextHasWindowFocus.set(false);
     }
 
     @MainThread
