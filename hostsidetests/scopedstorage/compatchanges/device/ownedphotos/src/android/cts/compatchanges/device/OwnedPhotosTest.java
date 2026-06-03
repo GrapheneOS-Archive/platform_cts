@@ -102,13 +102,22 @@ public class OwnedPhotosTest {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     public void testRevokeOwnershipWhenOwnedPhotosEnabled() throws Exception {
         assertThat(CompatChanges.isChangeEnabled(OWNED_PHOTOS_CHANGE_ID)).isTrue();
+
+        // For excluding files that existed before starting this testcase.
+        // Clean up may not be successful when the tests are run on non-system user.
+        int baseFileCount = 0;
+        try (Cursor c = getResultForFilesQuery(sContentResolver, getQueryArgsForMediaFiles())) {
+            assertThat(c).isNotNull();
+            baseFileCount = c.getCount();
+        }
+
         File testFile = new File(getDcimDir(), "testFile" + System.nanoTime() + ".jpg");
         testFile.createNewFile();
         try {
             /* Normal scenario, all files created by the app is owned by the app. */
             try (Cursor c = getResultForFilesQuery(sContentResolver, getQueryArgsForMediaFiles())) {
                 assertThat(c).isNotNull();
-                assertEquals(1, c.getCount());
+                assertEquals(baseFileCount + 1, c.getCount());
             }
 
             /*
@@ -118,7 +127,7 @@ public class OwnedPhotosTest {
             modifyReadAccess(testFile, THIS_PACKAGE_NAME, REVOKE);
             try (Cursor c = getResultForFilesQuery(sContentResolver, getQueryArgsForMediaFiles())) {
                 assertThat(c).isNotNull();
-                assertEquals(0, c.getCount());
+                assertEquals(baseFileCount, c.getCount());
             }
 
             /*
@@ -129,7 +138,7 @@ public class OwnedPhotosTest {
             modifyReadAccess(testFile, THIS_PACKAGE_NAME, GRANT);
             try (Cursor c = getResultForFilesQuery(sContentResolver, getQueryArgsForMediaFiles())) {
                 assertThat(c).isNotNull();
-                assertEquals(1, c.getCount());
+                assertEquals(baseFileCount + 1, c.getCount());
             }
         } finally {
             modifyReadAccess(testFile, THIS_PACKAGE_NAME, REVOKE);
@@ -141,13 +150,22 @@ public class OwnedPhotosTest {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     public void testRevokeOwnershipWhenOwnedPhotosDisabled() throws Exception {
         assertThat(CompatChanges.isChangeEnabled(OWNED_PHOTOS_CHANGE_ID)).isFalse();
+
+        // For excluding files that existed before starting this testcase.
+        // Clean up may not be successful when the tests are run on non-system user.
+        int baseFileCount = 0;
+        try (Cursor c = getResultForFilesQuery(sContentResolver, getQueryArgsForMediaFiles())) {
+            assertThat(c).isNotNull();
+            baseFileCount = c.getCount();
+        }
+
         File testFile = new File(getDcimDir(), "testFile" + System.nanoTime() + ".jpg");
         testFile.createNewFile();
         try {
             /* Normal scenario, all files created by the app is owned by the app. */
             try (Cursor c = getResultForFilesQuery(sContentResolver, getQueryArgsForMediaFiles())) {
                 assertThat(c).isNotNull();
-                assertEquals(1, c.getCount());
+                assertEquals(baseFileCount + 1, c.getCount());
             }
 
             /*
@@ -158,10 +176,10 @@ public class OwnedPhotosTest {
             modifyReadAccess(testFile, THIS_PACKAGE_NAME, REVOKE);
             try (Cursor c = getResultForFilesQuery(sContentResolver, getQueryArgsForMediaFiles())) {
                 assertThat(c).isNotNull();
-                assertEquals(1, c.getCount());
+                assertEquals(baseFileCount + 1, c.getCount());
             }
         } finally {
-            executeShellCommand("rm " + testFile);
+            testFile.delete();
         }
     }
 
