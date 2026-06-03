@@ -1642,10 +1642,10 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         secondIntent.putExtra(StartPendingIntentActivityExtra.PENDING_INTENT, pi);
         secondIntent.putExtra(
                 StartPendingIntentActivityExtra.START_BUNDLE,
-                makeFullscreenOptions()
+                ActivityOptions.makeBasic()
                         .setPendingIntentBackgroundActivityStartMode(balMode)
                         .toBundle());
-        mContext.startActivity(secondIntent);
+        mContext.startActivity(secondIntent, makeFullscreenOptions().toBundle());
     }
 
     /**
@@ -1698,7 +1698,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             throws Exception {
         Intent intent =
                 new Intent().setComponent(component).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        service.startActivityIntent(intent, makeFullscreenOptions().toBundle());
+        service.startActivityIntent(intent);
         recordTaskStateDump("startActivityIntent " + intent);
     }
 
@@ -1742,7 +1742,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     private void startViaApp(ComponentName serviceComponent, Intent intent) {
         try {
             TestServiceClient serviceA = getTestService(serviceComponent);
-            serviceA.startActivityIntent(intent, makeFullscreenOptions().toBundle());
+            serviceA.startActivityIntent(intent);
         } catch (Exception e) {
             throw new AssertionError("Failed to start " + intent + " via " + serviceComponent, e);
         }
