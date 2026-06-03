@@ -645,6 +645,8 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
             mInstrumentation.waitForIdleSync();
             waitUntilEmbeddedViewDrawn();
             waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
+            waitForEmbeddedWindowInfo(
+                    "Embedded window not touchable", windowInfo -> windowInfo.isTouchable);
 
             final int[] surfaceLocation = new int[2];
             mSurfaceView.getLocationOnScreen(surfaceLocation);
