@@ -55,6 +55,7 @@ import android.content.ComponentName;
 import android.platform.test.annotations.Presubmit;
 import android.provider.Settings;
 import android.server.wm.ActivityManagerTestBase;
+import android.server.wm.CliIntentExtra;
 import android.server.wm.WaitForValidActivityState;
 import android.server.wm.WindowManagerState;
 import android.server.wm.app.Components;
@@ -80,7 +81,7 @@ public class AssistantStackTests extends ActivityManagerTestBase {
                 "Assistant is not supported for visible background users");
         try (final AssistantSession assistantSession = new AssistantSession()) {
             assistantSession.setVoiceInteractionService(ASSISTANT_VOICE_INTERACTION_SERVICE);
-            launchActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK);
+            launchFullscreenActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK);
             waitForValidStateWithActivityType(ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
             WindowManagerState.Task assistantStack =
                     mWmState.getRootTaskByActivityType(ACTIVITY_TYPE_ASSISTANT);
@@ -239,7 +240,8 @@ public class AssistantStackTests extends ActivityManagerTestBase {
         try (final AssistantSession assistantSession = new AssistantSession()) {
             assistantSession.setVoiceInteractionService(ASSISTANT_VOICE_INTERACTION_SERVICE);
 
-            launchActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
+            launchFullscreenActivityNoWait(
+                    LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
                     extraString(EXTRA_ASSISTANT_FINISH_SELF, "true"));
             mWmState.waitFor((amState) -> !amState.containsActivity(ASSISTANT_ACTIVITY),
                     getActivityName(ASSISTANT_ACTIVITY) + " finished");
@@ -277,7 +279,8 @@ public class AssistantStackTests extends ActivityManagerTestBase {
             stopTestPackage(TEST_APP_PACKAGE);
             launchHomeActivityNoWait();
             resumeAppSwitches();
-            launchActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
+            launchFullscreenActivityNoWait(
+                    LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
                     extraString(EXTRA_ASSISTANT_IS_TRANSLUCENT, "true"));
             waitForValidStateWithActivityType(
                     TRANSLUCENT_ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
@@ -291,7 +294,8 @@ public class AssistantStackTests extends ActivityManagerTestBase {
             // also visible
             removeRootTasksWithAssistantTypeActivity();
             launchActivityOnDisplay(TEST_ACTIVITY, WINDOWING_MODE_FULLSCREEN, mAssistantDisplayId);
-            launchActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
+            launchFullscreenActivityNoWait(
+                    LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
                     extraString(EXTRA_ASSISTANT_IS_TRANSLUCENT, "true"));
             waitForValidStateWithActivityType(
                     TRANSLUCENT_ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
@@ -303,7 +307,8 @@ public class AssistantStackTests extends ActivityManagerTestBase {
             removeRootTasksWithAssistantTypeActivity();
             launchHomeActivityNoWait();
             resumeAppSwitches();
-            launchActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
+            launchFullscreenActivityNoWait(
+                    LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
                     extraString(EXTRA_ASSISTANT_IS_TRANSLUCENT, "true"),
                     extraString(EXTRA_ASSISTANT_LAUNCH_NEW_TASK, getActivityName(TEST_ACTIVITY)));
             waitForValidStateWithActivityType(TEST_ACTIVITY, ACTIVITY_TYPE_STANDARD);
@@ -351,7 +356,8 @@ public class AssistantStackTests extends ActivityManagerTestBase {
                 launchActivitiesInSplitScreen(
                         getLaunchActivityBuilder().setTargetActivity(DOCKED_ACTIVITY),
                         getLaunchActivityBuilder().setTargetActivity(TEST_ACTIVITY));
-                launchActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
+                launchFullscreenActivityNoWait(
+                        LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
                         extraString(EXTRA_ASSISTANT_IS_TRANSLUCENT, "true"));
                 waitForValidStateWithActivityType(
                         TRANSLUCENT_ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
@@ -443,7 +449,8 @@ public class AssistantStackTests extends ActivityManagerTestBase {
             // ensure that the test activity is still visible
             launchActivity(TEST_ACTIVITY, WINDOWING_MODE_FULLSCREEN);
             launchActivity(PIP_ACTIVITY, extraString(EXTRA_ENTER_PIP, "true"));
-            launchActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
+            launchFullscreenActivityNoWait(
+                    LAUNCH_ASSISTANT_ACTIVITY_INTO_STACK,
                     extraString(EXTRA_ASSISTANT_IS_TRANSLUCENT, String.valueOf(true)));
             waitForValidStateWithActivityType(
                     TRANSLUCENT_ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
@@ -453,6 +460,11 @@ public class AssistantStackTests extends ActivityManagerTestBase {
             mWmState.assertVisibility(TEST_ACTIVITY, true);
 
         }
+    }
+
+    private void launchFullscreenActivityNoWait(
+            ComponentName activityName, CliIntentExtra... extras) {
+        launchActivityNoWait(activityName, WINDOWING_MODE_FULLSCREEN, extras);
     }
 
     private void waitForValidStateWithActivityType(ComponentName activityName, int activityType)

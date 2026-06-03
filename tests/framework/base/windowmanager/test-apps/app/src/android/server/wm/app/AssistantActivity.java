@@ -17,7 +17,6 @@
 package android.server.wm.app;
 
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_ASSISTANT;
-import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.server.wm.app.Components.AssistantActivity.EXTRA_ASSISTANT_DISPLAY_ID;
@@ -87,7 +86,6 @@ public class AssistantActivity extends Activity {
 
         final ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchActivityType(ACTIVITY_TYPE_ASSISTANT);
-        options.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
         try {
             // Launching an activity into the assistant stack could fail and cause a security
             // exception. Given that the tests that launch this activity check if this succeeded or
