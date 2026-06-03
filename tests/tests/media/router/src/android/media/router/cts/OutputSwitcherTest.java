@@ -1112,11 +1112,6 @@ public class OutputSwitcherTest {
      */
     private void assertRoutesInOrderInUi(String firstRouteName, String secondRouteName)
             throws UiObjectNotFoundException {
-        UiAutomatorUtils2.waitFindObject(
-                By.text(firstRouteName).pkg(SYSTEM_UI_PACKAGE), TIMEOUT_MS);
-        UiAutomatorUtils2.waitFindObject(
-                By.text(secondRouteName).pkg(SYSTEM_UI_PACKAGE), TIMEOUT_MS);
-
         Pattern routeNamesPattern =
                 Pattern.compile(
                         "^("
@@ -1125,10 +1120,27 @@ public class OutputSwitcherTest {
                                 + Pattern.quote(secondRouteName)
                                 + ")$");
 
-        // Fetch all text views on the screen in their logical accessibility tree order
-        List<UiObject2> allTextViews =
-                UiAutomatorUtils2.getUiDevice()
-                        .findObjects(By.text(routeNamesPattern).pkg(SYSTEM_UI_PACKAGE));
+        AtomicReference<List<UiObject2>> allTextViewsRef = new AtomicReference<>();
+        PollingCheck.waitFor(
+                TIMEOUT_MS,
+                () -> {
+                    List<UiObject2> views =
+                            UiAutomatorUtils2.getUiDevice()
+                                    .findObjects(By.text(routeNamesPattern).pkg(SYSTEM_UI_PACKAGE));
+                    boolean hasFirst = false;
+                    boolean hasSecond = false;
+                    for (UiObject2 view : views) {
+                        String text = view.getText();
+                        if (firstRouteName.equals(text)) hasFirst = true;
+                        if (secondRouteName.equals(text)) hasSecond = true;
+                    }
+                    if (hasFirst && hasSecond) {
+                        allTextViewsRef.set(views);
+                        return true;
+                    }
+                    return false;
+                });
+        List<UiObject2> allTextViews = allTextViewsRef.get();
         int firstRouteIndex = -1;
         int secondRouteIndex = -1;
         for (int i = 0; i < allTextViews.size(); i++) {
