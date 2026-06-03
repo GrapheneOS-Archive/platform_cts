@@ -29,9 +29,11 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import android.Manifest;
+import android.content.Context;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.app.compat.CompatChanges;
+import android.compat.testing.PlatformCompatChangeRule;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
@@ -39,9 +41,14 @@ import android.provider.Settings.SettingNotFoundException;
 import android.provider.Settings.System;
 import android.text.ShowSecretsSetting;
 import android.text.method.PasswordTransformationMethod;
+import android.text.method.TextKeyListener;
+import libcore.junit.util.compat.CoreCompatChangeRule.DisableCompatChanges;
+import libcore.junit.util.compat.CoreCompatChangeRule.EnableCompatChanges;
+import org.junit.rules.TestRule;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -57,7 +64,6 @@ import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 import com.android.compatibility.common.util.WindowUtil;
-import com.android.text.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -102,9 +108,12 @@ public class PasswordTransformationMethodTest {
     private EditText mEditText;
     private CharSequence mTransformedText;
 
-    @Rule(order = 1)
+    @Rule(order = 2)
     public ActivityScenarioRule<CtsActivity> mActivityRule = new ActivityScenarioRule<>(
             CtsActivity.class);
+
+    @Rule(order = 1)
+    public TestRule mCompatChangeRule = new PlatformCompatChangeRule();
 
     @Before
     public void setup() throws Throwable {
@@ -182,40 +191,134 @@ public class PasswordTransformationMethodTest {
     }
 
     @Test
-    public void testTextChangedCallBacks() throws Throwable {
+    @EnableCompatChanges({ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL})
+    public void testTextChangedCallBacks_splitEnabled() throws Throwable {
+        runTextChangedTest(/* isPhysical= */ false, /* showPassword= */ true);
+    }
+
+    @Test
+    @DisableCompatChanges({ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL})
+    public void testTextChangedCallBacks_splitDisabled() throws Throwable {
+        runTextChangedTest(/* isPhysical= */ false, /* showPassword= */ true);
+    }
+
+    @Test
+    @EnableCompatChanges({ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL})
+    public void testTextChangedCallBacks_off_splitEnabled() throws Throwable {
+        runTextChangedTest(/* isPhysical= */ false, /* showPassword= */ false);
+    }
+
+    @Test
+    @DisableCompatChanges({ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL})
+    public void testTextChangedCallBacks_off_splitDisabled() throws Throwable {
+        runTextChangedTest(/* isPhysical= */ false, /* showPassword= */ false);
+    }
+
+    @Test
+    @EnableCompatChanges({ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL})
+    public void testTextChangedCallBacks_physical_splitEnabled() throws Throwable {
+        runTextChangedTest(/* isPhysical= */ true, /* showPassword= */ true);
+    }
+
+    @Test
+    @DisableCompatChanges({ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL})
+    public void testTextChangedCallBacks_physical_splitDisabled() throws Throwable {
+        runTextChangedTest(/* isPhysical= */ true, /* showPassword= */ true);
+    }
+
+    @Test
+    @EnableCompatChanges({ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL})
+    public void testTextChangedCallBacks_physical_off_splitEnabled() throws Throwable {
+        runTextChangedTest(/* isPhysical= */ true, /* showPassword= */ false);
+    }
+
+    @Test
+    @DisableCompatChanges({ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL})
+    public void testTextChangedCallBacks_physical_off_splitDisabled() throws Throwable {
+        runTextChangedTest(/* isPhysical= */ true, /* showPassword= */ false);
+    }
+
+    private void runTextChangedTest(boolean isPhysical, boolean showPassword) throws Throwable {
+        if (isPhysical) {
+            switchShowPasswordPhysical(showPassword);
+        } else {
+            switchShowPassword(showPassword);
+        }
+        if (mEditText instanceof EditTextNoIme) {
+            ((EditTextNoIme) mEditText).setSimulatePhysicalKeyboard(isPhysical);
+        }
+
+        // 1. Empty check: starting from empty text and appending
         runOnUiThread(() ->
             mTransformedText = mMethod.getTransformation(mEditText.getText(), mEditText));
 
         reset(mMethod);
-        // 12-key support
-        KeyCharacterMap keymap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
-        if (keymap.getKeyboardType() == KeyCharacterMap.NUMERIC) {
-            // "HELLO" in case of 12-key(NUMERIC) keyboard
-            mCtsKeyEventUtil.sendKeys(mInstrumentation, mEditText,
-                    "6*4 6*3 7*5 DPAD_RIGHT 7*5 7*6 DPAD_RIGHT");
+        appendSpace(isPhysical);
+
+        if (showPassword) {
+            assertEquals(" ", mTransformedText.toString());
+            verifyCallbacks();
+            PollingCheck.waitFor(() -> mTransformedText.toString().equals("\u2022"));
+        } else {
+            assertEquals("\u2022", mTransformedText.toString());
+            verifyCallbacks();
         }
-        else {
-            mCtsKeyEventUtil.sendKeys(mInstrumentation, mEditText, "H E 2*L O");
+
+        // 2. Non-empty check: typing initial text and appending
+        runOnUiThread(() -> {
+            mEditText.setText("");
+            mTransformedText = mMethod.getTransformation(mEditText.getText(), mEditText);
+        });
+        reset(mMethod);
+        typeHello(isPhysical);
+
+        verifyCallbacks();
+        // Note: When showPassword is true, intermediate text is non-deterministic due to async
+        // echo timeout. Verification is deferred to the appendSpace() check below.
+        if (!showPassword) {
+            assertEquals("\u2022\u2022\u2022\u2022\u2022", mTransformedText.toString());
         }
-        verify(mMethod, atLeastOnce()).beforeTextChanged(any(), anyInt(), anyInt(), anyInt());
-        verify(mMethod, atLeastOnce()).onTextChanged(any(), anyInt(), anyInt(), anyInt());
-        verify(mMethod, atLeastOnce()).afterTextChanged(any());
 
         reset(mMethod);
+        appendSpace(isPhysical);
 
-        runOnUiThread(() -> mEditText.append(" "));
+        if (showPassword) {
+            assertEquals("\u2022\u2022\u2022\u2022\u2022 ", mTransformedText.toString());
+            verifyCallbacks();
+            PollingCheck.waitFor(() -> mTransformedText.toString().equals("\u2022\u2022\u2022\u2022\u2022\u2022"));
+        } else {
+            assertEquals("\u2022\u2022\u2022\u2022\u2022\u2022", mTransformedText.toString());
+            verifyCallbacks();
+        }
+    }
 
-        // the appended string will not get transformed immediately
-        // "***** "
-        assertEquals("\u2022\u2022\u2022\u2022\u2022 ", mTransformedText.toString());
+    private void appendSpace(boolean isPhysical) throws Exception {
+        if (isPhysical) {
+            sendKeysPhysical(" ");
+        } else {
+            runOnUiThread(() -> mEditText.append(" "));
+        }
+    }
+
+    private void typeHello(boolean isPhysical) throws Exception {
+        if (isPhysical) {
+            sendKeysPhysical("hello");
+        } else {
+            // 12-key support
+            KeyCharacterMap keymap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
+            if (keymap.getKeyboardType() == KeyCharacterMap.NUMERIC) {
+                mCtsKeyEventUtil.sendKeys(mInstrumentation, mEditText,
+                        "6*4 6*3 7*5 DPAD_RIGHT 7*5 7*6 DPAD_RIGHT");
+            } else {
+                mCtsKeyEventUtil.sendKeys(mInstrumentation, mEditText, "H E 2*L O");
+            }
+        }
+    }
+
+    private void verifyCallbacks() {
         verify(mMethod, atLeastOnce()).beforeTextChanged(any(), anyInt(), anyInt(), anyInt());
         verify(mMethod, atLeastOnce()).onTextChanged(any(), anyInt(), anyInt(), anyInt());
         verify(mMethod, atLeastOnce()).afterTextChanged(any());
-
-        // it will get transformed after a while
-        // "******"
-        PollingCheck.waitFor(() -> mTransformedText.toString()
-                .equals("\u2022\u2022\u2022\u2022\u2022\u2022"));
     }
 
     @Test
@@ -271,22 +374,58 @@ public class PasswordTransformationMethodTest {
                                     mActivity, mPhysicalPasswordPrefBackUp);
                         },
                         Manifest.permission.WRITE_SECURE_SETTINGS);
+            } else {
+                System.putInt(
+                        mActivity.getContentResolver(), System.TEXT_SHOW_PASSWORD, mPasswordPrefBackUp);
             }
-        } else {
-            System.putInt(
-                    mActivity.getContentResolver(), System.TEXT_SHOW_PASSWORD, mPasswordPrefBackUp);
         }
     }
 
     private void switchShowPassword(boolean on) {
         if (areSplitSettingsEnabled()) {
-            SystemUtil.runWithShellPermissionIdentity(
-                    () -> {
-                        ShowSecretsSetting.setShouldShowTouchInput(mActivity, on);
-                    },
-                    Manifest.permission.WRITE_SECURE_SETTINGS);
+            if (ShowSecretsSetting.shouldShowTouchInput(mActivity) != on) {
+                SystemUtil.runWithShellPermissionIdentity(
+                        () -> {
+                            ShowSecretsSetting.setShouldShowTouchInput(mActivity, on);
+                        },
+                        Manifest.permission.WRITE_SECURE_SETTINGS);
+                PollingCheck.waitFor(() -> ShowSecretsSetting.shouldShowTouchInput(mActivity) == on);
+            }
         } else {
             System.putInt(mActivity.getContentResolver(), System.TEXT_SHOW_PASSWORD, on ? 1 : 0);
+        }
+        TextKeyListener.getInstance().release();
+    }
+
+    private void switchShowPasswordPhysical(boolean on) {
+        if (areSplitSettingsEnabled()) {
+            if (ShowSecretsSetting.shouldShowPhysicalInput(mActivity) != on) {
+                SystemUtil.runWithShellPermissionIdentity(
+                        () -> {
+                            ShowSecretsSetting.setShouldShowPhysicalInput(mActivity, on);
+                        },
+                        Manifest.permission.WRITE_SECURE_SETTINGS);
+                PollingCheck.waitFor(() -> ShowSecretsSetting.shouldShowPhysicalInput(mActivity) == on);
+            }
+        } else {
+            System.putInt(mActivity.getContentResolver(), System.TEXT_SHOW_PASSWORD, on ? 1 : 0);
+        }
+        TextKeyListener.getInstance().release();
+    }
+
+    private void sendKeysPhysical(String keys) {
+        KeyCharacterMap keymap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
+        KeyEvent[] events = keymap.getEvents(keys.toCharArray());
+        if (events != null) {
+            for (KeyEvent event : events) {
+                KeyEvent physicalEvent = new KeyEvent(
+                        event.getDownTime(), event.getEventTime(), event.getAction(),
+                        event.getKeyCode(), event.getRepeatCount(), event.getMetaState(),
+                        1, event.getScanCode(), event.getFlags(), event.getSource());
+                SystemUtil.runWithShellPermissionIdentity(
+                        () -> mInstrumentation.sendKeySync(physicalEvent),
+                        Manifest.permission.INJECT_EVENTS);
+            }
         }
     }
 
@@ -304,8 +443,7 @@ public class PasswordTransformationMethodTest {
     }
 
     private boolean areSplitSettingsEnabled() {
-        return Flags.splitShowPasswordsToTouchAndPhysical()
-                && CompatChanges.isChangeEnabled(
+        return CompatChanges.isChangeEnabled(
                         ShowSecretsSetting.SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL);
     }
 }

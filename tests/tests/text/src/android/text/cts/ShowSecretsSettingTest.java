@@ -25,9 +25,6 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.os.Looper;
 import android.platform.test.annotations.DisabledOnRavenwood;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings.Secure;
 import android.text.ShowSecretsSetting;
 
@@ -37,7 +34,6 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
-import com.android.text.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -56,9 +52,6 @@ import java.util.concurrent.TimeUnit;
                 "Underlying call to UserManager.isVisibleBackgroundUsersSupported() fails with"
                         + " userManager being null")
 public class ShowSecretsSettingTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     private static final String TEXT_SHOW_PASSWORD_TOUCH = "show_password_touch";
     private static final String TEXT_SHOW_PASSWORD_PHYSICAL = "show_password_physical";
     private ContentResolver mContentResolver;
@@ -87,7 +80,6 @@ public class ShowSecretsSettingTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL)
     public void testDefaults() {
         SystemUtil.runWithShellPermissionIdentity(
                 () -> {
@@ -101,7 +93,6 @@ public class ShowSecretsSettingTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL)
     public void testNullParamHandling() {
         assertThrows(
                 NullPointerException.class, () -> ShowSecretsSetting.shouldShowTouchInput(null));
@@ -128,7 +119,6 @@ public class ShowSecretsSettingTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL)
     public void testSettingWithPermission() {
         SystemUtil.runWithShellPermissionIdentity(
                 () -> {
@@ -145,7 +135,6 @@ public class ShowSecretsSettingTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL)
     public void testSettingWithoutPermission() {
         assertThrows(
                 SecurityException.class,
@@ -156,7 +145,6 @@ public class ShowSecretsSettingTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL)
     public void testCallback_onExecutor() throws InterruptedException {
         CountDownLatch latch = new CountDownLatch(1);
 
@@ -178,7 +166,6 @@ public class ShowSecretsSettingTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SPLIT_SHOW_PASSWORDS_TO_TOUCH_AND_PHYSICAL)
     public void testCallback_onMainLooper() throws InterruptedException {
         CountDownLatch latch = new CountDownLatch(1);
         Runnable callback =

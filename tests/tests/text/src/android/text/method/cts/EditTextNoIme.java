@@ -18,6 +18,7 @@ package android.text.method.cts;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.EditText;
@@ -42,6 +43,24 @@ public class EditTextNoIme extends EditText {
     public EditTextNoIme(Context context, AttributeSet attrs, int defStyleAttr,
                          int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
+    }
+
+    private boolean mSimulatePhysicalKeyboard;
+
+    public void setSimulatePhysicalKeyboard(boolean physical) {
+        mSimulatePhysicalKeyboard = physical;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (mSimulatePhysicalKeyboard && event.getDeviceId() < 0) {
+            KeyEvent physicalEvent = new KeyEvent(
+                    event.getDownTime(), event.getEventTime(), event.getAction(),
+                    event.getKeyCode(), event.getRepeatCount(), event.getMetaState(),
+                    1, event.getScanCode(), event.getFlags(), event.getSource());
+            return super.dispatchKeyEvent(physicalEvent);
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override

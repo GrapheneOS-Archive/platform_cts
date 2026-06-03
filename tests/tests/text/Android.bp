@@ -41,6 +41,7 @@ android_test {
         "junit-params",
         "com.android.text.flags-aconfig-java",
         "android.content.res.flags-aconfig-java",
+        "platform-compat-test-rules",
     ],
 
     libs: [
