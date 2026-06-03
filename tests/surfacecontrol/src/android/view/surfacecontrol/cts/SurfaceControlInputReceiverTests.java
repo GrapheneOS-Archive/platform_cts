@@ -245,9 +245,16 @@ public class SurfaceControlInputReceiverTests {
             assertNotNull("Failed to receive embedded client name", embeddedName);
 
             Rect bounds = new Rect();
-            boolean success = waitForWindowOnTop(Duration.ofSeconds(WAIT_TIME_S),
-                    windowInfo -> getBoundsIfWindowIsVisible(windowInfo, mDisplayId,
-                            embeddedName, bounds));
+            boolean success =
+                    waitForWindowOnTop(
+                            Duration.ofSeconds(WAIT_TIME_S),
+                            windowInfo ->
+                                    getBoundsIfWindowIsVisible(
+                                            windowInfo,
+                                            mDisplayId,
+                                            embeddedName,
+                                            bounds,
+                                            true /* checkTouchable */));
             assertAndDumpWindowState(TAG, "Failed to find embedded SC on top", success);
 
             final Point tapCoord = new Point(bounds.left + bounds.width() / 2,
@@ -414,7 +421,8 @@ public class SurfaceControlInputReceiverTests {
                                             windowInfo,
                                             mDisplayId,
                                             surfaceController.mEmbeddedName,
-                                            bounds)) {
+                                            bounds,
+                                            true /* checkTouchable */)) {
                                         return true;
                                     }
                                 }
@@ -509,7 +517,8 @@ public class SurfaceControlInputReceiverTests {
                                             windowInfo,
                                             mDisplayId,
                                             surfaceController.mEmbeddedName,
-                                            bounds)) {
+                                            bounds,
+                                            true /* checkTouchable */)) {
                                         return true;
                                     }
                                 }
@@ -536,9 +545,14 @@ public class SurfaceControlInputReceiverTests {
     }
 
     private static boolean getBoundsIfWindowIsVisible(
-            WindowInfosListenerForTest.WindowInfo windowInfo, int displayId, String name,
-            Rect outBounds) {
-        if (!windowInfo.isVisible || !windowInfo.isTouchable || windowInfo.displayId != displayId) {
+            WindowInfosListenerForTest.WindowInfo windowInfo,
+            int displayId,
+            String name,
+            Rect outBounds,
+            boolean checkTouchable) {
+        if (!windowInfo.isVisible
+                || (checkTouchable && !windowInfo.isTouchable)
+                || windowInfo.displayId != displayId) {
             return false;
         }
         if (!windowInfo.name.contains(name)) {
