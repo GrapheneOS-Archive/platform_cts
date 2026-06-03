@@ -899,7 +899,7 @@ public final class TimeTest {
     }
 
     @Postsubmit(reason = "New test")
-    @CanSetPolicyTest(policy = Time.class)
+    @CanSetPolicyTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_logsEvent() {
         boolean originalAutoTimeZoneEnabledValue = dpc(sDeviceState).devicePolicyManager()

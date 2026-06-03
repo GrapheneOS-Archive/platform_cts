@@ -18,8 +18,9 @@ package com.android.bedstead.enterprise.policies;
 
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_PROFILE;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER;
 
@@ -28,13 +29,17 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 /**
  * Policy for backup.
  *
- * <p>This is used by the method
- * {@code DevicePolicyManager#setBackupServiceEnabled(ComponentName, boolean)}
+ * <p>This is used by the method {@code DevicePolicyManager#setBackupServiceEnabled(ComponentName,
+ * boolean)}
  */
 @EnterprisePolicy(
         dpc = {
-                APPLIED_BY_DEVICE_OWNER | APPLIED_BY_PROFILE_OWNER_PROFILE
-                        | APPLIED_BY_PROFILE_OWNER_ON_USER0 | APPLIES_TO_OWN_USER
-                        | APPLIED_BY_FINANCED_DEVICE_OWNER | CANNOT_BE_APPLIED_BY_ROLE_HOLDER})
-public final class Backup {
-}
+            APPLIED_BY_DEVICE_OWNER
+                    | APPLIED_BY_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_PROFILE_OWNER_ON_USER0
+                    | APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
+                    | APPLIED_BY_FINANCED_DEVICE_OWNER
+                    | APPLIES_TO_OWN_USER
+                    | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
+        })
+public final class Backup {}

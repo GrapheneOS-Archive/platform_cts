@@ -20,7 +20,7 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DPM_ROLE_HOLDER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_USER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_GLOBALLY;
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
@@ -28,11 +28,15 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 /**
  * Policy for checking status of device financing.
  *
- * <p>This is used by methods such as
- * {@code DevicePolicyManager#isDeviceFinanced()}
+ * <p>This is used by methods such as {@code DevicePolicyManager#isDeviceFinanced()}
  */
-@EnterprisePolicy(dpc = {APPLIED_BY_DEVICE_OWNER | APPLIED_BY_FINANCED_DEVICE_OWNER
-        | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE | APPLIED_BY_PROFILE_OWNER_USER
-        | APPLIED_BY_DPM_ROLE_HOLDER | APPLIES_GLOBALLY})
-public final class CheckFinance {
-}
+@EnterprisePolicy(
+        dpc = {
+            APPLIED_BY_DEVICE_OWNER
+                    | APPLIED_BY_FINANCED_DEVICE_OWNER
+                    | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_PROFILE_OWNER_ON_USER0
+                    | APPLIED_BY_DPM_ROLE_HOLDER
+                    | APPLIES_GLOBALLY
+        })
+public final class CheckFinance {}
