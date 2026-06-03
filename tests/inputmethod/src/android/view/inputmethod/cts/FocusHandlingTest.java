@@ -112,6 +112,7 @@ import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEvent;
 import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.ImeEventStreamTestUtils.DescribedPredicate;
+import com.android.cts.mockime.ImeEventStreamTestUtils.EventFilterMode;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
@@ -1303,6 +1304,87 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
             notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
         } else {
             expectEvent(stream, showSoftInputMatcher(0), EXPECT_TIMEOUT);
+        }
+    }
+
+    // Regression test for bug 464373709.
+    @RequiresFlagsEnabled(Flags.FLAG_DELAY_START_INPUT_WHEN_WINDOW_WITH_UNFOCUSED_EDITOR_LAUNCHES)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onStartInput",
+                "android.inputmethodservice.InputMethodService#onStartInputView",
+                "android.inputmethodservice.InputMethodService#showSoftInput"
+            })
+    public void testNoAdditionalOnStartInputViewOnWindowLaunchWithoutFocusedEditor()
+            throws Exception {
+        Assume.assumeFalse(isPreventImeStartup());
+        try (MockImeSession imeSession = createTestImeSession()) {
+            final String marker = getTestMarker();
+
+            // Launch an activity with a text edit and request focus
+            TestActivity.startSync(
+                    activity -> {
+                        final LinearLayout layout = new LinearLayout(activity);
+                        layout.setOrientation(LinearLayout.VERTICAL);
+
+                        final EditText editText = new EditText(activity);
+                        editText.setText("editText");
+                        editText.setPrivateImeOptions(marker);
+                        editText.requestFocus();
+
+                        activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                        layout.addView(editText);
+                        return layout;
+                    });
+
+            ImeEventStream stream = imeSession.openEventStream();
+
+            // Wait until the MockIme gets bound and started for the TestActivity.
+            expectBindInput(stream, Process.myPid(), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(
+                    stream,
+                    showSoftInputMatcher(0),
+                    EventFilterMode.CHECK_EXIT_EVENT_ONLY,
+                    EXPECT_TIMEOUT);
+            expectImeVisible(TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInput", marker), NOT_EXPECT_TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
+
+            // Launch another activity without a text edit
+            TestActivity2.startSync(
+                    activity -> {
+                        activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_UNCHANGED);
+
+                        final LinearLayout layout = new LinearLayout(activity);
+                        layout.setOrientation(LinearLayout.VERTICAL);
+
+                        final EditText editText = new EditText(activity);
+                        // Do not request focus for the editText
+                        editText.setText("Unfocused editText");
+                        layout.addView(editText);
+                        return layout;
+                    });
+
+            expectEvent(
+                    stream,
+                    hideSoftInputMatcher(),
+                    EventFilterMode.CHECK_ENTER_EVENT_ONLY,
+                    EXPECT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onFinishInputView"), EXPECT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onFinishInput"), EXPECT_TIMEOUT);
+
+            expectEvent(stream, eventMatcher("onStartInput"), EXPECT_TIMEOUT);
+
+            final boolean willHideIme = willHideImeWhenNoEditorFocus();
+            if (willHideIme) {
+                notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
+                notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
+            } else {
+                expectEvent(stream, showSoftInputMatcher(0), EXPECT_TIMEOUT);
+            }
         }
     }
 
