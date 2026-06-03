@@ -72,10 +72,6 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
         if (!shouldTestSatelliteWithMockService()) return;
         beforeAllCarrierRoamingTestsBase();
         sIsMultiSimDevice = sTelephonyManager.isMultiSimEnabled();
-
-        grantSatellitePermission();
-        setupMockSatelliteService();
-        assertTrue("Failed to set CTS mode to true", sMockSatelliteServiceManager.setCtsMode(true));
     }
 
     /**
@@ -98,6 +94,9 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
         assumeTrue(
                 "Device does not support satellite with mock service",
                 shouldTestSatelliteWithMockService());
+        grantSatellitePermission();
+        setupMockSatelliteService();
+        assertTrue("Failed to set CTS mode to true", sMockSatelliteServiceManager.setCtsMode(true));
         if (!isSatelliteSupported()) {
             logd(
                     TAG,
