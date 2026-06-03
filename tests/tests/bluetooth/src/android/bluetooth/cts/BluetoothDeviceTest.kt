@@ -349,6 +349,36 @@ class BluetoothDeviceTest {
         }
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ADD_FORCE_DISCONNECT_API)
+    fun disconnect_acl_with_transport() {
+        // Skip the test if bluetooth or companion device are not present.
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
+
+        // Scenario 1: Without permission, should fail with SecurityException
+        assertFailsWith<SecurityException> {
+            fakeDevice.disconnectAcl(BluetoothDevice.TRANSPORT_AUTO)
+        }
+
+        // Scenario 2: With permission, should succeed or return expected error
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            val resultAuto = fakeDevice.disconnectAcl(BluetoothDevice.TRANSPORT_AUTO)
+            assertThat(
+                resultAuto
+            ).isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.ERROR_UNKNOWN)
+
+            val resultLe = fakeDevice.disconnectAcl(BluetoothDevice.TRANSPORT_LE)
+            assertThat(
+                resultLe
+            ).isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.ERROR_UNKNOWN)
+
+            val resultBredr = fakeDevice.disconnectAcl(BluetoothDevice.TRANSPORT_BREDR)
+            assertThat(
+                resultBredr
+            ).isAnyOf(BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.ERROR_UNKNOWN)
+        }
+    }
+
     private fun associateDevice(cmdOptions: Boolean) {
         val userId = context.user.identifier
         val packageName = context.opPackageName
