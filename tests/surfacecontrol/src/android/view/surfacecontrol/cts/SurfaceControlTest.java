@@ -300,7 +300,7 @@ public class SurfaceControlTest {
     private void assertPresentedNotTooEarly(
             OnCompleteListenerHelper helper, long desiredPresentTimeNanos) {
         if (helper.getPresentFence().isValid()) {
-            long toleranceNanos = 20_000_000; // 20ms tolerance
+            long toleranceNanos = 2_000_000; // 2ms tolerance
             assertTrue(
                     "transaction was presented too early. presentTime="
                             + helper.getPresentFence().getSignalTime()
@@ -1681,23 +1681,43 @@ public class SurfaceControlTest {
     public void testSurfaceTransaction_setFrameTimeline_nonPreferredIndex()
             throws InterruptedException {
         assumeTrue(Flags.sdkDesiredPresentTime());
+        assumeTrue("Skipping test on emulator", !isEmulator());
 
         final OnCompleteListenerHelper helper = new OnCompleteListenerHelper();
         final SurfaceControl.Transaction[] transaction = new SurfaceControl.Transaction[1];
 
-        Choreographer.VsyncCallback vsyncCallback = new Choreographer.VsyncCallback() {
-            @Override
-            public void onVsync(@NonNull Choreographer.FrameData frameData) {
-                long periodNanos =
-                        (long) (1e9 / mActivity.getDisplay().getRefreshRate());
-                long threshold = periodNanos / 2;
-                Choreographer.FrameTimeline[] timelines = frameData.getFrameTimelines();
-                Choreographer.FrameTimeline lastTimeline = timelines[timelines.length - 1];
-                mDesiredPresentTimeNanos =
-                        lastTimeline.getExpectedPresentationTimeNanos() - threshold;
-                transaction[0].setFrameTimeline(lastTimeline.getVsyncId()).apply();
-            }
-        };
+        Choreographer.VsyncCallback vsyncCallback =
+                new Choreographer.VsyncCallback() {
+                    @Override
+                    public void onVsync(@NonNull Choreographer.FrameData frameData) {
+                        long periodNanos = (long) (1e9 / mActivity.getDisplay().getRefreshRate());
+                        long threshold = periodNanos / 2;
+                        Choreographer.FrameTimeline[] timelines = frameData.getFrameTimelines();
+                        Choreographer.FrameTimeline preferred =
+                                frameData.getPreferredFrameTimeline();
+                        int preferredIndex = -1;
+                        for (int i = 0; i < timelines.length; i++) {
+                            if (timelines[i].getVsyncId() == preferred.getVsyncId()) {
+                                preferredIndex = i;
+                                break;
+                            }
+                        }
+                        assertTrue(
+                                "Preferred timeline not found in timelines", preferredIndex != -1);
+                        int timelineIndex = preferredIndex;
+                        if (timelines.length > 1) {
+                            if (timelineIndex == timelines.length - 1) {
+                                timelineIndex--;
+                            } else {
+                                timelineIndex++;
+                            }
+                        }
+                        Choreographer.FrameTimeline chosenTimeline = timelines[timelineIndex];
+                        mDesiredPresentTimeNanos =
+                                chosenTimeline.getExpectedPresentationTimeNanos() - threshold;
+                        transaction[0].setFrameTimeline(chosenTimeline.getVsyncId()).apply();
+                    }
+                };
         verifyTest(
                 new BasicSurfaceHolderCallback() {
                     @Override
@@ -2989,5 +3009,13 @@ public class SurfaceControlTest {
                         + " is: "
                         + limitedRatio,
                 limitedRatio > 1.0f);
+    }
+
+    private static boolean isEmulator() {
+        return SystemProperties.getBoolean("ro.boot.qemu", false)
+                || SystemProperties.getBoolean("ro.kernel.qemu", false)
+                || SystemProperties.get("ro.hardware", "").contains("cutf")
+                || SystemProperties.get("ro.product.board", "").contains("cutf")
+                || SystemProperties.get("ro.board.platform", "").contains("vsoc");
     }
 }
