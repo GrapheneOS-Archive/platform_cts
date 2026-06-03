@@ -224,11 +224,12 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         assertNotNull(sMockModemManager);
         assertTrue("Failed to connect to mock modem service",
                 sMockModemManager.connectMockModemService());
-
-        sWifiStateReceiver = new WifiStateReceiver();
-        IntentFilter wifiStateIntentFilter = new IntentFilter();
-        wifiStateIntentFilter.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
-        getContext().registerReceiver(sWifiStateReceiver, wifiStateIntentFilter);
+        if (sWifiStateReceiver == null) {
+            sWifiStateReceiver = new WifiStateReceiver();
+            IntentFilter wifiStateIntentFilter = new IntentFilter();
+            wifiStateIntentFilter.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
+            getContext().registerReceiver(sWifiStateReceiver, wifiStateIntentFilter);
+        }
     }
 
     protected static void afterAllCarrierRoamingTestsBase() throws Exception {

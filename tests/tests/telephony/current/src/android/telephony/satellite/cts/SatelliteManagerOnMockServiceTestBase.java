@@ -24,6 +24,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.os.Process;
+import android.net.wifi.WifiManager;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.SubscriptionManager;
@@ -31,6 +32,7 @@ import android.telephony.satellite.SatelliteManager;
 import android.telephony.satellite.SatelliteStateChangeListener;
 import android.telephony.satellite.stub.SatelliteResult;
 
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.internal.telephony.satellite.DatagramController;
 
 import org.junit.After;
@@ -41,6 +43,7 @@ import org.junit.rules.TestName;
 
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelliteTestBase {
     protected static final long TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS = 100;
@@ -57,6 +60,8 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
     protected static final int MAX_BYTES_PER_DATAGRAM = 339;
 
     protected static final String PACKAGE_CONFIGUPDATER = "com.google.android.configupdater";
+
+    private static boolean sWifiInitState = false;
 
     BTWifiNFCStateReceiver mBTWifiNFCSateReceiver = null;
     UwbAdapterStateCallback mUwbAdapterStateCallback = null;
@@ -106,6 +111,7 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
             sInitError = new AssertionError("beforeAllCarrierRoamingTestsBase failed", e);
             return;
         }
+        disableWifi();
 
         grantSatellitePermission();
         try {
@@ -187,6 +193,7 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
             cleanUpNtnOnlyTestEnvironment(NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID);
             revokeSatellitePermission();
         }
+        restoreWifi();
         afterAllCarrierRoamingTestsBase();
         sMockSatelliteServiceManager = null;
         logd("afterAllTests end");
@@ -199,6 +206,7 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
         assumeTrue(
                 "Device does not support to test satellite with mock service",
                 shouldTestSatelliteWithMockService());
+        disableWifi();
         assumeTrue(
                 "MockSatelliteServiceManager is null but expected not null",
                 sMockSatelliteServiceManager != null);
@@ -312,5 +320,49 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
         sMockSatelliteServiceManager.mIsPointingUiOverridden = false;
 
         logd("tearDown end");
+    }
+
+    private static void disableWifi() {
+        if (sWifiManager == null) {
+            sWifiManager = getContext().getSystemService(WifiManager.class);
+        }
+        if (sWifiManager != null && sWifiManager.isWifiEnabled()) {
+            logd("Disabling wifi");
+            sWifiInitState = true;
+            final WifiManager finalWifiManager = sWifiManager;
+            SystemUtil.runWithShellPermissionIdentity(() -> finalWifiManager.setWifiEnabled(false));
+            if (sWifiStateReceiver != null) {
+                sWifiStateReceiver.setWifiExpectedState(false);
+                sWifiStateReceiver.waitUntilWifiStateChanged();
+            } else {
+                try {
+                    TimeUnit.SECONDS.sleep(2);
+                } catch (InterruptedException e) {
+                    loge("disableWifi ex=" + e);
+                }
+            }
+        }
+    }
+
+    private static void restoreWifi() {
+        if (sWifiManager == null) {
+            sWifiManager = getContext().getSystemService(WifiManager.class);
+        }
+        if (sWifiManager != null && sWifiInitState) {
+            logd("Restoring wifi to enabled");
+            final WifiManager finalWifiManager = sWifiManager;
+            SystemUtil.runWithShellPermissionIdentity(() -> finalWifiManager.setWifiEnabled(true));
+            if (sWifiStateReceiver != null) {
+                sWifiStateReceiver.setWifiExpectedState(true);
+                sWifiStateReceiver.waitUntilWifiStateChanged();
+            } else {
+                try {
+                    TimeUnit.SECONDS.sleep(2);
+                } catch (InterruptedException e) {
+                    loge("restoreWifi ex=" + e);
+                }
+                sWifiInitState = false;
+            }
+        }
     }
 }
