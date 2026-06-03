@@ -1739,6 +1739,19 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 mDisplayId));
 
         waitForEmbeddedWindowComposited(false /*onTop*/, true /*remote*/);
+        assertTrue(
+                "Remote window not touchable",
+                waitForWindowInfo(
+                        windowInfo -> windowInfo.isTouchable,
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        () -> {
+                            try {
+                                return mTestService.getWindowToken();
+                            } catch (RemoteException e) {
+                                return null;
+                            }
+                        },
+                        mDisplayId));
         globalTapOnViewCenter(mSurfaceView);
 
         MotionEvent motionEvent = mTestService.getMotionEvent();
