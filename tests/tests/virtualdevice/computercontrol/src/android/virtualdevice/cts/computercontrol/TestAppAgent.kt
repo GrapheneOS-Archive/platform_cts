@@ -16,7 +16,6 @@
 
 package android.virtualdevice.cts.computercontrol
 
-import android.content.ComponentName
 import android.content.Intent
 import android.media.Image
 import android.os.Bundle
@@ -25,6 +24,7 @@ import android.util.Log
 import android.util.Size
 import android.view.accessibility.AccessibilityWindowInfo
 import android.virtualdevice.cts.computercontrol.ComputerControlRule.Companion.getWithMessage
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.extensions.computercontrol.ComputerControlSession
 import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
@@ -69,13 +69,17 @@ class TestAppAgent(
     fun launchApplication(packageName: String, className: String? = null) {
         Log.d("TestAppAgent", "Launching application: $packageName")
         actAndWaitForStable {
-            if (className != null) {
-                session.launchApplication(ComponentName(packageName, className))
-                Log.d("TestAppAgent", "Launched application: $className")
+            val context = InstrumentationRegistry.getInstrumentation().context
+            val intent = if (className != null) {
+                Intent().setClassName(packageName, className)
             } else {
-                session.launchApplication(packageName)
-                Log.d("TestAppAgent", "Launched application: $packageName")
+                context.packageManager.getLaunchIntentForPackage(packageName)
+                    ?: throw IllegalArgumentException(
+                        "No launch intent found for package: $packageName"
+                    )
             }
+            session.startActivity(intent, null)
+            Log.d("TestAppAgent", "Launched application: $packageName")
         }
     }
 
