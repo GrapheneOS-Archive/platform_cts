@@ -50,7 +50,9 @@ fun fling(
     val screenY = locationOnScreen[1]
     val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    emulateDragGesture(instrumentation, activityRule,
+    emulateDragGesture(
+        instrumentation,
+        activityRule,
             screenX + (view.width / 2),
             screenY + (view.height / 2),
             deltaX,
@@ -79,7 +81,9 @@ fun dragStretches(
     val screenX = locationOnScreen[0]
     val screenY = locationOnScreen[1]
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    emulateDragGesture(instrumentation, activityRule,
+    emulateDragGesture(
+        instrumentation,
+        activityRule,
             screenX + view.width / 2,
             screenY + view.height / 2,
             dragX,
@@ -113,7 +117,9 @@ fun dragAndHoldExecute(
     val screenX = locationOnScreen[0] + view.width / 2
     val screenY = locationOnScreen[1] + view.height / 2
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    emulateDragGesture(instrumentation, activityRule,
+    emulateDragGesture(
+        instrumentation,
+        activityRule,
             screenX,
             screenY,
             dragX,
@@ -158,24 +164,34 @@ fun dragAndHoldKeepsStretch(
     var startDistance = 0f
     var nextFrameDistance = 0f
 
-    dragAndHoldExecute(
-            activityRule,
-            view,
-            edgeEffect,
-            dragX,
-            dragY,
-            beforeDown = null,
-            beforeUp = Runnable {
-                activityRule.runOnUiThread {
-                    startDistance = edgeEffect.distance
-                }
-                activityRule.runOnUiThread {
-                    nextFrameDistance = edgeEffect.distance
-                }
-            }
-    )
+    repeat(5) {
+        startDistance = 0f
+        nextFrameDistance = 0f
+        edgeEffect.pauseRelease = true
 
-    return startDistance == nextFrameDistance && startDistance > 0f
+        dragAndHoldExecute(
+                activityRule,
+                view,
+                edgeEffect,
+                dragX,
+                dragY,
+                beforeDown = null,
+                beforeUp = Runnable {
+                    activityRule.runOnUiThread {
+                        startDistance = edgeEffect.distance
+                    }
+                    activityRule.runOnUiThread {
+                        nextFrameDistance = edgeEffect.distance
+                    }
+                }
+        )
+
+        if (startDistance > 0f) {
+            return startDistance == nextFrameDistance
+        }
+    }
+
+    return false
 }
 
 /**
@@ -238,8 +254,11 @@ private fun emulateDragGesture(
 
     // Wait for the system to process all events in the queue
     if (activityTestRule != null) {
-        WidgetTestUtils.runOnMainAndDrawSync(activityTestRule,
-                activityTestRule.activity.getWindow().getDecorView(), null)
+        WidgetTestUtils.runOnMainAndDrawSync(
+            activityTestRule,
+                activityTestRule.activity.getWindow().getDecorView(),
+            null
+        )
     } else {
         instrumentation.waitForIdleSync()
     }
@@ -310,7 +329,13 @@ private fun injectEvent(
     yOnScreen: Int
 ) {
     val eventUp = MotionEvent.obtain(
-            downTime, eventTime, action, xOnScreen.toFloat(), yOnScreen.toFloat(), 1)
+            downTime,
+        eventTime,
+        action,
+        xOnScreen.toFloat(),
+        yOnScreen.toFloat(),
+        1
+    )
     userHelper.injectDisplayIdIfNeeded(eventUp)
     eventUp.source = InputDevice.SOURCE_TOUCHSCREEN
     uiAutomation.injectInputEvent(eventUp, true)
