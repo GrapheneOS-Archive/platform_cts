@@ -3530,6 +3530,7 @@ public class SatelliteManagerTestBase {
     }
 
     protected static void setUpSatelliteAccessAllowedAtDefaultTestLocation() {
+        grantSatellitePermission();
         logd("setUpSatelliteAccessAllowedAtDefaultTestLocation...");
         if (!isSatelliteSupported()) {
             logd("setUpSatelliteAccessAllowedAtDefaultTestLocation: satellite is not supported");
