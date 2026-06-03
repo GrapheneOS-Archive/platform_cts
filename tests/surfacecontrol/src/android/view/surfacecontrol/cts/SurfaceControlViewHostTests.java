@@ -943,6 +943,13 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 waitForWindowOnTop(
                         Duration.ofSeconds(WAIT_TIMEOUT_S),
                         embeddedViewChild::getWindowToken));
+        assertTrue(
+                "Failed to wait for child window to be touchable/focusable",
+                waitForWindowInfo(
+                        windowInfo -> windowInfo.isTouchable && windowInfo.isFocusable,
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        embeddedViewChild::getWindowToken,
+                        mDisplayId));
 
         globalTapOnWindowCenter(embeddedViewChild::getWindowToken);
         // When tapping on the child embedded window, it should gain focus.
