@@ -106,19 +106,21 @@ public final class BluetoothSharingPolicyScopeParentUser
 )
 class BluetoothSharingGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.BLUETOOTH_SHARING
+    override val policyIdentifier by lazy { PolicyIdentifier.BLUETOOTH_SHARING }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(
             PolicyIdentifier.BLUETOOTH_SHARING_DISALLOWED,
             PolicyIdentifier.BLUETOOTH_SHARING_ALLOWED,
         )
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

@@ -85,16 +85,18 @@ public final class AppInstallPolicyScopeUser
 )
 class AppInstallGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.APP_INSTALL
+    override val policyIdentifier by lazy { PolicyIdentifier.APP_INSTALL }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(PolicyIdentifier.APP_INSTALL_ALLOWED, PolicyIdentifier.APP_INSTALL_DISALLOWED)
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

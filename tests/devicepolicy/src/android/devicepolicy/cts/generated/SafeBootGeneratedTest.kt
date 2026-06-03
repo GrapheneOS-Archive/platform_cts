@@ -81,16 +81,18 @@ public final class SafeBootPolicyScopeDevice
 )
 class SafeBootGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.SAFE_BOOT
+    override val policyIdentifier by lazy { PolicyIdentifier.SAFE_BOOT }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(PolicyIdentifier.SAFE_BOOT_DISALLOWED, PolicyIdentifier.SAFE_BOOT_ALLOWED)
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

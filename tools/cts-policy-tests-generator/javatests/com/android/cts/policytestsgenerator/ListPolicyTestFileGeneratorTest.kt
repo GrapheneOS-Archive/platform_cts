@@ -45,21 +45,21 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyListPolicyGeneratedTest : CommonPolicyTests<List<String>>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_LIST_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             listOf(),
                             listOf("a-value"),
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(listOf(""), expectedError="Empty string is not allowed"),
                             InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase(listOf("value \n value"), expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase(listOf("\r\n\t"), expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -92,20 +92,20 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyListPolicyGeneratedTest : CommonPolicyTests<List<String>>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_LIST_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             listOf("", "a-value"),
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase(listOf("value \n value"), expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase(listOf("\r\n\t"), expectedError="Pure whitespace or unprintable characters are not allowed"),
                             InvalidValueTestCase(listOf(), expectedError="Empty list is not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -139,21 +139,21 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyListPolicyWithMaxLengthGeneratedTest : CommonPolicyTests<List<String>>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY_WITH_MAX_LENGTH
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_LIST_POLICY_WITH_MAX_LENGTH }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             listOf(),
                             listOf(""),
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase(listOf("value \n value"), expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase(listOf("\r\n\t"), expectedError="Pure whitespace or unprintable characters are not allowed"),
                             InvalidValueTestCase(List(2) { "" }, expectedError="List length exceeds max list length"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -188,19 +188,19 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyListPolicyGeneratedTest : CommonPolicyTests<List<Int>>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_LIST_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             listOf(),
                             listOf(PolicyIdentifier.ENUM_VALUE_4, PolicyIdentifier.ENUM_VALUE_7),
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(listOf(3)), // Lower than lowest value
                             InvalidValueTestCase(listOf(8)), // Higher than highest value
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -231,18 +231,18 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyListPolicyGeneratedTest : CommonPolicyTests<List<PackageIdentifier>>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_LIST_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             listOf(),
                             listOf(PackageIdentifier("com.example.app")),
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -273,18 +273,18 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyListPolicyGeneratedTest : CommonPolicyTests<List<PackageIdentifier>>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_LIST_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             listOf(PackageIdentifier("com.example.app")),
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
                             InvalidValueTestCase(listOf(), expectedError="Empty list is not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -316,19 +316,19 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyListPolicyWithMaxLengthGeneratedTest : CommonPolicyTests<List<PackageIdentifier>>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_LIST_POLICY_WITH_MAX_LENGTH
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_LIST_POLICY_WITH_MAX_LENGTH }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             listOf(),
                             listOf(PackageIdentifier("com.example.app")),
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
                             InvalidValueTestCase(List(16) { PackageIdentifier("com.example.app") }, expectedError="List length exceeds max list length"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 

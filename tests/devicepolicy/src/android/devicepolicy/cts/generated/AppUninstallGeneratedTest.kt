@@ -85,16 +85,18 @@ public final class AppUninstallPolicyScopeUser
 )
 class AppUninstallGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.APP_UNINSTALL
+    override val policyIdentifier by lazy { PolicyIdentifier.APP_UNINSTALL }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(PolicyIdentifier.APP_UNINSTALL_ALLOWED, PolicyIdentifier.APP_UNINSTALL_DISALLOWED)
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

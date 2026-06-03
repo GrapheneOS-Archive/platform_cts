@@ -89,16 +89,18 @@ public final class VerifyAppsPolicyScopeDevice
 )
 class VerifyAppsGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.VERIFY_APPS
+    override val policyIdentifier by lazy { PolicyIdentifier.VERIFY_APPS }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(PolicyIdentifier.VERIFY_APPS_ENFORCED, PolicyIdentifier.VERIFY_APPS_USER_CHOICE)
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

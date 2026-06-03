@@ -88,19 +88,21 @@ public final class ManagedEsimOutgoingTransferPolicyScopeParentUser
 )
 class ManagedEsimOutgoingTransferGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER
+    override val policyIdentifier by lazy { PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(
             PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_ALLOWED,
             PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED,
         )
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 
