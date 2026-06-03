@@ -356,8 +356,12 @@ class ComputerControlSessionManagementTest {
                 .isEqualTo(ComputerControlSession.BLOCK_REASON_SECURE_CONTENT)
             assertThat(lifecycleCallback.blockingPackage).isEqualTo(TEST_APP2_PACKAGE_NAME)
 
-            // Assert that interactions are no-op.
-            assertThat(testAppAgent.getAccessibilityWindows()).isEmpty()
+            // Assert that interactions are no-op / prohibited.
+            val exception = assertThrows(ComputerControlSession.ScreenshotException::class.java) {
+                testAppAgent.getUiSnapshot()
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ComputerControlSession.ScreenshotException.ERROR_PROHIBITED)
         }
     }
 
@@ -383,8 +387,12 @@ class ComputerControlSessionManagementTest {
             assertThat(lifecycleCallback.blockingPackage)
                 .isEqualTo("android.computercontrol.testapp")
 
-            // Assert that interactions are no-op.
-            assertThat(testAppAgent.getAccessibilityWindows()).isEmpty()
+            // Assert that interactions are no-op / prohibited.
+            val exception = assertThrows(ComputerControlSession.ScreenshotException::class.java) {
+                testAppAgent.getUiSnapshot()
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ComputerControlSession.ScreenshotException.ERROR_PROHIBITED)
         }
     }
 

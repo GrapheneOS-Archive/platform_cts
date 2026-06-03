@@ -24,10 +24,10 @@ import android.os.OutcomeReceiver
 import android.os.SystemProperties
 import android.util.Log
 import android.util.Size
-import android.view.accessibility.AccessibilityWindowInfo
 import android.virtualdevice.cts.computercontrol.ComputerControlRule.Companion.getWithMessage
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.extensions.computercontrol.ComputerControlSession
+import com.android.extensions.computercontrol.ComputerControlUiSnapshot
 import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
@@ -200,11 +200,57 @@ class TestAppAgent(
     }
 
     fun getScreenshot(): Image? {
-        return session.getScreenshot()
+        val future = CompletableFuture<Image>()
+        session.requestScreenshot(
+            Executors.newSingleThreadExecutor(),
+            object : OutcomeReceiver<Image, ComputerControlSession.ScreenshotException> {
+                override fun onResult(result: Image) {
+                    future.complete(result)
+                }
+                override fun onError(error: ComputerControlSession.ScreenshotException) {
+                    future.completeExceptionally(error)
+                }
+            },
+            null
+        )
+        try {
+            return future.getWithMessage(
+                INTERACTION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "get screenshot"
+            )
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
 
-    fun getAccessibilityWindows(): List<AccessibilityWindowInfo> {
-        return session.getAccessibilityWindows()
+    fun getUiSnapshot(): ComputerControlUiSnapshot {
+        val future = CompletableFuture<ComputerControlUiSnapshot>()
+        session.requestUiSnapshot(
+            Executors.newSingleThreadExecutor(),
+            object :
+                OutcomeReceiver<
+                    ComputerControlUiSnapshot,
+                    ComputerControlSession.ScreenshotException
+                > {
+                override fun onResult(result: ComputerControlUiSnapshot) {
+                    future.complete(result)
+                }
+                override fun onError(error: ComputerControlSession.ScreenshotException) {
+                    future.completeExceptionally(error)
+                }
+            },
+            null
+        )
+        try {
+            return future.getWithMessage(
+                INTERACTION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "get UI snapshot"
+            )
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
 
     fun actAndWaitForStable(action: () -> Unit) {
