@@ -18,6 +18,7 @@ package android.systemui.cts
 
 import android.graphics.Color
 import android.platform.test.annotations.DisabledOnRavenwood
+import android.systemui.cts.BasePaletteTest.PaletteParams
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,7 @@ import org.junit.runners.Parameterized
 
 @RunWith(Parameterized::class)
 @DisabledOnRavenwood(reason = "Cannot instantiate Parameterized runner")
-class DynamicColorsTest(params: PaletteParams) : BasePaletteTest(params) {
+class DynamicColorsTest(params: PaletteParams) : BaseComposePaletteTest(params) {
 
     @Test
     fun testDynamicColors() {
