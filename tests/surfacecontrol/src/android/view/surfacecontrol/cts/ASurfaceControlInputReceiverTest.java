@@ -794,6 +794,7 @@ public class ASurfaceControlInputReceiverTest {
                         },
                         Duration.ofSeconds(WAIT_TIME_S));
         assertAndDumpWindowState(TAG, "Failed to find embedded SC on top", success);
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().syncInputTransactions(true);
     }
 
     private static boolean getBoundsIfWindowIsVisible(
@@ -801,7 +802,7 @@ public class ASurfaceControlInputReceiverTest {
             int displayId,
             String name,
             Rect outBounds) {
-        if (!windowInfo.isVisible || windowInfo.displayId != displayId) {
+        if (!windowInfo.isVisible || !windowInfo.isTouchable || windowInfo.displayId != displayId) {
             return false;
         }
         if (!windowInfo.name.contains(name)) {
