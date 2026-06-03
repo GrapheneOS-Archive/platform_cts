@@ -3833,7 +3833,7 @@
         </activity>
 
         <!-- TODO(b/507075732): Re-enable after fixing wide color gamut handling -->
-        <!-- <activity android:name=".features.EyeDropperTestActivity"
+        <activity android:name=".features.EyeDropperTestActivity"
                   android:label="@string/eyedropper_test"
                   android:exported="true">
             <intent-filter>
@@ -3845,7 +3845,7 @@
                        android:value="com.android.content.Intent#ACTION_OPEN_EYE_DROPPER" />
             <meta-data android:name="test_excluded_features"
                        android:value="android.hardware.type.watch:android.software.leanback:android.hardware.type.automotive" />
-        </activity> -->
+        </activity>
 
 <!-- TODO: enable when not requiring to tap the screen and timeouts are tuned -->
 <!-- Removed from initial L release
