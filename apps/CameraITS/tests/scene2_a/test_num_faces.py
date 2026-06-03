@@ -147,7 +147,11 @@ class NumFacesTest(its_base_test.ItsBaseTest):
                                f'OFF: {_FD_MODE_OFF}, FULL: {_FD_MODE_FULL}')
         req = capture_request_utils.auto_capture_request()
         req['android.statistics.faceDetectMode'] = fd_mode
-        fmt = {'format': 'yuv', 'width': _W, 'height': _H}
+        if self.hidden_physical_id:
+          fmt = {'format': 'yuv', 'width': _W, 'height': _H,
+                 'physicalCamera': self.hidden_physical_id}
+        else:
+          fmt = {'format': 'yuv', 'width': _W, 'height': _H}
         cam.do_3a(mono_camera=mono_camera, out_surfaces=fmt)
         caps = cam.do_capture([req]*_NUM_TEST_FRAMES, fmt, reuse_session=True)
         for i, cap in enumerate(caps):
