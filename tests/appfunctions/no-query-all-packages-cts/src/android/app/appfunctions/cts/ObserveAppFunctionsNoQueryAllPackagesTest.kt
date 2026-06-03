@@ -31,12 +31,12 @@ import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabled
 import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabledRemote
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
-import android.app.appfunctions.testutils.CtsTestUtil.safeRetryAssert
 import android.content.Context
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bedstead.nene.utils.ShellCommand
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
@@ -244,6 +244,8 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
         }
     }
 
+    // Note: Cannot be used when verifying functions in CtsNoQueryAllApp, as awaitDebounce
+    // uses it as a sentinel.
     private suspend fun assertChangedEnabledStateNotNotified(
         observer: TestClientObserver,
         appFunctionName: AppFunctionName,
@@ -270,27 +272,41 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
         assertThat(observer.updatedFunctionStatesHistory.flatten()).doesNotContain(appFunctionName)
     }
 
-    // Triggers an unrelated notification and waits for it to be dispatched, to ensure preceding
-    // notifications, if any, have already been dispatched.
+    // Triggers an unrelated notification and waits for it to be dispatched to ensure preceding
+    // notifications, if any, have been processed.
     private suspend fun awaitDebounce(observer: TestClientObserver) {
-        val sentinelFunction = CtsNoQueryAllApp.FunctionNames.ADD
+        val sentinel = CtsNoQueryAllApp.FunctionNames.ADD
+        val isEnabled = isFunctionEnabledRemote(sentinel.packageName, sentinel.functionIdentifier)
+        val targetState =
+            if (isEnabled) {
+                AppFunctionManager.APP_FUNCTION_STATE_DISABLED
+            } else {
+                AppFunctionManager.APP_FUNCTION_STATE_ENABLED
+            }
         try {
             setAppFunctionEnabledRemote(
-                sentinelFunction.packageName,
-                sentinelFunction.functionIdentifier,
-                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                sentinel.packageName,
+                sentinel.functionIdentifier,
+                targetState,
             )
             retryAssert {
-                assertThat(observer.updatedFunctionStatesHistory.flatten())
-                    .contains(sentinelFunction)
+                assertThat(observer.updatedFunctionStatesHistory.flatten()).contains(sentinel)
             }
         } finally {
             setAppFunctionEnabledRemote(
-                sentinelFunction.packageName,
-                sentinelFunction.functionIdentifier,
+                sentinel.packageName,
+                sentinel.functionIdentifier,
                 AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
             )
         }
+    }
+
+    private fun isFunctionEnabledRemote(packageName: String, functionIdentifier: String): Boolean {
+        return ShellCommand.builder("cmd app_function is-enabled")
+            .addOption("--package", packageName)
+            .addOption("--function", functionIdentifier)
+            .execute()
+            .trim() == "true"
     }
 
     private suspend fun awaitApkUninstall(
@@ -298,14 +314,23 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
         packageName: String,
         observer: TestClientObserver,
     ) {
-        observer.clearHistory()
-        uninstallPackage(packageName, context, checkIndexation = true)
-        // Ensure that the test only finish when the debounced callback is
-        // triggered. To avoid affecting other tests.
-        safeRetryAssert {
-            assertThat(observer.updatedPackagesHistory).hasSize(1)
-            assertThat(observer.updatedPackagesHistory.flatten()).contains(packageName)
+        if (!isPackageInstalled(context, packageName)) {
+            return
         }
+        observer.clearHistory()
+        uninstallPackage(packageName, context, checkIndexation = false)
+        // When the debounce notification is received, that means the package has been
+        // uninstalled and the observer has been notified.
+        awaitDebounce(observer)
+        observer.clearHistory()
+    }
+
+    // Uses shell command to bypass package visibility restrictions.
+    // PackageManager APIs cannot detect packages that are not visible to this test app
+    private fun isPackageInstalled(context: Context, packageName: String): Boolean {
+        val userId = context.userId
+        val output = SystemUtil.runShellCommand("pm list packages --user $userId $packageName")
+        return output.split("\n").any { it.trim() == "package:$packageName" }
     }
 
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
