@@ -32,7 +32,6 @@ import java.io.File;
 /**
  * Tests that exercise behaviour of an app without access to apps' data storage.
  */
-// TODO(b/211761016): add tests for external storage.
 @RunWith(JUnit4.class)
 public class NoAppDataStorageTest {
 
