@@ -16,20 +16,29 @@
 package android.devicepolicy.cts
 
 import android.app.admin.ConnectEvent
+import android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER
 import android.app.admin.DnsEvent
 import android.app.admin.NetworkEvent
+import android.app.admin.RemoteDevicePolicyManager
+import android.app.admin.flags.Flags
+import android.app.admin.policy.Reporting
+import android.app.admin.policy.Reporting.NETWORK_LOGGING_DISABLED
+import android.app.admin.policy.Reporting.NETWORK_LOGGING_ENABLED
 import android.os.SystemClock
 import android.util.Log
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceController
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
+import com.android.bedstead.enterprise.deviceController
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpcOnly
 import com.android.bedstead.enterprise.policies.GlobalNetworkLogging
 import com.android.bedstead.enterprise.policies.NetworkLogging
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.UserType
@@ -40,6 +49,7 @@ import com.android.bedstead.multiuser.additionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser
+import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.permissions.CommonPermissions.INTERNET
@@ -69,9 +79,7 @@ class NetworkLoggingTest {
     @CannotSetPolicyTest(policy = [GlobalNetworkLogging::class, NetworkLogging::class])
     @Postsubmit(reason = "new test")
     fun isNetworkLoggingEnabled_notAllowed_throwsException() {
-        Assert.assertThrows(SecurityException::class.java) {
-            isNetworkLoggingEnabled()
-        }
+        Assert.assertThrows(SecurityException::class.java) { isNetworkLoggingEnabled() }
     }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#isNetworkLoggingEnabled"])
@@ -91,8 +99,11 @@ class NetworkLoggingTest {
     }
 
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#isNetworkLoggingEnabled",
-        "android.app.admin.DevicePolicyManager#retrieveNetworkLogs"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#isNetworkLoggingEnabled",
+                "android.app.admin.DevicePolicyManager#retrieveNetworkLogs",
+            ]
     )
     @CanSetPolicyTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
     @Postsubmit(reason = "new test")
@@ -122,10 +133,13 @@ class NetworkLoggingTest {
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#setNetworkLoggingEnabled",
-            "android.app.admin.DeviceAdminReceiver#onNetworkLogsAvailable",
-            "android.app.admin.DelegatedAdminReceiver#onNetworkLogsAvailable",
-            "android.app.admin.DevicePolicyManager#retrieveNetworkLogs"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setNetworkLoggingEnabled",
+                "android.app.admin.DeviceAdminReceiver#onNetworkLogsAvailable",
+                "android.app.admin.DelegatedAdminReceiver#onNetworkLogsAvailable",
+                "android.app.admin.DevicePolicyManager#retrieveNetworkLogs",
+            ]
     )
     fun networkLogging_logsContainDnsEvents() {
         removeUnaffiliatedUsersIfLoggingDeviceWide()
@@ -149,13 +163,46 @@ class NetworkLoggingTest {
         }
     }
 
+    @Test
+    @Postsubmit(reason = "New test case for DPE callback effect validation")
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    fun networkLogging_dpeEnabled_recordsDnsEvents() {
+        val dcRoleHolder = deviceState.deviceController()
+        val policyIdentifier = Reporting.NETWORK_LOGGING
+        removeUnaffiliatedUsersIfLoggingDeviceWide()
+
+        try {
+            dcRoleHolder.devicePolicyManager().setPolicy_integer(
+                policyIdentifier,
+                POLICY_SCOPE_USER,
+                NETWORK_LOGGING_ENABLED
+            )
+
+            val hostList = uniqueHostList(10)
+            testApp.install(TestApis.users().instrumented()).use { primaryApp ->
+                hostList.forEach { primaryApp.makeHttpRequest("https://$it") }
+            }
+
+            val logs = getLogs()
+
+            Truth.assertThat(logs).isNotEmpty()
+            Truth.assertThat(logs.filterIsInstance<DnsEvent>().map { it.hostname })
+                .containsAtLeastElementsIn(hostList)
+        } finally {
+            resetNetworkLogging(dcRoleHolder.devicePolicyManager())
+        }
+    }
+
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#setNetworkLoggingEnabled",
-            "android.app.admin.DeviceAdminReceiver#onNetworkLogsAvailable",
-            "android.app.admin.DelegatedAdminReceiver#onNetworkLogsAvailable",
-            "android.app.admin.DevicePolicyManager#retrieveNetworkLogs"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setNetworkLoggingEnabled",
+                "android.app.admin.DeviceAdminReceiver#onNetworkLogsAvailable",
+                "android.app.admin.DelegatedAdminReceiver#onNetworkLogsAvailable",
+                "android.app.admin.DevicePolicyManager#retrieveNetworkLogs",
+            ]
     )
     fun networkLogging_logsContainConnectEvents() {
         removeUnaffiliatedUsersIfLoggingDeviceWide()
@@ -174,17 +221,20 @@ class NetworkLoggingTest {
                     }
                 }
             }
-            assertWithMessage("Could not connect to any of the test domains, "
-                    + "ensure the device has connectivity")
-                .that(successfullyConnectedDomains).isNotEmpty()
+            assertWithMessage(
+                    "Could not connect to any of the test domains, " +
+                        "ensure the device has connectivity"
+                )
+                .that(successfullyConnectedDomains)
+                .isNotEmpty()
 
             val logs = getLogs()
-            val connected = logs.filterIsInstance<ConnectEvent>()
-                .map{it.inetAddress}.toSet()
+            val connected = logs.filterIsInstance<ConnectEvent>().map { it.inetAddress }.toSet()
 
             successfullyConnectedDomains.forEach {
                 Truth.assertWithMessage("Can't find connect event for $it")
-                    .that(connected).containsAnyIn(InetAddress.getAllByName(it))
+                    .that(connected)
+                    .containsAnyIn(InetAddress.getAllByName(it))
             }
         } finally {
             setNetworkLoggingEnabled(false)
@@ -210,7 +260,7 @@ class NetworkLoggingTest {
             val logs = getLogs()
             Truth.assertThat(logs).isNotEmpty()
 
-            Truth.assertThat(logs.filterIsInstance<DnsEvent>().map{it.hostname})
+            Truth.assertThat(logs.filterIsInstance<DnsEvent>().map { it.hostname })
                 .containsNoneIn(primaryHosts)
         } finally {
             setNetworkLoggingEnabled(false)
@@ -221,18 +271,14 @@ class NetworkLoggingTest {
     @CannotSetPolicyTest(policy = [GlobalNetworkLogging::class, NetworkLogging::class])
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setNetworkLoggingEnabled"])
     fun setNetworkLoggingEnabled_notAllowed_throwsException() {
-        Assert.assertThrows(SecurityException::class.java) {
-            setNetworkLoggingEnabled(true)
-        }
+        Assert.assertThrows(SecurityException::class.java) { setNetworkLoggingEnabled(true) }
     }
 
     @Postsubmit(reason = "new test")
     @CannotSetPolicyTest(policy = [GlobalNetworkLogging::class, NetworkLogging::class])
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveNetworkLogs"])
     fun retrieveNetworkLogs_notAllowed_throwsException() {
-        Assert.assertThrows(SecurityException::class.java) {
-            retrieveNetworkLogs(0)
-        }
+        Assert.assertThrows(SecurityException::class.java) { retrieveNetworkLogs(0) }
     }
 
     @CanSetPolicyTest(policy = [GlobalNetworkLogging::class])
@@ -242,9 +288,7 @@ class NetworkLoggingTest {
         try {
             setNetworkLoggingEnabled(true)
 
-            Assert.assertThrows(SecurityException::class.java) {
-                retrieveNetworkLogs(0)
-            }
+            Assert.assertThrows(SecurityException::class.java) { retrieveNetworkLogs(0) }
         } finally {
             setNetworkLoggingEnabled(false)
         }
@@ -255,19 +299,22 @@ class NetworkLoggingTest {
     @EnsureHasProfileOwner(onUser = ADDITIONAL_USER, affiliationIds = ["affiliated"])
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveNetworkLogs"])
     fun retrieveNetworkLogs_affiliatedAdditionalUser_doesNotThrowException() {
-        TestApis.users().ensureNoOtherUsersExcept {
-            u: UserReference -> u == deviceState.additionalUser()
+        TestApis.users().ensureNoOtherUsersExcept { u: UserReference ->
+            u == deviceState.additionalUser()
         }
 
-        val affiliationIds: MutableSet<String> = HashSet(
-            deviceState.dpcOnly().devicePolicyManager()
-                .getAffiliationIds(deviceState.dpcOnly().componentName())
-        )
+        val affiliationIds: MutableSet<String> =
+            HashSet(
+                deviceState
+                    .dpcOnly()
+                    .devicePolicyManager()
+                    .getAffiliationIds(deviceState.dpcOnly().componentName())
+            )
         affiliationIds.add("affiliated")
-        deviceState.dpcOnly().devicePolicyManager().setAffiliationIds(
-            deviceState.dpc().componentName(),
-            affiliationIds
-        )
+        deviceState
+            .dpcOnly()
+            .devicePolicyManager()
+            .setAffiliationIds(deviceState.dpc().componentName(), affiliationIds)
 
         try {
             setNetworkLoggingEnabled(true)
@@ -315,9 +362,10 @@ class NetworkLoggingTest {
             Log.d(TAG, "Enabled logging")
 
             // Generate list of unique unresolvable (to avoid "connect" events) domains.
-            val hostsToConnect = generateSequence { addUniqueSubdomain("test.domain.invalid") }
-                .take(numEventsToGenerate)
-                .toList()
+            val hostsToConnect =
+                generateSequence { addUniqueSubdomain("test.domain.invalid") }
+                    .take(numEventsToGenerate)
+                    .toList()
 
             // Separate thread to make network request to all of these hosts.
             val requestSenderCancelled = AtomicBoolean(false)
@@ -352,17 +400,21 @@ class NetworkLoggingTest {
 
                     val batch = retrieveNetworkLogs(batchToken)!!
                     run loop@{
-                        batch.filterIsInstance<DnsEvent>().map { it.hostname }.forEach {
-                            if (hostsToVerifyQueue.isEmpty()) {
-                                return@loop
+                        batch
+                            .filterIsInstance<DnsEvent>()
+                            .map { it.hostname }
+                            .forEach {
+                                if (hostsToVerifyQueue.isEmpty()) {
+                                    return@loop
+                                }
+                                hostsToVerifyQueue.remove(it)
                             }
-                            hostsToVerifyQueue.remove(it)
-                        }
                     }
                 }
                 // No events should remain in the queue.
                 assertWithMessage("${hostsToVerifyQueue.size} DNS events weren't found in logs")
-                    .that(hostsToVerifyQueue).isEmpty()
+                    .that(hostsToVerifyQueue)
+                    .isEmpty()
             } finally {
                 requestSenderCancelled.set(true)
                 requestSenderThread.join(60_000)
@@ -443,31 +495,32 @@ class NetworkLoggingTest {
             // Collect relevant logs
             throw AssertionError(
                 "Error receiving batch token. Relevant logs: " +
-                        TestApis.logcat().dump { l: String ->
-                            l.contains("NetworkLoggingHandler") ||
-                                    l.contains("sendDeviceOwnerOrProfileOwnerCommand")
-                        },
-                e
+                    TestApis.logcat().dump { l: String ->
+                        l.contains("NetworkLoggingHandler") ||
+                            l.contains("sendDeviceOwnerOrProfileOwnerCommand")
+                    },
+                e,
             )
         }
     }
 
     private fun setNetworkLoggingEnabled(enabled: Boolean) =
-        deviceState.dpc().devicePolicyManager().setNetworkLoggingEnabled(
-            deviceState.dpc().componentName(),
-            enabled
-        )
+        deviceState
+            .dpc()
+            .devicePolicyManager()
+            .setNetworkLoggingEnabled(deviceState.dpc().componentName(), enabled)
 
     private fun isNetworkLoggingEnabled(): Boolean =
-        deviceState.dpc().devicePolicyManager().isNetworkLoggingEnabled(
-            deviceState.dpc().componentName()
-        )
+        deviceState
+            .dpc()
+            .devicePolicyManager()
+            .isNetworkLoggingEnabled(deviceState.dpc().componentName())
 
     private fun retrieveNetworkLogs(batchToken: Long): List<NetworkEvent>? =
-        deviceState.dpc().devicePolicyManager().retrieveNetworkLogs(
-            deviceState.dpc().componentName(),
-            batchToken
-        )
+        deviceState
+            .dpc()
+            .devicePolicyManager()
+            .retrieveNetworkLogs(deviceState.dpc().componentName(), batchToken)
 
     /**
      * Remove unaffiliated users if logging is about to be enabled device wide.
@@ -477,9 +530,12 @@ class NetworkLoggingTest {
      * unaffiliated users.
      */
     private fun removeUnaffiliatedUsersIfLoggingDeviceWide() {
-        if (!deviceState.dpcOnly()
+        if (
+            !deviceState
+                .dpcOnly()
                 .devicePolicyManager()
-                .isProfileOwnerApp(deviceState.dpcOnly().packageName())) {
+                .isProfileOwnerApp(deviceState.dpcOnly().packageName())
+        ) {
             ensureNoUnaffiliatedAdditionalUsers()
         }
     }
@@ -490,38 +546,83 @@ class NetworkLoggingTest {
 
         Assume.assumeTrue(
             "Cannot run on an unaffiliate user",
-            TestApis.devicePolicy().isAffiliated()
+            TestApis.devicePolicy().isAffiliated(),
         )
 
         TestApis.users().ensureNoOtherUsers()
     }
 
-    companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+    private fun resetNetworkLogging(dpm: RemoteDevicePolicyManager) {
+        dpm.setPolicy_integer(Reporting.NETWORK_LOGGING, POLICY_SCOPE_USER, null)
+    }
 
-        private val testApp = deviceState.testApps().query()
-            .wherePermissions().contains(INTERNET)
-            .get()
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#isNetworkLoggingEnabled",
+            ]
+    )
+    @EnsureHasDeviceController
+    @RequireRunOnSystemUser
+    @Postsubmit(reason = "new test case for DPE resolution")
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    fun setPolicy_enabled_isNetworkLoggingEnabled_returnsTrue() {
+        val dpm = deviceState.deviceController().devicePolicyManager()
+        val policyIdentifier = Reporting.NETWORK_LOGGING
+
+        try {
+            dpm.setPolicy_integer(policyIdentifier, POLICY_SCOPE_USER, NETWORK_LOGGING_ENABLED)
+
+            Truth.assertThat(dpm.isNetworkLoggingEnabled(null)).isTrue()
+        } finally {
+            resetNetworkLogging(dpm)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#isNetworkLoggingEnabled",
+            ]
+    )
+    @EnsureHasDeviceController
+    @RequireRunOnSystemUser
+    @Postsubmit(reason = "new test case for DPE resolution")
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    fun setPolicy_disabled_isNetworkLoggingEnabled_returnsFalse() {
+        val dpm = deviceState.deviceController().devicePolicyManager()
+        val policyIdentifier = Reporting.NETWORK_LOGGING
+
+        try {
+            dpm.setPolicy_integer(policyIdentifier, POLICY_SCOPE_USER, NETWORK_LOGGING_DISABLED)
+
+            Truth.assertThat(dpm.isNetworkLoggingEnabled(null)).isFalse()
+        } finally {
+            resetNetworkLogging(dpm)
+        }
+    }
+
+    companion object {
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
+
+        private val testApp =
+            deviceState.testApps().query().wherePermissions().contains(INTERNET).get()
 
         var counter: Int = 0
+
         private fun addUniqueSubdomain(host: String): String =
             "host${SystemClock.elapsedRealtimeNanos()}-${counter++}.$host"
 
         private fun uniqueHostList(n: Int): List<String> =
-            generateSequence { addUniqueSubdomain("test.domain.invalid") }
-                .take(n)
-                .toList()
+            generateSequence { addUniqueSubdomain("test.domain.invalid") }.take(n).toList()
 
         // Domains to use when we need "connect events". Reserved by RFC 6761.
-        private val REACHABLE_DOMAINS = arrayOf(
-            "example.com",
-            "example.edu",
-            "example.org",
-            "example.net"
-        )
+        private val REACHABLE_DOMAINS =
+            arrayOf("example.com", "example.edu", "example.org", "example.net")
 
         const val TAG = "NetworkLoggingTest"
     }
