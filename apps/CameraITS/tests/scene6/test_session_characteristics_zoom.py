@@ -245,6 +245,7 @@ class SessionCharacteristicsZoomTest(its_base_test.ItsBaseTest):
               all_aruco_ids = []
               all_aruco_corners = []
               images = []
+              clean_bgr_images = []
               fmt_str = configured_streams[1]['format']
               for i, z in enumerate(z_list):
                 req['android.control.zoomRatio'] = z
@@ -260,11 +261,10 @@ class SessionCharacteristicsZoomTest(its_base_test.ItsBaseTest):
                     reuse_session=True,
                     first_surface_for_3a=True)
 
-                img = image_processing_utils.convert_capture_to_rgb_image(
+                img = image_processing_utils.convert_capture_to_rgb_uint8_image(
                     cap, props=props)
                 img_name = (f'{img_name_stem}_{combination_name}_{fmt_str}'
                             f'_{z:.2f}.{zoom_capture_utils.JPEG_STR}')
-                image_processing_utils.write_image(img, img_name)
 
                 # determine radius tolerance of capture
                 cap_fl = cap['metadata']['android.lens.focalLength']
@@ -281,22 +281,28 @@ class SessionCharacteristicsZoomTest(its_base_test.ItsBaseTest):
                 )
 
                 # Find ArUco markers
-                bgr_img = cv2.cvtColor(
-                    image_processing_utils.convert_image_to_uint8(img),
-                    cv2.COLOR_RGB2BGR
-                )
+                bgr_img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+                clean_bgr_images.append((img_name, bgr_img.copy()))
                 try:
                   corners, ids, _ = opencv_processing_utils.find_aruco_markers(
                       bgr_img,
                       (f'{img_name_stem}_{z:.2f}_'
                        f'ArUco.{zoom_capture_utils.JPEG_STR}'),
-                      aruco_marker_count=1
+                      aruco_marker_count=1,
+                      save_images=debug
                   )
                 except AssertionError as e:
                   logging.debug(
                       'Could not find ArUco marker at zoom ratio %.2f: %s',
                       z, e
                   )
+                  # Save original failed capture frame for diagnostics
+                  failed_img_name = (
+                      f'{img_name_stem}_{combination_name}_{fmt_str}_'
+                      f'{z:.2f}_failed_ArUco.'
+                      f'{zoom_capture_utils.JPEG_STR}'
+                  )
+                  cv2.imwrite(failed_img_name, bgr_img)
                   break
                 all_aruco_corners.append([corner[0] for corner in corners])
                 all_aruco_ids.append([id[0] for id in ids])
@@ -315,11 +321,19 @@ class SessionCharacteristicsZoomTest(its_base_test.ItsBaseTest):
               # Find ArUco markers in all captures and update test data
               zoom_capture_utils.update_zoom_test_data_with_shared_aruco_marker(
                   test_data, all_aruco_ids, all_aruco_corners, size)
-              # Mark ArUco marker center and image center
-              opencv_processing_utils.mark_zoom_images(
-                  images, test_data, img_name_stem)
-              if not zoom_capture_utils.verify_zoom_results(
-                  test_data, size, z_max, z_min):
+
+              # Verify zoom ratio tracking results
+              zoom_passed = zoom_capture_utils.verify_zoom_results(
+                  test_data, size, z_max, z_min)
+              if not zoom_passed or debug:
+                # Save original clean BGR captures on failures/debug
+                for clean_name, clean_bgr_img in clean_bgr_images:
+                  cv2.imwrite(clean_name, clean_bgr_img)
+                # Mark chosen ArUco markers centers and save marked debug frames
+                opencv_processing_utils.mark_zoom_images(
+                    images, test_data, img_name_stem)
+
+              if not zoom_passed:
                 failure_msg = (
                     f'{combination_name}: failed! '
                     'Check test_log.DEBUG for errors')
