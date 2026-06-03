@@ -306,6 +306,9 @@ public class SecurePlaybackTestActivity extends PassFailButtons.Activity {
     }
 
     private boolean isL1() throws IllegalStateException {
+        if (!MediaDrm.isCryptoSchemeSupported(WIDEVINE_UUID)) {
+            return false;
+        }
         try (MediaDrm mediaDrm = new MediaDrm(WIDEVINE_UUID)) {
             return mediaDrm.getPropertyString("securityLevel").equals("L1");
         } catch (UnsupportedSchemeException e) {
