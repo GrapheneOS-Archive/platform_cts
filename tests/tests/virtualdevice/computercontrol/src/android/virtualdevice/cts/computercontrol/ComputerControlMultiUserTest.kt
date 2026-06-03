@@ -60,20 +60,20 @@ class ComputerControlMultiUserTest {
 
     @Test
     @RequireRunOnPrimaryUser
-    fun testRequestSession_primaryUser_succeeds() {
+    fun requestSession_primaryUser_succeeds() {
         computerControlRule.requestSession(params)
     }
 
     @Test
     @EnsureHasSecondaryUser
     @RequireRunOnSecondaryUser
-    fun testRequestSession_secondaryUser_succeeds() {
+    fun requestSession_secondaryUser_succeeds() {
         computerControlRule.requestSession(params)
     }
 
     @Test
     @RequireRunOnSystemUser
-    fun testRequestSession_systemUser_succeeds() {
+    fun requestSession_systemUser_succeeds() {
         computerControlRule.requestSession(params)
     }
 
@@ -87,14 +87,14 @@ class ComputerControlMultiUserTest {
     @Test
     @EnsureHasPrivateProfile
     @RequireRunOnPrivateProfile
-    fun testRequestSession_privateUser_succeeds() {
+    fun requestSession_privateUser_succeeds() {
         computerControlRule.requestSession(params)
     }
 
     @Test
     @EnsureHasWorkProfile
     @RequireRunOnWorkProfile
-    fun testRequestSession_managedUser_notOrgOwned_throws() {
+    fun requestSession_managedUser_notOrgOwned_throws() {
         assertThrows(SecurityException::class.java) { computerControlRule.requestSession(params) }
     }
 
@@ -102,7 +102,7 @@ class ComputerControlMultiUserTest {
     @EnsureHasWorkProfile(isOrganizationOwned = true)
     @RequireRunOnWorkProfile
     @PolicyAppliesTest(policy = [SetNearbyAppStreamingPolicy::class])
-    fun testRequestSession_managedUser_orgOwned_throws() {
+    fun requestSession_managedUser_orgOwned_throws() {
         val dpm = deviceState.dpc().devicePolicyManager()
         val original = dpm.nearbyAppStreamingPolicy
 
@@ -121,7 +121,7 @@ class ComputerControlMultiUserTest {
     @EnsureHasWorkProfile
     @RequireRunOnWorkProfile
     @PolicyAppliesTest(policy = [SetNearbyAppStreamingPolicy::class])
-    fun testRequestSession_managedUser_withDeviceOwner_appStreamingDisabled_throws() {
+    fun requestSession_managedUser_withDeviceOwner_appStreamingDisabled_throws() {
         val dpm = deviceState.dpc().devicePolicyManager()
         val original = dpm.nearbyAppStreamingPolicy
 

@@ -17,7 +17,6 @@
 package android.virtualdevice.cts.computercontrol
 
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.media.Image
 import android.os.Bundle
@@ -34,7 +33,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class TestAppAgent(
-    private val context: Context,
     private val session: ComputerControlSession,
     lifecycleCb: ComputerControlSession.LifecycleCallback? = null,
 ) : AutoCloseable {

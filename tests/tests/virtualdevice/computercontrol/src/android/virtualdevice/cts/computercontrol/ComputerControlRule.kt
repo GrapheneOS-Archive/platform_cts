@@ -249,7 +249,7 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
         val callback = ComputerControlSessionCallbackImpl()
         extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
         val session = callback.awaitSession()
-        return TestAppAgent(context, session, lifecycleCallback)
+        return TestAppAgent(session, lifecycleCallback)
     }
 
     private inner class ComputerControlSessionCallbackImpl : ComputerControlSession.Callback {
