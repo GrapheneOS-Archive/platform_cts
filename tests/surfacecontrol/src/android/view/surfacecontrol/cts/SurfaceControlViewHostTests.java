@@ -1804,6 +1804,13 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 waitForWindowOnTop(
                         Duration.ofSeconds(WAIT_TIMEOUT_S),
                         popupButton[0]::getWindowToken));
+        assertTrue(
+                "Popup window not touchable",
+                waitForWindowInfo(
+                        windowInfo -> windowInfo.isTouchable,
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        popupButton[0]::getWindowToken,
+                        mDisplayId));
         mInstrumentation.waitForIdleSync();
 
         globalTapOnViewCenter(mSurfaceView);
