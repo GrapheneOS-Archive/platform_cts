@@ -294,7 +294,10 @@ class ComputerControlExtensionsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
+    @RequiresFlagsEnabled(
+        Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES,
+        Flags.FLAG_COMPUTER_CONTROL_FROM_SERVICE_BINDINGS,
+    )
     fun requestSession_bindingFromVirtualDeviceOwner_deviceLocked_succeeds() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
             // There is a service binding from the virtual device owner to the agent.
@@ -316,6 +319,35 @@ class ComputerControlExtensionsTest {
                         .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                         .build()
                 computerControlRule.requestSession(params, deviceExtension)
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsDisabled(Flags.FLAG_COMPUTER_CONTROL_FROM_SERVICE_BINDINGS)
+    fun requestSession_bindingFromVirtualDeviceOwner_flagOff_failsWithDeviceLocked() {
+        VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
+            // There is a service binding from the virtual device owner to the agent.
+            deviceSession.bindService(
+                ComponentName(context, ComputerControlAgentService::class.java)
+            )
+            val deviceContext = context.createDeviceContext(deviceSession.deviceId)
+            val deviceExtension =
+                ComputerControlExtensions.getInstance(
+                    deviceContext,
+                    TARGET_COMPUTER_CONTROL_VERSION,
+                )!!
+
+            LockScreenSession(getInstrumentation(), WindowManagerStateHelper()).use { lockSession ->
+                lockSession.setLockCredential().gotoKeyguard()
+                val params =
+                    computerControlRule
+                        .createParamsBuilder(deviceContext)
+                        .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                        .build()
+                val errorCode =
+                    computerControlRule.requestSessionAndAwaitError(params, deviceExtension)
+                assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_DEVICE_LOCKED)
             }
         }
     }
