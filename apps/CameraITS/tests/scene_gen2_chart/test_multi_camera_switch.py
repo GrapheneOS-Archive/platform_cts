@@ -24,6 +24,7 @@ import numpy as np
 import ip_chart_extraction_utils as ce
 import ip_metrics_utils
 import its_base_test
+import its_device_utils
 import camera_properties_utils
 import image_processing_utils
 import its_session_utils
@@ -165,6 +166,9 @@ class MultiCameraSwitchTest(its_base_test.ItsBaseTest):
 
       # check SKIP conditions
       first_api_level = its_session_utils.get_first_api_level(self.dut.serial)
+      is_dut_tablet_or_desktop = its_device_utils.is_dut_tablet_or_desktop(
+          self.dut.serial)
+      camera_properties_utils.skip_unless(not is_dut_tablet_or_desktop)
       camera_facing = props['android.lens.facing']
       logging.debug('Camera facing: %s', camera_facing)
       ultrawide_camera_found = cam.has_ultrawide_camera(
