@@ -19,6 +19,12 @@
 id: "5.1/H-1-4"
 group: GROUP_MEDIA
 name: "Concurrent Video Encoder Sessions"
+abbreviated_spec:
+  "{{.instance_count}}x 8-bit sessions; {{if .sessions_1080p}}{{.sessions_1080p}}"
+  "@1080p{{.fps}} + {{.sessions_4k}}@4K{{.fps}}; AV1 only 1080p30 x"
+  "{{.instance_count}}{{else}}{{.instance_count}}@{{.resolution}}p{{.fps}}{{end}}"
+  "{{if .frame_drops_per_sec}}; &lt;{{printf \"%.0f\" .frame_drops_per_sec}} "
+  "dropped frame/s{{end}}"
 description: "Concurrent video encoder sessions"
 comment: "concurrent_fps is calculated as concurrent_sessions * 30 * .95"
 specs {
@@ -39,6 +45,18 @@ specs {
       key: "resolution"
       value {
         int_value: 720
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
       }
     }
     variant_specs {
@@ -81,6 +99,18 @@ specs {
         int_value: 720
       }
     }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 4
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
     variant_specs {
       key: "byte_buffer_mode"
       value {
@@ -119,6 +149,18 @@ specs {
       key: "resolution"
       value {
         int_value: 720
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
       }
     }
     variant_specs {
@@ -162,6 +204,24 @@ specs {
         int_value: 720
       }
     }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    spec_values {
+      key: "vp9_instance_count"
+      value {
+        int_value: 2
+      }
+    }
     variant_specs {
       key: "byte_buffer_mode"
       value {
@@ -200,6 +260,18 @@ specs {
       key: "resolution"
       value {
         int_value: 1080
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
       }
     }
     variant_specs {
@@ -243,6 +315,30 @@ specs {
       key: "resolution"
       value {
         int_value: 2160
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    spec_values {
+      key: "sessions_1080p"
+      value {
+        int_value: 4
+      }
+    }
+    spec_values {
+      key: "sessions_4k"
+      value {
+        int_value: 2
       }
     }
     variant_specs {
@@ -293,6 +389,30 @@ specs {
       key: "resolution"
       value {
         int_value: 2160
+      }
+    }
+     spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    spec_values {
+      key: "sessions_1080p"
+      value {
+        int_value: 4
+      }
+    }
+    spec_values {
+      key: "sessions_4k"
+      value {
+        int_value: 2
       }
     }
     variant_specs {
@@ -349,6 +469,30 @@ specs {
       key: "resolution"
       value {
         int_value: 2160
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    spec_values {
+      key: "sessions_1080p"
+      value {
+        int_value: 4
+      }
+    }
+    spec_values {
+      key: "sessions_4k"
+      value {
+        int_value: 2
       }
     }
     variant_specs {
