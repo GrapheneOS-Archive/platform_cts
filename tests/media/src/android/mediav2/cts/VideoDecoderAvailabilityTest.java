@@ -211,6 +211,7 @@ public class VideoDecoderAvailabilityTest extends CodecDecoderTestBase {
     private final String[] mSrcFiles;
 
     private CodecDynamicTestActivity mDynamicActivity;
+    private final List<DecodeToSurfaceWrapper> mDecoderInstances = new ArrayList<>();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -229,8 +230,19 @@ public class VideoDecoderAvailabilityTest extends CodecDecoderTestBase {
         setWallpaperToSystemDefault();
     }
 
+    @Before
+    public void setUp() {
+        Assume.assumeTrue("Skipping! Requires devices with board_first_sdk >= 202504",
+                BOARD_FIRST_SDK_IS_AT_LEAST_202504);
+        GLOBAL_AVBL_RESOURCES = getCurrentGlobalCodecResources();
+    }
+
     @After
-    public void VideoDecoderAvailabilityTestTearDown() {
+    public void tearDown() {
+        for (DecodeToSurfaceWrapper instance : mDecoderInstances) {
+            instance.releaseInstance();
+        }
+        mDecoderInstances.clear();
         if (mDynamicActivity != null) {
             mDynamicActivity.finish();
             mDynamicActivity = null;
@@ -309,13 +321,6 @@ public class VideoDecoderAvailabilityTest extends CodecDecoderTestBase {
         exhaustiveArgsList.addAll(getDvTestParams(VideoDecoderAvailabilityTest.class));
         return prepareParamList(exhaustiveArgsList, isEncoder, needAudio, needVideo, false,
                 ComponentClass.HARDWARE);
-    }
-
-    @Before
-    public void prerequisite() {
-        Assume.assumeTrue("Skipping! Requires devices with board_first_sdk >= 202504",
-                BOARD_FIRST_SDK_IS_AT_LEAST_202504);
-        GLOBAL_AVBL_RESOURCES = getCurrentGlobalCodecResources();
     }
 
     @Override
@@ -697,6 +702,7 @@ public class VideoDecoderAvailabilityTest extends CodecDecoderTestBase {
                     APBTestInputData testInput = getDecodableBundleForFormat(configFormat);
                     codec = new DecodeToSurfaceWrapper(codecName, mediaType, testInput,
                             obj.second);
+                    mDecoderInstances.add(codec);
                     codec.launchInstance(configFormat);
                     int offset = 0;
                     if (testInput != null) {
@@ -973,8 +979,9 @@ public class VideoDecoderAvailabilityTest extends CodecDecoderTestBase {
                 int index = mDynamicActivity.addSurfaceView();
                 mDynamicActivity.waitTillSurfaceIsCreated(index);
                 obj = mDynamicActivity.getSurface();
+                mSurface = obj.second;
             }
-            MediaCodec codec = MediaCodec.createByCodecName(mCodecName);
+            mCodec = MediaCodec.createByCodecName(mCodecName);
             Size videoSize = estimateVideoSizeFromPerformancePoint(pp);
             MediaFormat format = MediaFormat.createVideoFormat(mMediaType, videoSize.getWidth(),
                     videoSize.getHeight());
@@ -982,12 +989,12 @@ public class VideoDecoderAvailabilityTest extends CodecDecoderTestBase {
             format.setInteger(MediaFormat.KEY_PRIORITY, 0);
             pixelsProcessedPerSec =
                     videoSize.getWidth() * videoSize.getHeight() * pp.getMaxFrameRate();
-            codec.configure(format, obj.second, null, 0);
-            codec.start();
+            configureCodec(format, true, true, false);
+            mCodec.start();
             List<CodecResource> usedResources = getCurrentGlobalCodecResources();
             double consumption = computeConsumption(globalResources, usedResources);
-            codec.stop();
-            codec.release();
+            mCodec.stop();
+            mCodec.release();
             mDynamicActivity.markSurface(obj.first, true);
             double relativeThreshold =
                     pixelsProcessedPerSec * MIN_UTILIZATION_THRESHOLD / maxPixelsProcessedPerSec;
