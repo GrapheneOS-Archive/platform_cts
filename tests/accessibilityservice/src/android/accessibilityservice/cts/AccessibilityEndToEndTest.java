@@ -3462,9 +3462,7 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
     @Test
     @ApiTest(
             apis = {
-                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition.Builder#Builder(android.view.View, int)",
-                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition.Builder#Builder(android.view.View, int, int)",
-                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition.Builder#Builder(android.view.accessibility.AccessibilityNodeInfo, int)"
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition.Builder#Builder"
             })
     @RequiresFlagsEnabled({
         android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API,
@@ -3556,6 +3554,145 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         assertThat(receivedEnd.getView()).isEqualTo(viewWithProvider);
     }
 
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#setSelection",
+                "android.view.accessibility.AccessibilityNodeInfo#getSelection",
+            })
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API)
+    @Test
+    public void testExtendedSelection_clearing() throws Exception {
+        final String viewWithProviderContentDescription = "view with provider clearing";
+        final BlockingQueue<AccessibilityNodeInfo.Selection> receivedSelections =
+                new LinkedBlockingQueue<>();
+        final AtomicReference<SelectionProviderView> viewRef = new AtomicReference<>();
+
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    final SelectionProviderView viewWithProvider =
+                                            new SelectionProviderView(
+                                                    mActivity,
+                                                    receivedSelections,
+                                                    true); // initial selection non-null
+                                    viewWithProvider.setId(View.generateViewId());
+                                    viewWithProvider.setContentDescription(
+                                            viewWithProviderContentDescription);
+                                    ((LinearLayout) mActivity.findViewById(R.id.containerView))
+                                            .addView(viewWithProvider);
+                                    viewRef.set(viewWithProvider);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+        final SelectionProviderView viewWithProvider = viewRef.get();
+
+        // Verify initial selection is non-null.
+        List<AccessibilityNodeInfo> nodes =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByText(viewWithProviderContentDescription);
+        assertThat(nodes).hasSize(1);
+        AccessibilityNodeInfo hostNode = nodes.get(0);
+        assertThat(hostNode.getSelection()).isNotNull();
+
+        // Update provider to return null selection.
+        sInstrumentation.runOnMainSync(
+                () -> {
+                    viewWithProvider.getSelectionNodeProvider().setSelection(null);
+                });
+
+        // Send content change event to clear cache.
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    viewWithProvider.sendAccessibilityEvent(
+                                            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+
+        // Refresh the node and verify it is now null.
+        assertThat(hostNode.refresh()).isTrue();
+        assertThat(hostNode.getSelection()).isNull();
+
+        // Also verify a new query returns null.
+        List<AccessibilityNodeInfo> nodes2 =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByText(viewWithProviderContentDescription);
+        assertThat(nodes2).hasSize(1);
+        assertThat(nodes2.get(0).getSelection()).isNull();
+    }
+
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#setStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo.MathInfo#MathInfo",
+            })
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
+    @Test
+    public void testMathInfo_clearing() throws Exception {
+        final AccessibilityNodeInfo.MathInfo mathInfo =
+                new AccessibilityNodeInfo.MathInfo(
+                        AccessibilityNodeInfo.MathInfo.MATH_TAG_FRACTION);
+        mathInfo.putAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT, "division");
+
+        final View mathView = mActivity.findViewById(R.id.mathView);
+        final AtomicReference<AccessibilityNodeInfo.MathInfo> mathInfoRef =
+                new AtomicReference<>(mathInfo);
+
+        mathView.setAccessibilityDelegate(
+                new View.AccessibilityDelegate() {
+                    @Override
+                    public void onInitializeAccessibilityNodeInfo(
+                            View host, AccessibilityNodeInfo info) {
+                        super.onInitializeAccessibilityNodeInfo(host, info);
+                        info.setStructuredDataInfo(mathInfoRef.get());
+                    }
+                });
+
+        // Verify initial math info is present.
+        AccessibilityNodeInfo foundInfo =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByViewId(
+                                mActivity.getResources().getResourceName(R.id.mathView))
+                        .get(0);
+        AccessibilityNodeInfo.MathInfo foundMathInfo =
+                (AccessibilityNodeInfo.MathInfo) foundInfo.getStructuredDataInfo();
+        assertThat(foundMathInfo).isEqualTo(mathInfo);
+
+        // Clear math info (set to null in delegate state).
+        mathInfoRef.set(null);
+
+        // Send content change event to clear cache.
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    mathView.sendAccessibilityEvent(
+                                            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+
+        // Refresh the node and verify it is now null.
+        assertThat(foundInfo.refresh()).isTrue();
+        assertThat(foundInfo.getStructuredDataInfo()).isNull();
+
+        // Also verify a new query returns null.
+        AccessibilityNodeInfo foundInfo2 =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByViewId(
+                                mActivity.getResources().getResourceName(R.id.mathView))
+                        .get(0);
+        assertThat(foundInfo2.getStructuredDataInfo()).isNull();
+    }
+
     private static class SelectionProviderView extends View {
         private final SelectionNodeProvider mProvider;
 
@@ -3576,12 +3713,16 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         public AccessibilityNodeProvider getAccessibilityNodeProvider() {
             return mProvider;
         }
+
+        SelectionNodeProvider getSelectionNodeProvider() {
+            return mProvider;
+        }
     }
 
     private static class SelectionNodeProvider extends AccessibilityNodeProvider {
         private final View mHostView;
         private final BlockingQueue<AccessibilityNodeInfo.Selection> mQueue;
-        private final boolean mSetInitialSelection;
+        private AccessibilityNodeInfo.Selection mSelection = null;
         private static final int VIRTUAL_VIEW_ID_1 = 1;
         private static final int VIRTUAL_VIEW_ID_2 = 2;
 
@@ -3595,7 +3736,21 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
                 boolean setInitialSelection) {
             mHostView = hostView;
             mQueue = queue;
-            mSetInitialSelection = setInitialSelection;
+            if (setInitialSelection) {
+                final AccessibilityNodeInfo.SelectionPosition startPos =
+                        new AccessibilityNodeInfo.SelectionPosition.Builder(mHostView, 0).build();
+                final AccessibilityNodeInfo.SelectionPosition endPos =
+                        new AccessibilityNodeInfo.SelectionPosition.Builder(
+                                        mHostView, VIRTUAL_VIEW_ID_1, 5)
+                                .setOffsetType(
+                                        AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                                .build();
+                mSelection = new AccessibilityNodeInfo.Selection(startPos, endPos);
+            }
+        }
+
+        void setSelection(AccessibilityNodeInfo.Selection selection) {
+            mSelection = selection;
         }
 
         @Override
@@ -3607,18 +3762,8 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
                         AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_EXTENDED_SELECTION);
                 hostNode.addChild(mHostView, VIRTUAL_VIEW_ID_1);
                 hostNode.addChild(mHostView, VIRTUAL_VIEW_ID_2);
-                if (mSetInitialSelection) {
-                    final AccessibilityNodeInfo.SelectionPosition startPos =
-                            new AccessibilityNodeInfo.SelectionPosition.Builder(mHostView, 0)
-                                    .build();
-                    final AccessibilityNodeInfo.SelectionPosition endPos =
-                            new AccessibilityNodeInfo.SelectionPosition.Builder(
-                                            mHostView, VIRTUAL_VIEW_ID_1, 5)
-                                    .setOffsetType(
-                                            AccessibilityNodeInfo.SelectionPosition
-                                                    .OFFSET_TYPE_CHILD)
-                                    .build();
-                    hostNode.setSelection(new AccessibilityNodeInfo.Selection(startPos, endPos));
+                if (mSelection != null) {
+                    hostNode.setSelection(mSelection);
                 }
                 return hostNode;
             } else if (virtualViewId == VIRTUAL_VIEW_ID_1 || virtualViewId == VIRTUAL_VIEW_ID_2) {
