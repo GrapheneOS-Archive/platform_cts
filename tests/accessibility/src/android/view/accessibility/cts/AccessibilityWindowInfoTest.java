@@ -145,7 +145,7 @@ public class AccessibilityWindowInfoTest {
     @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_WINDOW_INFO_ASSOCIATION)
     public void testDefaultValues_windowAssociation() {
         AccessibilityWindowInfo w = AccessibilityWindowInfo.obtain();
-        assertThat(w.getWindowControl()).isNull();
+        assertThat(w.getControllingWindow()).isNull();
         assertThat(w.getControlledWindowsCount()).isEqualTo(0);
 
         try {

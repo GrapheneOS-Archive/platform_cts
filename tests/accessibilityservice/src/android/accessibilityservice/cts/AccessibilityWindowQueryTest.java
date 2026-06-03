@@ -808,7 +808,7 @@ public class AccessibilityWindowQueryTest {
 
             com.google.common.truth.Truth.assertThat(captionBarWindow.getControlledWindowsCount())
                     .isEqualTo(1);
-            com.google.common.truth.Truth.assertThat(activityWindow.getWindowControl().getId())
+            com.google.common.truth.Truth.assertThat(activityWindow.getControllingWindow().getId())
                     .isEqualTo(captionBarWindow.getId());
             com.google.common.truth.Truth.assertThat(
                             captionBarWindow.getControlledWindow(0).getId())
