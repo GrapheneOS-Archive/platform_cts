@@ -293,6 +293,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             deviceEnterLskf(initialUser);
             deviceRebootAndApply();
 
+            switchUser(initialUser);
             runDeviceTestsAsUser("testVerifyUnlockedAndDismiss", initialUser);
             // Check service interaction as user 0 since RoR always runs as system user.
             runDeviceTestsAsUser("testCheckServiceInteraction", /* userId= */ 0);
@@ -329,6 +330,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             deviceClearLskf(clientB);
             deviceRebootAndApply(clientA);
 
+            switchUser(initialUser);
             runDeviceTestsAsUser("testVerifyUnlockedAndDismiss", initialUser);
             // Check service interaction as user 0 since RoR always runs as system user.
             runDeviceTestsAsUser("testCheckServiceInteraction", /* userId= */ 0);
@@ -364,6 +366,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             deviceRequestLskf(clientB);
             deviceRebootAndApply(clientB);
 
+            switchUser(initialUser);
             runDeviceTestsAsUser("testVerifyUnlockedAndDismiss", initialUser);
             // Check service interaction as user 0 since RoR always runs as system user.
             runDeviceTestsAsUser("testCheckServiceInteraction", /* userId= */ 0);
