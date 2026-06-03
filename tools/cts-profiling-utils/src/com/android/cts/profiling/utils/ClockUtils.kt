@@ -26,6 +26,7 @@ import kotlin.collections.MutableList
 import kotlin.collections.MutableMap
 import perfetto.protos.PerfettoTrace.BuiltinClock
 import perfetto.protos.PerfettoTrace.ClockSnapshot
+import perfetto.protos.PerfettoTrace.FtraceStats.Phase.END_OF_TRACE
 import perfetto.protos.PerfettoTrace.Trace
 import perfetto.protos.PerfettoTrace.TracePacket
 
@@ -93,6 +94,28 @@ fun Trace.getAllDataSourcesStartedNs(): Long {
         }
     }
     return 0
+}
+
+fun Trace.getFtraceCutoffNs(): Long {
+    var maxTs = Long.MIN_VALUE
+    var foundEndStats = false
+    for (packet in packetList) {
+        if (!packet.hasFtraceStats()) continue
+
+        val ftraceStats = packet.ftraceStats
+        if (ftraceStats.phase == END_OF_TRACE) {
+            foundEndStats = true
+            for (cpuStats in ftraceStats.cpuStatsList) {
+                if (cpuStats.hasNowTs()) {
+                    val tsNs = (cpuStats.nowTs * 1e9).toLong()
+                    if (tsNs > maxTs) {
+                        maxTs = tsNs
+                    }
+                }
+            }
+        }
+    }
+    return if (foundEndStats && maxTs != Long.MIN_VALUE) maxTs else Long.MAX_VALUE
 }
 
 fun TracePacket.getTimestampNs(clockSnapshots: ClockSnapshots): Long {

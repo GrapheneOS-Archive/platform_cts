@@ -96,6 +96,18 @@ class TraceValidatorTest {
         errorCollector.assertSuccess()
     }
 
+    // Regression test for b/519218404.
+    @Test
+    fun testValidateQueueSubmits_vkEventsAfterFtraceCutoff_success() {
+        val (errorCollector, validator) = setupValidator()
+        val parsedTrace = loadTrace("b-519218404.textproto")
+
+        validator.validateQueueSubmits(parsedTrace)
+        validator.validateRenderStages(parsedTrace)
+
+        errorCollector.assertSuccess()
+    }
+
     @Test
     fun testValidateRequiredGroupsPresent_hasRayTracingSupportNull_reportsError() {
         // Create a trace with hasRayTracingSupport = null
