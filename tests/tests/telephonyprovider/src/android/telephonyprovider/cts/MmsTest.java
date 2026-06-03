@@ -814,6 +814,45 @@ public class MmsTest {
         Log.d(TAG, "testSubqueryNotAllowed: test end");
     }
 
+    @Test
+    public void testMmsInsert_withoutSubId_succeeds() {
+        Uri uri =
+                insertTestMms(
+                        "testMmsInsert_withoutSubId_succeeds", PduHeaders.MESSAGE_TYPE_SEND_REQ);
+        assertThat(uri).isNotNull();
+
+        Cursor cursor = mContentResolver.query(uri, null, null, null);
+        assertThat(cursor.getCount()).isEqualTo(1);
+        cursor.moveToNext();
+        int subId = cursor.getInt(cursor.getColumnIndex(Telephony.Mms.SUBSCRIPTION_ID));
+        Log.d(TAG, "testMmsInsert_withoutSubId_succeeds: subId=" + subId);
+    }
+
+    @Test
+    public void testMmsInsert_withAddressWithoutThreadId_autoCreatesThread() {
+        Uri uri = Telephony.Mms.CONTENT_URI;
+        ContentValues values = new ContentValues();
+        values.put(
+                Telephony.Mms.SUBJECT,
+                "testMmsInsert_withAddressWithoutThreadId_autoCreatesThread");
+        values.put(Telephony.Mms.MESSAGE_TYPE, PduHeaders.MESSAGE_TYPE_SEND_REQ);
+        values.put(Telephony.CanonicalAddressesColumns.ADDRESS, "123456789");
+
+        Uri insertedUri = mContentResolver.insert(uri, values);
+        assertThat(insertedUri).isNotNull();
+
+        Cursor cursor = mContentResolver.query(insertedUri, null, null, null);
+        assertThat(cursor.getCount()).isEqualTo(1);
+        cursor.moveToNext();
+        long threadId = cursor.getLong(cursor.getColumnIndex(Telephony.Mms.THREAD_ID));
+        assertThat(threadId).isGreaterThan(0L);
+
+        long expectedThreadId =
+                Telephony.Threads.getOrCreateThreadId(
+                        getInstrumentation().getContext(), "123456789");
+        assertThat(threadId).isEqualTo(expectedThreadId);
+    }
+
     protected static void waitFor(long timeoutMillis) {
         Object delayTimeout = new Object();
         synchronized (delayTimeout) {
@@ -826,4 +865,3 @@ public class MmsTest {
         }
     }
 }
-
