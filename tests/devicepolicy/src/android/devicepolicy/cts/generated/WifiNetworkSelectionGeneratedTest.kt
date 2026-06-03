@@ -84,20 +84,22 @@ public final class WifiNetworkSelectionPolicyScopeParentUser
 )
 class WifiNetworkSelectionGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.WIFI_NETWORK_SELECTION
+    override val policyIdentifier by lazy { PolicyIdentifier.WIFI_NETWORK_SELECTION }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(
             PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION,
             PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE,
             PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY,
         )
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(4), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

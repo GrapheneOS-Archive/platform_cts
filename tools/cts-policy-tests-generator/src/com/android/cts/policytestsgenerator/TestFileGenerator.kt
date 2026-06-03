@@ -167,11 +167,11 @@ private fun generateTestFile(
       )
       class ${camelCasePolicyName}GeneratedTest : CommonPolicyTests<${valueType}>() {
 
-          override val policyIdentifier = ${identifier.simpleClassName()}.${upperCasePolicyName}
+          override val policyIdentifier by lazy { ${identifier.simpleClassName()}.${upperCasePolicyName} }
 
-          override val validValues = ${formatList(validValues, indent="              ")}
+          override val validValues by lazy { ${formatList(validValues, indent="              ")} }
 
-          override val invalidValueTestCases = ${formatList(invalidValueTestCases, indent="              ", addCommas=false)}
+          override val invalidValueTestCases by lazy { ${formatList(invalidValueTestCases, indent="              ", addCommas=false)} }
 
           override fun getDeviceState() = deviceState
 

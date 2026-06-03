@@ -63,7 +63,7 @@ public final class PhysicalSimPolicyScopeDevice
 @EnterprisePolicy(dpc = [], permissions = []) public final class PhysicalSimPolicyScopeParentUser
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING)
+@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_PHYSICAL_SIM_POLICY)
 @UsesEnterprisePolicies(
     scopeUser = PhysicalSimPolicyScopeUser::class,
     scopeDevice = PhysicalSimPolicyScopeDevice::class,
@@ -79,19 +79,21 @@ public final class PhysicalSimPolicyScopeDevice
 )
 class PhysicalSimGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = DeviceConnectivityManagement.PHYSICAL_SIM
+    override val policyIdentifier by lazy { DeviceConnectivityManagement.PHYSICAL_SIM }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(
             DeviceConnectivityManagement.PHYSICAL_SIM_ALLOWED,
             DeviceConnectivityManagement.PHYSICAL_SIM_DISALLOWED,
         )
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

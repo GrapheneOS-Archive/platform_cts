@@ -106,19 +106,21 @@ public final class UserConfiguredVpnPolicyScopeParentUser
 )
 class UserConfiguredVpnGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.USER_CONFIGURED_VPN
+    override val policyIdentifier by lazy { PolicyIdentifier.USER_CONFIGURED_VPN }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(
             PolicyIdentifier.USER_CONFIGURED_VPN_DISALLOWED,
             PolicyIdentifier.USER_CONFIGURED_VPN_ALLOWED,
         )
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

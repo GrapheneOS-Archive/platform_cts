@@ -82,9 +82,9 @@ public final class AutoTimePolicyScopeDevice
 )
 class AutoTimeGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = DateTime.AUTO_TIME
+    override val policyIdentifier by lazy { DateTime.AUTO_TIME }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(
             DateTime.AUTO_TIME_USER_CHOICE,
             DateTime.AUTO_TIME_DISABLED_UNENFORCED,
@@ -92,12 +92,14 @@ class AutoTimeGeneratedTest : CommonPolicyTests<Int>() {
             DateTime.AUTO_TIME_DISABLED,
             DateTime.AUTO_TIME_ENABLED,
         )
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(-1), // Lower than lowest value
             InvalidValueTestCase(5), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

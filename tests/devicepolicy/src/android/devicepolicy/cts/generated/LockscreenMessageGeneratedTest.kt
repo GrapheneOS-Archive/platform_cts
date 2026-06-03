@@ -76,15 +76,24 @@ public final class LockscreenMessagePolicyScopeParentUser
 @ApiTest(apis = ["android.app.admin.PolicyIdentifier#LOCKSCREEN_MESSAGE"])
 class LockscreenMessageGeneratedTest : CommonPolicyTests<String>() {
 
-    override val policyIdentifier = PolicyIdentifier.LOCKSCREEN_MESSAGE
+    override val policyIdentifier by lazy { PolicyIdentifier.LOCKSCREEN_MESSAGE }
 
-    override val validValues = listOf("a-value")
+    override val validValues by lazy { listOf("a-value") }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase("", expectedError = "Empty string is not allowed"),
             InvalidValueTestCase("   ", expectedError = "Pure whitespace is not allowed"),
+            InvalidValueTestCase(
+                "value \n value",
+                expectedError = "Unprintable characters are not allowed",
+            ),
+            InvalidValueTestCase(
+                "\r\n\t",
+                expectedError = "Pure whitespace or unprintable characters are not allowed",
+            ),
         )
+    }
 
     override fun getDeviceState() = deviceState
 

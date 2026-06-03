@@ -100,16 +100,18 @@ public final class AssistContentPolicyScopeDevice
 )
 class AssistContentGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.ASSIST_CONTENT
+    override val policyIdentifier by lazy { PolicyIdentifier.ASSIST_CONTENT }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(PolicyIdentifier.ASSIST_CONTENT_DISALLOWED, PolicyIdentifier.ASSIST_CONTENT_ALLOWED)
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

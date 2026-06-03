@@ -39,20 +39,20 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_NAME }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             "",
                             "a-value",
                             "   ",
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -82,20 +82,20 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_NAME }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             "",
                             "a-value",
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -125,20 +125,20 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_NAME }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             "",
                             "a-value",
                             "value \n value",
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -168,20 +168,20 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_NAME }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             "",
                             "a-value",
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -209,20 +209,20 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_NAME }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             "",
                             "a-value",
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -250,20 +250,20 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_NAME
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_NAME }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             "a-value",
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("", expectedError="Empty string is not allowed"),
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -291,21 +291,21 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyStringPolicyWithMaxLengthGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_STRING_POLICY_WITH_MAX_LENGTH
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_WITH_MAX_LENGTH }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             "",
                             "aaaaa",
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("aaaaaa", expectedError="String length exceeds max length"),
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 

@@ -100,16 +100,18 @@ public final class EasterEggsPolicyScopeDevice
 )
 class EasterEggsGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.EASTER_EGGS
+    override val policyIdentifier by lazy { PolicyIdentifier.EASTER_EGGS }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(PolicyIdentifier.EASTER_EGGS_DISALLOWED, PolicyIdentifier.EASTER_EGGS_ALLOWED)
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

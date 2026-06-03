@@ -67,11 +67,11 @@ public final class ContentSafetyAppsPolicyScopeParentUser
 @ApiTest(apis = ["android.app.admin.PolicyIdentifier#CONTENT_SAFETY_APPS"])
 class ContentSafetyAppsGeneratedTest : CommonPolicyTests<List<PackageIdentifier>>() {
 
-    override val policyIdentifier = PolicyIdentifier.CONTENT_SAFETY_APPS
+    override val policyIdentifier by lazy { PolicyIdentifier.CONTENT_SAFETY_APPS }
 
-    override val validValues = listOf(listOf(PackageIdentifier("com.example.app")))
+    override val validValues by lazy { listOf(listOf(PackageIdentifier("com.example.app"))) }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
             InvalidValueTestCase(listOf(), expectedError = "Empty list is not allowed"),
@@ -80,6 +80,7 @@ class ContentSafetyAppsGeneratedTest : CommonPolicyTests<List<PackageIdentifier>
                 expectedError = "List length exceeds max list length",
             ),
         )
+    }
 
     override fun getDeviceState() = deviceState
 

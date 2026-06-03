@@ -104,19 +104,21 @@ public final class UniversalClipboardPolicyScopeParentUser
 )
 class UniversalClipboardGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.UNIVERSAL_CLIPBOARD
+    override val policyIdentifier by lazy { PolicyIdentifier.UNIVERSAL_CLIPBOARD }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(
             PolicyIdentifier.UNIVERSAL_CLIPBOARD_DISALLOWED,
             PolicyIdentifier.UNIVERSAL_CLIPBOARD_ALLOWED,
         )
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 

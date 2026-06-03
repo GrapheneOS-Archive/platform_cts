@@ -36,16 +36,16 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyPolicyNameGeneratedTest : CommonPolicyTests<Int>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_POLICY_NAME
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_POLICY_NAME }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             -2147483648,
                             2147483647,
                             0,
-                        )
+                        ) }
 
-                    override val invalidValueTestCases = listOf()
+                    override val invalidValueTestCases by lazy { listOf() }
 
                     override fun getDeviceState() = deviceState
 
@@ -69,17 +69,17 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyLongPolicyGeneratedTest : CommonPolicyTests<Long>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_LONG_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_LONG_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             -1L,
                             0L,
                             1L,
                             12345L,
-                        )
+                        ) }
 
-                    override val invalidValueTestCases = listOf()
+                    override val invalidValueTestCases by lazy { listOf() }
 
                     override fun getDeviceState() = deviceState
 
@@ -103,17 +103,17 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyPackagePolicyGeneratedTest : CommonPolicyTests<PackageIdentifier>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_PACKAGE_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_PACKAGE_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             PackageIdentifier("com.example.app"),
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(PackageIdentifier("")), // Package name is empty
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -151,20 +151,20 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyEnumPolicyGeneratedTest : CommonPolicyTests<Int>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_ENUM_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_ENUM_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             PolicyIdentifier.ENUM_VALUE_1,
                             PolicyIdentifier.ENUM_VALUE_5,
                             com.package.TheClass.ENUM_VALUE_10,
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(0), // Lower than lowest value
                             InvalidValueTestCase(11), // Higher than highest value
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -188,15 +188,15 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyBooleanPolicyGeneratedTest : CommonPolicyTests<Boolean>() {
 
-                    override val policyIdentifier = PolicyIdentifier.MY_BOOLEAN_POLICY
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_BOOLEAN_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             true,
                             false,
-                        )
+                        ) }
 
-                    override val invalidValueTestCases = listOf()
+                    override val invalidValueTestCases by lazy { listOf() }
 
                     override fun getDeviceState() = deviceState
 
@@ -297,20 +297,20 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyPolicyGeneratedTest : CommonPolicyTests<String>() {
 
-                    override val policyIdentifier = MyPolicyIdentifier.MY_POLICY
+                    override val policyIdentifier by lazy { MyPolicyIdentifier.MY_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             "a-value",
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("", expectedError="Empty string is not allowed"),
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 
@@ -369,19 +369,19 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                 """
                 class MyEnumPolicyGeneratedTest : CommonPolicyTests<Int>() {
 
-                    override val policyIdentifier = NestedPolicyIdentifier.MY_ENUM_POLICY
+                    override val policyIdentifier by lazy { NestedPolicyIdentifier.MY_ENUM_POLICY }
 
-                    override val validValues =
+                    override val validValues by lazy {
                         listOf(
                             NestedPolicyIdentifier.ENUM_VALUE_1,
                             com.package.TheClass.ENUM_VALUE_2,
-                        )
+                        ) }
 
-                    override val invalidValueTestCases =
+                    override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase(0), // Lower than lowest value
                             InvalidValueTestCase(3), // Higher than highest value
-                        )
+                        ) }
 
                     override fun getDeviceState() = deviceState
 

@@ -105,16 +105,18 @@ public final class ScreenCapturePolicyScopeDevice
 )
 class ScreenCaptureGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = PolicyIdentifier.SCREEN_CAPTURE
+    override val policyIdentifier by lazy { PolicyIdentifier.SCREEN_CAPTURE }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(PolicyIdentifier.SCREEN_CAPTURE_DISALLOWED, PolicyIdentifier.SCREEN_CAPTURE_ALLOWED)
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 
