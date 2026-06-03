@@ -40,7 +40,7 @@ class RenderStagesData(trace: Trace) {
 
     init {
         val clockSnapshots = ClockSnapshots(trace)
-        val allDataSourcesStartedNs = trace.getAllDataSourcesStartedNs()
+        val activeTraceRange = (trace.getAllDataSourcesStartedNs() + 1)..trace.getFtraceCutoffNs()
 
         val mutableRenderStages: MutableList<RenderStageEvent> = mutableListOf()
         val mutableQueueSubmits: MutableList<QueueSubmitEvent> = mutableListOf()
@@ -65,29 +65,37 @@ class RenderStagesData(trace: Trace) {
             }
 
             if (packet.hasGpuRenderStageEvent()) {
-                mutableRenderStages.add(
-                    RenderStageEvent(
-                        packet.getTimestampNs(clockSnapshots),
-                        packet.gpuRenderStageEvent,
-                    )
-                )
+                packet
+                    .getTimestampNs(clockSnapshots)
+                    .takeIf { it in activeTraceRange }
+                    ?.let { timestampNs ->
+                        mutableRenderStages.add(
+                            RenderStageEvent(timestampNs, packet.gpuRenderStageEvent)
+                        )
+                    }
             }
 
             if (packet.hasVulkanApiEvent() && packet.vulkanApiEvent.hasVkQueueSubmit()) {
-                mutableQueueSubmits.add(
-                    QueueSubmitEvent(
-                        packet.getTimestampNs(clockSnapshots),
-                        packet.vulkanApiEvent.vkQueueSubmit.submissionId,
-                        packet.vulkanApiEvent.vkQueueSubmit.pid,
-                        packet.vulkanApiEvent.vkQueueSubmit.durationNs,
-                    )
-                )
+                packet
+                    .getTimestampNs(clockSnapshots)
+                    .takeIf { it in activeTraceRange }
+                    ?.let { timestampNs ->
+                        mutableQueueSubmits.add(
+                            QueueSubmitEvent(
+                                timestampNs,
+                                packet.vulkanApiEvent.vkQueueSubmit.submissionId,
+                                packet.vulkanApiEvent.vkQueueSubmit.pid,
+                                packet.vulkanApiEvent.vkQueueSubmit.durationNs,
+                            )
+                        )
+                    }
             }
 
             if (packet.hasFtraceEvents()) {
                 val eventBundle = packet.ftraceEvents
                 for (event in eventBundle.eventList) {
                     if (!event.hasPrint()) continue
+                    if (event.timestamp !in activeTraceRange) continue
 
                     val ftraceBufItems = event.print.buf.trim().split("|")
                     if (ftraceBufItems.contains(APP_QUEUE_SUBMIT_EVENT)) {
@@ -105,10 +113,7 @@ class RenderStagesData(trace: Trace) {
             }
         }
         queueSubmitsWithAppPid =
-            mutableQueueSubmits
-                .filter { it.timestamp > allDataSourcesStartedNs && it.pid == appPid }
-                .sortedBy { it.timestamp }
-                .toList()
+            mutableQueueSubmits.filter { it.pid == appPid }.sortedBy { it.timestamp }.toList()
         val appSubmissionIds = queueSubmitsWithAppPid.map { it.submissionId }.toSet()
         // submission_id is allocated per-VkDevice and can collide across processes.
         // Use the gpu_render_stage_event 'context' iid (mapped to its owning pid via
@@ -118,7 +123,6 @@ class RenderStagesData(trace: Trace) {
         renderStagesForApp =
             mutableRenderStages
                 .filter {
-                    if (it.timestamp <= allDataSourcesStartedNs) return@filter false
                     if (it.value.submissionId !in appSubmissionIds) return@filter false
                     if (!it.value.hasContext()) return@filter true
                     val pid = contextIidToPid[it.value.context] ?: return@filter true
@@ -138,7 +142,6 @@ class RenderStagesData(trace: Trace) {
                         null
                     }
                 }
-                .filter { it.timestampBefore > allDataSourcesStartedNs }
                 .sortedBy { it.timestampBefore }
     }
 }

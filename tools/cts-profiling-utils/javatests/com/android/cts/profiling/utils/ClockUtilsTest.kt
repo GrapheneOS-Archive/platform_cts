@@ -22,6 +22,9 @@ import org.junit.Test
 import perfetto.protos.PerfettoTrace
 import perfetto.protos.PerfettoTrace.ClockSnapshot
 import perfetto.protos.PerfettoTrace.ClockSnapshot.Clock
+import perfetto.protos.PerfettoTrace.FtraceCpuStats
+import perfetto.protos.PerfettoTrace.FtraceStats
+import perfetto.protos.PerfettoTrace.FtraceStats.Phase
 import perfetto.protos.PerfettoTrace.Trace
 import perfetto.protos.PerfettoTrace.TracePacket
 
@@ -228,6 +231,45 @@ class ClockUtilsTest {
         assertThat(packet1(300).getTimestampNs(testSnapshots)).isEqualTo(3000)
         assertThat(packet1(301).getTimestampNs(testSnapshots)).isEqualTo(3001)
     }
+
+    @Test
+    fun getFtraceCutoffNs_noEndOfTracePhase_returnsMaxLong() {
+        val trace =
+            ftraceStatsPacket(
+                FtraceStats.newBuilder().apply { phase = Phase.START_OF_TRACE }.build()
+            )
+
+        assertThat(trace.getFtraceCutoffNs()).isEqualTo(Long.MAX_VALUE)
+    }
+
+    @Test
+    fun getFtraceCutoffNs_endOfTraceWithNowTs_returnsMaxNowTs() {
+        val trace =
+            ftraceStatsPacket(
+                FtraceStats.newBuilder()
+                    .apply {
+                        phase = Phase.END_OF_TRACE
+                        addCpuStats(
+                            FtraceCpuStats.newBuilder().apply {
+                                nowTs = 1.5 // 1.5s -> 1500000000L ns
+                            }
+                        )
+                        addCpuStats(
+                            FtraceCpuStats.newBuilder().apply {
+                                nowTs = 2.0 // 2.0s -> 2000000000L ns
+                            }
+                        )
+                    }
+                    .build()
+            )
+
+        assertThat(trace.getFtraceCutoffNs()).isEqualTo(2000000000L)
+    }
+
+    private fun ftraceStatsPacket(ftraceStats: FtraceStats) =
+        Trace.newBuilder()
+            .apply { addPacket(TracePacket.newBuilder().apply { setFtraceStats(ftraceStats) }) }
+            .build()
 
     private fun packet1(timestamp: Long) =
         TracePacket.newBuilder().setTimestamp(timestamp).setTimestampClockId(1).build()

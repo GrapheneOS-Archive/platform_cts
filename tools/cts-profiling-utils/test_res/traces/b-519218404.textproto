@@ -1,0 +1,81 @@
+packet {
+  timestamp: 100
+  service_event { all_data_sources_started: true }
+}
+packet {
+  timestamp: 200
+  interned_data {
+    graphics_contexts { iid: 1 pid: 1234 api: 1 }
+  }
+}
+# Submission 1 (Before cutoff)
+packet {
+  timestamp: 300
+  vulkan_api_event { vk_queue_submit { duration_ns: 10 pid: 1234 vk_queue: 1 vk_command_buffers: 1 submission_id: 1 } }
+}
+packet {
+  timestamp: 300
+  ftrace_events {
+    cpu: 0
+    event { timestamp: 300 pid: 1234 print { buf: "S|1234|CtsTestQueueSubmit|1\n" } }
+    event { timestamp: 310 pid: 1234 print { buf: "F|1234|CtsTestQueueSubmit|1\n" } }
+  }
+}
+
+# Submission 2 (Before cutoff)
+packet {
+  timestamp: 500
+  vulkan_api_event { vk_queue_submit { duration_ns: 10 pid: 1234 vk_queue: 1 vk_command_buffers: 1 submission_id: 2 } }
+}
+packet {
+  timestamp: 500
+  gpu_render_stage_event { event_id: 2 duration: 10 hw_queue_iid: 1 stage_iid: 1 context: 1 submission_id: 2 }
+}
+packet {
+  timestamp: 500
+  ftrace_events {
+    cpu: 0
+    event { timestamp: 500 pid: 1234 print { buf: "S|1234|CtsTestQueueSubmit|2\n" } }
+    event { timestamp: 510 pid: 1234 print { buf: "F|1234|CtsTestQueueSubmit|2\n" } }
+  }
+}
+
+# Submission 3 (Before cutoff)
+packet {
+  timestamp: 700
+  vulkan_api_event { vk_queue_submit { duration_ns: 10 pid: 1234 vk_queue: 1 vk_command_buffers: 1 submission_id: 3 } }
+}
+packet {
+  timestamp: 700
+  gpu_render_stage_event { event_id: 3 duration: 10 hw_queue_iid: 1 stage_iid: 1 context: 1 submission_id: 3 }
+}
+packet {
+  timestamp: 700
+  ftrace_events {
+    cpu: 0
+    event { timestamp: 700 pid: 1234 print { buf: "S|1234|CtsTestQueueSubmit|3\n" } }
+    event { timestamp: 710 pid: 1234 print { buf: "F|1234|CtsTestQueueSubmit|3\n" } }
+  }
+}
+
+# Cutoff at 1000
+packet {
+  timestamp: 1000
+  ftrace_stats { phase: END_OF_TRACE cpu_stats { cpu: 0 now_ts: 0.0000010 } } # 1000 ns
+}
+
+# Submission 4 (After cutoff)
+packet {
+  timestamp: 1100
+  vulkan_api_event { vk_queue_submit { duration_ns: 10 pid: 1234 vk_queue: 1 vk_command_buffers: 1 submission_id: 4 } }
+}
+packet {
+  timestamp: 1100
+  gpu_render_stage_event { event_id: 4 duration: 10 hw_queue_iid: 1 stage_iid: 1 context: 1 submission_id: 4 }
+}
+
+# Submission 5 (After cutoff)
+packet {
+  timestamp: 1200
+  vulkan_api_event { vk_queue_submit { duration_ns: 10 pid: 1234 vk_queue: 1 vk_command_buffers: 1 submission_id: 5 } }
+}
