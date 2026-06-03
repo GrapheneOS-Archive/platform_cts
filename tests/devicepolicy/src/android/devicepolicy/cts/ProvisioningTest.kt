@@ -40,6 +40,7 @@ import android.provider.Settings
 import com.android.bedstead.accounts.account
 import com.android.bedstead.accounts.accounts
 import com.android.bedstead.accounts.annotations.EnsureHasAccount
+import com.android.bedstead.accounts.annotations.EnsureHasNoAccounts
 import com.android.bedstead.deviceadminapp.DeviceAdminApp
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder
@@ -2170,6 +2171,7 @@ class ProvisioningTest {
     @Test
     @EnsureHasSecondaryUser
     @EnsureHasNoDpc
+    @EnsureHasNoAccounts(onUser = com.android.bedstead.harrier.UserType.ANY)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#finalizeWorkProfileProvisioning"])
