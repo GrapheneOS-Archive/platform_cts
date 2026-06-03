@@ -423,6 +423,9 @@ public class SurfaceControlInputReceiverTests {
                             Duration.ofSeconds(WAIT_TIME_S)));
             final Point coord = new Point(bounds.left + bounds.width() / 2,
                     bounds.top + bounds.height() / 2);
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .syncInputTransactions(true);
             sendTap(InstrumentationRegistry.getInstrumentation(), coord);
 
             assertTrue("Failed to receive touch event on host",
@@ -535,7 +538,7 @@ public class SurfaceControlInputReceiverTests {
     private static boolean getBoundsIfWindowIsVisible(
             WindowInfosListenerForTest.WindowInfo windowInfo, int displayId, String name,
             Rect outBounds) {
-        if (!windowInfo.isVisible || windowInfo.displayId != displayId) {
+        if (!windowInfo.isVisible || !windowInfo.isTouchable || windowInfo.displayId != displayId) {
             return false;
         }
         if (!windowInfo.name.contains(name)) {
