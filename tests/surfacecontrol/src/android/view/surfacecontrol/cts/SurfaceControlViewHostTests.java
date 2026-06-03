@@ -2225,6 +2225,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         addSurfaceViewBelow(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         waitUntilEmbeddedViewDrawn();
         waitForEmbeddedWindowComposited(false /*onTop*/, false /*remote*/);
+        mInstrumentation.getUiAutomation().syncInputTransactions(true);
 
         CountDownLatch receivedTouches = new CountDownLatch(1);
         boolean[] hostGotEvent = new boolean[1];
