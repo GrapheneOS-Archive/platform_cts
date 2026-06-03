@@ -472,14 +472,28 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
     private void waitForEmbeddedWindowInfo(String timeoutMessage, Predicate<WindowInfo> predicate)
             throws InterruptedException {
+        waitForEmbeddedWindowInfo(timeoutMessage, false /* remote */, predicate);
+    }
+
+    private void waitForEmbeddedWindowInfo(
+            String timeoutMessage, boolean remote, Predicate<WindowInfo> predicate)
+            throws InterruptedException {
+        Supplier<IBinder> tokenSupplier =
+                remote
+                        ? () -> {
+                            try {
+                                return mTestService.getWindowToken();
+                            } catch (RemoteException e) {
+                                return null;
+                            }
+                        }
+                        : mEmbeddedView::getWindowToken;
         assertTrue(
                 timeoutMessage,
                 waitForWindowInfo(
-                        predicate,
-                        Duration.ofSeconds(WAIT_TIMEOUT_S),
-                        mEmbeddedView::getWindowToken,
-                        mDisplayId));
+                        predicate, Duration.ofSeconds(WAIT_TIMEOUT_S), tokenSupplier, mDisplayId));
     }
+
 
     private void waitUntilViewDrawn(View view) throws Throwable {
         // We use frameCommitCallback because we need to ensure HWUI
@@ -959,6 +973,11 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mSvCreatedLatch.await(5, TimeUnit.SECONDS);
         waitForEmbeddedWindowComposited(true /*onTop*/, true /*remote*/);
+
+        waitForEmbeddedWindowInfo(
+                "Remote window not ready",
+                true /*remote*/,
+                windowInfo -> windowInfo.isTouchable && windowInfo.isFocusable);
 
         // Tap where the embedded window is placed to ensure focus is given via touch
         globalTapOnWindowCenter(() -> {
