@@ -35,6 +35,7 @@ android_test {
         "services.core",
         "androidx.core_core",
         "testables",
+        "ActivityContext",
     ],
     srcs: ["src/**/*.kt"],
     test_suites: [
