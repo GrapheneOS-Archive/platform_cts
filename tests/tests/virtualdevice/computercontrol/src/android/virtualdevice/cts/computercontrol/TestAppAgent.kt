@@ -52,6 +52,7 @@ class TestAppAgent(
     private var state: LifecycleState = LifecycleState.Initialized
     @GuardedBy("lock")
     private var callbackCount = 0
+    private val executor = Executors.newSingleThreadExecutor()
 
     val closeReason: Int?
         get() = when (val s = synchronized(lock) { state }) {
@@ -73,7 +74,7 @@ class TestAppAgent(
 
     init {
         session.setLifecycleCallback(
-            Executors.newSingleThreadExecutor(),
+            executor,
             object : ComputerControlSession.LifecycleCallback {
                 override fun onActive() {
                     Log.d("TestAppAgent", "onActive")
@@ -180,9 +181,13 @@ class TestAppAgent(
     }
 
     override fun close() {
-        session.close()
-        // Wait for the onClosed() callback to be invoked.
-        awaitState(SESSION_CLOSE_TIMEOUT_SECONDS) { it is LifecycleState.Closed }
+        try {
+            session.close()
+            // Wait for the onClosed() callback to be invoked.
+            awaitState(SESSION_CLOSE_TIMEOUT_SECONDS) { it is LifecycleState.Closed }
+        } finally {
+            executor.shutdown()
+        }
     }
 
     fun launchApplication(packageName: String, className: String? = null) {
@@ -222,7 +227,6 @@ class TestAppAgent(
         ) -> Unit
     ) {
         val future = CompletableFuture<Void>()
-        val executor = Executors.newSingleThreadExecutor()
         interaction(
             null,
             executor,
@@ -317,7 +321,7 @@ class TestAppAgent(
     fun getScreenshot(): Image? {
         val future = CompletableFuture<Image>()
         session.requestScreenshot(
-            Executors.newSingleThreadExecutor(),
+            executor,
             object : OutcomeReceiver<Image, ComputerControlSession.ScreenshotException> {
                 override fun onResult(result: Image) {
                     future.complete(result)
@@ -342,7 +346,7 @@ class TestAppAgent(
     fun getUiSnapshot(): ComputerControlUiSnapshot {
         val future = CompletableFuture<ComputerControlUiSnapshot>()
         session.requestUiSnapshot(
-            Executors.newSingleThreadExecutor(),
+            executor,
             object :
                 OutcomeReceiver<
                     ComputerControlUiSnapshot,
@@ -372,7 +376,7 @@ class TestAppAgent(
         val future = CompletableFuture<Void>()
         Log.d("TestAppAgent", "Setting stability listener")
         session.setStabilityListener(
-            Executors.newSingleThreadExecutor(),
+            executor,
             object : ComputerControlSession.StabilityListener {
                 override fun onSessionStable() {
                     Log.d("TestAppAgent", "Session is stable")
