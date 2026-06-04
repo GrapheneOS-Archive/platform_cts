@@ -61,6 +61,7 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.Instrumentation;
@@ -2662,12 +2663,14 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final var editText = editTextRef.get();
             final var display = editText.getContext().getDisplay();
 
-            // Make sure device orientation is set to landscape after split screen was opened and
-            // wait for transition to end.
-            orientationSession.setDeviceOrientation(Orientation.LANDSCAPE);
-            wmState.waitForAppTransitionIdleOnDisplay(display.getDisplayId());
-            wmState.waitForActivityState(splitSecondaryActivity.getComponentName(),
-                    WindowManagerStateHelper.STATE_RESUMED);
+            assumeTrue(
+                    "Test requires side-by-side split-screen layout",
+                    ensureSideBySideSplit(
+                            orientationSession,
+                            splitPrimaryActivity,
+                            splitSecondaryActivity,
+                            wmState,
+                            display.getDisplayId()));
 
             notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
             expectImeInvisible(TIMEOUT);
@@ -3221,5 +3224,29 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         } catch (Resources.NotFoundException e) {
             return false;
         }
+    }
+
+    private boolean ensureSideBySideSplit(
+            FixedDeviceOrientationSession orientationSession,
+            Activity primary,
+            Activity secondary,
+            WindowManagerStateHelper wmState,
+            int displayId)
+            throws android.os.RemoteException {
+        // We prefer LANDSCAPE for split-screen tests.
+        orientationSession.setDeviceOrientation(Orientation.LANDSCAPE);
+        wmState.waitForAppTransitionIdleOnDisplay(displayId);
+        wmState.waitForActivityState(
+                secondary.getComponentName(), WindowManagerStateHelper.STATE_RESUMED);
+
+        if (TestUtils.isStackedVertically(primary, secondary)) {
+            // If LANDSCAPE results in stacked layout (e.g. foldables), fallback to PORTRAIT.
+            orientationSession.setDeviceOrientation(Orientation.PORTRAIT);
+            wmState.waitForAppTransitionIdleOnDisplay(displayId);
+            wmState.waitForActivityState(
+                    secondary.getComponentName(), WindowManagerStateHelper.STATE_RESUMED);
+        }
+
+        return !TestUtils.isStackedVertically(primary, secondary);
     }
 }

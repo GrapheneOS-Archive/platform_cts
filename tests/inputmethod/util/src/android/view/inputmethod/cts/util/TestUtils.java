@@ -629,4 +629,19 @@ public final class TestUtils {
             TestUtils.injectStylusUpEvent(pointer);
         }
     }
+
+    /**
+     * Checks if two activities are stacked vertically (one on top of the other) in split-screen.
+     *
+     * @param act1 The first activity.
+     * @param act2 The second activity.
+     * @return {@code true} if they are stacked vertically; {@code false} otherwise.
+     */
+    public static boolean isStackedVertically(Activity act1, Activity act2) {
+        final Rect r1 = act1.getWindowManager().getCurrentWindowMetrics().getBounds();
+        final Rect r2 = act2.getWindowManager().getCurrentWindowMetrics().getBounds();
+        return r1.left == r2.left
+                && r1.right == r2.right
+                && (r1.bottom <= r2.top || r2.bottom <= r1.top);
+    }
 }
