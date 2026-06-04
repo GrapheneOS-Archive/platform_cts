@@ -80,6 +80,24 @@ class HardwareBufferRendererTests : ActivityTestBase() {
     }
 
     @Test
+    fun testConstructorWithMissingUsageBitsThrows() {
+        val usage = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE // missing USAGE_GPU_COLOR_OUTPUT
+        if (HardwareBuffer.isSupported(TEST_WIDTH, TEST_HEIGHT, PixelFormat.RGBA_8888, 1, usage)) {
+            HardwareBuffer.create(
+                TEST_WIDTH,
+                TEST_HEIGHT,
+                PixelFormat.RGBA_8888,
+                1,
+                usage
+            ).use { hardwareBuffer ->
+                assertThrows(IllegalArgumentException::class.java) {
+                    HardwareBufferRenderer(hardwareBuffer)
+                }
+            }
+        }
+    }
+
+    @Test
     fun testHardwareBufferRender() = hardwareBufferRendererTest { hardwareBuffer, renderer ->
         val contentRoot = RenderNode("content").apply {
             setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT)
