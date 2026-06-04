@@ -935,10 +935,16 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
                 });
                 TestUtils.waitOnMainUntil(popupTextHasViewFocus::get, TIMEOUT);
 
-                touch.tapOnViewCenter(popupTextView);
+                // Calling requestFocus() triggers WindowFocusHandleService's focus listener,
+                // which clears FLAG_NOT_FOCUSABLE and makes the window focusable.
+                // We must wait for the resulting window focus and onStartInput before tapping,
+                // otherwise the showSoftInput request from the tap might be rejected by WMS
+                // if it arrives before the IME input target is updated.
                 TestUtils.waitOnMainUntil(() -> popupTextHasWindowFocus.get()
                         && !editTextHasWindowFocus.get(), TIMEOUT);
                 expectEvent(stream, editorMatcher("onStartInput", marker2), TIMEOUT);
+
+                touch.tapOnViewCenter(popupTextView);
                 expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
 
                 // Tap editText again, verify soft keyboard and window focus will come back.
