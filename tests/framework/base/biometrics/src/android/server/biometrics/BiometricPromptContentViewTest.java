@@ -39,7 +39,6 @@ import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.server.biometrics.util.Utils;
 import android.util.Log;
 
@@ -47,7 +46,6 @@ import androidx.test.uiautomator.UiObject2;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
-import com.android.systemui.Flags;
 
 import org.junit.Test;
 
@@ -93,7 +91,6 @@ public class BiometricPromptContentViewTest extends BiometricTestBase {
                         + ".Builder#setMoreOptionsButtonListener"
             })
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_LARGE_SCREEN_BP)
     public void testMoreOptionsButton_simpleBiometricAuth() throws Exception {
         assumeTrue(Utils.isFirstApiLevel29orGreater());
         for (SensorProperties props : mSensorProperties) {
@@ -294,7 +291,6 @@ public class BiometricPromptContentViewTest extends BiometricTestBase {
                         + ".Builder#setMoreOptionsButtonListener"
             })
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_LARGE_SCREEN_BP)
     public void testMoreOptionsButton_onlyCredential_clickButton() throws Exception {
         assumeTrue(Utils.isFirstApiLevel29orGreater());
         //TODO: b/331955301 need to update Auto biometric UI
@@ -443,7 +439,6 @@ public class BiometricPromptContentViewTest extends BiometricTestBase {
                 "android.hardware.biometrics." + "PromptVerticalListContentView.Builder#addListItem"
             })
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_LARGE_SCREEN_BP)
     public void testVerticalList_onlyCredential_showsTwoStep() throws Exception {
         assumeTrue(Utils.isFirstApiLevel29orGreater());
         // TODO: b/331955301 need to update Auto biometric UI
