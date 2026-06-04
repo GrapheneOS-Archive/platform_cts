@@ -248,7 +248,7 @@ public class NetworkPolicyManagerTest extends AbstractRestrictBackgroundNetworkT
     public void testIsUidNetworkingBlocked_whenInBackground() throws Exception {
         try {
             assertProcessStateBelow(PROCESS_STATE_LAST_ACTIVITY);
-            SystemClock.sleep(mProcessStateTransitionShortDelayMs);
+            SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
             assertNetworkingBlockedStatusForUid(mUid, METERED, true /* expectedResult */);
             assertTrue(isUidNetworkingBlocked(mUid, NON_METERED));
 
@@ -259,7 +259,7 @@ public class NetworkPolicyManagerTest extends AbstractRestrictBackgroundNetworkT
 
             finishActivity();
             assertProcessStateBelow(PROCESS_STATE_TOP_SLEEPING);
-            SystemClock.sleep(mProcessStateTransitionLongDelayMs);
+            SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
             assertNetworkingBlockedStatusForUid(mUid, METERED, true /* expectedResult */);
             assertTrue(isUidNetworkingBlocked(mUid, NON_METERED));
 

@@ -51,7 +51,7 @@ abstract class AbstractDefaultRestrictionsTest extends AbstractRestrictBackgroun
     @Test
     public void testFgsNetworkAccess() throws Exception {
         assertProcessStateBelow(PROCESS_STATE_LAST_ACTIVITY);
-        SystemClock.sleep(mProcessStateTransitionShortDelayMs);
+        SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
         assertNetworkAccess(false, null);
 
         launchComponentAndAssertNetworkAccess(TYPE_COMPONENT_FOREGROUND_SERVICE);
@@ -60,7 +60,7 @@ abstract class AbstractDefaultRestrictionsTest extends AbstractRestrictBackgroun
     @Test
     public void testActivityNetworkAccess() throws Exception {
         assertProcessStateBelow(PROCESS_STATE_LAST_ACTIVITY);
-        SystemClock.sleep(mProcessStateTransitionShortDelayMs);
+        SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
         assertNetworkAccess(false, null);
 
         launchComponentAndAssertNetworkAccess(TYPE_COMPONENT_ACTIVITY);
@@ -69,7 +69,7 @@ abstract class AbstractDefaultRestrictionsTest extends AbstractRestrictBackgroun
     @Test
     public void testBackgroundNetworkAccess_inFullAllowlist() throws Exception {
         assertProcessStateBelow(PROCESS_STATE_LAST_ACTIVITY);
-        SystemClock.sleep(mProcessStateTransitionShortDelayMs);
+        SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
         assertNetworkAccess(false, null);
 
         addPowerSaveModeWhitelist(TEST_APP2_PKG);
@@ -80,7 +80,7 @@ abstract class AbstractDefaultRestrictionsTest extends AbstractRestrictBackgroun
     @Test
     public void testBackgroundNetworkAccess_inExceptIdleAllowlist() throws Exception {
         assertProcessStateBelow(PROCESS_STATE_LAST_ACTIVITY);
-        SystemClock.sleep(mProcessStateTransitionShortDelayMs);
+        SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
         assertNetworkAccess(false, null);
 
         addPowerSaveModeExceptIdleWhitelist(TEST_APP2_PKG);
