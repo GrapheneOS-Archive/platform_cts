@@ -357,7 +357,7 @@ public class ByodFlowTestActivity extends DialogTestListActivity {
                 R.string.provisioning_byod_allow_nondismissible_notification,
                 "BYOD_AllowNonDismissibleNotificationTest",
                 R.string.provisioning_byod_allow_nondismissible_notification_instructions,
-                new Intent(this, NotificationActivity.class));
+                new Intent(this, NonDismissibleNotificationActivity.class));
 
         mLocationSettingsVisibleTest = new DialogTestListItem(this,
                 R.string.provisioning_byod_location_settings,

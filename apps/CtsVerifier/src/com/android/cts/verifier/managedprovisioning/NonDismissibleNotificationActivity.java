@@ -37,7 +37,7 @@ import com.android.cts.verifier.R;
  * Activity to create a notification.
  */
 @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationExemption"})
-public class NotificationActivity extends Activity {
+public class NonDismissibleNotificationActivity extends Activity {
 
     NotificationManager mNotificationManager;
 
@@ -65,7 +65,7 @@ public class NotificationActivity extends Activity {
                 == PackageManager.PERMISSION_GRANTED;
 
         if (hasPostNotificationsPermission) {
-            Intent intent = new Intent(this, NotificationActivity.class);
+            Intent intent = new Intent(this, NonDismissibleNotificationActivity.class);
 
             Notification builder = new Notification.Builder(this, NOTIFICATION_CHANNEL_ID)
                     .setContentTitle(getString(
