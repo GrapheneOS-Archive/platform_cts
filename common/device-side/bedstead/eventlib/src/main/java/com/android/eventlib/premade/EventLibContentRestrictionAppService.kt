@@ -66,10 +66,11 @@ open class EventLibContentRestrictionAppService : ContentSafetyAppService() {
         super.onContentSafetyDisabled()
     }
 
-    override fun onClassifyContent(content: ClassifiableContent): ContentClassificationResult? {
+    override fun onClassifyContent(content: ClassifiableContent): ContentClassificationResult {
         ContentRestrictionAppServiceOnClassifyContentEvent.logger(this, getClassName(), content)
             .log()
-        return super.onClassifyContent(content)
+        return ContentClassificationResult(
+            content.id, ContentClassificationResult.TYPE_UNCLASSIFIED)
     }
 
     override fun dump(fd: FileDescriptor?, writer: PrintWriter, args: Array<String?>) {
