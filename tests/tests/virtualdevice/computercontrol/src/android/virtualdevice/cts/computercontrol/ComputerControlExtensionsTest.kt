@@ -27,7 +27,6 @@ import android.server.wm.WindowManagerStateHelper
 import android.virtualdevice.cts.common.VirtualDeviceSession
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
-import com.android.compatibility.common.util.SystemUtil
 import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
@@ -344,10 +343,10 @@ class ComputerControlExtensionsTest {
             Executors.newSingleThreadExecutor(),
             object : VirtualDeviceManager.VirtualDeviceListener {
                 override fun onVirtualDeviceCreated(deviceId: Int) {
-
                     val device = vdm.getVirtualDevice(deviceId)!!
-                    if (device.deviceProfile != VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL)
+                    if (device.deviceProfile != VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL) {
                         return
+                    }
                     vdm.unregisterVirtualDeviceListener(this)
                     latch.countDown()
                     assertThat(device.deviceProfile)
@@ -364,6 +363,30 @@ class ComputerControlExtensionsTest {
         computerControlRule.requestSession(params) { session ->
             assertThat(latch.await(TestAppAgent.SESSION_CREATION_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 .isTrue()
+        }
+    }
+
+    @Test
+    fun isPackageTargetable_returnsTrueForTargetablePackage() {
+        val extensions =
+            ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION)!!
+        assertThat(extensions.isPackageTargetable(context, TEST_APP_PACKAGE_NAME)).isTrue()
+    }
+
+    @Test
+    fun isPackageTargetable_returnsFalseForUntargetablePackage() {
+        val extensions =
+            ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION)!!
+        assertThat(extensions.isPackageTargetable(context, "invalid.package.name")).isFalse()
+    }
+
+    @Test
+    fun isPackageTargetable_withoutPermission_throwsSecurityException() {
+        val extensions =
+            ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION)!!
+        getInstrumentation().uiAutomation.dropShellPermissionIdentity()
+        assertThrows(SecurityException::class.java) {
+            extensions.isPackageTargetable(context, TEST_APP_PACKAGE_NAME)
         }
     }
 
