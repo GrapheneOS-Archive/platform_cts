@@ -24,12 +24,14 @@ import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Insets
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.ComponentNameUtils.getWindowName
 import android.server.wm.WindowManagerState
 import android.server.wm.WindowManagerStateHelper
 import android.view.Display
 import android.view.ViewGroup
+import android.view.WindowInsets
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.cts.input.UinputTouchScreen
@@ -419,6 +421,28 @@ class ComputerControlMirrorViewTest {
                 assertThat(textChange.textFieldId).isEqualTo(TestAppConstants.TEXT_FIELD_1)
                 assertThat(textChange.text).isEqualTo("Hello Virtual Device")
             }
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_propagatesInsets() {
+        launchSuspendedSession(TEST_APP_APP_ACTIVITY_COMPONENT_NAME).use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+
+            // Simulate inset change on MirrorView by dispatching insets
+            val targetInsets = Insets.of(10, 20, 30, 40)
+            val windowInsets = WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.systemBars(), targetInsets)
+                .build()
+
+            computerControlRule.scenario.onActivity { activity ->
+                mirrorView.dispatchApplyWindowInsets(windowInsets)
+            }
+
+            // Verify testAppInteractions receives Action.WindowInsetsChanged with matching insets
+            val insetsChange = testAppInteractions.nextAction<Action.WindowInsetsChanged>()
+            assertThat(insetsChange).isNotNull()
+            assertThat(insetsChange.insets).isEqualTo(targetInsets)
         }
     }
 
