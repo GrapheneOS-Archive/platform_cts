@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PlatformImeOptions
 import androidx.compose.ui.text.input.TextFieldValue
 
 class AppActivity : ComponentActivity() {
@@ -133,7 +134,10 @@ fun AppView(
                     )
                 )
             },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(
+                imeAction = ImeAction.Done,
+                platformImeOptions = PlatformImeOptions(privateImeOptions = Constants.TEXT_FIELD_1)
+            ),
             keyboardActions = KeyboardActions(
                 onDone = {
                     sendInteractionResult(
@@ -158,7 +162,10 @@ fun AppView(
                     )
                 )
             },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(
+                imeAction = ImeAction.Done,
+                platformImeOptions = PlatformImeOptions(privateImeOptions = Constants.TEXT_FIELD_2)
+            ),
             keyboardActions = KeyboardActions(
                 onDone = {
                     sendInteractionResult(
