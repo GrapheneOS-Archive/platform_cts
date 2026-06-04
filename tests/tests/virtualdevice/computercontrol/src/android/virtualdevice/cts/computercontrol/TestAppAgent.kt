@@ -21,53 +21,168 @@ import android.media.Image
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.OutcomeReceiver
+import android.os.SystemClock
 import android.os.SystemProperties
 import android.util.Log
 import android.util.Size
 import android.virtualdevice.cts.computercontrol.ComputerControlRule.Companion.getWithMessage
+import androidx.annotation.GuardedBy
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.android.extensions.computercontrol.ComputerControlUiSnapshot
-import java.lang.reflect.Proxy
+import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 
 class TestAppAgent(
     private val session: ComputerControlSession,
-    lifecycleCb: ComputerControlSession.LifecycleCallback? = null,
 ) : AutoCloseable {
-    private val sessionCloseFuture = CompletableFuture<Void>()
+    private sealed interface LifecycleState {
+        data object Initialized : LifecycleState
+        data object Active : LifecycleState
+        data class Blocked(val reason: Int, val blockingPackage: String?) : LifecycleState
+        data class Closed(val reason: Int) : LifecycleState
+    }
 
-    /** Lifecycle callback that can be installed on the test agent. */
-    var lifecycleCallback: AtomicReference<ComputerControlSession.LifecycleCallback?> =
-        AtomicReference(lifecycleCb)
+    private val lock = Object()
+    @GuardedBy("lock")
+    private var state: LifecycleState = LifecycleState.Initialized
+    @GuardedBy("lock")
+    private var callbackCount = 0
+
+    val closeReason: Int?
+        get() = when (val s = synchronized(lock) { state }) {
+            is LifecycleState.Closed -> s.reason
+            else -> null
+        }
+
+    val blockReason: Int?
+        get() = when (val s = synchronized(lock) { state }) {
+            is LifecycleState.Blocked -> s.reason
+            else -> null
+        }
+
+    val blockingPackage: String?
+        get() = when (val s = synchronized(lock) { state }) {
+            is LifecycleState.Blocked -> s.blockingPackage
+            else -> null
+        }
 
     init {
-        val proxyLifecycleCallback = polledDelegate { lifecycleCallback.get() }
         session.setLifecycleCallback(
             Executors.newSingleThreadExecutor(),
-            object : ComputerControlSession.LifecycleCallback by proxyLifecycleCallback {
+            object : ComputerControlSession.LifecycleCallback {
+                override fun onActive() {
+                    Log.d("TestAppAgent", "onActive")
+                    synchronized(lock) {
+                        state = LifecycleState.Active
+                        callbackCount++
+                        lock.notifyAll()
+                    }
+                }
+
+                override fun onBlocked(reason: Int, blockingPackage: String?) {
+                    Log.d(
+                        "TestAppAgent",
+                        "onBlocked, reason: $reason, blockingPackage: $blockingPackage"
+                    )
+                    synchronized(lock) {
+                        state = LifecycleState.Blocked(reason, blockingPackage)
+                        callbackCount++
+                        lock.notifyAll()
+                    }
+                }
+
                 override fun onClosed(reason: Int) {
-                    proxyLifecycleCallback.onClosed(reason)
-                    sessionCloseFuture.complete(null)
+                    Log.d("TestAppAgent", "onClosed, reason: $reason")
+                    synchronized(lock) {
+                        state = LifecycleState.Closed(reason)
+                        callbackCount++
+                        lock.notifyAll()
+                    }
                 }
             },
         )
         Log.d("TestAppAgent", "TestAppAgent initialized")
     }
 
+    private fun awaitState(
+        timeoutSeconds: Long,
+        predicate: (LifecycleState) -> Boolean
+    ): LifecycleState {
+        val limit = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(timeoutSeconds)
+        synchronized(lock) {
+            while (!predicate(state)) {
+                val delay = limit - System.currentTimeMillis()
+                if (delay <= 0) {
+                    throw AssertionError(
+                        "Timed out waiting for state transition. Current state: $state"
+                    )
+                }
+                lock.wait(delay)
+            }
+            return state
+        }
+    }
+
+    private fun awaitStateChange(
+        timeoutSeconds: Long,
+        block: () -> Unit,
+        predicate: (LifecycleState) -> Boolean
+    ): LifecycleState {
+        val initialCount = synchronized(lock) { callbackCount }
+        block()
+        val limit = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(timeoutSeconds)
+        synchronized(lock) {
+            while (callbackCount <= initialCount || !predicate(state)) {
+                val delay = limit - System.currentTimeMillis()
+                if (delay <= 0) {
+                    throw AssertionError(
+                        "Timed out waiting for state transition. Current state: $state, " +
+                        "initial callback count: $initialCount, current: $callbackCount"
+                    )
+                }
+                lock.wait(delay)
+            }
+            return state
+        }
+    }
+
+    fun awaitActive() {
+        awaitState(INTERACTION_TIMEOUT_SECONDS) { it is LifecycleState.Active }
+    }
+
+    fun assertInvokeNone(block: () -> Unit) {
+        Log.d("TestAppAgent", "assertInvokeNone")
+        val initialCount = synchronized(lock) { callbackCount }
+        block()
+        SystemClock.sleep(INVOKE_NONE_WAIT_TIME_MS)
+        val finalCount = synchronized(lock) { callbackCount }
+        assertThat(finalCount).isEqualTo(initialCount)
+    }
+
+    fun assertInvokeOnActive(block: () -> Unit) {
+        Log.d("TestAppAgent", "assertInvokeOnActive")
+        awaitStateChange(INTERACTION_TIMEOUT_SECONDS, block) { it is LifecycleState.Active }
+    }
+
+    fun assertInvokeOnBlocked(block: () -> Unit) {
+        Log.d("TestAppAgent", "assertInvokeOnBlocked")
+        awaitStateChange(INTERACTION_TIMEOUT_SECONDS, block) { it is LifecycleState.Blocked }
+    }
+
+    fun assertInvokeOnClosed(block: () -> Unit) {
+        Log.d("TestAppAgent", "assertInvokeOnClosed")
+        awaitStateChange(INTERACTION_TIMEOUT_SECONDS, block) { it is LifecycleState.Closed }
+    }
+
     override fun close() {
         session.close()
         // Wait for the onClosed() callback to be invoked.
-        sessionCloseFuture.getWithMessage(
-            SESSION_CLOSE_TIMEOUT_SECONDS,
-            TimeUnit.SECONDS,
-            "session to close"
-        )
+        awaitState(SESSION_CLOSE_TIMEOUT_SECONDS) { it is LifecycleState.Closed }
     }
 
     fun launchApplication(packageName: String, className: String? = null) {
@@ -281,19 +396,6 @@ class TestAppAgent(
         val SESSION_CREATION_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         val SESSION_CLOSE_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         val INTERACTION_TIMEOUT_SECONDS = 2L * HW_TIMEOUT_MULTIPLIER
-
-        /**
-         * Creates a proxy object of type T that polls the [provider] every time on each method
-         * invocation.
-         */
-        private inline fun <reified T : Any> polledDelegate(crossinline provider: () -> T?): T {
-            return Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) {
-                _,
-                method,
-                args ->
-                // Poll the provider on each invocation.
-                provider()?.let { method.invoke(it, *(args ?: arrayOf())) }
-            } as T
-        }
+        val INVOKE_NONE_WAIT_TIME_MS = 100L * HW_TIMEOUT_MULTIPLIER
     }
 }

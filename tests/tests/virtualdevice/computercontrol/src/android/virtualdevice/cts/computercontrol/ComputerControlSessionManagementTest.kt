@@ -29,14 +29,11 @@ import android.text.TextUtils
 import android.util.Log
 import android.view.Display
 import android.view.Surface
-import android.virtualdevice.cts.computercontrol.ComputerControlRule.Companion.getWithMessage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
@@ -50,72 +47,6 @@ class ComputerControlSessionManagementTest {
     private class StabilityListenerImpl : ComputerControlSession.StabilityListener {
 
         override fun onSessionStable() {}
-    }
-
-    private class LifecycleCallbackImpl : ComputerControlSession.LifecycleCallback {
-        private var onActiveCalled: Boolean = false
-        private var onBlockedCalled: Boolean = false
-        private var onClosedCalled: Boolean = false
-        private var onActiveComplete: CompletableFuture<Void>? = null
-        private var onBlockedComplete: CompletableFuture<Void>? = null
-        private var onClosedComplete: CompletableFuture<Void>? = null
-        var closeReason: Int = ComputerControlSession.CLOSE_REASON_UNKNOWN
-        var blockReason: Int = ComputerControlSession.BLOCK_REASON_UNKNOWN
-        var blockingPackage: String? = null
-
-        fun assertInvokeNone(block: () -> Unit) {
-            Log.d(TAG, "assertInvokeNone")
-            onActiveCalled = false
-            onBlockedCalled = false
-            onClosedCalled = false
-            block()
-            assertThat(onActiveCalled).isFalse()
-            assertThat(onBlockedCalled).isFalse()
-            assertThat(onClosedCalled).isFalse()
-        }
-
-        fun assertInvokeOnActive(block: () -> Unit) {
-            Log.d(TAG, "assertInvokeOnActive")
-            onActiveComplete = CompletableFuture<Void>()
-            block()
-            onActiveComplete!!.getWithMessage(5, TimeUnit.SECONDS, "onActive callback")
-        }
-
-        fun assertInvokeOnBlocked(block: () -> Unit) {
-            Log.d(TAG, "assertInvokeOnBlocked")
-            onBlockedComplete = CompletableFuture<Void>()
-            block()
-            onBlockedComplete!!.getWithMessage(5, TimeUnit.SECONDS, "onBlocked callback")
-        }
-
-        fun assertInvokeOnClosed(block: () -> Unit) {
-            Log.d(TAG, "assertInvokeOnClosed")
-            onClosedComplete = CompletableFuture<Void>()
-            block()
-            onClosedComplete!!.getWithMessage(5, TimeUnit.SECONDS, "onClosed callback")
-        }
-
-        override fun onActive() {
-            Log.d(TAG, "onActive")
-            onActiveCalled = true
-            onActiveComplete?.complete(null)
-        }
-
-        override fun onBlocked(reason: Int, blockingPackage: String?) {
-            Log.d(TAG, "onBlocked, reason: $reason, blockingPackage: $blockingPackage")
-            onBlockedCalled = true
-            this.blockReason = reason
-            this.blockingPackage = blockingPackage
-            onBlockedComplete?.complete(null)
-        }
-
-        override fun onClosed(reason: Int) {
-            Log.d(TAG, "onClosed, reason: $reason")
-            onClosedCalled = true
-            this.closeReason = reason
-            this.blockingPackage = null
-            onClosedComplete?.complete(null)
-        }
     }
 
     @get:Rule
@@ -132,11 +63,9 @@ class ComputerControlSessionManagementTest {
 
     private fun launchTestAppAgent(
         packageNames: List<String> = listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME),
-        lifecycleCallback: ComputerControlSession.LifecycleCallback? = null,
     ): TestAppAgent {
         return computerControlRule.launchTestAppAgent(
             packageNames = packageNames,
-            lifecycleCallback = lifecycleCallback,
         )
     }
 
@@ -315,15 +244,20 @@ class ComputerControlSessionManagementTest {
                 .build()
 
         computerControlRule.requestSession(params) { session ->
+            val dummyCallback = object : ComputerControlSession.LifecycleCallback {
+                override fun onActive() {}
+                override fun onBlocked(reason: Int, blockingPackage: String?) {}
+                override fun onClosed(reason: Int) {}
+            }
             session.setLifecycleCallback(
                 Executors.newSingleThreadExecutor(),
-                LifecycleCallbackImpl(),
+                dummyCallback,
             )
             // Assert that lifecycle callback can only be set once.
             assertThrows(IllegalStateException::class.java) {
                 session.setLifecycleCallback(
                     Executors.newSingleThreadExecutor(),
-                    LifecycleCallbackImpl(),
+                    dummyCallback,
                 )
             }
 
@@ -337,8 +271,8 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun sessionCreation_invokesOnActiveLifeCycleCallback() {
-        LifecycleCallbackImpl().apply {
-            assertInvokeOnActive { launchTestAppAgent(lifecycleCallback = this).use {} }
+        launchTestAppAgent().use { testAppAgent ->
+            testAppAgent.awaitActive()
         }
     }
 
@@ -346,15 +280,13 @@ class ComputerControlSessionManagementTest {
     fun secureContentVisible_invokesOnBlockedLifeCycleCallback() {
         launchTestAppAgent().use { testAppAgent ->
             // Tap to launch the secure content activity.
-            val lifecycleCallback = LifecycleCallbackImpl()
-            testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
             waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
 
-            lifecycleCallback.assertInvokeOnBlocked { testAppAgent.tap(0, 0) }
-            assertThat(lifecycleCallback.blockReason)
+            testAppAgent.assertInvokeOnBlocked { testAppAgent.tap(0, 0) }
+            assertThat(testAppAgent.blockReason)
                 .isEqualTo(ComputerControlSession.BLOCK_REASON_SECURE_CONTENT)
-            assertThat(lifecycleCallback.blockingPackage).isEqualTo(TEST_APP2_PACKAGE_NAME)
+            assertThat(testAppAgent.blockingPackage).isEqualTo(TEST_APP2_PACKAGE_NAME)
 
             // Assert that interactions are no-op / prohibited.
             val exception = assertThrows(ComputerControlSession.ScreenshotException::class.java) {
@@ -368,13 +300,11 @@ class ComputerControlSessionManagementTest {
     @Test
     fun disallowedActivityLaunch_invokesOnBlockedLifeCycleCallback() {
         launchTestAppAgent(listOf(TEST_APP2_PACKAGE_NAME)).use { testAppAgent ->
-            val lifecycleCallback = LifecycleCallbackImpl()
-            testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
             waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
 
             // Long press to launch the test app which is not allowlisted.
-            lifecycleCallback.assertInvokeOnBlocked {
+            testAppAgent.assertInvokeOnBlocked {
                 val exception =
                     assertThrows(ComputerControlSession.InteractionException::class.java) {
                     testAppAgent.longPress(0, 0)
@@ -382,9 +312,9 @@ class ComputerControlSessionManagementTest {
                 assertThat(exception.errorCode)
                     .isEqualTo(ComputerControlSession.InteractionException.ERROR_FAILED)
             }
-            assertThat(lifecycleCallback.blockReason)
+            assertThat(testAppAgent.blockReason)
                 .isEqualTo(ComputerControlSession.BLOCK_REASON_DISALLOWED_ACTIVITY_LAUNCH)
-            assertThat(lifecycleCallback.blockingPackage)
+            assertThat(testAppAgent.blockingPackage)
                 .isEqualTo("android.computercontrol.testapp")
 
             // Assert that interactions are no-op / prohibited.
@@ -399,13 +329,11 @@ class ComputerControlSessionManagementTest {
     @Test
     fun callerInitiatedSessionClose_invokesOnClosedLifeCycleCallback() {
         launchTestAppAgent().use { testAppAgent ->
-            val lifecycleCallback = LifecycleCallbackImpl()
-            testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
             waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
 
-            lifecycleCallback.assertInvokeOnClosed { testAppAgent.close() }
-            assertThat(lifecycleCallback.closeReason)
+            testAppAgent.assertInvokeOnClosed { testAppAgent.close() }
+            assertThat(testAppAgent.closeReason)
                 .isEqualTo(ComputerControlSession.CLOSE_REASON_CALLER_INITIATED)
         }
     }
@@ -413,13 +341,11 @@ class ComputerControlSessionManagementTest {
     @Test
     fun handover_invokesOnClosedLifeCycleCallback() {
         launchTestAppAgent().use { testAppAgent ->
-            val lifecycleCallback = LifecycleCallbackImpl()
-            testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
             waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
 
-            lifecycleCallback.assertInvokeOnClosed { testAppAgent.handOverApplications() }
-            assertThat(lifecycleCallback.closeReason)
+            testAppAgent.assertInvokeOnClosed { testAppAgent.handOverApplications() }
+            assertThat(testAppAgent.closeReason)
                 .isEqualTo(ComputerControlSession.CLOSE_REASON_CALLER_INITIATED)
         }
     }
@@ -430,15 +356,13 @@ class ComputerControlSessionManagementTest {
         assumeReferenceDisplayInPortrait()
 
         launchTestAppAgent().use { testAppAgent ->
-            val lifecycleCallback = LifecycleCallbackImpl()
-            testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
             testAppInteractions.nextAction<Action.ActivityReady>()
 
             // Launch the test app on the virtual display.
             val virtualDisplayId = assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
 
-            lifecycleCallback.assertInvokeOnClosed { testAppAgent.handOverApplications() }
+            testAppAgent.assertInvokeOnClosed { testAppAgent.handOverApplications() }
             // Assert the application moved from the virtual display to the default physical
             // display.
             waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
@@ -462,16 +386,14 @@ class ComputerControlSessionManagementTest {
     @Test
     fun sessionClose_calledMultipleTimes_invokesOnClosedCallbackOnce() {
         launchTestAppAgent().use { testAppAgent ->
-            val lifecycleCallback = LifecycleCallbackImpl()
-            testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
             waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
-            lifecycleCallback.assertInvokeOnClosed { testAppAgent.close() }
+            testAppAgent.assertInvokeOnClosed { testAppAgent.close() }
             windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP_COMPONENT_NAME)
             Log.d(TAG, "Closed testAppAgent")
 
             // Call close() again and assert that onClosed() isn't called again.
-            lifecycleCallback.assertInvokeNone {
+            testAppAgent.assertInvokeNone {
                 testAppAgent.close()
                 Log.d(TAG, "Closed testAppAgent again")
             }
@@ -481,9 +403,7 @@ class ComputerControlSessionManagementTest {
     @Test
     fun sessionClose_removesActivityFromDisplay() {
         launchTestAppAgent().use { testAppAgent ->
-            val lifecycleCallback = LifecycleCallbackImpl()
-            testAppAgent.lifecycleCallback.set(lifecycleCallback)
-            lifecycleCallback.assertInvokeOnClosed { testAppAgent.close() }
+            testAppAgent.assertInvokeOnClosed { testAppAgent.close() }
             windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP_COMPONENT_NAME)
         }
     }
@@ -491,13 +411,11 @@ class ComputerControlSessionManagementTest {
     @Test
     fun interaction_afterSessionClose_doesNothing() {
         launchTestAppAgent().use { testAppAgent ->
-            val lifecycleCallback = LifecycleCallbackImpl()
-            testAppAgent.lifecycleCallback.set(lifecycleCallback)
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
             testAppInteractions.nextAction<Action.ActivityReady>()
             // Assert that launch the test app on the virtual display.
             waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
-            lifecycleCallback.assertInvokeOnClosed { testAppAgent.close() }
+            testAppAgent.assertInvokeOnClosed { testAppAgent.close() }
             // Assert that the activity is removed.
             windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP_COMPONENT_NAME)
 
