@@ -31,6 +31,7 @@ class TestAllowlistProviderService : AllowlistProviderService() {
 
     private val controlReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            var result: Bundle? = null
             when (intent.action) {
                 ACTION_SET_RESPONSE -> {
                     val response =
@@ -48,9 +49,18 @@ class TestAllowlistProviderService : AllowlistProviderService() {
                         notifyAllowlistChanged(it)
                     }
                 }
+
+                ACTION_GET_LISTENER_REQUESTS -> {
+                    result = Bundle().apply {
+                        putParcelableArrayList(
+                            EXTRA_LISTENER_REQUESTS,
+                            ArrayList(getAllowlistListenerRequests())
+                        )
+                    }
+                }
             }
             intent.getParcelableExtra(EXTRA_REMOTE_CALLBACK, RemoteCallback::class.java)
-                ?.sendResult(null)
+                ?.sendResult(result)
         }
     }
 
@@ -60,6 +70,7 @@ class TestAllowlistProviderService : AllowlistProviderService() {
         val filter = IntentFilter().apply {
             addAction(ACTION_SET_RESPONSE)
             addAction(ACTION_NOTIFY_ALLOWLIST_CHANGED)
+            addAction(ACTION_GET_LISTENER_REQUESTS)
         }
         registerReceiver(controlReceiver, filter, RECEIVER_EXPORTED)
     }
@@ -82,6 +93,10 @@ class TestAllowlistProviderService : AllowlistProviderService() {
         const val ACTION_NOTIFY_ALLOWLIST_CHANGED =
             "android.allowlist.cts.provider.action.NOTIFY_ALLOWLIST_CHANGED"
         const val EXTRA_REQUESTS = "android.allowlist.cts.provider.extra.REQUESTS"
+        const val ACTION_GET_LISTENER_REQUESTS =
+            "android.allowlist.cts.provider.action.GET_LISTENER_REQUESTS"
+        const val EXTRA_LISTENER_REQUESTS =
+            "android.allowlist.cts.provider.extra.LISTENER_REQUESTS"
         const val EXTRA_REMOTE_CALLBACK = "android.allowlist.cts.provider.extra.REMOTE_CALLBACK"
     }
 }

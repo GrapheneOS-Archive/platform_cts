@@ -19,6 +19,7 @@ import android.allowlist.cts.AllowlistTestUtils.LATCH_TIMEOUT_MS
 import android.allowlist.cts.AllowlistTestUtils.TEST_PROVIDER_PACKAGE
 import android.allowlist.cts.AllowlistTestUtils.notifyAllowlistChanged
 import android.allowlist.cts.AllowlistTestUtils.setTestProviderResponse
+import android.allowlist.cts.AllowlistTestUtils.waitForListenerRequest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.SignedPackage
@@ -312,6 +313,7 @@ class AllowlistManagerTest {
                     context.mainExecutor,
                     listener
                 )
+                waitForListenerRequest(context, request, true)
 
                 notifyAllowlistChanged(context, arrayListOf(request))
                 assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
@@ -341,7 +343,10 @@ class AllowlistManagerTest {
                 context.mainExecutor,
                 listener
             )
+            waitForListenerRequest(context, request, true)
+
             allowlistManager.removeOnAllowlistChangedListener(listener)
+            waitForListenerRequest(context, request, false)
 
             notifyAllowlistChanged(context, arrayListOf(request))
             assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isFalse()
