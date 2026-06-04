@@ -16,6 +16,7 @@
 
 package android.computercontrol.testapp2
 
+import android.computercontrol.testapp.common.Constants.EXTRA_FINISH_ON_CLICK
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -27,6 +28,13 @@ class SecureContentActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val view = View(this)
+        val finishOnClick = intent.getBooleanExtra(EXTRA_FINISH_ON_CLICK, true)
+        if (finishOnClick) {
+            view.setOnClickListener {
+                Log.d(TAG, "Secure content activity clicked, finishing.")
+                finish()
+            }
+        }
         setContentView(view)
         Log.d(TAG, "Secure content activity created.")
     }

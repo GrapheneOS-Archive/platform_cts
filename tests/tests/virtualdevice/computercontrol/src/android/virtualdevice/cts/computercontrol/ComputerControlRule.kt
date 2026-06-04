@@ -28,6 +28,7 @@ import android.os.Binder
 import android.os.IBinder
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.nene.TestApis
@@ -58,6 +59,9 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     private val testNameRule = TestName()
 
     private val activityRule = ActivityScenarioRule(ComputerControlAgentActivity::class.java)
+
+    val scenario: ActivityScenario<ComputerControlAgentActivity>
+        get() = activityRule.scenario
 
     // Public to prevent lint errors
     val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()

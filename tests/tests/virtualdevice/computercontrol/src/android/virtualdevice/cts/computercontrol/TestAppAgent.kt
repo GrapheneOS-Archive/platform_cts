@@ -30,6 +30,7 @@ import androidx.annotation.GuardedBy
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.android.extensions.computercontrol.ComputerControlUiSnapshot
+import com.android.extensions.computercontrol.view.MirrorView
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
@@ -217,6 +218,10 @@ class TestAppAgent(
 
     fun handOverApplications() {
         session.handOverApplications()
+    }
+
+    fun setSessionOn(mirrorView: MirrorView) {
+        mirrorView.setComputerControlSession(session)
     }
 
     fun notifyBlocked() {

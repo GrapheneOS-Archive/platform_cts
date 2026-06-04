@@ -49,6 +49,7 @@ android_test {
         "bedstead-enterprise",
         "com.android.extensions.computercontrol",
         "compatibility-device-util-axt",
+        "cts-input-lib",
         "cts-wm-util",
         "flag-junit",
         "junit",

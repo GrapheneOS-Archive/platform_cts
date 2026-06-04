@@ -1,0 +1,369 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package android.virtualdevice.cts.computercontrol
+
+import android.companion.virtualdevice.flags.Flags
+import android.computercontrol.testapp.common.Action
+import android.computercontrol.testapp.common.Constants as TestAppConstants
+import android.computercontrol.testapp.common.TestAppInteractionReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.server.wm.ComponentNameUtils.getWindowName
+import android.server.wm.WindowManagerState
+import android.server.wm.WindowManagerStateHelper
+import android.view.Display
+import android.view.ViewGroup
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.cts.input.UinputTouchScreen
+import com.android.extensions.computercontrol.ComputerControlSession
+import com.android.extensions.computercontrol.view.MirrorView
+import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+@RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_ACCESS)
+class ComputerControlMirrorViewTest {
+
+    @get:Rule
+    val computerControlRule = ComputerControlRule()
+
+    private val context: Context
+        get() = computerControlRule.context
+
+    private lateinit var testAppInteractions: TestAppInteractionReceiver
+    private val windowManagerStateHelper = WindowManagerStateHelper()
+
+    @Before
+    fun setUp() {
+        testAppInteractions = TestAppInteractionReceiver(context)
+    }
+
+    @After
+    fun tearDown() {
+        testAppInteractions.close()
+    }
+
+    private fun waitAndAssertActivityResumed(componentName: ComponentName) {
+        windowManagerStateHelper.waitAndAssertActivityState(
+            componentName,
+            WindowManagerState.STATE_RESUMED,
+        )
+        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(getDisplayId(componentName))
+    }
+
+    private fun getDisplayId(componentName: ComponentName): Int {
+        val windowName = getWindowName(componentName)
+        windowManagerStateHelper.waitForWindowSurfaceShown(windowName, true)
+        val windowState = windowManagerStateHelper.getWindowState(componentName)
+        assertThat(windowState).isNotNull()
+        return windowState.getDisplayId()
+    }
+
+    private fun launchApp(
+        packageNames: List<String>,
+        intent: Intent,
+        waitAction: (() -> Unit)? = null,
+    ): TestAppAgent {
+        return computerControlRule.launchTestAppAgent(packageNames).apply {
+            runCatching {
+                startActivity(intent)
+                if (waitAction != null) {
+                    waitAction()
+                } else {
+                    waitAndAssertActivityResumed(intent.component!!)
+                }
+            }.onFailure {
+                close()
+            }.getOrThrow()
+        }
+    }
+
+    private fun launchTestApp(
+        componentName: ComponentName = TEST_APP_COMPONENT_NAME
+    ): TestAppAgent {
+        return launchApp(
+            packageNames = listOf(componentName.packageName),
+            intent = Intent().setComponent(componentName),
+            waitAction = { testAppInteractions.nextAction<Action.ActivityReady>() }
+        )
+    }
+
+    private fun launchSessionWithBlockTrigger(
+        setupAgent: () -> TestAppAgent,
+        expectedBlockReason: Int? = null,
+        blockTrigger: (TestAppAgent) -> Unit,
+    ): TestAppAgent {
+        val agent = setupAgent()
+        try {
+            agent.assertInvokeOnBlocked {
+                blockTrigger(agent)
+            }
+            if (expectedBlockReason != null) {
+                assertThat(agent.blockReason).isEqualTo(expectedBlockReason)
+            }
+            return agent
+        } catch (e: Throwable) {
+            agent.close()
+            throw e
+        }
+    }
+
+    private fun launchBlockedSession(): TestAppAgent =
+        launchSessionWithBlockTrigger(
+            setupAgent = { launchTestApp() },
+            expectedBlockReason = ComputerControlSession.BLOCK_REASON_CALLER_INITIATED
+        ) { agent ->
+            agent.notifyBlocked()
+        }
+
+    private fun launchSuspendedSession(
+        componentName: ComponentName = TEST_APP_COMPONENT_NAME
+    ): TestAppAgent =
+        launchSessionWithBlockTrigger(
+            setupAgent = { launchTestApp(componentName) },
+            expectedBlockReason = ComputerControlSession.BLOCK_REASON_SUSPENDED
+        ) { agent ->
+            agent.notifySuspend()
+        }
+
+    private fun launchSecureContentSession(finishOnClick: Boolean = true): TestAppAgent =
+        launchSessionWithBlockTrigger(
+            setupAgent = {
+                launchApp(
+                    listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME),
+                    Intent().setComponent(TEST_APP_COMPONENT_NAME),
+                    waitAction = { testAppInteractions.nextAction<Action.ActivityReady>() }
+                )
+            },
+            expectedBlockReason = ComputerControlSession.BLOCK_REASON_SECURE_CONTENT
+        ) { agent ->
+            val intent = Intent().setClassName(
+                TEST_APP2_PACKAGE_NAME,
+                TEST_APP2_SECURE_ACTIVITY_CLASS_NAME
+            ).putExtra(TestAppConstants.EXTRA_FINISH_ON_CLICK, finishOnClick)
+            agent.startActivity(intent)
+        }
+
+    private fun addMirrorViewToHost(agent: TestAppAgent, interactive: Boolean): MirrorView {
+        var mirrorView: MirrorView? = null
+        computerControlRule.scenario.onActivity { activity ->
+            mirrorView = MirrorView(activity).apply {
+                agent.setSessionOn(this)
+                setInteractive(interactive)
+            }
+            activity.setContentView(mirrorView, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        return mirrorView!!
+    }
+
+    private fun injectTouchToMirrorView(mirrorView: MirrorView, x: Float, y: Float) {
+        var hostDisplay: Display? = null
+        computerControlRule.scenario.onActivity { activity ->
+            hostDisplay = activity.display
+        }
+
+        val xy = IntArray(2)
+        mirrorView.getLocationOnScreen(xy)
+        val screenX = xy[0] + x
+        val screenY = xy[1] + y
+
+        UinputTouchScreen(
+            InstrumentationRegistry.getInstrumentation(),
+            hostDisplay!!
+        ).use { touchScreen ->
+            val pointer = touchScreen.touchDown(screenX.toInt(), screenY.toInt())
+            pointer.lift()
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
+
+    private fun assertScreenshotBlocked(agent: TestAppAgent) {
+        var blocked = false
+        val startTime = System.currentTimeMillis()
+        while (System.currentTimeMillis() - startTime < 5000) {
+            try {
+                val image = agent.getScreenshot()
+                image?.close()
+                Thread.sleep(100)
+            } catch (e: ComputerControlSession.ScreenshotException) {
+                if (e.errorCode == ComputerControlSession.ScreenshotException.ERROR_PROHIBITED) {
+                    blocked = true
+                    break
+                }
+            }
+        }
+        assertThat(blocked).isTrue()
+    }
+
+    // --- Touch Forwarding Tests (Non-Interactive) ---
+
+    @Test
+    fun nonInteractiveMirrorView_doesNotForwardInput_whenCallerBlocked() {
+        launchBlockedSession().use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = false)
+            injectTouchToMirrorView(mirrorView, 100f, 100f)
+            testAppInteractions.assertNoAction<Action.Tap>()
+        }
+    }
+
+    @Test
+    fun nonInteractiveMirrorView_doesNotForwardInput_whenSuspended() {
+        launchSuspendedSession().use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = false)
+            injectTouchToMirrorView(mirrorView, 100f, 100f)
+            testAppInteractions.assertNoAction<Action.Tap>()
+        }
+    }
+
+    @Test
+    fun nonInteractiveMirrorView_doesNotForwardInput_whenSecureContentBlocked() {
+        launchSecureContentSession().use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = false)
+            injectTouchToMirrorView(mirrorView, 100f, 100f)
+            testAppInteractions.assertNoAction<Action.Tap>()
+        }
+    }
+
+    // --- Touch Forwarding Tests (Interactive) ---
+
+    @Test
+    fun interactiveMirrorView_forwardsInput_whenCallerBlocked() {
+        launchBlockedSession().use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            val width = mirrorView.width
+            val height = mirrorView.height
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            val tap = testAppInteractions.nextAction<Action.Tap>()
+            assertThat(tap).isNotNull()
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_forwardsInput_whenSuspended() {
+        launchSuspendedSession().use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            val width = mirrorView.width
+            val height = mirrorView.height
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            val tap = testAppInteractions.nextAction<Action.Tap>()
+            assertThat(tap).isNotNull()
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_forwardsInput_whenSecureContentBlocked() {
+        launchSecureContentSession().use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            val width = mirrorView.width
+            val height = mirrorView.height
+            // Tap center to finish SecureContentActivity
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            // SecureContentActivity should finish, revealing MainActivity
+            windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP2_SECURE_COMPONENT_NAME)
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_doesNotForwardInputWhenActive() {
+        launchTestApp().use { agent ->
+            // Session starts ACTIVE
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            injectTouchToMirrorView(mirrorView, 100f, 100f)
+
+            // Touch should NOT be forwarded because agent is active and has control
+            testAppInteractions.assertNoAction<Action.Tap>()
+        }
+    }
+
+    // --- Screenshot Blocked After Interaction Tests ---
+
+    @Test
+    fun screenshotBlocked_afterUserInteraction_whenCallerBlocked() {
+        launchBlockedSession().use { agent ->
+            val imageBefore = agent.getScreenshot()
+            assertThat(imageBefore).isNotNull()
+            imageBefore?.close()
+
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            val width = mirrorView.width
+            val height = mirrorView.height
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            assertScreenshotBlocked(agent)
+        }
+    }
+
+    @Test
+    fun screenshotBlocked_afterUserInteraction_whenSuspended() {
+        launchSuspendedSession().use { agent ->
+            val imageBefore = agent.getScreenshot()
+            assertThat(imageBefore).isNotNull()
+            imageBefore?.close()
+
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            val width = mirrorView.width
+            val height = mirrorView.height
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            assertScreenshotBlocked(agent)
+        }
+    }
+
+    @Test
+    fun screenshotBlocked_afterUserInteraction_whenSecureContentBlocked() {
+        launchSecureContentSession(finishOnClick = false).use { agent ->
+            val imageBefore = agent.getScreenshot()
+            assertThat(imageBefore).isNotNull()
+            imageBefore?.close()
+
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            val width = mirrorView.width
+            val height = mirrorView.height
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            assertScreenshotBlocked(agent)
+        }
+    }
+
+    companion object {
+        private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
+        private val TEST_APP_COMPONENT_NAME =
+            ComponentName(TEST_APP_PACKAGE_NAME, "android.computercontrol.testapp.app.MainActivity")
+
+        private const val TEST_APP2_PACKAGE_NAME = "android.computercontrol.testapp2"
+        private val TEST_APP2_COMPONENT_NAME =
+            ComponentName(TEST_APP2_PACKAGE_NAME, "android.computercontrol.testapp2.MainActivity")
+        private const val TEST_APP2_SECURE_ACTIVITY_CLASS_NAME =
+            "android.computercontrol.testapp2.SecureContentActivity"
+        private val TEST_APP2_SECURE_COMPONENT_NAME =
+            ComponentName(TEST_APP2_PACKAGE_NAME, TEST_APP2_SECURE_ACTIVITY_CLASS_NAME)
+    }
+}
