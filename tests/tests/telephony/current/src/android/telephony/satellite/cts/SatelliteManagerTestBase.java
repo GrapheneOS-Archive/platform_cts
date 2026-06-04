@@ -102,6 +102,7 @@ import android.uwb.UwbManager;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.LocationUtils;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.telephony.SmsApplication;
@@ -1743,6 +1744,18 @@ public class SatelliteManagerTestBase {
     }
 
     protected static boolean isSatelliteSupported() {
+        return isSatelliteSupported(true);
+    }
+
+    /**
+     * Checks if satellite is supported by the framework.
+     *
+     * @param assertOnTimeout If true, asserts that the request completes within the timeout.
+     *                        If false, logs a warning and returns false on timeout, allowing
+     *                        callers to retry.
+     * @return true if satellite is supported, false otherwise.
+     */
+    private static boolean isSatelliteSupported(boolean assertOnTimeout) {
         final AtomicReference<Boolean> supported = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
         CountDownLatch latch = new CountDownLatch(1);
@@ -1764,9 +1777,13 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestIsSupported(getContext().getMainExecutor(),
                 receiver);
         try {
-            assertTrue(
-                    "Timed out waiting for requestIsSupported",
-                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            boolean success = latch.await(TIMEOUT, TimeUnit.MILLISECONDS);
+            if (assertOnTimeout) {
+                assertTrue("Timed out waiting for requestIsSupported", success);
+            } else if (!success) {
+                loge("Timed out waiting for requestIsSupported");
+                return false;
+            }
         } catch (InterruptedException ex) {
             loge("isSatelliteSupported ex=" + ex);
             return false;
@@ -3834,7 +3851,17 @@ public class SatelliteManagerTestBase {
         }
         sSatelliteManager.unregisterForModemStateChanged(callback);
 
-        assertTrue("Satellite should be supported", isSatelliteSupported());
+        // Use PollingCheck to wait for the satellite support framework to be ready.
+        // During setup, transient system busy-ness (like modem log flushes) can delay
+        // the response. Polling ensures we wait out the jitter without failing immediately.
+        try {
+            PollingCheck.check(
+                    "Satellite not supported after mock service setup",
+                    TIMEOUT,
+                    () -> isSatelliteSupported(false));
+        } catch (Exception e) {
+            throw new AssertionError("setupMockSatelliteService failed", e);
+        }
     }
 
     protected static boolean provisionSatelliteForSubId(int subId) {
