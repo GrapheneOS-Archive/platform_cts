@@ -16,18 +16,22 @@
 
 package android.virtualdevice.cts.computercontrol
 
-import android.content.ComponentName
 import android.content.Intent
 import android.media.Image
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.OutcomeReceiver
 import android.os.SystemProperties
 import android.util.Log
 import android.util.Size
-import android.view.accessibility.AccessibilityWindowInfo
 import android.virtualdevice.cts.computercontrol.ComputerControlRule.Companion.getWithMessage
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.extensions.computercontrol.ComputerControlSession
+import com.android.extensions.computercontrol.ComputerControlUiSnapshot
 import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -69,13 +73,17 @@ class TestAppAgent(
     fun launchApplication(packageName: String, className: String? = null) {
         Log.d("TestAppAgent", "Launching application: $packageName")
         actAndWaitForStable {
-            if (className != null) {
-                session.launchApplication(ComponentName(packageName, className))
-                Log.d("TestAppAgent", "Launched application: $className")
+            val context = InstrumentationRegistry.getInstrumentation().context
+            val intent = if (className != null) {
+                Intent().setClassName(packageName, className)
             } else {
-                session.launchApplication(packageName)
-                Log.d("TestAppAgent", "Launched application: $packageName")
+                context.packageManager.getLaunchIntentForPackage(packageName)
+                    ?: throw IllegalArgumentException(
+                        "No launch intent found for package: $packageName"
+                    )
             }
+            session.startActivity(intent, null)
+            Log.d("TestAppAgent", "Launched application: $packageName")
         }
     }
 
@@ -91,25 +99,78 @@ class TestAppAgent(
         session.handOverApplications()
     }
 
+    private fun executeInteraction(
+        interaction: (
+            CancellationSignal?,
+            Executor,
+            OutcomeReceiver<Void, ComputerControlSession.InteractionException>
+        ) -> Unit
+    ) {
+        val future = CompletableFuture<Void>()
+        val executor = Executors.newSingleThreadExecutor()
+        interaction(
+            null,
+            executor,
+            object :
+                OutcomeReceiver<Void, ComputerControlSession.InteractionException> {
+                override fun onResult(result: Void?) {
+                    future.complete(null)
+                }
+                override fun onError(error: ComputerControlSession.InteractionException) {
+                    future.completeExceptionally(error)
+                }
+            }
+        )
+        try {
+            future.getWithMessage(
+                INTERACTION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "interaction execution"
+            )
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
+
     // When session is closed, tap is no op, and no need to wait for stability.
     fun noOpTap() {
-        session.tap(0, 0)
+        runCatching {
+            executeInteraction { signal, exec, receiver ->
+                session.tap(0, 0, signal, exec, receiver)
+            }
+        }
     }
 
     fun tap(x: Int, y: Int) {
-        actAndWaitForStable { session.tap(x, y) }
+        actAndWaitForStable {
+            executeInteraction { signal, exec, receiver ->
+                session.tap(x, y, signal, exec, receiver)
+            }
+        }
     }
 
     fun longPress(x: Int, y: Int) {
-        actAndWaitForStable { session.longPress(x, y) }
+        actAndWaitForStable {
+            executeInteraction { signal, exec, receiver ->
+                session.longPress(x, y, signal, exec, receiver)
+            }
+        }
     }
 
     fun swipe(x1: Int, y1: Int, x2: Int, y2: Int) {
-        actAndWaitForStable { session.swipe(x1, y1, x2, y2) }
+        actAndWaitForStable {
+            executeInteraction { signal, exec, receiver ->
+                session.swipe(x1, y1, x2, y2, signal, exec, receiver)
+            }
+        }
     }
 
     fun performAction(actionCode: Int) {
-        actAndWaitForStable { session.performAction(actionCode) }
+        actAndWaitForStable {
+            executeInteraction { signal, exec, receiver ->
+                session.performAction(actionCode, signal, exec, receiver)
+            }
+        }
     }
 
     fun insertText(text: String) {
@@ -122,10 +183,15 @@ class TestAppAgent(
         commitText: Boolean,
         waitForStable: Boolean = true
     ) {
+        val action = {
+            executeInteraction { signal, exec, receiver ->
+                session.insertText(text, replaceExisting, commitText, signal, exec, receiver)
+            }
+        }
         if (waitForStable) {
-            actAndWaitForStable { session.insertText(text, replaceExisting, commitText) }
+            actAndWaitForStable(action)
         } else {
-            session.insertText(text, replaceExisting, commitText)
+            action()
         }
     }
 
@@ -134,11 +200,57 @@ class TestAppAgent(
     }
 
     fun getScreenshot(): Image? {
-        return session.getScreenshot()
+        val future = CompletableFuture<Image>()
+        session.requestScreenshot(
+            Executors.newSingleThreadExecutor(),
+            object : OutcomeReceiver<Image, ComputerControlSession.ScreenshotException> {
+                override fun onResult(result: Image) {
+                    future.complete(result)
+                }
+                override fun onError(error: ComputerControlSession.ScreenshotException) {
+                    future.completeExceptionally(error)
+                }
+            },
+            null
+        )
+        try {
+            return future.getWithMessage(
+                INTERACTION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "get screenshot"
+            )
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
 
-    fun getAccessibilityWindows(): List<AccessibilityWindowInfo> {
-        return session.getAccessibilityWindows()
+    fun getUiSnapshot(): ComputerControlUiSnapshot {
+        val future = CompletableFuture<ComputerControlUiSnapshot>()
+        session.requestUiSnapshot(
+            Executors.newSingleThreadExecutor(),
+            object :
+                OutcomeReceiver<
+                    ComputerControlUiSnapshot,
+                    ComputerControlSession.ScreenshotException
+                > {
+                override fun onResult(result: ComputerControlUiSnapshot) {
+                    future.complete(result)
+                }
+                override fun onError(error: ComputerControlSession.ScreenshotException) {
+                    future.completeExceptionally(error)
+                }
+            },
+            null
+        )
+        try {
+            return future.getWithMessage(
+                INTERACTION_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "get UI snapshot"
+            )
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
 
     fun actAndWaitForStable(action: () -> Unit) {
@@ -167,8 +279,8 @@ class TestAppAgent(
         private val HW_TIMEOUT_MULTIPLIER = SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
 
         val SESSION_CREATION_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
-
         val SESSION_CLOSE_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
+        val INTERACTION_TIMEOUT_SECONDS = 2L * HW_TIMEOUT_MULTIPLIER
 
         /**
          * Creates a proxy object of type T that polls the [provider] every time on each method

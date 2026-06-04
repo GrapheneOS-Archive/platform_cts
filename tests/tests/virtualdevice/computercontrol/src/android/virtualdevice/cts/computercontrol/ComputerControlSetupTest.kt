@@ -49,7 +49,10 @@ class ComputerControlSetupTest {
             .contains("com.android.extensions.computercontrol")
         assertThat(packageManager.getPackageInfo("com.android.virtualdevicemanager", 0)).isNotNull()
 
-        assertThat(ComputerControlExtensions.getInstance(context)).isNotNull()
+        assertThat(
+            ComputerControlExtensions.getInstance(context, ComputerControlExtensions.getVersion())
+        )
+            .isNotNull()
     }
 
     @Test

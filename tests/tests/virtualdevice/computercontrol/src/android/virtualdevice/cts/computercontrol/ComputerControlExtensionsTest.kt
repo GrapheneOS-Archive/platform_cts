@@ -49,10 +49,6 @@ class ComputerControlExtensionsTest {
     @Test
     fun getInstance_nullContext_throws() {
         assertThrows(NullPointerException::class.java) {
-            ComputerControlExtensions.getInstance(null!!)
-        }
-
-        assertThrows(NullPointerException::class.java) {
             ComputerControlExtensions.getInstance(null!!, TARGET_COMPUTER_CONTROL_VERSION)
         }
     }
@@ -60,7 +56,6 @@ class ComputerControlExtensionsTest {
     @Test
     fun getInstance_withoutPermission_returnsNonNull() {
         getInstrumentation().uiAutomation.dropShellPermissionIdentity()
-        assertThat(ComputerControlExtensions.getInstance(context)).isNotNull()
         assertThat(ComputerControlExtensions.getInstance(context, TARGET_COMPUTER_CONTROL_VERSION))
             .isNotNull()
     }

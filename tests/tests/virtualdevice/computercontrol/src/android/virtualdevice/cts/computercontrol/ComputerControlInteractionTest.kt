@@ -23,6 +23,7 @@ import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.util.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
+import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Assert.assertThrows
@@ -403,16 +404,39 @@ class ComputerControlInteractionTest {
         }
 
     @Test
-    fun insertText_noFocus_doesNothing() =
+    fun insertText_noFocus_throws() =
         launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
-            // Insert text without focusing on any text field.
-            testAppAgent.insertText("should not appear", replaceExisting = false, commitText = true)
-            testAppAgent.insertText("should not appear", replaceExisting = true, commitText = true)
-            testAppAgent.insertText(
-                "should not appear",
-                replaceExisting = false,
-                commitText = false,
-            )
+            // Insert text without focusing on any text field should throw InteractionException
+            // with ERROR_FAILED.
+            var exception = assertThrows(ComputerControlSession.InteractionException::class.java) {
+                testAppAgent.insertText(
+                    "should not appear",
+                    replaceExisting = false,
+                    commitText = true
+                )
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ComputerControlSession.InteractionException.ERROR_FAILED)
+
+            exception = assertThrows(ComputerControlSession.InteractionException::class.java) {
+                testAppAgent.insertText(
+                    "should not appear",
+                    replaceExisting = true,
+                    commitText = true
+                )
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ComputerControlSession.InteractionException.ERROR_FAILED)
+
+            exception = assertThrows(ComputerControlSession.InteractionException::class.java) {
+                testAppAgent.insertText(
+                    "should not appear",
+                    replaceExisting = false,
+                    commitText = false,
+                )
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ComputerControlSession.InteractionException.ERROR_FAILED)
 
             // Expect no text field value change action to be received.
             testAppInteractions.assertNoAction<Action.TextFieldValueChange>()

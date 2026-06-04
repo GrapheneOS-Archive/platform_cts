@@ -356,8 +356,12 @@ class ComputerControlSessionManagementTest {
                 .isEqualTo(ComputerControlSession.BLOCK_REASON_SECURE_CONTENT)
             assertThat(lifecycleCallback.blockingPackage).isEqualTo(TEST_APP2_PACKAGE_NAME)
 
-            // Assert that interactions are no-op.
-            assertThat(testAppAgent.getAccessibilityWindows()).isEmpty()
+            // Assert that interactions are no-op / prohibited.
+            val exception = assertThrows(ComputerControlSession.ScreenshotException::class.java) {
+                testAppAgent.getUiSnapshot()
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ComputerControlSession.ScreenshotException.ERROR_PROHIBITED)
         }
     }
 
@@ -370,14 +374,25 @@ class ComputerControlSessionManagementTest {
             waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
 
             // Long press to launch the test app which is not allowlisted.
-            lifecycleCallback.assertInvokeOnBlocked { testAppAgent.longPress(0, 0) }
+            lifecycleCallback.assertInvokeOnBlocked {
+                val exception =
+                    assertThrows(ComputerControlSession.InteractionException::class.java) {
+                    testAppAgent.longPress(0, 0)
+                }
+                assertThat(exception.errorCode)
+                    .isEqualTo(ComputerControlSession.InteractionException.ERROR_FAILED)
+            }
             assertThat(lifecycleCallback.blockReason)
                 .isEqualTo(ComputerControlSession.BLOCK_REASON_DISALLOWED_ACTIVITY_LAUNCH)
             assertThat(lifecycleCallback.blockingPackage)
                 .isEqualTo("android.computercontrol.testapp")
 
-            // Assert that interactions are no-op.
-            assertThat(testAppAgent.getAccessibilityWindows()).isEmpty()
+            // Assert that interactions are no-op / prohibited.
+            val exception = assertThrows(ComputerControlSession.ScreenshotException::class.java) {
+                testAppAgent.getUiSnapshot()
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ComputerControlSession.ScreenshotException.ERROR_PROHIBITED)
         }
     }
 

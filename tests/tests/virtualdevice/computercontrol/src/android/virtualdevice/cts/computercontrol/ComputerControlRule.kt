@@ -310,7 +310,7 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
             sessionFuture.complete(null)
         }
 
-        @Deprecated("Use LifecycleCallback instead") override fun onSessionClosed() {}
+        @Suppress("DEPRECATION") override fun onSessionClosed() {}
     }
 
     companion object {
