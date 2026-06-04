@@ -18,6 +18,7 @@ package android.devicepolicy.cts;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -171,7 +172,7 @@ public final class DisabledManagementRetailDemoModeTest {
         List<ComponentName> activeAdmins = sDevicePolicyManager.getActiveAdmins();
 
         // Initially admin list is expected to be empty.
-        assertTrue(activeAdmins.isEmpty());
+        assertTrue(activeAdmins == null || activeAdmins.isEmpty());
 
         try {
             // Set the active device admin.
@@ -179,6 +180,7 @@ public final class DisabledManagementRetailDemoModeTest {
 
             // Get the active admins and validate it.
             activeAdmins = sDevicePolicyManager.getActiveAdmins();
+            assertNotNull(activeAdmins);
             assertFalse(activeAdmins.isEmpty());
             assertTrue(activeAdmins.contains(mAdminComponent));
         } finally {
@@ -186,7 +188,12 @@ public final class DisabledManagementRetailDemoModeTest {
             sDevicePolicyManager.forceRemoveActiveAdmin(
                     mAdminComponent, UserHandle.getCallingUserId());
             // Wait and check the active admin is removed.
-            PollingCheck.waitFor(5000, () -> sDevicePolicyManager.getActiveAdmins().isEmpty());
+            PollingCheck.waitFor(
+                    5000,
+                    () -> {
+                        List<ComponentName> currentAdmins = sDevicePolicyManager.getActiveAdmins();
+                        return currentAdmins == null || currentAdmins.isEmpty();
+                    });
         }
     }
 
