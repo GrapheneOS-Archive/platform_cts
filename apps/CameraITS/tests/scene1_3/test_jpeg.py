@@ -109,9 +109,22 @@ class JpegTest(its_base_test.ItsBaseTest):
       rms_diff = image_processing_utils.compute_image_rms_difference_1d(
           rgb_means_yuv, rgb_means_jpg)
       logging.debug('RMS difference: %.3f', rms_diff)
+      marginal_pass_msgs = []
       if rms_diff >= _THRESHOLD_MAX_RMS_DIFF:
         raise AssertionError(
             f'RMS diff: {rms_diff:.3f}, spec: {_THRESHOLD_MAX_RMS_DIFF}')
+      else:
+        marginal_pass_tol = (_THRESHOLD_MAX_RMS_DIFF *
+                             its_session_utils.MARGINAL_PASS_FACTOR)
+        if rms_diff >= marginal_pass_tol:
+          marginal_pass_msgs.append(
+              f'RMS diff: {rms_diff:.4f}, spec: {marginal_pass_tol:.4f}'
+          )
+
+      if marginal_pass_msgs:
+        for msg in marginal_pass_msgs:
+          logging.warning('%s\n%s',
+                          its_session_utils.MARGINAL_PASSING_MESSAGE, msg)
 
 if __name__ == '__main__':
   test_runner.main()
