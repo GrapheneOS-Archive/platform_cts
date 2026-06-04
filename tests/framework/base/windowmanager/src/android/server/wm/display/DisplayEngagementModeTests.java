@@ -85,7 +85,6 @@ public class DisplayEngagementModeTests extends WindowContextTestBase {
         assertThat(secondResult).isEqualTo(audioOnEngagementMode);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_ENGAGEMENT_MODE)
     @ApiTest(
             apis = {
                 "android.view.WindowManager#registerDisplayEngagementModeCallback",
