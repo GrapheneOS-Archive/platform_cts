@@ -1596,7 +1596,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_BACK_DISPOSITION_CONTROLS_BACK_INTERCEPTION)
+
     @Test
     public void testBackBehaviour_backDispositionAdjustNothing_predictiveBack() throws Exception {
         verifyBackEventsBypassImeWithBackDisposition(
