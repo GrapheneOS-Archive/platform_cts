@@ -25,6 +25,10 @@ interface ICallScreeningControl {
     void setCallResponse(boolean shouldDisallowCall, boolean shouldRejectCall,
             boolean shouldSkipCall, boolean shouldSkipCallLog, boolean shouldSkipNotification);
 
+    void setCallResponseExtended(boolean shouldDisallowCall, boolean shouldRejectCall,
+            boolean shouldSilenceCall, boolean shouldSkipCallLog, boolean shouldSkipNotification,
+            boolean shouldRejectAsMissed);
+
     boolean waitForBind();
 
     boolean waitForActivity();

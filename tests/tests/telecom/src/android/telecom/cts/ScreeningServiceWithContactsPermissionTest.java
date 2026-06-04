@@ -20,8 +20,10 @@ import static android.telecom.cts.TestUtils.hasTelephonyFeature;
 import static android.telecom.cts.TestUtils.shouldTestTelecom;
 import static android.telecom.cts.TestUtils.waitOnAllHandlers;
 
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.CallLog;
 import android.telecom.Call;
 import android.telecom.TelecomManager;
 import android.telecom.cts.screeningtestapp.CtsCallScreeningService;
@@ -80,6 +82,34 @@ public class ScreeningServiceWithContactsPermissionTest
                     true /* shouldSkipNotification */);
 
             addIncomingAndVerifyBlocked(false /* addContact */);
+        } finally {
+            restoreCallScreeningState();
+        }
+    }
+
+    /**
+     * Verifies that a {@link android.telecom.CallScreeningService} can reject an incoming call and
+     * have it logged as a missed call instead of blocked.
+     */
+    public void testRejectCall_AsMissed() throws Exception {
+        if (!shouldTestTelecom(mContext)) {
+            return;
+        }
+        if (!isRejectAsMissedApiEnabled()) {
+            return;
+        }
+        try {
+            setupCallScreening();
+            // Tell the test app to block the call and reject as missed.
+            mCallScreeningControl.setCallResponseExtended(
+                    true /* shouldDisallowCall */,
+                    true /* shouldRejectCall */,
+                    false /* shouldSilenceCall */,
+                    false /* shouldSkipCallLog */,
+                    false /* shouldSkipNotification */,
+                    true /* shouldRejectAsMissed */);
+
+            addIncomingAndVerifyRejectedAsMissed(false /* addContact */);
         } finally {
             restoreCallScreeningState();
         }
@@ -374,6 +404,49 @@ public class ScreeningServiceWithContactsPermissionTest
             assertFalse(mCallScreeningControl.waitForActivity());
         } finally {
             restoreCallScreeningState();
+        }
+    }
+
+    private boolean isRejectAsMissedApiEnabled() {
+        return android.telecom.flags.Flags.rejectAsMissedApi();
+    }
+
+    protected void addIncomingAndVerifyRejectedAsMissed(boolean addContact) throws Exception {
+        Uri testNumber = addIncoming(false, addContact, false);
+
+        // Query the latest entry into the call log.
+        try (Cursor callsCursor =
+                mContentResolver.query(
+                        CallLog.Calls.CONTENT_URI,
+                        null,
+                        null,
+                        null,
+                        CallLog.Calls._ID + " DESC limit 1;")) {
+            int numberIndex = callsCursor.getColumnIndex(CallLog.Calls.NUMBER);
+            int callTypeIndex = callsCursor.getColumnIndex(CallLog.Calls.TYPE);
+            int blockReasonIndex = callsCursor.getColumnIndex(CallLog.Calls.BLOCK_REASON);
+            int callScreeningAppNameIndex =
+                    callsCursor.getColumnIndex(CallLog.Calls.CALL_SCREENING_APP_NAME);
+            int callScreeningCmpNameIndex =
+                    callsCursor.getColumnIndex(CallLog.Calls.CALL_SCREENING_COMPONENT_NAME);
+            if (callsCursor.moveToNext()) {
+                String number = callsCursor.getString(numberIndex);
+                int callType = callsCursor.getInt(callTypeIndex);
+                int blockReason = callsCursor.getInt(blockReasonIndex);
+                String screeningAppName = callsCursor.getString(callScreeningAppNameIndex);
+                String screeningComponentName = callsCursor.getString(callScreeningCmpNameIndex);
+                assertEquals(testNumber.getSchemeSpecificPart(), number);
+                assertEquals(CallLog.Calls.MISSED_TYPE, callType);
+                assertEquals(CallLog.Calls.BLOCK_REASON_CALL_SCREENING_SERVICE, blockReason);
+                assertEquals(TEST_APP_NAME, screeningAppName);
+                assertEquals(TEST_APP_COMPONENT, screeningComponentName);
+            } else {
+                fail("Rejected as missed call was not logged.");
+            }
+        }
+
+        if (addContact && mContactUri != null) {
+            assertEquals(1, TestUtils.deleteContact(mContentResolver, mContactUri));
         }
     }
 }

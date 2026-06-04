@@ -513,7 +513,7 @@ public abstract class BaseThirdPartyCallScreeningServiceTest
                     }
                 },
                 5000,
-                "mCallScreeningControl is null which means onServiceConnected was never" +
-                 "called");
+                "mCallScreeningControl is null which means onServiceConnected was never "
+                        + "called");
     }
 }
