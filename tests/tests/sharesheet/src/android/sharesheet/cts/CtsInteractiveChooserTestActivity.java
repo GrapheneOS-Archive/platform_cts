@@ -133,6 +133,12 @@ public class CtsInteractiveChooserTestActivity extends Activity {
                                 systemInsets.bottom);
                         return WindowInsets.CONSUMED;
                     });
+
+            ViewLocationLogger logger = new ViewLocationLogger();
+            contentView.addOnLayoutChangeListener(
+                    (v, l, t, r, b, ol, ot, or, ob) -> {
+                        logger.logButtonLocations(v);
+                    });
         }
         mLaunchChooser = findViewById(R.id.launch_chooser);
         mLaunchChooser.setOnClickListener(
@@ -284,5 +290,49 @@ public class CtsInteractiveChooserTestActivity extends Activity {
         intent.setType(type);
         intent.addCategory(TEST_CATEGORY);
         return intent;
+    }
+
+    private static class ViewLocationLogger {
+        private final Map<String, Rect> mPreviousLocations = new HashMap<>();
+        private final Rect mTempRect = new Rect();
+        private final int[] mTempLocation = new int[2];
+
+        private static final int[] BUTTON_IDS = {
+            R.id.launch_chooser,
+            R.id.close_chooser,
+            R.id.update_chooser,
+            R.id.unsubscribe,
+            R.id.target_status
+        };
+
+        private static final String[] BUTTON_LABELS = {
+            "launchChooser", "closeChooser", "updateChooser", "unsubscribe", "targetStatus"
+        };
+
+        void logButtonLocations(View contentView) {
+            for (int i = 0; i < BUTTON_IDS.length; i++) {
+                View v = contentView.findViewById(BUTTON_IDS[i]);
+                if (v == null || v.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                v.getLocationInWindow(mTempLocation);
+                mTempRect.set(
+                        mTempLocation[0],
+                        mTempLocation[1],
+                        mTempLocation[0] + v.getWidth(),
+                        mTempLocation[1] + v.getHeight());
+                String label = BUTTON_LABELS[i];
+                Rect prev = mPreviousLocations.get(label);
+
+                if (prev == null) {
+                    prev = new Rect(mTempRect);
+                    mPreviousLocations.put(label, prev);
+                    Log.d(TAG, "Location for " + label + ": " + prev);
+                } else if (!prev.equals(mTempRect)) {
+                    Log.d(TAG, "Location changed for " + label + ": " + mTempRect);
+                    prev.set(mTempRect);
+                }
+            }
+        }
     }
 }
