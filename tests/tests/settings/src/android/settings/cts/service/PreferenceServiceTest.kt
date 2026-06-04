@@ -216,7 +216,9 @@ class PreferenceServiceTest {
         @RequireHandheldDevice
         @JvmStatic
         fun teardown() {
-            client.close()
+            if (::client.isInitialized) {
+                client.close()
+            }
         }
     }
 }
