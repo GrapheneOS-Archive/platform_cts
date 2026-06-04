@@ -29,6 +29,7 @@ import android.app.role.RoleManager
 import android.app.role.RoleManager.ROLE_CONTENT_SAFETY
 import android.content.Context
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.dpmRoleHolder
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.testapp.TestAppInstance
@@ -77,7 +78,7 @@ open class BaseContentSafetyTest {
 
                 if (hasExpectedRoleHolders()) {
                     deviceState
-                        .dpc()
+                        .dpmRoleHolder()
                         .devicePolicyManager()
                         .setPolicy_listOfPackage(
                             PolicyIdentifier.CONTENT_SAFETY_APPS,
@@ -101,7 +102,7 @@ open class BaseContentSafetyTest {
 
                 try {
                     deviceState
-                        .dpc()
+                        .dpmRoleHolder()
                         .devicePolicyManager()
                         .setPolicy_listOfPackage(
                             PolicyIdentifier.CONTENT_SAFETY_APPS,
@@ -126,6 +127,19 @@ open class BaseContentSafetyTest {
         )
     }
 
+    private fun withBypassingContentSafetyRoleQualification(action: () -> Unit) {
+        callWithShellPermissionIdentity {
+            contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(true)
+        }
+        try {
+            action()
+        } finally {
+            callWithShellPermissionIdentity {
+                contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(false)
+            }
+        }
+    }
+
     /**
      * Executes the given [action] while the specified [apps] are set as device policy content
      * safety apps.
@@ -133,11 +147,13 @@ open class BaseContentSafetyTest {
      * Automatically cleans up the policy and awaits role removal once the [action] completes.
      */
     fun withDevicePolicyContentSafetyApps(apps: List<String>, action: () -> Unit) {
-        try {
-            modifyPolicyAndWaitForRole(apps, isAddition = true)
-            action()
-        } finally {
-            modifyPolicyAndWaitForRole(apps, isAddition = false)
+        withBypassingContentSafetyRoleQualification {
+            try {
+                modifyPolicyAndWaitForRole(apps, isAddition = true)
+                action()
+            } finally {
+                modifyPolicyAndWaitForRole(apps, isAddition = false)
+            }
         }
     }
 

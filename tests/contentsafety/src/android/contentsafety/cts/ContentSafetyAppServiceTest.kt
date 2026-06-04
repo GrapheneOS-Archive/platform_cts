@@ -22,6 +22,7 @@ import android.app.contentsafety.flags.Flags
 import android.content.LocusId
 import android.os.OutcomeReceiver
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
+import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.compatibility.common.util.ApiTest
@@ -54,6 +55,7 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
             ]
     )
     @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
+    @EnsureHasDevicePolicyManagerRoleHolder
     fun testContentRestrictionAppService_requestContentClassification() {
         withContentRestrictionApps(count = 1) { (app) ->
             val events = app.events()
