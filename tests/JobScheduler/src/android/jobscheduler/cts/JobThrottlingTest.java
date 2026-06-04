@@ -552,8 +552,9 @@ public class JobThrottlingTest {
         Thread.sleep(DEFAULT_WAIT_TIMEOUT);
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Parole job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Parole job didn't start in RESTRICTED bucket",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         sendScheduleJobBroadcast(false);
         assertFalse("New job started in RESTRICTED bucket", mTestAppInterface.awaitJobStart(3_000));
@@ -581,8 +582,9 @@ public class JobThrottlingTest {
         Thread.sleep(DEFAULT_WAIT_TIMEOUT);
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Parole job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Parole job didn't start in RESTRICTED bucket",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         sendScheduleJobBroadcast(false);
         assertFalse("New job started in RESTRICTED bucket after parole used",
@@ -608,8 +610,9 @@ public class JobThrottlingTest {
         Thread.sleep(DEFAULT_WAIT_TIMEOUT);
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Parole job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Parole job didn't start in RESTRICTED bucket",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         sendScheduleJobBroadcast(false);
         assertFalse("New job started in RESTRICTED bucket after parole used",
@@ -623,14 +626,16 @@ public class JobThrottlingTest {
         setScreenState(false);
         triggerJobIdle();
         runJob();
-        assertTrue("Job didn't start in RESTRICTED bucket when charging + idle",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Job didn't start in RESTRICTED bucket when charging + idle",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         // Make sure job can be stopped and started again when charging + idle
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Job didn't restart in RESTRICTED bucket when charging + idle",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Job didn't restart in RESTRICTED bucket when charging + idle",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -664,8 +669,9 @@ public class JobThrottlingTest {
         setScreenState(false);
         assertFalse("New job started in RESTRICTED bucket", mTestAppInterface.awaitJobStart(3_000));
         triggerJobIdle();
-        assertTrue("New job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "New job didn't start in RESTRICTED bucket",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @RequiresDevice // Emulators don't always have access to wifi/network
@@ -713,7 +719,7 @@ public class JobThrottlingTest {
         mNetworkingHelper.setWifiMeteredState(false);
         runJob();
         assertTrue("New job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(5_000));
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -738,8 +744,9 @@ public class JobThrottlingTest {
         tempAllowlistTestApp(6_000);
         Thread.sleep(DEFAULT_WAIT_TIMEOUT);
         sendScheduleJobBroadcast(false);
-        assertTrue("New job in uid-active app failed to start in NEVER standby",
-                mTestAppInterface.awaitJobStart(4_000));
+        assertTrue(
+                "New job in uid-active app failed to start in NEVER standby",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -749,8 +756,9 @@ public class JobThrottlingTest {
         setChargingState(false);
         BatteryUtils.enableBatterySaver(false);
         sendScheduleJobBroadcast(false);
-        assertTrue("New job failed to start with battery saver OFF",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "New job failed to start with battery saver OFF",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -772,8 +780,9 @@ public class JobThrottlingTest {
         BatteryUtils.enableBatterySaver(true);
         tempAllowlistTestApp(6_000);
         sendScheduleJobBroadcast(false);
-        assertTrue("New job in uid-active app failed to start with battery saver ON",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "New job in uid-active app failed to start with battery saver ON",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
