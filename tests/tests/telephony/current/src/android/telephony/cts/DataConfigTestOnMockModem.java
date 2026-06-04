@@ -21,6 +21,7 @@ import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN
 
 import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -33,6 +34,7 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.provider.Settings;
 import android.telephony.ServiceState;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
@@ -118,6 +120,16 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
     @Before
     public void setUp() throws Exception {
         super.beforeTest();
+
+        // Ensure device is provisioned, otherwise Telephony Framework will block data enablement.
+        int isProvisioned =
+                Settings.Global.getInt(
+                        getContext().getContentResolver(), Settings.Global.DEVICE_PROVISIONED, 0);
+        assertEquals(
+                "Device must be provisioned (DEVICE_PROVISIONED=1) "
+                        + "for Mock Modem data tests to pass.",
+                1,
+                isProvisioned);
 
         mConnectivityManager =
                 (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
