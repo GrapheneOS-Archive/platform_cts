@@ -17,6 +17,7 @@
 package android.contentsafety.cts
 
 import android.app.contentsafety.ClassifiableContent
+import android.app.contentsafety.ContentClassificationResult
 import android.app.contentsafety.flags.Flags
 import android.content.LocusId
 import android.os.OutcomeReceiver
@@ -30,7 +31,6 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Before
 import org.junit.Test
@@ -54,7 +54,7 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
             ]
     )
     @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
-    fun testContentRestrictionAppService_requestClassification() {
+    fun testContentRestrictionAppService_requestContentClassification() {
         withContentRestrictionApps(count = 1) { (app) ->
             val events = app.events()
 
@@ -62,14 +62,14 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
             val content = ClassifiableContent.Builder(locusId, "text/plain").build()
 
             val resultLatch = CountDownLatch(1)
-            val classificationResult = AtomicBoolean(true)
+            val classificationResult = AtomicReference<ContentClassificationResult>()
             val classificationError = AtomicReference<Exception>()
 
-            contentSafetyManager.requestClassification(
+            contentSafetyManager.requestContentClassification(
                 content,
                 Executors.newSingleThreadExecutor(),
-                object : OutcomeReceiver<Boolean, Exception> {
-                    override fun onResult(result: Boolean) {
+                object : OutcomeReceiver<ContentClassificationResult, Exception> {
+                    override fun onResult(result: ContentClassificationResult) {
                         classificationResult.set(result)
                         resultLatch.countDown()
                     }
@@ -82,7 +82,8 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
             )
 
             assertThat(resultLatch.await(5, TimeUnit.SECONDS)).isTrue()
-            assertThat(classificationResult.get()).isFalse()
+            assertThat(classificationResult.get()).isNotNull()
+            assertThat(classificationResult.get().isAllowed).isFalse()
             assertThat(classificationError.get()).isNull()
 
             assertThat(events.serviceBound()).eventOccurred()

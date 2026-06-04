@@ -33,6 +33,7 @@ import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 
 import android.app.contentsafety.ClassifiableContent;
+import android.app.contentsafety.ContentClassificationResult;
 import android.app.contentsafety.ContentSafetyManager;
 import android.app.contentsafety.FeatureException;
 import android.content.Context;
@@ -71,6 +72,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /** Test the ContentSafetyManager API. Run with "atest ContentSafetyManagerTest" */
@@ -651,20 +653,20 @@ public class ContentSafetyManagerTest {
 
     @Test
     @RequireFlagsEnabled(FLAG_CONTENT_RESTRICTION_API)
-    public void testRequestClassification() throws InterruptedException {
+    public void testRequestContentClassification() throws InterruptedException {
         LocusId locusId = new LocusId("test_locus");
         ClassifiableContent content =
                 new ClassifiableContent.Builder(locusId, "text/plain").build();
 
         CountDownLatch latch = new CountDownLatch(1);
-        AtomicBoolean classificationResult = new AtomicBoolean();
+        AtomicReference<ContentClassificationResult> classificationResult = new AtomicReference<>();
 
-        mContentSafetyManager.requestClassification(
+        mContentSafetyManager.requestContentClassification(
                 content,
                 EXECUTOR,
-                new OutcomeReceiver<Boolean, Exception>() {
+                new OutcomeReceiver<ContentClassificationResult, Exception>() {
                     @Override
-                    public void onResult(Boolean result) {
+                    public void onResult(ContentClassificationResult result) {
                         classificationResult.set(result);
                         latch.countDown();
                     }
@@ -677,7 +679,8 @@ public class ContentSafetyManagerTest {
 
         latch.await(1, TimeUnit.SECONDS);
 
-        assertThat(classificationResult.get()).isTrue();
+        assertThat(classificationResult.get()).isNotNull();
+        assertThat(classificationResult.get().isAllowed()).isTrue();
     }
 
     // ========== Helper functions ================== //
