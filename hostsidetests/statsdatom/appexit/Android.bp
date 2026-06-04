@@ -24,6 +24,10 @@ java_test_host {
         "src/**/*.java",
         ":CtsAppExitTestCasesConstants",
     ],
+    static_libs: [
+        "am_flags_host_lib",
+        "flag-junit-host",
+    ],
     device_common_data: [
         ":CtsAppExitTestCases",
         ":CtsSimpleApp",
