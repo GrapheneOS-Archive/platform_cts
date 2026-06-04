@@ -448,6 +448,72 @@ class ComputerControlSessionManagementTest {
         }
     }
 
+    @Test
+    fun notifyBlocked_invokesOnBlockedCallback() {
+        launchTestAppAgent().use { testAppAgent ->
+            testAppAgent.assertInvokeOnBlocked {
+                testAppAgent.notifyBlocked()
+            }
+            assertThat(testAppAgent.blockReason)
+                .isEqualTo(ComputerControlSession.BLOCK_REASON_CALLER_INITIATED)
+            assertThat(testAppAgent.blockingPackage).isNull()
+        }
+    }
+
+    @Test
+    fun notifySuspend_invokesOnBlockedCallback() {
+        launchTestAppAgent().use { testAppAgent ->
+            testAppAgent.assertInvokeOnBlocked {
+                testAppAgent.notifySuspend()
+            }
+            assertThat(testAppAgent.blockReason)
+                .isEqualTo(ComputerControlSession.BLOCK_REASON_SUSPENDED)
+            assertThat(testAppAgent.blockingPackage).isNull()
+        }
+    }
+
+    @Test
+    fun resume_fromCallerInitiatedBlock_succeeds() {
+        verifyResumeSucceeds { agent -> agent.notifyBlocked() }
+    }
+
+    @Test
+    fun resume_fromSuspend_succeeds() {
+        verifyResumeSucceeds { agent -> agent.notifySuspend() }
+    }
+
+    private fun verifyResumeSucceeds(transitionToBlocked: (TestAppAgent) -> Unit) {
+        launchTestAppAgent().use { testAppAgent ->
+            testAppAgent.assertInvokeOnBlocked {
+                transitionToBlocked(testAppAgent)
+            }
+
+            var resumeResult = false
+            testAppAgent.assertInvokeOnActive {
+                resumeResult = testAppAgent.requestResume()
+            }
+            assertThat(resumeResult).isTrue()
+        }
+    }
+
+    @Test
+    fun resume_fromSecureContentBlock_fails() {
+        launchTestAppAgent().use { testAppAgent ->
+            testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
+            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
+
+            testAppAgent.assertInvokeOnBlocked { testAppAgent.tap(0, 0) }
+            assertThat(testAppAgent.blockReason)
+                .isEqualTo(ComputerControlSession.BLOCK_REASON_SECURE_CONTENT)
+
+            var resumeResult = true
+            testAppAgent.assertInvokeNone {
+                resumeResult = testAppAgent.requestResume()
+            }
+            assertThat(resumeResult).isFalse()
+        }
+    }
+
     private fun getReferenceDisplay(): Display {
         val displayManager = context.getSystemService(DisplayManager::class.java)!!
         val resId =
