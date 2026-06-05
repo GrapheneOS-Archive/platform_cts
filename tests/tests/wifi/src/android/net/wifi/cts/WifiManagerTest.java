@@ -7588,15 +7588,23 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             if (mloLinks != null && !mloLinks.isEmpty()) {
                 for (MloLink link : mloLinks) {
 
-                    // Verify the new APIs return non-negative values
-                    assertWithMessage(
-                                    "MloLink getMaxSupportedTxLinkSpeedMbps should be non-negative")
-                            .that(link.getMaxSupportedTxLinkSpeedMbps())
-                            .isAtLeast(0);
-                    assertWithMessage(
-                                    "MloLink getMaxSupportedRxLinkSpeedMbps should be non-negative")
-                            .that(link.getMaxSupportedRxLinkSpeedMbps())
-                            .isAtLeast(0);
+                    // Verify the new APIs return non-negative values or LINK_SPEED_UNKNOWN
+                    int txSpeed = link.getMaxSupportedTxLinkSpeedMbps();
+                    if (txSpeed != WifiInfo.LINK_SPEED_UNKNOWN) {
+                        assertWithMessage(
+                                        "MloLink getMaxSupportedTxLinkSpeedMbps should be"
+                                                + " non-negative or LINK_SPEED_UNKNOWN")
+                                .that(txSpeed)
+                                .isAtLeast(0);
+                    }
+                    int rxSpeed = link.getMaxSupportedRxLinkSpeedMbps();
+                    if (rxSpeed != WifiInfo.LINK_SPEED_UNKNOWN) {
+                        assertWithMessage(
+                                        "MloLink getMaxSupportedRxLinkSpeedMbps should be"
+                                                + " non-negative or LINK_SPEED_UNKNOWN")
+                                .that(rxSpeed)
+                                .isAtLeast(0);
+                    }
                 }
             }
         }
