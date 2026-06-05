@@ -461,77 +461,120 @@ public class ContactsContract_RawContactsTest extends AndroidTestCase {
 
     public void testQueryByAccount() throws Exception {
         String accountName = "RawContactsTest_testQueryByAccount_accountName";
-        String accountType = "RawContactsTest_testQueryByAccount_accountType";
+        String accountType = StaticAccountAuthenticator.TYPE;
         String accountDataSet = "RawContactsTest_testQueryByAccount_dataSet";
-        TestRawContact rawContact = mBuilder.newRawContact()
-                .with(RawContacts.ACCOUNT_NAME, accountName)
-                .with(RawContacts.ACCOUNT_TYPE, accountType)
-                .with(RawContacts.DATA_SET, accountDataSet)
-                .insert().load();
-        long rawContactId = rawContact.getId();
+        Account account = new Account(accountName, accountType);
+        mAccountManager.addAccountExplicitly(account, null, null);
+        try {
+            TestRawContact rawContact =
+                    mBuilder.newRawContact()
+                            .with(RawContacts.ACCOUNT_NAME, accountName)
+                            .with(RawContacts.ACCOUNT_TYPE, accountType)
+                            .with(RawContacts.DATA_SET, accountDataSet)
+                            .insert()
+                            .load();
+            long rawContactId = rawContact.getId();
 
-        // verify we can get raw contact with no filters, or with correct account filters
-        assertRawContactFound(RawContacts.CONTENT_URI, rawContactId);
+            // verify we can get raw contact with no filters, or with correct account filters
+            assertRawContactFound(RawContacts.CONTENT_URI, rawContactId);
 
-        assertRawContactFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
-                .appendQueryParameter(RawContacts.DATA_SET, accountDataSet)
-                .build(), rawContactId);
+            assertRawContactFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
+                            .appendQueryParameter(RawContacts.DATA_SET, accountDataSet)
+                            .build(),
+                    rawContactId);
 
-        // verify we can filter the raw contact out
-        assertRawContactNotFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, "a")
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
-                .appendQueryParameter(RawContacts.DATA_SET, accountDataSet)
-                .build(), rawContactId);
-        assertRawContactNotFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, "b")
-                .appendQueryParameter(RawContacts.DATA_SET, accountDataSet)
-                .build(), rawContactId);
-        assertRawContactNotFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
-                .appendQueryParameter(RawContacts.DATA_SET, "c")
-                .build(), rawContactId);
-        assertRawContactNotFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
-                .build(), rawContactId);
+            // verify we can filter the raw contact out
+            assertRawContactNotFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, "a")
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
+                            .appendQueryParameter(RawContacts.DATA_SET, accountDataSet)
+                            .build(),
+                    rawContactId);
+            assertRawContactNotFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, "b")
+                            .appendQueryParameter(RawContacts.DATA_SET, accountDataSet)
+                            .build(),
+                    rawContactId);
+            assertRawContactNotFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
+                            .appendQueryParameter(RawContacts.DATA_SET, "c")
+                            .build(),
+                    rawContactId);
+            assertRawContactNotFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
+                            .build(),
+                    rawContactId);
+        } finally {
+            mAccountManager.removeAccountExplicitly(account);
+        }
     }
 
     public void testQueryByAccountWithNullDataSet() throws Exception {
         String accountName = "RawContactsTest_testQueryByAccountWithNullDataSet_accountName";
-        String accountType = "RawContactsTest_testQueryByAccountWithNullDataSet_accountType";
-        TestRawContact rawContact = mBuilder.newRawContact()
-                .with(RawContacts.ACCOUNT_NAME, accountName)
-                .with(RawContacts.ACCOUNT_TYPE, accountType)
-                .insert().load();
-        long rawContactId = rawContact.getId();
+        String accountType = StaticAccountAuthenticator.TYPE;
+        Account account = new Account(accountName, accountType);
+        mAccountManager.addAccountExplicitly(account, null, null);
+        try {
+            TestRawContact rawContact =
+                    mBuilder.newRawContact()
+                            .with(RawContacts.ACCOUNT_NAME, accountName)
+                            .with(RawContacts.ACCOUNT_TYPE, accountType)
+                            .insert()
+                            .load();
+            long rawContactId = rawContact.getId();
 
-        // verify we can get raw contact with no filters, or with correct account filters
-        assertRawContactFound(RawContacts.CONTENT_URI, rawContactId);
+            // verify we can get raw contact with no filters, or with correct account filters
+            assertRawContactFound(RawContacts.CONTENT_URI, rawContactId);
 
-        assertRawContactFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
-                .build(), rawContactId);
+            assertRawContactFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
+                            .build(),
+                    rawContactId);
 
-        // verify we can filter the raw contact out
-        assertRawContactNotFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, "a")
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
-                .build(), rawContactId);
-        assertRawContactNotFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, "b")
-                .build(), rawContactId);
-        assertRawContactNotFound(RawContacts.CONTENT_URI.buildUpon()
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
-                .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
-                .appendQueryParameter(RawContacts.DATA_SET, "c")
-                .build(), rawContactId);
+            // verify we can filter the raw contact out
+            assertRawContactNotFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, "a")
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
+                            .build(),
+                    rawContactId);
+            assertRawContactNotFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, "b")
+                            .build(),
+                    rawContactId);
+            assertRawContactNotFound(
+                    RawContacts.CONTENT_URI
+                            .buildUpon()
+                            .appendQueryParameter(RawContacts.ACCOUNT_NAME, accountName)
+                            .appendQueryParameter(RawContacts.ACCOUNT_TYPE, accountType)
+                            .appendQueryParameter(RawContacts.DATA_SET, "c")
+                            .build(),
+                    rawContactId);
+        } finally {
+            mAccountManager.removeAccountExplicitly(account);
+        }
     }
 
     private void assertRawContactFound(Uri uri, long rawContactId) {
