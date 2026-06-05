@@ -134,6 +134,7 @@ import android.util.ArraySet;
 import android.util.Log;
 import android.util.Pair;
 
+import androidx.annotation.RequiresApi;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.bedstead.nene.TestApis;
@@ -8076,6 +8077,36 @@ public class TelephonyManagerTest {
                     } catch (Exception e) {
                         fail("Reflection failed: " + e);
                     }
+                });
+    }
+
+    /**
+     * Verify getCarrierRestrictionStatus throws SecurityException when called with a spoofed
+     * package name (a package name not owned by the calling UID).
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    public void getCarrierRestrictionStatus_spoofedPackageName_throwsSecurityException()
+            throws Exception {
+        Context spoofedContext =
+                new android.content.ContextWrapper(getContext()) {
+                    @Override
+                    public String getOpPackageName() {
+                        return "com.google.android.apps.tycho"; // Spoofed carrier app
+                    }
+
+                    @Override
+                    public String getPackageName() {
+                        return "com.google.android.apps.tycho";
+                    }
+                };
+        TelephonyManager spoofedTelephonyManager =
+                spoofedContext.getSystemService(TelephonyManager.class);
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    spoofedTelephonyManager.getCarrierRestrictionStatus(
+                            getContext().getMainExecutor(), Value -> {});
                 });
     }
 }
