@@ -102,6 +102,34 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
     )
     @RequireFlagsEnabled(Flags.FLAG_ENABLE_CONFIRM_SUPERVISION_APPROVAL_API)
     @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
+    fun supervisionCredentialsNotSet_singleApprovalMethod_launchApprovalActivity() {
+        withSupervisionApps(1) { apps ->
+            withSupervisingUser(hasPin = false) {
+                val intent =
+                    supervisionManager.createConfirmSupervisionCredentialsIntent()
+                        ?: fail("createConfirmSupervisionCredentialsIntent() returned null")
+
+                startActivityForResult(intent) {
+                    val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                    val testSupervisionAppButton =
+                        device.wait(
+                            Until.findObject(
+                                By.res("android:id/title").text("Test Supervision App")
+                            ),
+                            UI_TIMEOUT_MS,
+                        ) ?: fail("Test Supervision App option is missing")
+                    testSupervisionAppButton.click()
+                }
+            }
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.supervision.SupervisionManager#ACTION_CONFIRM_SUPERVISION_APPROVAL"]
+    )
+    @RequireFlagsEnabled(Flags.FLAG_ENABLE_CONFIRM_SUPERVISION_APPROVAL_API)
+    @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
     fun supervisionCredentialsSet_otherApprovalMethodsAvailable_launchApprovalActivity() {
         withSupervisionApps(1) { apps ->
             withSupervisingUser(hasPin = true) {
