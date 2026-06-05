@@ -164,11 +164,19 @@ private fun runAppHibernationJobInternal(context: Context, tag: String) {
 }
 
 fun runPermissionEventCleanupJob(context: Context) {
-    eventually {
-        runShellCommandOrThrow("cmd jobscheduler run -u " +
-            "${Process.myUserHandle().identifier} -f " +
-            "${context.packageManager.permissionControllerPackageName} 3")
-    }
+    val userId = Process.myUserHandle().identifier
+    val permissionControllerPackageName =
+        context.packageManager.permissionControllerPackageName
+    runShellCommandOrThrow("cmd jobscheduler run -u " +
+            "$userId -f " +
+            "$permissionControllerPackageName 3")
+    eventually({
+        Thread.sleep(JOB_RUN_WAIT_TIME)
+        val jobState = runShellCommandOrThrow("cmd jobscheduler get-job-state -u " +
+            "$userId " +
+            "$permissionControllerPackageName 3")
+        assertTrue("Job expected waiting but is $jobState", jobState.contains("waiting"))
+    }, JOB_RUN_TIMEOUT)
 }
 
 inline fun withApp(
