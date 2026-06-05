@@ -1454,7 +1454,8 @@ public class SurfaceViewTests extends ActivityTestBase {
                                 HardwareBuffer.RGBA_8888,
                                 1,
                                 HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
-                                        | HardwareBuffer.USAGE_COMPOSER_OVERLAY);
+                                        | HardwareBuffer.USAGE_COMPOSER_OVERLAY
+                                        | HardwareBuffer.USAGE_GPU_COLOR_OUTPUT);
 
                 HardwareBufferRenderer renderer = new HardwareBufferRenderer(buffer);
                 RenderNode node = new RenderNode("content");
