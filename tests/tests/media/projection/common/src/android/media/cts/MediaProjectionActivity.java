@@ -220,6 +220,7 @@ public class MediaProjectionActivity extends Activity {
 
     private void createMediaProjection() {
         mMediaProjection = mProjectionManager.getMediaProjection(mResultCode, mResultData);
+        finish();
     }
 
     /** Perform the steps required to pass the MediaProjection consent flow */
