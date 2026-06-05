@@ -121,7 +121,11 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
             DEVICE_NAME,
             mVirtualDisplay.display
         ).device
-        val startPosition: PointF = mouse.cursorPosition
+        // Relocate the mouse cursor to the center of the activity. By default, the virtual mouse
+        // cursor initializes at the center of the screen, which might land outside the test
+        // activity on some devices.
+        val (expectedEvents, _) = moveMouseToActivityCenter(mouse)
+        val activityCenter = getActivityCenterOnScreen()
         val moveX = 0f
         val moveY = 1f
         mouse.sendScrollEvent(
@@ -131,22 +135,30 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
                 .build()
         )
         // Verify that events have been received on the activity running on default display.
-        verifyEvents(
-            listOf<InputEvent>(
-                VirtualInputEventCreator.createMouseEvent(
-                    MotionEvent.ACTION_HOVER_ENTER,
-                    toWindowX(startPosition.x),
-                    toWindowY(startPosition.y),
-                    buttonState = 0,
-                    pressure = 0f
-                ),
-                VirtualInputEventCreator.createMouseEvent(
-                    MotionEvent.ACTION_SCROLL,
-                    toWindowX(startPosition.x), toWindowY(startPosition.y), buttonState = 0,
-                    pressure = 0f, relativeX = 0f, relativeY = 0f, hScroll = 0f, vScroll = 1f
-                )
+        val expectedX = toWindowX(activityCenter.x)
+        val expectedY = toWindowY(activityCenter.y)
+        // Relocation generates HOVER_ENTER and HOVER_MOVE (handled by helper). The system then
+        // synthesizes a HOVER_MOVE with 0 relative offset when the subsequent
+        // scroll event is processed.
+        expectedEvents.add(
+            VirtualInputEventCreator.createMouseEvent(
+                MotionEvent.ACTION_HOVER_MOVE,
+                expectedX,
+                expectedY,
+                buttonState = 0,
+                pressure = 0f,
+                relativeX = 0f,
+                relativeY = 0f
             )
         )
+        expectedEvents.add(
+            VirtualInputEventCreator.createMouseEvent(
+                MotionEvent.ACTION_SCROLL,
+                expectedX, expectedY, buttonState = 0,
+                pressure = 0f, relativeX = 0f, relativeY = 0f, hScroll = 0f, vScroll = 1f
+            )
+        )
+        verifyEvents(expectedEvents)
     }
 
     @Test
@@ -156,7 +168,9 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
             DEVICE_NAME,
             mVirtualDisplay.display
         ).device
-        val startPosition: PointF = mouse.cursorPosition
+        // Relocate mouse cursor to activity center if it initializes outside.
+        val (expectedEvents, _) = moveMouseToActivityCenter(mouse)
+        val activityCenter = getActivityCenterOnScreen()
         val relativeChangeX = 25f
         val relativeChangeY = 35f
         mouse.sendRelativeEvent(
@@ -165,34 +179,33 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
                 .setRelativeX(relativeChangeX)
                 .build()
         )
-        val firstStopPositionX: Float = startPosition.x + relativeChangeX
-        val firstStopPositionY: Float = startPosition.y + relativeChangeY
-        verifyEvents(
-            listOf<InputEvent>(
-                VirtualInputEventCreator.createMouseEvent(
-                    MotionEvent.ACTION_HOVER_ENTER,
-                    toWindowX(firstStopPositionX), toWindowY(firstStopPositionY),
-                    buttonState = 0, pressure = 0f, relativeChangeX, relativeChangeY,
-                    hScroll = 0f, vScroll = 0f
-                )
+        val firstStopX = activityCenter.x + relativeChangeX
+        val firstStopY = activityCenter.y + relativeChangeY
+        // Relocation enters the window (handled by helper), then the test
+        // move is a hover move inside the window.
+        expectedEvents.add(
+            VirtualInputEventCreator.createMouseEvent(
+                MotionEvent.ACTION_HOVER_MOVE,
+                toWindowX(firstStopX), toWindowY(firstStopY),
+                buttonState = 0, pressure = 0f, relativeChangeX, relativeChangeY,
+                hScroll = 0f, vScroll = 0f
             )
         )
+        verifyEvents(expectedEvents)
         val cursorPosition1: PointF = mouse.cursorPosition
         assertEquals(
             "getCursorPosition() should return the updated x position",
-            firstStopPositionX,
+            firstStopX,
             cursorPosition1.x,
             EPSILON
         )
         assertEquals(
             "getCursorPosition() should return the updated y position",
-            firstStopPositionY,
+            firstStopY,
             cursorPosition1.y,
             EPSILON
         )
 
-        val secondStopPositionX = firstStopPositionX - relativeChangeX
-        val secondStopPositionY = firstStopPositionY - relativeChangeY
         mouse.sendRelativeEvent(
             VirtualMouseRelativeEvent.Builder()
                 .setRelativeY(-relativeChangeY)
@@ -203,7 +216,7 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
             listOf<InputEvent>(
                 VirtualInputEventCreator.createMouseEvent(
                     MotionEvent.ACTION_HOVER_MOVE,
-                    toWindowX(secondStopPositionX), toWindowY(secondStopPositionY),
+                    toWindowX(activityCenter.x), toWindowY(activityCenter.y),
                     buttonState = 0, pressure = 0f, -relativeChangeX, -relativeChangeY,
                     hScroll = 0f, vScroll = 0f
                 )
@@ -212,13 +225,13 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
         val cursorPosition2: PointF = mouse.cursorPosition
         assertEquals(
             "getCursorPosition() should return the updated x position",
-            secondStopPositionX,
+            activityCenter.x,
             cursorPosition2.x,
             EPSILON
         )
         assertEquals(
             "getCursorPosition() should return the updated y position",
-            secondStopPositionY,
+            activityCenter.y,
             cursorPosition2.y,
             EPSILON
         )
@@ -231,7 +244,9 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
             DEVICE_NAME,
             mVirtualDisplay.display
         ).device
-        val startPosition: PointF = mouse.cursorPosition
+        // Relocate mouse cursor to activity center if it initializes outside.
+        val (expectedEvents, offset) = moveMouseToActivityCenter(mouse)
+        val activityCenter = getActivityCenterOnScreen()
         mouse.sendButtonEvent(
             VirtualMouseButtonEvent.Builder()
                 .setAction(VirtualMouseButtonEvent.ACTION_BUTTON_PRESS)
@@ -244,49 +259,81 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
                 .setButtonCode(VirtualMouseButtonEvent.BUTTON_PRIMARY)
                 .build()
         )
+        val expectedX = toWindowX(activityCenter.x)
+        val expectedY = toWindowY(activityCenter.y)
+        val rx = 0f
+        val ry = 0f
+
         val buttonPressEvent: MotionEvent = VirtualInputEventCreator.createMouseEvent(
             MotionEvent.ACTION_BUTTON_PRESS,
-            toWindowX(startPosition.x),
-            toWindowY(startPosition.y),
+            expectedX,
+            expectedY,
             MotionEvent.BUTTON_PRIMARY,
-            pressure = 1f
+            pressure = 1f,
+            relativeX = rx,
+            relativeY = ry
         )
         buttonPressEvent.actionButton = MotionEvent.BUTTON_PRIMARY
         val buttonReleaseEvent: MotionEvent = VirtualInputEventCreator.createMouseEvent(
             MotionEvent.ACTION_BUTTON_RELEASE,
-            toWindowX(startPosition.x),
-            toWindowY(startPosition.y),
+            expectedX,
+            expectedY,
             buttonState = 0,
-            pressure = 0f
+            pressure = 0f,
+            relativeX = rx,
+            relativeY = ry
         )
         buttonReleaseEvent.actionButton = MotionEvent.BUTTON_PRIMARY
-        verifyEvents(
+
+        // The button press transitions the pointer from hover to touch state.
+        // This generates HOVER_EXIT which carries the sticky relocation offset
+        // and the new button state.
+        // Note: The relative offsets are required here due to b/315815559.
+        expectedEvents.add(
+            VirtualInputEventCreator.createMouseEvent(
+                MotionEvent.ACTION_HOVER_EXIT,
+                expectedX,
+                expectedY,
+                buttonState = MotionEvent.BUTTON_PRIMARY,
+                pressure = 0f,
+                relativeX = offset.x,
+                relativeY = offset.y
+            )
+        )
+        expectedEvents.addAll(
             listOf<InputEvent>(
                 VirtualInputEventCreator.createMouseEvent(
                     MotionEvent.ACTION_DOWN,
-                    toWindowX(startPosition.x),
-                    toWindowY(startPosition.y),
+                    expectedX,
+                    expectedY,
                     MotionEvent.BUTTON_PRIMARY,
-                    pressure = 1f
+                    pressure = 1f,
+                    relativeX = rx,
+                    relativeY = ry
                 ),
                 buttonPressEvent,
                 buttonReleaseEvent,
                 VirtualInputEventCreator.createMouseEvent(
                     MotionEvent.ACTION_UP,
-                    toWindowX(startPosition.x),
-                    toWindowY(startPosition.y),
+                    expectedX,
+                    expectedY,
                     buttonState = 0,
-                    pressure = 0f
+                    pressure = 0f,
+                    relativeX = rx,
+                    relativeY = ry
                 ),
                 VirtualInputEventCreator.createMouseEvent(
                     MotionEvent.ACTION_HOVER_ENTER,
-                    toWindowX(startPosition.x),
-                    toWindowY(startPosition.y),
+                    expectedX,
+                    expectedY,
                     buttonState = 0,
-                    pressure = 0f
+                    pressure = 0f,
+                    relativeX = rx,
+                    relativeY = ry
                 )
             )
         )
+        verifyEvents(expectedEvents)
     }
 
     @Test
@@ -299,9 +346,9 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
         val inputSize = 1f
         // Convert the input axis size to its equivalent fraction of the total screen.
         val computedSize = inputSize / (mDisplayWidth - 1f)
-        // TODO(b/343960635): Use test activity to calculate the center position.
-        val x = mDisplayWidth / 2
-        val y = mDisplayHeight / 2
+        val activityCenter = getActivityCenterOnScreen()
+        val x = activityCenter.x.toInt()
+        val y = activityCenter.y.toInt()
         // The number of move events that are sent between the down and up event.
         val moveEventCount = 5
         val expectedEvents: MutableList<InputEvent> = ArrayList(moveEventCount + 2)
@@ -544,8 +591,9 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
             InputDevice.SOURCE_STYLUS
         )
 
-        val x = mDisplayWidth / 2
-        val y = mDisplayHeight / 2
+        val activityCenter = getActivityCenterOnScreen()
+        val x = activityCenter.x.toInt()
+        val y = activityCenter.y.toInt()
         val toolType: Int = VirtualStylusMotionEvent.TOOL_TYPE_STYLUS
         // The number of move events that are sent between the down and up event.
         val moveEventCount = 5
@@ -644,6 +692,91 @@ class VirtualDeviceMirrorDisplayTest : InputTestCase() {
 
     private fun toWindowY(posY: Float): Float {
         return posY - mWindowLocationOnScreen.y
+    }
+
+    /**
+     * Moves the virtual mouse cursor to the center of the test activity on the screen.
+     * This always performs a 2-step movement (first to center - (0, 1), then to center)
+     * to ensure a consistent hover state and event sequence, even if the cursor
+     * was already at the center.
+     *
+     * @return A Pair containing the list of expected [InputEvent]s generated by this movement,
+     *         and the final step offset [PointF] of the movement.
+     */
+    private fun moveMouseToActivityCenter(
+        mouse: VirtualMouse
+    ): Pair<MutableList<InputEvent>, PointF> {
+        val expectedEvents = mutableListOf<InputEvent>()
+        val activityCenter = getActivityCenterOnScreen()
+        val startPosition: PointF = mouse.cursorPosition
+
+        val stepX = 0f
+        val stepY = 1f
+
+        // Move 1: to (center.x - stepX, center.y - stepY)
+        val relativeX1 = activityCenter.x - stepX - startPosition.x
+        val relativeY1 = activityCenter.y - stepY - startPosition.y
+
+        mouse.sendRelativeEvent(
+            VirtualMouseRelativeEvent.Builder()
+                .setRelativeX(relativeX1)
+                .setRelativeY(relativeY1)
+                .build()
+        )
+
+        val expectedX1 = toWindowX(activityCenter.x - stepX)
+        val expectedY1 = toWindowY(activityCenter.y - stepY)
+
+        expectedEvents.add(
+            VirtualInputEventCreator.createMouseEvent(
+                MotionEvent.ACTION_HOVER_ENTER,
+                expectedX1,
+                expectedY1,
+                buttonState = 0,
+                pressure = 0f,
+                relativeX = relativeX1,
+                relativeY = relativeY1
+            )
+        )
+
+        // Move 2: to center (relative stepX, stepY)
+        mouse.sendRelativeEvent(
+            VirtualMouseRelativeEvent.Builder()
+                .setRelativeX(stepX)
+                .setRelativeY(stepY)
+                .build()
+        )
+
+        val expectedX2 = toWindowX(activityCenter.x)
+        val expectedY2 = toWindowY(activityCenter.y)
+
+        expectedEvents.add(
+            VirtualInputEventCreator.createMouseEvent(
+                MotionEvent.ACTION_HOVER_MOVE,
+                expectedX2,
+                expectedY2,
+                buttonState = 0,
+                pressure = 0f,
+                relativeX = stepX,
+                relativeY = stepY
+            )
+        )
+
+        return Pair(expectedEvents, PointF(stepX, stepY))
+    }
+
+    /**
+     * Returns the center of the test activity in screen coordinates.
+     * This is used to ensure input events are targeted within the activity window,
+     * which is especially important on devices with non-centered layouts (like
+     * Android Automotive portrait displays where the activity is offset to the bottom).
+     */
+    private fun getActivityCenterOnScreen(): PointF {
+        val decorView = mTestActivity.window.decorView
+        return PointF(
+            mWindowLocationOnScreen.x + (decorView.width / 2).toFloat(),
+            mWindowLocationOnScreen.y + (decorView.height / 2).toFloat()
+        )
     }
 
     companion object {
