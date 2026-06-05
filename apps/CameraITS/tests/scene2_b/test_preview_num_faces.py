@@ -37,7 +37,6 @@ _FRAME_INDEX = -1  # last frame
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _PREVIEW_FACES_MIN_NUM = 3
 _PREVIEW_RECORDING_DURATION_SECONDS = 3
-_RGB_FULL_CHANNEL = 255
 _VALID_FD_MODES = {_FD_MODE_OFF, _FD_MODE_SIMPLE, _FD_MODE_FULL}
 
 
@@ -259,8 +258,7 @@ class PreviewNumFacesTest(its_base_test.ItsBaseTest):
 
         # Save image with green rectangles.
         img_name = f'{file_name_stem}_fd_mode_{fd_mode}.jpg'
-        image_processing_utils.write_image(
-            preview_img / _RGB_FULL_CHANNEL, img_name)
+        image_processing_utils.write_uint8_image(preview_img, img_name)
 
         # Check if the expected number of faces were detected.
         num_faces = len(faces)
