@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -78,7 +78,7 @@ public class HeuristicInferrerTest {
                         .addListOperation(
                                 new Operator.Builder(Operator.SUM).setReduce(true).build(),
                                 Operand.key(Constants.SHORTCUT_RANK),
-                                Operand.key(Constants.SHORTCUT_APP_POPULARITY))
+                                Operand.key(Constants.SHORTCUT_IS_PINNED))
                         .build();
 
         HeuristicInferrer inferrer =
