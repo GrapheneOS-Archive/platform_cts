@@ -1946,10 +1946,9 @@ public class ImsCallingTest extends ImsCallingBase {
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         ImsCallingTest.TestTelephonyCallbackForCallStateChange testCb =
                 new ImsCallingTest.TestTelephonyCallbackForCallStateChange(queue);
+        testCb.setTestEmergencyNumber(TEST_EMERGENCY_NUMBER);
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                 sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-        testCb.setTestEmergencyNumber(TEST_EMERGENCY_NUMBER);
         setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
         assertTrue(
                 "Failed to receive test emergency number configured",
@@ -2022,10 +2021,9 @@ public class ImsCallingTest extends ImsCallingBase {
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         ImsCallingTest.TestTelephonyCallbackForCallStateChange testCb =
                 new ImsCallingTest.TestTelephonyCallbackForCallStateChange(queue);
+        testCb.setTestEmergencyNumber(TEST_EMERGENCY_NUMBER);
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                 sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-        testCb.setTestEmergencyNumber(TEST_EMERGENCY_NUMBER);
         setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
         assertTrue(
                 "Failed to receive test emergency number configured",
