@@ -20,6 +20,7 @@ import android.content.Context;
 import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteCompatibilityWalFlags;
 import android.database.sqlite.SQLiteDatabase;
+import android.platform.test.annotations.DisabledOnRavenwood;
 import android.test.AndroidTestCase;
 import android.util.Log;
 
@@ -27,11 +28,13 @@ import com.android.compatibility.common.util.SystemUtil;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
+@DisabledOnRavenwood(
+        bug = 515167675,
+        reason = "Requires shell command, dumpsys dbinfo and settings")
 public class SQLiteWalTest extends AndroidTestCase {
     private static final String TAG = "SQLiteWalTest";
 
@@ -51,6 +54,7 @@ public class SQLiteWalTest extends AndroidTestCase {
 
     @Override
     protected void tearDown() throws Exception {
+        // TODO(b/515167675) Update SQLiteCompatibilityWalFlags to allow setting the values directly
         SystemUtil.runShellCommand("settings delete global " + SQLITE_COMPATIBILITY_WAL_FLAGS);
 
         super.tearDown();
@@ -59,8 +63,9 @@ public class SQLiteWalTest extends AndroidTestCase {
     private void setCompatibilityWalFlags(String value) {
         // settings put global sqlite_compatibility_wal_flags truncate_size=0
 
-        SystemUtil.runShellCommand("settings put global " + SQLITE_COMPATIBILITY_WAL_FLAGS + " "
-                + value);
+        // TODO(b/515167675) Update SQLiteCompatibilityWalFlags to allow setting the values directly
+        SystemUtil.runShellCommand(
+                "settings put global " + SQLITE_COMPATIBILITY_WAL_FLAGS + " " + value);
     }
 
     private void copyFile(String from, String to) throws Exception {
@@ -119,9 +124,10 @@ public class SQLiteWalTest extends AndroidTestCase {
     }
 
     /**
-     * Open a WAL database when the WAL file size is bigger than the threshold, and make sure
-     * the file gets truncated.
+     * Open a WAL database when the WAL file size is bigger than the threshold, and make sure the
+     * file gets truncated.
      */
+    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testWalTruncate() throws Exception {
         mContext.deleteDatabase(DB_FILE);
 
@@ -136,9 +142,10 @@ public class SQLiteWalTest extends AndroidTestCase {
     }
 
     /**
-     * Open a WAL database when the WAL file size is smaller than the threshold, and make sure
-     * the file does *not* get truncated.
+     * Open a WAL database when the WAL file size is smaller than the threshold, and make sure the
+     * file does *not* get truncated.
      */
+    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testWalNoTruncate() throws Exception {
         mContext.deleteDatabase(DB_FILE);
 
@@ -150,9 +157,8 @@ public class SQLiteWalTest extends AndroidTestCase {
         assertTrue((new File(db.getPath() + WAL_SUFFIX)).length() > 0);
     }
 
-    /**
-     * When "truncate size" is set to 0, we don't truncate the wal file.
-     */
+    /** When "truncate size" is set to 0, we don't truncate the wal file. */
+    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testWalTruncateDisabled() throws Exception {
         mContext.deleteDatabase(DB_FILE);
 
