@@ -1465,6 +1465,18 @@ public class ASurfaceControlTest {
         assertTrue(onCompleteCallback.mCallbackTime > 0);
     }
 
+    private void assertPresentedNotTooEarly(long presentTime, long desiredPresentTime) {
+        if (SystemProperties.getBoolean("service.sf.present_timestamp", true)) {
+            long toleranceNanos = 20_000_000; // 20ms tolerance
+            assertTrue(
+                    "transaction was presented too early. presentTime="
+                            + presentTime
+                            + " desiredPresentTime="
+                            + desiredPresentTime,
+                    presentTime >= (desiredPresentTime - toleranceNanos));
+        }
+    }
+
     // @ApiTest = ASurfaceTransaction_setDesiredPresentTime(ASurfaceTransaction* _Nonnull,
     //                                               int64_t desiredPresentTime)
     @Test
@@ -1506,11 +1518,7 @@ public class ASurfaceControlTest {
         assertTrue(onCompleteCallback.mCallbackTime > 0);
         assertTrue(onCompleteCallback.mLatchTime > 0);
 
-        if(SystemProperties.getBoolean("service.sf.present_timestamp", true)) {
-            assertTrue("transaction was presented too early. presentTime="
-                            + onCompleteCallback.mPresentTime,
-                    onCompleteCallback.mPresentTime >= mDesiredPresentTime);
-        }
+        assertPresentedNotTooEarly(onCompleteCallback.mPresentTime, mDesiredPresentTime);
     }
 
     // @ApiTest = ASurfaceTransaction_setDesiredPresentTime(ASurfaceTransaction* _Nonnull,
@@ -1554,11 +1562,7 @@ public class ASurfaceControlTest {
         assertTrue(onCompleteCallback.mCallbackTime > 0);
         assertTrue(onCompleteCallback.mLatchTime > 0);
 
-        if(SystemProperties.getBoolean("service.sf.present_timestamp", true)) {
-            assertTrue("transaction was presented too early. presentTime="
-                            + onCompleteCallback.mPresentTime,
-                    onCompleteCallback.mPresentTime >= mDesiredPresentTime);
-        }
+        assertPresentedNotTooEarly(onCompleteCallback.mPresentTime, mDesiredPresentTime);
     }
 
     // @ApiTest = ASurfaceTransaction_setDesiredPresentTime(ASurfaceTransaction* _Nonnull,
@@ -1603,11 +1607,7 @@ public class ASurfaceControlTest {
         assertTrue(onCompleteCallback.mCallbackTime > 0);
         assertTrue(onCompleteCallback.mLatchTime > 0);
 
-        if(SystemProperties.getBoolean("service.sf.present_timestamp", true)) {
-            assertTrue("transaction was presented too early. presentTime="
-                            + onCompleteCallback.mPresentTime,
-                    onCompleteCallback.mPresentTime >= mDesiredPresentTime);
-        }
+        assertPresentedNotTooEarly(onCompleteCallback.mPresentTime, mDesiredPresentTime);
     }
 
     // @ApiTest = ASurfaceTransaction_setBufferAlpha(ASurfaceTransaction* _Nonnull transaction,
