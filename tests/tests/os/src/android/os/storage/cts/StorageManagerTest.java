@@ -65,6 +65,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FileUtils;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 
@@ -445,12 +446,12 @@ public class StorageManagerTest {
 
     private static class TestProxyFileDescriptorCallback extends ProxyFileDescriptorCallback {
         final byte[] bytes;
-        int fsyncCount;
-        int releaseCount;
-        ErrnoException onGetSizeError = null;
-        ErrnoException onReadError = null;
-        ErrnoException onWriteError = null;
-        ErrnoException onFsyncError = null;
+        volatile int fsyncCount;
+        volatile int releaseCount;
+        volatile ErrnoException onGetSizeError = null;
+        volatile ErrnoException onReadError = null;
+        volatile ErrnoException onWriteError = null;
+        volatile ErrnoException onFsyncError = null;
 
         TestProxyFileDescriptorCallback(int size, String seed) {
             final byte[] seedBytes = seed.getBytes();
@@ -621,22 +622,15 @@ public class StorageManagerTest {
         }
 
         // Release
-        int retry = 3;
-        while (true) {
-            try {
-                assertEquals(1, appleCallback.releaseCount);
-                assertEquals(1, orangeCallback.releaseCount);
-                assertEquals(1, cherryCallback.releaseCount);
-                break;
-            } catch (AssertionError error) {
-                if (retry-- > 0) {
-                   Thread.sleep(500);
-                   continue;
-                } else {
-                    throw error;
-                }
-            }
-        }
+        PollingCheck.waitFor(2000, () ->
+            appleCallback.releaseCount == 1
+            && orangeCallback.releaseCount == 1
+            && cherryCallback.releaseCount == 1,
+            () -> "Timed out waiting for callbacks to be released: "
+                + "apple=" + appleCallback.releaseCount
+                + ", orange=" + orangeCallback.releaseCount
+                + ", cherry=" + cherryCallback.releaseCount
+        );
     }
 
     @Test
