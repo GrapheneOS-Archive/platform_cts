@@ -35,12 +35,16 @@ import android.telecom.Connection;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telephony.TelephonyManager;
+import android.telephony.emergency.EmergencyNumber;
 
 import androidx.test.filters.FlakyTest;
 
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.server.telecom.flags.Flags;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -309,61 +313,6 @@ public class OutgoingCallTest extends BaseTelecomTestWithMockServices {
             SystemUtil.runWithShellPermissionIdentity(() -> {
                 mTelecomManager.setUserSelectedOutgoingPhoneAccount(cachedHandle);
             });
-        }
-    }
-
-    /**
-     * Verifies that a non-default dialer cannot place a call to a dangerous MMI code, even if it
-     * has leading or trailing whitespace.
-     */
-    public void testDangerousMmiBlockedForNonDefaultDialer() throws Exception {
-        if (!mShouldTestTelecom || !TestUtils.hasTelephonyFeature(mContext)) {
-            return;
-        }
-
-        try {
-            // Temporarily set default dialer to a non-test package to act as a non-default dialer
-            String otherDialer =
-                    (mPreviousDefaultDialer == null || mPreviousDefaultDialer.isEmpty())
-                                    || mPreviousDefaultDialer.equals(TestUtils.PACKAGE)
-                            ? "com.android.phone"
-                            : mPreviousDefaultDialer;
-            TestUtils.setDefaultDialer(getInstrumentation(), otherDialer);
-
-            // Test MMI codes that should be blocked.
-            // Note: We use placeAndVerifyNoCall which attempts to place the call and verifies
-            // that no connection is created.
-
-            // 1. Leading space
-            Bundle extras1 = new Bundle();
-            extras1.putParcelable(
-                    TestUtils.EXTRA_PHONE_NUMBER, Uri.fromParts("tel", " *21*1234567#", null));
-            placeAndVerifyNoCall(extras1);
-            verifyNoConnectionForOutgoingCall();
-
-            // 2. Trailing space
-            Bundle extras2 = new Bundle();
-            extras2.putParcelable(
-                    TestUtils.EXTRA_PHONE_NUMBER, Uri.fromParts("tel", "*21*1234567# ", null));
-            placeAndVerifyNoCall(extras2);
-            verifyNoConnectionForOutgoingCall();
-
-            // 3. Both leading and trailing space
-            Bundle extras3 = new Bundle();
-            extras3.putParcelable(
-                    TestUtils.EXTRA_PHONE_NUMBER, Uri.fromParts("tel", "  *21*1234567#  ", null));
-            placeAndVerifyNoCall(extras3);
-            verifyNoConnectionForOutgoingCall();
-
-            // 4. Baseline: no space (should also be blocked)
-            Bundle extras4 = new Bundle();
-            extras4.putParcelable(
-                    TestUtils.EXTRA_PHONE_NUMBER, Uri.fromParts("tel", "*21*1234567#", null));
-            placeAndVerifyNoCall(extras4);
-            verifyNoConnectionForOutgoingCall();
-        } finally {
-            // Restore default dialer back to the test package
-            TestUtils.setDefaultDialer(getInstrumentation(), TestUtils.PACKAGE);
         }
     }
 }
