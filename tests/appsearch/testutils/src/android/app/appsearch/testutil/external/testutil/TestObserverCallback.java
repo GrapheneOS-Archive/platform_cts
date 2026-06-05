@@ -16,6 +16,7 @@
 
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.app.appsearch.observer.DocumentChangeInfo;
 import android.app.appsearch.observer.ObserverCallback;
 import android.app.appsearch.observer.SchemaChangeInfo;
@@ -33,9 +34,8 @@ import java.util.List;
  *
  * <p>You should wait for all notifications to be delivered using {@link #waitForNotificationCount}
  * before using the public lists to avoid concurrency issues.
- *
- * @hide
  */
+@Hide
 public class TestObserverCallback implements ObserverCallback {
     private final Object mLock = new Object();
 

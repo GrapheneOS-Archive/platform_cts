@@ -16,6 +16,7 @@
 
 package com.android.server.appsearch.external.localstorage;
 
+import android.annotation.Hide;
 import android.os.ParcelFileDescriptor;
 
 import org.jspecify.annotations.NonNull;
@@ -29,9 +30,8 @@ import org.jspecify.annotations.NonNull;
  * ParcelFileDescriptor} in the server side, the one in the client side could still work.
  *
  * <p>This class is thread safety.
- *
- * @hide
  */
+@Hide
 public class JetpackRevocableFileDescriptorStore extends RevocableFileDescriptorStore {
 
     public JetpackRevocableFileDescriptorStore(@NonNull AppSearchConfig config) {

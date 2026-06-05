@@ -16,6 +16,7 @@
 
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.app.appsearch.stats.SchemaMigrationStats;
 
 import com.android.server.appsearch.external.localstorage.AppSearchLogger;
@@ -35,11 +36,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Non-thread-safe simple logger implementation for testing.
- *
- * @hide
- */
+/** Non-thread-safe simple logger implementation for testing. */
+@Hide
 public final class SimpleTestLogger implements AppSearchLogger {
     /** Holds {@link CallStats} after logging. */
     public @Nullable CallStats mCallStats;

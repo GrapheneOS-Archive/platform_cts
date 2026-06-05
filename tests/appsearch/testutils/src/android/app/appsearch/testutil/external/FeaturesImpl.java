@@ -16,15 +16,13 @@
 
 package com.android.server.appsearch.external.localstorage;
 
+import android.annotation.Hide;
 import android.app.appsearch.Features;
 
 import org.jspecify.annotations.NonNull;
 
-/**
- * An implementation of {@link Features} available on the local backend.
- *
- * @hide
- */
+/** An implementation of {@link Features} available on the local backend. */
+@Hide
 public class FeaturesImpl implements Features {
 
     @Override

@@ -16,6 +16,7 @@
 
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.os.Build;
 
 import com.android.server.appsearch.AppSearchRateLimitConfig;
@@ -33,9 +34,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * simply returns the defaults for each key.
  *
  * <p>This class is thread safe.
- *
- * @hide
  */
+@Hide
 public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     private final AtomicBoolean mIsClosed = new AtomicBoolean();
     private static final AppSearchRateLimitConfig DEFAULT_APPSEARCH_RATE_LIMIT_CONFIG =
@@ -358,7 +358,7 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     private void throwIfClosed() {
         if (mIsClosed.get()) {
             throw new IllegalStateException(
-                "Trying to use a closed ServiceAppSearchConfig instance.");
+                    "Trying to use a closed ServiceAppSearchConfig instance.");
         }
     }
 }

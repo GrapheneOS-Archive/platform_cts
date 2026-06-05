@@ -19,14 +19,13 @@ package android.app.appsearch.testutil;
 import static java.lang.annotation.ElementType.METHOD;
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
+import android.annotation.Hide;
+
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
-/**
- * A container annotation for suppressing GMSCore-specific TikTok lint warnings.
- *
- * @hide
- */
+/** A container annotation for suppressing GMSCore-specific TikTok lint warnings. */
+@Hide
 @Target({METHOD})
 @Retention(SOURCE)
 public @interface SuppressTikTokLint {

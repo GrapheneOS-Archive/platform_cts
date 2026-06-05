@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-/**
- * @hide
- */
+@Hide
 package android.app.appsearch.testutil;
+
+import android.annotation.Hide;

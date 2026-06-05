@@ -16,6 +16,7 @@
 // @exportToGMSCore:skipFile()
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.app.appsearch.annotation.CanIgnoreReturnValue;
 
 import androidx.annotation.NonNull;
@@ -24,11 +25,8 @@ import com.android.compatibility.common.util.SystemUtil;
 
 import java.util.Objects;
 
-/**
- * Contains utility methods for the Framework implementation of AppSearch tests.
- *
- * @hide
- */
+/** Contains utility methods for the Framework implementation of AppSearch tests. */
+@Hide
 public class FrameworkAppSearchTestEnvironment implements AppSearchTestEnvironment {
 
     @Override
