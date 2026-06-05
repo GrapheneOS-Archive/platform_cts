@@ -18,10 +18,12 @@ package android.allowlist.cts
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.RemoteCallback
 import android.os.UserHandle
 import android.os.allowlist.AllowlistRequest
 import android.os.allowlist.AllowlistResponse
+import com.android.compatibility.common.util.PollingCheck
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -34,6 +36,10 @@ object AllowlistTestUtils {
     const val ACTION_NOTIFY_ALLOWLIST_CHANGED =
         "android.allowlist.cts.provider.action.NOTIFY_ALLOWLIST_CHANGED"
     const val EXTRA_REQUESTS = "android.allowlist.cts.provider.extra.REQUESTS"
+    const val ACTION_GET_LISTENER_REQUESTS =
+        "android.allowlist.cts.provider.action.GET_LISTENER_REQUESTS"
+    const val EXTRA_LISTENER_REQUESTS =
+        "android.allowlist.cts.provider.extra.LISTENER_REQUESTS"
     const val EXTRA_REMOTE_CALLBACK = "android.allowlist.cts.provider.extra.REMOTE_CALLBACK"
 
     fun setTestProviderResponse(context: Context, response: AllowlistResponse?) {
@@ -56,5 +62,36 @@ object AllowlistTestUtils {
         }
         context.sendBroadcastAsUser(intent, UserHandle.SYSTEM)
         assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+    }
+
+    fun getListenerRequests(context: Context): List<AllowlistRequest> {
+        val latch = CountDownLatch(1)
+        var resultBundle: Bundle? = null
+        val intent = Intent(ACTION_GET_LISTENER_REQUESTS).apply {
+            setPackage(TEST_PROVIDER_PACKAGE)
+            putExtra(EXTRA_REMOTE_CALLBACK, RemoteCallback { result ->
+                resultBundle = result
+                latch.countDown()
+            })
+        }
+        context.sendBroadcastAsUser(intent, UserHandle.SYSTEM)
+        assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+        return resultBundle?.getParcelableArrayList(
+            EXTRA_LISTENER_REQUESTS,
+            AllowlistRequest::class.java
+        ) ?: emptyList()
+    }
+
+    fun waitForListenerRequest(
+        context: Context,
+        request: AllowlistRequest,
+        registered: Boolean
+    ) {
+        PollingCheck.waitFor(
+            LATCH_TIMEOUT_MS,
+            { getListenerRequests(context).contains(request) == registered },
+            "Timed out waiting for listener request registration status " +
+                "to be $registered for request: $request"
+        )
     }
 }
