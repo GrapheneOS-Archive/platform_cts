@@ -473,9 +473,29 @@ def _reset_params_to_default(serial_port, channel):
   time.sleep(_WAIT_FOR_CONFIG_COMPLETION)
 
 
+def _do_rotation_cycle(serial_port, channel, angles, stop_event=None):
+  """Helper function to do one rotation cycle."""
+  if stop_event and stop_event.is_set():
+    return
+  # Move to target angle
+  _move_to_timed(
+      serial_port, channel, angles[1] + _OVERSHOOT_ANGLE_SF, _MOVE_TIME_SF)
+  time.sleep(_WAIT_TIME_SF)
+  # limp
+  _rotator_write(serial_port, channel, _LSS_ACTION_LIMP)
+  time.sleep(_OVERSHOOT_LIMP_TIME)
+  # Move back to starting angle
+  _move_to_timed(
+      serial_port, channel, angles[0] - _OVERSHOOT_ANGLE_SF, _MOVE_TIME_SF)
+  time.sleep(_WAIT_TIME_SF)
+  # limp
+  _rotator_write(serial_port, channel, _LSS_ACTION_LIMP)
+  time.sleep(_OVERSHOOT_LIMP_TIME)
+
+
 def rotation_rig(
-    rotate_cntl, rotate_ch, num_rotations, angles, port=None):
-  """Rotate the phone n times using rotate_cntl and rotate_ch defined.
+    rotate_cntl, rotate_ch, num_rotations, angles, port=None, stop_event=None):
+  """Rotate the phone n times or continuously using rotate_cntl and rotate_ch.
 
   rotate_ch is hard wired and must be determined from physical setup.
   If using Gen2 rig, serial port must be initialized and communication must be
@@ -488,10 +508,11 @@ def rotation_rig(
   Args:
     rotate_cntl: str to identify 'gen2_rotator' controller.
     rotate_ch: str to identify rotation channel number.
-    num_rotations: int number of rotations.
+    num_rotations: int number of rotations. Not used if stop_event is set.
     angles: list of ints; servo angle to move to.
     port: str; port name to use (ie. 'ttyUSB0'). If None, will use the first
       matching port found.
+    stop_event: threading.Event; event to signal stopping the rotation.
   """
 
   logging.debug('Controller: %s, ch: %s', rotate_cntl, rotate_ch)
@@ -510,22 +531,16 @@ def rotation_rig(
     _move_to(serial_port, channel, angles[0] * _SERVO_ANGLE_SCALE_FACTOR)
 
     # rotate phone
-    for _ in range(num_rotations):
-      # Move to target angle
-      _move_to_timed(
-          serial_port, channel, angles[1] + _OVERSHOOT_ANGLE_SF, _MOVE_TIME_SF)
-      time.sleep(_WAIT_TIME_SF)
-      # limp
-      _rotator_write(serial_port, channel, _LSS_ACTION_LIMP)
-      time.sleep(_OVERSHOOT_LIMP_TIME)
-      # Move back to starting angle
-      _move_to_timed(
-          serial_port, channel, angles[0] - _OVERSHOOT_ANGLE_SF, _MOVE_TIME_SF)
-      time.sleep(_WAIT_TIME_SF)
-      # limp
-      _rotator_write(serial_port, channel, _LSS_ACTION_LIMP)
-      time.sleep(_OVERSHOOT_LIMP_TIME)
-    logging.debug('Finished rotations')
+    if stop_event:
+      logging.debug('Starting continuous rotations')
+      while not stop_event.is_set():
+        _do_rotation_cycle(serial_port, channel, angles, stop_event)
+      logging.debug('Finished continuous rotations')
+    else:
+      logging.debug('Rotating phone %dx', num_rotations)
+      for _ in range(num_rotations):
+        _do_rotation_cycle(serial_port, channel, angles)
+      logging.debug('Finished rotations')
 
     # reset rotator parameters and move back to origin
     _reset_params_to_default(serial_port, channel)
