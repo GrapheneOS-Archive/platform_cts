@@ -72,10 +72,10 @@ def _take_captures(out_surfaces, cam, img_name, flash=False):
   else:
     cap = capture_request_utils.take_captures_with_flash(cam, out_surfaces)
 
-  img = image_processing_utils.convert_capture_to_rgb_image(cap)
+  img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
   # Save captured image
-  image_processing_utils.write_image(img, img_name)
-  return cap
+  image_processing_utils.write_uint8_image(img, img_name)
+  return cap, img
 
 
 def _is_color_mean_valid(means, color_channel, fmt_name, width, height):
@@ -225,8 +225,8 @@ class LedSnapshotTest(its_base_test.ItsBaseTest):
           logging.debug('Taking capture with auto flash enabled.')
           flash_fired = False
           flash_img_name = f'{img_prefix}_flash.jpg'
-          cap = _take_captures(out_surfaces, cam, flash_img_name, flash=True)
-          img = image_processing_utils.convert_capture_to_rgb_image(cap)
+          cap, img = _take_captures(
+              out_surfaces, cam, flash_img_name, flash=True)
 
           # evaluate captured image
           metadata = cap['metadata']
@@ -243,8 +243,6 @@ class LedSnapshotTest(its_base_test.ItsBaseTest):
             logging.debug('Flash fired')
             flash_fired = True
             flash_means = image_processing_utils.compute_image_means(img)
-            logging.debug('Image means with flash: %s', flash_means)
-            flash_means = [i * _CH_FULL_SCALE for i in flash_means]
             logging.debug('Flash capture rgb means: %s', flash_means)
 
             # Verify that R/G and B/G ratios are within the limits
