@@ -22,7 +22,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.Manifest;
 import android.content.ContentResolver;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.SystemClock;
@@ -65,6 +67,9 @@ public class ContactsContract_DirectoryDeviceTest {
 
     @Test
     public void testQueryDirectoryWithWriteContactsPermission() throws Exception {
+        // Assert for clarity that the host side setup permissions correctly
+        assertSelfPermissionGranted(Manifest.permission.WRITE_CONTACTS);
+        assertSelfPermissionDenied(Manifest.permission.READ_CALL_LOG);
         final long directoryId = waitForDirectoryId();
         final Uri contactsFilterUri = getContactsFilterUri(directoryId);
         try (Cursor c = mResolver.query(contactsFilterUri, null, null, null, null)) {
@@ -81,6 +86,9 @@ public class ContactsContract_DirectoryDeviceTest {
 
     @Test
     public void testQueryDirectoryWithWriteContactsAndReadCallLogPermissions() throws Exception {
+        // Assert for clarity that the host side setup permissions correctly
+        assertSelfPermissionGranted(Manifest.permission.WRITE_CONTACTS);
+        assertSelfPermissionGranted(Manifest.permission.READ_CALL_LOG);
         final long directoryId = waitForDirectoryId();
         final Uri phoneLookupUri = getPhoneLookupUri(directoryId);
         try (Cursor c = mResolver.query(phoneLookupUri, null, null, null, null)) {
@@ -90,6 +98,9 @@ public class ContactsContract_DirectoryDeviceTest {
 
     @Test
     public void testQueryDirectoryWithReadCallLogPermissions() throws Exception {
+        // Assert for clarity that the host side setup permissions correctly
+        assertSelfPermissionDenied(Manifest.permission.WRITE_CONTACTS);
+        assertSelfPermissionGranted(Manifest.permission.READ_CALL_LOG);
         final long directoryId = waitForDirectoryId();
         final Uri contactsFilterUri = getContactsFilterUri(directoryId);
         try (Cursor c = mResolver.query(contactsFilterUri, null, null, null, null)) {
@@ -103,6 +114,9 @@ public class ContactsContract_DirectoryDeviceTest {
 
     @Test
     public void testQueryDirectoryWithoutPermissions() throws Exception {
+        // Assert for clarity that the host side setup permissions correctly
+        assertSelfPermissionDenied(Manifest.permission.WRITE_CONTACTS);
+        assertSelfPermissionDenied(Manifest.permission.READ_CALL_LOG);
         final long directoryId = waitForDirectoryId();
         final Uri contactsFilterUri = getContactsFilterUri(directoryId);
         try (Cursor c = mResolver.query(contactsFilterUri, null, null, null, null)) {
@@ -114,6 +128,9 @@ public class ContactsContract_DirectoryDeviceTest {
     @Test
     public void testQueryDirectoryWithoutPermissions_requirePermissionsForDirectoryQueriesDisabled()
             throws Exception {
+        // Assert for clarity that the host side setup permissions correctly
+        assertSelfPermissionDenied(Manifest.permission.WRITE_CONTACTS);
+        assertSelfPermissionDenied(Manifest.permission.READ_CALL_LOG);
         final long directoryId = waitForDirectoryId();
         final Uri contactsFilterUri = getContactsFilterUri(directoryId);
         try (Cursor c = mResolver.query(contactsFilterUri, null, null, null, null)) {
@@ -171,7 +188,9 @@ public class ContactsContract_DirectoryDeviceTest {
 
         assertNotEquals("waitForDirectory timeout", -1, directoryId);
 
-        // 2. Use a dummy query to verify mDirectoryCache in ContactsProvider is populated
+        // 2. Use a dummy query to verify mDirectoryCache in ContactsProvider is populated.
+        // We temporarily adopt WRITE_CONTACTS permission to verify the directory is queryable
+        // regardless of the permissions granted/revoked to the package for the test.
         final Uri checkUri =
                 ContactsContract.Contacts.CONTENT_FILTER_URI
                         .buildUpon()
@@ -181,24 +200,40 @@ public class ContactsContract_DirectoryDeviceTest {
                         .build();
 
         boolean queryable = false;
-        for (long delay : delays) {
-            if (delay > 0) {
-                SystemClock.sleep(delay);
-            }
-            try (Cursor c = mResolver.query(checkUri, null, null, null, null)) {
-                if (c != null) {
-                    queryable = true;
-                    break;
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        "android.permission.READ_COMPAT_CHANGE_CONFIG",
+                        "android.permission.LOG_COMPAT_CHANGE",
+                        "android.permission.WRITE_CONTACTS");
+        try {
+            for (long delay : delays) {
+                if (delay > 0) {
+                    SystemClock.sleep(delay);
                 }
-            } catch (Exception e) {
-                // Ignore exceptions during startup
+                try (Cursor c = mResolver.query(checkUri, null, null, null, null)) {
+                    if (c != null) {
+                        queryable = true;
+                        break;
+                    }
+                } catch (Exception e) {
+                    // Ignore exceptions during startup
+                }
             }
+        } finally {
+            // Restore the original adopted permissions
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity(
+                            "android.permission.READ_COMPAT_CHANGE_CONFIG",
+                            "android.permission.LOG_COMPAT_CHANGE");
         }
 
         assertTrue("Timeout waiting for directory to be queryable", queryable);
 
         return directoryId;
     }
+
 
     private long getDirectoryId() {
         try (Cursor c =
@@ -213,5 +248,17 @@ public class ContactsContract_DirectoryDeviceTest {
             }
         }
         return -1;
+    }
+
+    private void assertSelfPermissionGranted(String permission) {
+        assertEquals(
+                PackageManager.PERMISSION_GRANTED,
+                ApplicationProvider.getApplicationContext().checkSelfPermission(permission));
+    }
+
+    private void assertSelfPermissionDenied(String permission) {
+        assertEquals(
+                PackageManager.PERMISSION_DENIED,
+                ApplicationProvider.getApplicationContext().checkSelfPermission(permission));
     }
 }
