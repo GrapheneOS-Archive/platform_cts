@@ -446,7 +446,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertTaskStackHasComponents(APP_A_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
 
         // The foreground activity will be paused but will attempt to restart itself in onPause()
-        pressHomeAndResumeAppSwitch();
+        pressHomeAndWaitHomeResumed();
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
     }
