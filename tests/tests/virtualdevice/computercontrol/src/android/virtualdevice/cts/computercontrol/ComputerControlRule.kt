@@ -32,10 +32,12 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.permissions.PermissionContextImpl
+import com.android.extensions.computercontrol.AutomatedPackageListener
 import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -264,6 +266,21 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
         extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
         val session = callback.awaitSession()
         return TestAppAgent(session, lifecycleCallback)
+    }
+
+    /** Registers a listener for automated package changes. */
+    fun registerAutomatedPackageListener(
+        executor: Executor,
+        listener: AutomatedPackageListener
+    ) {
+        extension.registerAutomatedPackageListener(context, executor, listener)
+    }
+
+    /** Unregisters a listener for automated package changes. */
+    fun unregisterAutomatedPackageListener(
+        listener: AutomatedPackageListener
+    ) {
+        extension.unregisterAutomatedPackageListener(context, listener)
     }
 
     private inner class ComputerControlSessionCallbackImpl : ComputerControlSession.Callback {
