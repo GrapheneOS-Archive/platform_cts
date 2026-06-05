@@ -3505,29 +3505,62 @@ public class SatelliteManagerTestBase {
         return callback;
     }
 
+    protected static void prepareForCarrierConfigChanged(int slotId) {
+        sCarrierConfigReceiver.setSlotId(slotId);
+    }
+
+    protected static void waitForCarrierConfigChanged() {
+        assertTrue("Timed out waiting for carrier config changed",
+                sCarrierConfigReceiver.waitForCarrierConfigChanged());
+    }
+
     private static class CarrierConfigReceiver extends BroadcastReceiver {
         private final Semaphore mSemaphore = new Semaphore(0);
-        private final Object mSubIdLock = new Object();
-        @GuardedBy("mSubIdLock")
-        private int mSubId;
+        private final Object mLock = new Object();
+        @GuardedBy("mLock")
+        private int mSubId = INVALID_SUBSCRIPTION_ID;
+        @GuardedBy("mLock")
+        private int mSlotId = SubscriptionManager.INVALID_SIM_SLOT_INDEX;
+        @GuardedBy("mLock")
+        private boolean mUseSlotId = false;
 
         @Override
         public void onReceive(Context context, Intent intent) {
             if (CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED.equals(intent.getAction())) {
-                int subId = intent.getIntExtra(CarrierConfigManager.EXTRA_SUBSCRIPTION_INDEX, -1);
-                logd("CarrierConfigReceiver onReceive() subId:" + subId);
-                synchronized (mSubIdLock) {
-                    if (mSubId == subId) {
-                        mSemaphore.release();
+                int subId = intent.getIntExtra(CarrierConfigManager.EXTRA_SUBSCRIPTION_INDEX,
+                        SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+                int slotId = intent.getIntExtra(CarrierConfigManager.EXTRA_SLOT_INDEX,
+                        SubscriptionManager.INVALID_SIM_SLOT_INDEX);
+                logd("CarrierConfigReceiver onReceive() subId:" + subId + " slotId:" + slotId);
+                synchronized (mLock) {
+                    if (mUseSlotId) {
+                        if (mSlotId == slotId
+                                && subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                            mSemaphore.release();
+                        }
+                    } else {
+                        if (mSubId == subId) {
+                            mSemaphore.release();
+                        }
                     }
                 }
             }
         }
 
         public void setSubId(int subId) {
-            synchronized (mSubIdLock) {
+            synchronized (mLock) {
                 logd("CarrierConfigReceiver setSubId() subId:" + subId);
                 mSubId = subId;
+                mUseSlotId = false;
+                mSemaphore.drainPermits();
+            }
+        }
+
+        void setSlotId(int slotId) {
+            synchronized (mLock) {
+                logd("CarrierConfigReceiver setSlotId() slotId:" + slotId);
+                mSlotId = slotId;
+                mUseSlotId = true;
                 mSemaphore.drainPermits();
             }
         }
