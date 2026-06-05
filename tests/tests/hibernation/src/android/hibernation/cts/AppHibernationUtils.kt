@@ -79,7 +79,8 @@ const val MANAGE_BUTTON_AUTOMOTIVE = "manage_button"
 // time to find the notification we're looking for
 const val NOTIF_FIND_TIMEOUT = 20000L
 const val VIEW_WAIT_TIMEOUT = 3000L
-const val JOB_RUN_TIMEOUT = 40000L
+val JOB_RUN_TIMEOUT: Long
+    get() = if (hasFeatureWatch()) 90000L else 40000L
 const val JOB_RUN_WAIT_TIME = 3000L
 
 const val CMD_EXPAND_NOTIFICATIONS = "cmd statusbar expand-notifications"
