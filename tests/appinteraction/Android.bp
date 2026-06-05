@@ -32,6 +32,7 @@ android_test {
         "platform-test-annotations",
         "truth",
         "android.app.appfunctions.flags-aconfig-java",
+        "android.permission.flags-aconfig-java",
         "bedstead-enterprise",
         "bedstead-flags",
         "bedstead-root",
