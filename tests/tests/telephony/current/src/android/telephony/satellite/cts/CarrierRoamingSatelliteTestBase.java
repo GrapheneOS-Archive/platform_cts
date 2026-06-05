@@ -614,9 +614,11 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             String phoneNumber, boolean shouldMoveToInServiceState) throws Exception {
         logd(TAG, "setUpAutoConnectTestEnvironment() slotId:" + slotId + " profile:" + profile);
 
+        prepareForCarrierConfigChanged(slotId);
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, profile));
         waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
+        waitForCarrierConfigChanged();
 
         int subId = SubscriptionManager.getSubscriptionId(slotId);
         // Set phone number
@@ -649,9 +651,11 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
                         + " profile:"
                         + profile);
 
+        prepareForCarrierConfigChanged(slotId);
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, profile));
         waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
+        waitForCarrierConfigChanged();
 
         int subId = SubscriptionManager.getSubscriptionId(slotId);
         // Set phone number
@@ -689,9 +693,11 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
                         + ", eSosSimProfileId="
                         + profile);
         // Insert sim card
+        prepareForCarrierConfigChanged(slotId);
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, profile));
         waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
+        waitForCarrierConfigChanged();
 
         logd("HybridTest: insert sim done");
 
@@ -777,9 +783,11 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
                         + ", phoneNumber="
                         + phoneNumber);
         // Insert sim card
+        prepareForCarrierConfigChanged(slotId);
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, simProfileId));
         waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
+        waitForCarrierConfigChanged();
 
         int subId = SubscriptionManager.getSubscriptionId(slotId);
         assertTrue("Subscription ID should be valid",
