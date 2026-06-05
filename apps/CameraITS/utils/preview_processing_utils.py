@@ -116,9 +116,26 @@ def collect_data(cam, tablet_device, preview_size, stabilize, rot_rig,
                                     zoom_ratio, fps_range, ois)
 
 
+def _do_recording(
+    cam, output_surfaces, video_stream_index, stabilize_mode, ois,
+    zoom_ratio, fps_range):
+  """Helper function to do recording."""
+  min_fps = fps_range[0] if (fps_range is not None) else None
+  max_fps = fps_range[1] if (fps_range is not None) else None
+  recording_obj = cam.do_recording_multiple_surfaces(
+      output_surfaces, video_stream_index, _VIDEO_DURATION, stabilize_mode, ois,
+      zoom_ratio=zoom_ratio, ae_target_fps_min=min_fps,
+      ae_target_fps_max=max_fps
+  )
+  logging.debug('Recorded output path: %s', recording_obj['recordedOutputPath'])
+  logging.debug('Tested quality: %s', recording_obj['quality'])
+  return recording_obj
+
+
 def collect_data_with_surfaces(cam, tablet_device, output_surfaces,
                                video_stream_index, stabilize_mode, rot_rig,
-                               zoom_ratio=None, fps_range=None, ois=False):
+                               zoom_ratio=None, fps_range=None, ois=False,
+                               start_rotator=True):
   """Capture a new set of data from the device.
 
   Captures camera preview frames while the user is moving the device in
@@ -136,11 +153,21 @@ def collect_data_with_surfaces(cam, tablet_device, output_surfaces,
     zoom_ratio: float; static zoom ratio. None if default zoom.
     fps_range: list; target fps range.
     ois: boolean; whether optical image stabilization is ON.
+    start_rotator: boolean; whether to start/stop the rotation rig.
   Returns:
     recording object; a dictionary containing output path, video size, etc.
   """
 
   logging.debug('Starting sensor event collection')
+
+  if not start_rotator:
+    cam.start_sensor_events()
+    logging.debug('No need to start rotator, so no delay time needed.')
+    return _do_recording(
+        cam, output_surfaces, video_stream_index, stabilize_mode, ois,
+        zoom_ratio, fps_range
+    )
+
   # Start camera vibration
   if rot_rig['cntl'] == 'gen2_rotator':
     logging.debug('using gen2_rotator')
@@ -179,17 +206,10 @@ def collect_data_with_surfaces(cam, tablet_device, output_surfaces,
   # Allow time for rig to start moving
   time.sleep(_VIDEO_DELAY_TIME - _GYRO_DELAY_TIME)
 
-  # Record video and return recording object
-  min_fps = fps_range[0] if (fps_range is not None) else None
-  max_fps = fps_range[1] if (fps_range is not None) else None
-  recording_obj = cam.do_recording_multiple_surfaces(
-      output_surfaces, video_stream_index, _VIDEO_DURATION, stabilize_mode, ois,
-      zoom_ratio=zoom_ratio, ae_target_fps_min=min_fps,
-      ae_target_fps_max=max_fps
+  recording_obj = _do_recording(
+      cam, output_surfaces, video_stream_index, stabilize_mode, ois,
+      zoom_ratio, fps_range
   )
-
-  logging.debug('Recorded output path: %s', recording_obj['recordedOutputPath'])
-  logging.debug('Tested quality: %s', recording_obj['quality'])
 
   # Wait for vibration to stop
   p.join()
@@ -199,7 +219,7 @@ def collect_data_with_surfaces(cam, tablet_device, output_surfaces,
 
 def verify_stabilization(recording_obj, gyro_events, test_name,
                          log_path, facing, zoom_ratio=None,
-                         stabilization_mode=True):
+                         stabilization_mode=True, start_rotator=True):
   """Verify the returned recording is properly stabilized.
 
   Args:
@@ -255,8 +275,9 @@ def verify_stabilization(recording_obj, gyro_events, test_name,
       f'_stabilization={stabilization_mode}',
       log_path
   )
+  video_delay_time = _VIDEO_DELAY_TIME if start_rotator else 0.0
   gyro_rots = sensor_fusion_utils.conv_acceleration_to_movement(
-      gyro_events, _VIDEO_DELAY_TIME)
+      gyro_events, video_delay_time, video_duration=_VIDEO_DURATION)
   max_gyro_angle = sensor_fusion_utils.calc_max_rotation_angle(
       gyro_rots, 'Gyro')
   logging.debug('Stabilization mode: %s', stabilization_mode)

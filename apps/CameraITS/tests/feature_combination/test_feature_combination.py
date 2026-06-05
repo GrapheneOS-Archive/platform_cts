@@ -43,6 +43,7 @@ _FPS_30_60 = (30, 60)
 _FPS_SELECTION_ATOL = 0.01
 _FPS_ATOL_CODEC = 1.2
 _FPS_ATOL_METADATA = 1.1
+_ROTATOR_DELAY_SEC = 5.5
 
 _VALID_RIGS = ['arduino', 'gen2_rotator']
 
@@ -79,6 +80,17 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
   """
 
   features_passed_lock = threading.Lock()
+
+  def setup_test(self):
+    super().setup_test()
+    self.stop_rotator_event = None
+    self.rotator_thread = None
+
+  def teardown_test(self):
+    if self.stop_rotator_event and self.rotator_thread:
+      self.stop_rotator_event.set()
+      self.rotator_thread.join()
+    super().teardown_test()
 
   def test_feature_combination(self):
     # Use a pool of threads to execute calls asynchronously
@@ -166,7 +178,7 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
       self, combination_name, stabilize_mode, support_claimed,
       recording_obj, gyro_events, test_name, log_path,
       facing, output_surfaces, fps_range, hlg10,
-      features_passed, streams_name, fps_range_tuple
+      features_passed, streams_name, fps_range_tuple, start_rotator
   ):
     """Finish verifying a feature combo & preview stabilization if necessary."""
     passed = True
@@ -256,7 +268,8 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
     if is_stabilized:
       stabilization_result = (
           preview_processing_utils.verify_stabilization(
-              recording_obj, gyro_events, test_name, log_path, facing
+              recording_obj, gyro_events, test_name, log_path, facing,
+              start_rotator=start_rotator
           )
       )
       if stabilization_result['failure']:
@@ -392,8 +405,26 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
         raise AssertionError(
             f'You must use the arduino or gen2_rotator controller for {_NAME}.')
 
+      using_gen2_rotator = rot_rig['cntl'] == 'gen2_rotator'
+
       # Initialize lighting rig
       self._setup_lighting_cntl()
+
+      # Start continuous background oscillation thread for Gen2 rig
+      if using_gen2_rotator:
+        self.stop_rotator_event = threading.Event()
+        def continuous_rotator_target():
+          angles = sensor_fusion_utils.ARDUINO_ANGLES_STABILIZATION
+          # Since rotation is continuous, passing `0` for num_rotations.
+          gen2_rig_controller_utils.rotation_rig(
+              rot_rig['cntl'], rot_rig['ch'], 0, angles,  # num_rotations=0
+              port=rot_rig.get('port'), stop_event=self.stop_rotator_event)
+
+        self.rotator_thread = threading.Thread(
+            target=continuous_rotator_target, daemon=True)
+        self.rotator_thread.start()
+        time.sleep(_ROTATOR_DELAY_SEC)
+        logging.debug('rotator_thread started')
 
       # List of queryable stream combinations
       combinations_str, combinations = cam.get_queryable_stream_combinations()
@@ -550,7 +581,8 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
                     preview_processing_utils.collect_data_with_surfaces(
                         cam, self.tablet_device, output_surfaces,
                         video_stream_index, stabilize_mode, rot_rig=rot_rig,
-                        fps_range=fps_range
+                        fps_range=fps_range,
+                        start_rotator=not using_gen2_rotator
                     )
                 )
               except error_util.CameraItsError as e:
@@ -583,7 +615,8 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
                     combination_name, stabilize_mode,
                     support_claimed, recording_obj, gyro_events, _NAME,
                     log_path, facing, output_surfaces, fps_range, hlg10,
-                    features_passed, streams_name, fps_range_tuple
+                    features_passed, streams_name, fps_range_tuple,
+                    not using_gen2_rotator
                 )
                 self._handle_one_verification_result(
                     verification_result, test_failures, database)
@@ -592,7 +625,8 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
                     self._finish_combination, combination_name, stabilize_mode,
                     support_claimed, recording_obj, gyro_events, _NAME,
                     log_path, facing, output_surfaces, fps_range, hlg10,
-                    features_passed, streams_name, fps_range_tuple
+                    features_passed, streams_name, fps_range_tuple,
+                    not using_gen2_rotator
                 )
                 # Handle completed feature verification futures
                 self._handle_completed_futures(
