@@ -1,0 +1,25 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+java_test_host {
+    name: "CtsTvWatchdogHostTestCases",
+    team: "trendy_team_tv_os",
+    defaults: ["cts_defaults"],
+    srcs: ["src/**/*.java"],
+    libs: [
+        "cts-tradefed",
+        "tradefed",
+        "compatibility-host-util",
+    ],
+    static_libs: [
+        "cts-statsd-atom-host-test-utils",
+    ],
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    device_common_data: [
+        ":CtsTvWatchdogDeviceApp",
+    ],
+}
