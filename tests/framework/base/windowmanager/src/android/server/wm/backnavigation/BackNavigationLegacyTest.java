@@ -23,10 +23,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.server.wm.ActivityManagerTestBase;
+import android.server.wm.TestJournalProvider;
 import android.server.wm.TestJournalProvider.TestJournalContainer;
 import android.server.wm.TouchHelper;
 import android.server.wm.backlegacyapp.Components;
 import android.view.KeyEvent;
+
+import com.android.compatibility.common.util.TestUtils;
 
 import org.junit.After;
 import org.junit.Test;
@@ -44,7 +47,7 @@ public class BackNavigationLegacyTest extends ActivityManagerTestBase {
     }
 
     @Test
-    public void receiveOnBackPressed() {
+    public void receiveOnBackPressed() throws Exception {
         TestJournalContainer.start();
         launchActivity(BACK_LEGACY);
         mWmState.assertActivityDisplayed(BACK_LEGACY);
@@ -52,7 +55,12 @@ public class BackNavigationLegacyTest extends ActivityManagerTestBase {
         mInstrumentation.waitForIdleSync();
         mInstrumentation.getUiAutomation().syncInputTransactions();
         TouchHelper.injectKey(KeyEvent.KEYCODE_BACK, false /* longpress */, true /* sync */);
-        waitForIdle();
+        final TestJournalProvider.TestJournal journal =
+                TestJournalProvider.TestJournalContainer.get(BACK_LEGACY);
+        TestUtils.waitUntil(
+                "Waiting for OnBackPressed",
+                5 /* timeoutSecond */,
+                () -> journal.extras.getBoolean(Components.KEY_ON_BACK_PRESSED_CALLED));
         assertTrue("OnBackPressed should have been called",
                 TestJournalContainer.get(BACK_LEGACY).extras.getBoolean(
                         Components.KEY_ON_BACK_PRESSED_CALLED));
