@@ -56,7 +56,7 @@ java_test_helper_library {
         "cts-wm-components-lib",
         "framework-annotations-lib",
         "hamcrest-library",
-        "perfetto_winscope-lite",
+        "frameworks-base-tracing-winscope-lite-java-protos",
         "platformprotosnano",
     ],
 

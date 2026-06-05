@@ -71,7 +71,6 @@ android_test {
         "kotlin-test",
         "libprotobuf-java-nano",
         "metrics-helper-lib",
-        "perfetto_winscope-lite",
         "platform-compat-test-rules",
         "platform-test-annotations",
         "platform-test-rules",

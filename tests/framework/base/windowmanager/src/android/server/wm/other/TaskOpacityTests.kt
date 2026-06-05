@@ -38,6 +38,8 @@ import android.server.wm.app.Components.MovableTaskTrampolineActivity.EXTRA_SYNC
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.appops.AppOpsMode
 import com.android.compatibility.common.util.CddTest
+import com.android.internal.tracing.winscope.protos.lite.SurfaceflingerLayers.FloatRectProto
+import com.android.internal.tracing.winscope.protos.lite.SurfaceflingerLayers.LayersTraceFileProto
 import com.android.window.flags.Flags
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -49,8 +51,6 @@ import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import perfetto.protos.SurfaceflingerLayers.FloatRectProto
-import perfetto.protos.SurfaceflingerLayers.LayersTraceFileProto
 
 /** Build/Install/Run: atest CtsWindowManagerDeviceOther:TaskOpacityTests */
 class TaskOpacityTests : TaskMoveTestBase() {

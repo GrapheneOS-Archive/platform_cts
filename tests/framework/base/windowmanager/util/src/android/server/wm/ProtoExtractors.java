@@ -21,10 +21,10 @@ import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.Rect;
 
-import perfetto.protos.Configuration.ConfigurationProto;
-import perfetto.protos.Insets.InsetsProto;
-import perfetto.protos.Rect.RectProto;
-import perfetto.protos.WindowConfiguration.WindowConfigurationProto;
+import com.android.internal.tracing.winscope.protos.lite.Configuration.ConfigurationProto;
+import com.android.internal.tracing.winscope.protos.lite.Insets.InsetsProto;
+import com.android.internal.tracing.winscope.protos.lite.Rect.RectProto;
+import com.android.internal.tracing.winscope.protos.lite.WindowConfiguration.WindowConfigurationProto;
 
 /**
  * Utility class for extracting some common framework object from nano proto objects.
