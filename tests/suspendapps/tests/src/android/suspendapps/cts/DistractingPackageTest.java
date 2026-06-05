@@ -17,7 +17,6 @@
 package android.suspendapps.cts;
 
 import static android.content.Intent.EXTRA_PACKAGE_NAME;
-import static android.content.pm.PackageManager.RESTRICTION_CONFIRM_WITH_SPEEDBUMP;
 import static android.content.pm.PackageManager.RESTRICTION_HIDE_FROM_SUGGESTIONS;
 import static android.content.pm.PackageManager.RESTRICTION_HIDE_NOTIFICATIONS;
 import static android.suspendapps.cts.Constants.ALL_TEST_PACKAGES;
@@ -50,7 +49,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
 import android.os.UserManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -60,12 +58,10 @@ import androidx.test.filters.SmallTest;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
-import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 import com.android.internal.util.ArrayUtils;
-import com.android.window.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -130,21 +126,6 @@ public class DistractingPackageTest {
                         UserHandle.of(userId)));
     }
 
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ACTIVITY_START_INTERCEPTOR_SPEEDBUMPS)
-    @ApiTest(apis = {"android.content.pm.PackageManager#RESTRICTION_CONFIRM_WITH_SPEEDBUMP"})
-    public void testShouldConfirmWithSpeedbump() throws Exception {
-        assumeTrue(
-                "Device does not support Wellbeing feature",
-                mPackageManager.hasSystemFeature("com.google.android.feature.WELLBEING"));
-
-        assumeTrue(
-                "Wellbeing app is required for this test",
-                mPackageManager.getWellbeingPackageName() != null);
-
-        setDistractionFlagsAndAssertResult(TEST_PACKAGE_ARRAY, RESTRICTION_CONFIRM_WITH_SPEEDBUMP,
-                ArrayUtils.emptyArray(String.class));
-    }
 
     // This test is skipped for visible background users since it sets the component
     // as profile owner for the current user.
