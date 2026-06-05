@@ -46,6 +46,7 @@ ANDROID14_API_LEVEL = 34
 ANDROID15_API_LEVEL = 35
 ANDROID16_API_LEVEL = 36
 ANDROID17_API_LEVEL = 37
+ANDROID18_API_LEVEL = 38
 FIRST_SEPARATE_VENDOR_API_LEVEL = 202404
 CAMERA_TYPE_TELE = 'telephoto'
 CAMERA_TYPE_ULTRAWIDE = 'ultrawide'
@@ -53,6 +54,7 @@ CAMERA_TYPE_WIDE = 'wide'
 CHART_DISTANCE_NO_SCALING = 0
 IMAGE_FORMAT_JPEG = 256
 IMAGE_FORMAT_YUV_420_888 = 35
+JPG_FILE = '*.jpg'
 JCA_VIDEO_PATH_TAG = 'JCA_VIDEO_CAPTURE_PATH'
 JCA_CAPTURE_PATHS_TAG = 'JCA_CAPTURE_PATHS'
 JCA_CAPTURE_STATUS_TAG = 'JCA_CAPTURE_STATUS'
@@ -3391,12 +3393,13 @@ def pull_file_from_dut(dut, recording_obj, log_folder):
   return file_name
 
 
-def remove_tmp_files(log_path, match_pattern):
+def remove_tmp_files(log_path, match_pattern, exclude_patterns=None):
   """Remove temp file with given directory path.
 
   Args:
     log_path: path-like object, path of directory
     match_pattern: string, pattern to be matched and removed
+    exclude_patterns: optional list of string patterns to not remove
 
   Returns:
     List of error messages if encountering error while removing files
@@ -3407,12 +3410,17 @@ def remove_tmp_files(log_path, match_pattern):
   except FileNotFoundError:
     logging.debug('/tmp directory: %s not found', log_path)
   for file in temp_files:
-    if fnmatch.fnmatch(file, match_pattern):
-      file_to_remove = os.path.join(log_path, file)
-      try:
-        os.remove(file_to_remove)
-      except FileNotFoundError:
-        logging.debug('File not found: %s', str(file))
+    if not fnmatch.fnmatch(file, match_pattern):
+      continue
+    if exclude_patterns and any(
+        fnmatch.fnmatch(file, pattern) for pattern in exclude_patterns
+    ):
+      continue
+    file_to_remove = os.path.join(log_path, file)
+    try:
+      os.remove(file_to_remove)
+    except FileNotFoundError:
+      logging.debug('File not found: %s', str(file))
 
 
 def remove_frame_files(dir_name, save_files_list=None):

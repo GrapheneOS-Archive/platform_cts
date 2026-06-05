@@ -33,6 +33,10 @@ ANGLE_CHECK_TOL = 1  # degrees
 ANGLE_NUM_MIN = 10  # Minimum number of angles for find_angle() to be valid
 ARUCO_DETECTOR_ATTRIBUTE_NAME = 'ArucoDetector'
 ARUCO_CORNER_COUNT = 4  # total of 4 corners to a aruco marker
+ARUCO_RELAXED_MIN_PERIMETER_RATE = 0.01
+ARUCO_RELAXED_POLYGON_APPROX = 0.08
+ARUCO_RELAXED_THRESH_WIN_MAX = 33
+ARUCO_RELAXED_THRESH_WIN_STEP = 5
 
 TEST_IMG_DIR = os.path.join(os.environ['CAMERA_ITS_TOP'], 'test_images')
 CH_FULL_SCALE = 255
@@ -1042,11 +1046,12 @@ def draw_green_boxes_around_faces(img, faces_cropped, img_name):
   image_processing_utils.write_image(img, img_name)
 
 
-def version_agnostic_detect_markers(image):
+def version_agnostic_detect_markers(image, use_relaxed_thresholds=False):
   """Detects ArUco markers with compatibility across cv2 versions.
 
   Args:
     image: numpy image in BGR channel order with ArUco markers to be detected.
+    use_relaxed_thresholds: optional bool to use relaxed threshold parameters.
   Returns:
     corners: list of detected corners.
     ids: list of int ids for each ArUco markers in the input_img.
@@ -1055,6 +1060,11 @@ def version_agnostic_detect_markers(image):
   # ArUco markers used are 4x4
   aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_100)
   parameters = cv2.aruco.DetectorParameters()
+  if use_relaxed_thresholds:
+    parameters.minMarkerPerimeterRate = ARUCO_RELAXED_MIN_PERIMETER_RATE
+    parameters.polygonalApproxAccuracyRate = ARUCO_RELAXED_POLYGON_APPROX
+    parameters.adaptiveThreshWinSizeMax = ARUCO_RELAXED_THRESH_WIN_MAX
+    parameters.adaptiveThreshWinSizeStep = ARUCO_RELAXED_THRESH_WIN_STEP
   aruco_detector = None
   if hasattr(cv2.aruco, ARUCO_DETECTOR_ATTRIBUTE_NAME):
     aruco_detector = cv2.aruco.ArucoDetector(aruco_dict, parameters)
@@ -1069,7 +1079,7 @@ def version_agnostic_detect_markers(image):
 
 def find_aruco_markers(
     input_img, output_img_path, aruco_marker_count=ARUCO_CORNER_COUNT,
-    save_images=True):
+    save_images=True, use_relaxed_thresholds=False):
   """Detects ArUco markers in the input_img.
 
   Finds ArUco markers in the input_img and draws the contours
@@ -1081,12 +1091,14 @@ def find_aruco_markers(
       around the markers detected
     aruco_marker_count: optional int for minimum markers to expect.
     save_images: optional bool to save images with test artifacts.
+    use_relaxed_thresholds: optional bool to use relaxed threshold parameters.
   Returns:
     corners: list of detected corners
     ids: list of int ids for each ArUco markers in the input_img
     rejected_params: list of rejected corners
   """
-  corners, ids, rejected_params = version_agnostic_detect_markers(input_img)
+  corners, ids, rejected_params = version_agnostic_detect_markers(
+      input_img, use_relaxed_thresholds)
   ids = [] if ids is None else ids
   normalized_input_img = input_img / CH_FULL_SCALE
   if len(ids) >= aruco_marker_count:
@@ -1604,3 +1616,64 @@ def detect_180_degree_rotation_with_aruco_markers(
         'Right marker: %s', aruco_marker_left[0], aruco_marker_right[0])
 
   return is_rotated
+
+
+def calculate_inter_marker_distance(corners, ids, valid_ids=None):
+  """Calculates the average inter-marker distance between detected ArUco markers.
+
+  Args:
+    corners: list of detected marker corners.
+    ids: list of marker IDs.
+    valid_ids: list or set of valid marker IDs to include in calculations.
+               If None, all detected markers are used.
+
+  Returns:
+    float: Average inter-marker distance, or 0 if invalid/not found.
+  """
+  centers = {}
+  for corner, marker_id in zip(corners, ids):
+    m_id = int(marker_id[0])
+    if valid_ids is None or m_id in valid_ids:
+      corner = corner.reshape(4, 2)
+      centers[m_id] = get_aruco_center(corner)
+
+  distances = []
+  marker_ids = list(centers.keys())
+  for idx1 in range(len(marker_ids)):
+    for idx2 in range(idx1 + 1, len(marker_ids)):
+      p1 = centers[marker_ids[idx1]]
+      p2 = centers[marker_ids[idx2]]
+      distances.append(math.hypot(p1[0] - p2[0], p1[1] - p2[1]))
+  return sum(distances) / len(distances) if distances else 0
+
+
+def draw_aruco_markers(img_bgr, corners, ids, valid_ids=None):
+  """Draws detected ArUco markers, connectivity lines, and centers.
+
+  Args:
+    img_bgr: Target BGR/RGB image array to draw on.
+    corners: list of detected marker corners.
+    ids: list of marker IDs.
+    valid_ids: list or set of valid marker IDs to draw connectivity lines.
+               If None, all detected markers are used.
+  """
+  cv2.aruco.drawDetectedMarkers(img_bgr, corners, ids)
+  centers = {}
+  for corner, marker_id in zip(corners, ids):
+    m_id = int(marker_id[0])
+    if valid_ids is None or m_id in valid_ids:
+      corner = corner.reshape(4, 2)
+      centers[m_id] = get_aruco_center(corner)
+
+  marker_ids = list(centers.keys())
+  for idx1 in range(len(marker_ids)):
+    for idx2 in range(idx1 + 1, len(marker_ids)):
+      p1 = centers[marker_ids[idx1]]
+      p2 = centers[marker_ids[idx2]]
+      cv2.line(
+          img_bgr, (int(p1[0]), int(p1[1])), (int(p2[0]), int(p2[1])),
+          (255, 0, 0), 2)
+  for marker_id in marker_ids:
+    p = centers[marker_id]
+    cv2.circle(img_bgr, (int(p[0]), int(p[1])), 10, (0, 0, 255), -1)
+
