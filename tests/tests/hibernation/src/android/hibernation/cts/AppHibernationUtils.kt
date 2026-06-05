@@ -94,6 +94,9 @@ const val APK_PACKAGE_NAME_R_APP = "android.hibernation.cts.autorevokerapp"
 const val APK_PATH_Q_APP = "/data/local/tmp/cts/hibernation/CtsAutoRevokeQApp.apk"
 const val APK_PACKAGE_NAME_Q_APP = "android.hibernation.cts.autorevokeqapp"
 
+const val NUM_SCROLL_STEPS_WATCH = 55
+const val SWIPE_DEAD_ZONE_PERCENTAGE_WATCH = 0.07
+
 fun runBootCompleteReceiver(context: Context, testTag: String) {
     val pkgManager = context.packageManager
     val permissionControllerPkg = pkgManager.permissionControllerPackageName
@@ -293,14 +296,23 @@ fun openUnusedAppsNotification() {
     val notifSelector = By.textContains("unused app")
     if (hasFeatureWatch()) {
         val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val clickRunnable = object : Runnable {
-            override fun run () {
+        val uiDevice = UiAutomatorUtils2.getUiDevice()
+        val expandNotificationAndClickOpen = {
+            expandAndClickNotificationWatch(uiDevice) {
+                Log.d(AutoRevokeTest.LOG_TAG, "Looking for the unused app notification")
                 waitFindObject(uiAutomation, notifSelector).click()
             }
+            // In wear os, notification has one additional button to open it
+            waitFindObject(uiAutomation, By.textContains("Open")).click()
         }
-        expandAndClickNotificationWatch(UiAutomatorUtils2.getUiDevice(), clickRunnable)
-        // In wear os, notification has one additional button to open it
-        waitFindObject(uiAutomation, By.textContains("Open")).click()
+
+        try {
+            expandNotificationAndClickOpen()
+        } catch (e: Throwable) {
+            Log.w(AutoRevokeTest.LOG_TAG, "openUnusedAppsNotification: retry after going home", e)
+            uiDevice.pressHome()
+            expandNotificationAndClickOpen()
+        }
     } else {
         val context = InstrumentationRegistry.getTargetContext()
         val userHelper = UserHelper(context)
@@ -324,7 +336,8 @@ fun openUnusedAppsNotification() {
                 assertTrue(
                     "Unused apps page did not open after tapping notification.",
                     UiAutomatorUtils2.getUiDevice().wait(
-                        Until.hasObject(By.pkg(permissionPkg).depth(0)), VIEW_WAIT_TIMEOUT
+                        Until.hasObject(By.pkg(permissionPkg).depth(0)),
+                        VIEW_WAIT_TIMEOUT
                     )
                 )
             }
@@ -352,24 +365,42 @@ fun hasFeatureAutomotive(): Boolean {
 private fun expandAndClickNotificationWatch(uiDevice: UiDevice, clickRunnable: Runnable) {
     with(uiDevice) {
         wakeUp()
-        val x = displayWidth / 2
+
+        // Calculate dead zones dynamically based on the percentage
+        val minX = (displayWidth * SWIPE_DEAD_ZONE_PERCENTAGE_WATCH).toInt()
+        val maxX = (displayWidth * (1f - SWIPE_DEAD_ZONE_PERCENTAGE_WATCH)).toInt()
+        val minY = (displayHeight * SWIPE_DEAD_ZONE_PERCENTAGE_WATCH).toInt()
+        val maxY = (displayHeight * (1f - SWIPE_DEAD_ZONE_PERCENTAGE_WATCH)).toInt()
+        val midX = displayWidth / 2
+        val midY = displayHeight / 2
+
         // Swipe up from bottom to reveal notifications
-        swipe(x, displayHeight, x, 0, 1)
+        swipe(midX, maxY, midX, minY, NUM_SCROLL_STEPS_WATCH)
+
         try {
             clickRunnable.run()
             return
         } catch (e: Exception) {
-            // TODO(b/338772456) we catch the exception here since som watches have their
+            Log.w(AutoRevokeTest.LOG_TAG, "Exception finding notifications", e)
+            // TODO(b/338772456) we catch the exception here since some watches have their
             // notifications tray on the horizontal swipe. Find a way to find a solution that does
             // not require vertical/horizontal swipe retries.
         }
         // Upwards swipe did not find notifications. Undo the upwards swipe, and try sideways.
-        swipe(x, 0, x, displayHeight, 5)
-        val y = displayHeight / 2
-        swipe(0, y, displayWidth, y, 5)
+        swipe(midX, minY, midX, maxY, NUM_SCROLL_STEPS_WATCH)
 
-        clickRunnable.run()
+        val swipeRightAndClick = {
+            swipe(minX, midY, maxX, midY, NUM_SCROLL_STEPS_WATCH)
+            clickRunnable.run()
+        }
 
+        try {
+            swipeRightAndClick()
+        } catch (e: Throwable) {
+            Log.w(AutoRevokeTest.LOG_TAG, "Retry horizontal swipe after going home", e)
+            pressHome()
+            swipeRightAndClick()
+        }
     }
 }
 
