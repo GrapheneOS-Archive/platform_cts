@@ -125,6 +125,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -1720,22 +1721,25 @@ public final class ActivityManagerAppExitInfoTest {
         // Start a process and crash it
         startService(ACTION_NATIVE_CRASH, STUB_SERVICE_NAME, true, false);
 
-        // Native crashes are handled asynchronously from the actual crash, so
-        // it's possible for us to notice that the process crashed before an
-        // actual tombstone exists.
-        Thread.sleep(1000);
-
         long now2 = System.currentTimeMillis();
-        List<ApplicationExitInfo> list = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                STUB_PACKAGE_NAME, mStubPackagePid, 1,
-                mActivityManager::getHistoricalProcessExitReasons,
-                android.Manifest.permission.DUMP);
-
-        assertTrue(list != null && list.size() == 1);
-        verify(list.get(0), mStubPackagePid, mStubPackageUid, STUB_PACKAGE_NAME,
+        final AtomicReference<ApplicationExitInfo> exitInfoRef = new AtomicReference<>();
+        PollingCheck.check("Target exit info not found", TOMBSTONE_FETCH_TIMEOUT_MS, () -> {
+            List<ApplicationExitInfo> result = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                    STUB_PACKAGE_NAME, mStubPackagePid, 1,
+                    mActivityManager::getHistoricalProcessExitReasons,
+                    android.Manifest.permission.DUMP);
+            if (result != null && !result.isEmpty()
+                    && result.get(0).getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                exitInfoRef.set(result.get(0));
+                return true;
+            }
+            return false;
+        });
+        verify(exitInfoRef.get(), mStubPackagePid, mStubPackageUid, STUB_PACKAGE_NAME,
                 ApplicationExitInfo.REASON_CRASH_NATIVE, null, null, now, now2);
 
-        TombstoneFetcher tombstoneFetcher = new TombstoneFetcher(list.get(0));
+        TombstoneFetcher tombstoneFetcher = new TombstoneFetcher(mActivityManager,
+                STUB_PACKAGE_NAME, mStubPackagePid);
         PollingCheck.check("not able to get tombstone", TOMBSTONE_FETCH_TIMEOUT_MS,
                 () -> tombstoneFetcher.fetchTrace());
 
@@ -2536,10 +2540,14 @@ public final class ActivityManagerAppExitInfoTest {
 
     private static class TombstoneFetcher {
         private InputStream mTrace = null;
-        private final ApplicationExitInfo mExitInfo;
+        private final ActivityManager mActivityManager;
+        private final String mPackageName;
+        private final int mPid;
 
-        TombstoneFetcher(ApplicationExitInfo exitInfo) {
-            mExitInfo = exitInfo;
+        TombstoneFetcher(ActivityManager activityManager, String packageName, int pid) {
+            mActivityManager = activityManager;
+            mPackageName = packageName;
+            mPid = pid;
         }
 
         public InputStream getTrace() {
@@ -2547,12 +2555,24 @@ public final class ActivityManagerAppExitInfoTest {
         }
 
         public boolean fetchTrace() throws Exception {
+            List<ApplicationExitInfo> list = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                    mPackageName, mPid, /* maxNum= */ 1,
+                    mActivityManager::getHistoricalProcessExitReasons,
+                    android.Manifest.permission.DUMP);
+            if (list == null || list.isEmpty()) {
+                return false;
+            }
+            ApplicationExitInfo info = list.get(0);
+            if (info.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                return false;
+            }
             mTrace = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                    mExitInfo,
+                    info,
                     (i) -> {
                         try {
                             return i.getTraceInputStream();
                         } catch (IOException ex) {
+                            Log.e(TAG, "Failed to get trace input stream for pid " + mPid, ex);
                             return null;
                         }
                     },
