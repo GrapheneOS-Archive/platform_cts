@@ -35,6 +35,8 @@ import static android.server.wm.UiDeviceUtils.waitForDeviceIdle;
 import static android.server.wm.WindowManagerState.STATE_RESUMED;
 import static android.view.Display.DEFAULT_DISPLAY;
 
+import static com.google.common.truth.Truth.assertWithMessage;
+
 import android.accessibilityservice.AccessibilityService;
 import android.app.Instrumentation;
 import android.app.KeyguardManager;
@@ -51,6 +53,8 @@ import androidx.annotation.NonNull;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.SystemUtil;
 
+import java.util.Locale;
+
 public class LockScreenSession implements AutoCloseable {
 
     enum LockState {
@@ -58,8 +62,28 @@ public class LockScreenSession implements AutoCloseable {
         LOCK_ENABLED
     }
 
+    public enum LockType {
+        PIN("set-pin", PIN_LOCK_CREDENTIAL),
+        PASSWORD("set-password", PASSWORD_LOCK_CREDENTIAL);
+
+        public final String mCommand;
+        public final String mCredential;
+
+        LockType(String command, String credential) {
+            mCommand = command;
+            mCredential = credential;
+        }
+    }
+
     private static final boolean DEBUG = true;
-    private static final String LOCK_CREDENTIAL = "1234";
+
+    private static final long SHOW_BOUNCER_TIMEOUT =
+            3000L * BuildUtils.HW_TIMEOUT_MULTIPLIER;
+
+    private LockType mActiveLockType;
+    private final LockType mDefaultSecureLockType;
+    private static final String PIN_LOCK_CREDENTIAL = "1234";
+    private static final String PASSWORD_LOCK_CREDENTIAL = "password1234";
 
     private final Instrumentation mInstrumentation;
     private final Context mContext;
@@ -73,9 +97,14 @@ public class LockScreenSession implements AutoCloseable {
     private final DisplayManager mDm;
     private final KeyguardManager mKm;
 
-    private boolean mLockCredentialSet;
-
     public LockScreenSession(Instrumentation instrumentation, WindowManagerStateHelper wmState) {
+        this(instrumentation, wmState, LockType.PIN);
+    }
+
+    public LockScreenSession(
+            Instrumentation instrumentation,
+            WindowManagerStateHelper wmState,
+            LockType defaultSecureLockType) {
         mInstrumentation = instrumentation;
         mWmState = wmState;
         mContext = instrumentation.getContext();
@@ -92,9 +121,10 @@ public class LockScreenSession implements AutoCloseable {
         mAmbientDisplayConfiguration = new AmbientDisplayConfiguration(mContext);
 
         // On devices that don't support any insecure locks but supports a secure lock, let's
-        // enable a secure lock.
+        // enable the requested secure lock.
+        mDefaultSecureLockType = defaultSecureLockType;
         if (!supportsInsecureLock() && supportsSecureLock()) {
-            setLockCredential();
+            setLockCredential(defaultSecureLockType);
         }
     }
 
@@ -129,47 +159,91 @@ public class LockScreenSession implements AutoCloseable {
     }
 
     /**
-     * Sets a credential to use with a secure lock method.
+     * Sets the default secure lock credential for this session. Uses the default type passed during
+     * construction.
      */
     public LockScreenSession setLockCredential() {
-        if (mLockCredentialSet) {
-            // "set-pin" command isn't idempotent. We need to provide the old credential in
-            // order to change it to a new one. However we never use a different credential in
-            // CTS so we don't need to do anything if the credential is already set.
+        return setLockCredential(mDefaultSecureLockType);
+    }
+
+    /** Sets a credential to use with a secure lock method. */
+    private LockScreenSession setLockCredential(LockType lockType) {
+        if (mActiveLockType != null) {
+            logE(
+                    "Trying to set secure lock "
+                            + lockType
+                            + ", but it was already set to "
+                            + mActiveLockType);
             return this;
         }
-        mLockCredentialSet = true;
-        runCommandAndPrintOutput(
-                "locksettings set-pin " + LOCK_CREDENTIAL);
+        assertWithMessage("Device does not support secure lock. Cannot set " + lockType)
+                .that(supportsSecureLock()).isTrue();
+        mActiveLockType = lockType;
+        // Depending on the lock type, the locksettings output for a successful command
+        // might be "Pin set to '1234'" or "Password set to 'password1234'"
+        final String output =
+                runCommandAndPrintOutput(
+                        "locksettings " + lockType.mCommand + " " + lockType.mCredential);
+        assertWithMessage("Failed to set " + lockType + ". Output: " + output)
+                .that(output.toLowerCase(Locale.getDefault()))
+                .contains("set to");
         return this;
     }
 
     /**
-     * Unlocks the device with the best effort.
+     * Unlocks the device with the best effort using default credentials.
      *
-     * <p>This wakes the device and then either enters the credential into the bouncer, or attempts
-     * a passwordless unlock using the "unlock" key (KEYCODE_MENU).
+     * <p>Wakes up the device and either enters the default credential into the bouncer, or requests
+     * keyguard dismissal if no lock is set.
+     *
+     * @return this {@link LockScreenSession} session
      */
     public LockScreenSession unlock() {
-        wakeUpDevice();
-        if (mLockCredentialSet) {
-            // Pressing the menu button typically brings up the bouncer if the keyguard is locked.
-            // We avoid requestKeyguardDismissal() here because it waits for the device to be fully
-            // unlocked, which won't happen until we enter the credential.
-            pressMenuButton();
+        if (mActiveLockType != null) {
+            showBouncer();
             enterLockCredentialAndConfirm();
         } else {
+            wakeUpDevice();
             requestKeyguardDismissal();
         }
         return this;
     }
 
     /**
-     * Enters a lock credential. This should be called when the bouncer is shown. Normally, use
-     * {#unlock()} instead.
+     * Returns whether a secure lock (PIN or PASSWORD) is active.
+     *
+     * <p>This can be used to determine if the session is in a secure state before calling
+     * methods that strictly require a credential, such as {@link #showBouncer()}, to avoid
+     * an {@link IllegalStateException}.
+     *
+     * @return {@code true} if a secure lock type is set.
      */
+    public boolean hasActiveLock() {
+        return mActiveLockType != null;
+    }
+
+    /**
+     * Wakes up the device and ensures the bouncer is visible.
+     *
+     * <p>This method attempts to show the bouncer by pressing the menu button.
+     *
+     * @throws IllegalStateException if no secure lock is set.
+     */
+    public void showBouncer() {
+        if (mActiveLockType == null) {
+            throw new IllegalStateException(
+                    "Requested to show bouncer without setting lock credential");
+        }
+        wakeUpDevice();
+        pressMenuButton();
+    }
+
+    /** Enters the credential for the active lock type. */
     public LockScreenSession enterLockCredentialAndConfirm() {
-        return enterLockCredentialAndConfirm(LOCK_CREDENTIAL);
+        if (mActiveLockType == null) {
+            throw new IllegalStateException("No lock credential set.");
+        }
+        return enterLockCredentialAndConfirm(mActiveLockType.mCredential);
     }
 
     /**
@@ -179,24 +253,27 @@ public class LockScreenSession implements AutoCloseable {
      *     value used twice will result in a duplicate wrong credential confirmed.
      */
     public LockScreenSession enterWrongCredentialAndConfirm(int prefix) {
-        return enterLockCredentialAndConfirm(prefix + LOCK_CREDENTIAL);
+        if (mActiveLockType == null) {
+            throw new IllegalStateException("No lock credential set.");
+        }
+        return enterLockCredentialAndConfirm(prefix + mActiveLockType.mCredential);
     }
 
-    /** Enters a credential. */
+    /** Enters the credential set in mActiveLockType. */
     private LockScreenSession enterLockCredentialAndConfirm(String credential) {
-        if (!mLockCredentialSet) {
+        if (mActiveLockType == null) {
             throw new IllegalStateException(
                     "Requested to enter credential without setting lock credential.");
         }
 
-        // Ensure focus will switch to default display. Meanwhile we cannot tap on center area,
+        // Ensure focus will switch to default display. Meanwhile, we cannot tap on center area,
         // which may tap on input credential area.
         mTouchHelper.touchAndCancelOnDisplayCenterSync(DEFAULT_DISPLAY);
         mWmState.waitForNonActivityWindowFocused();
 
         log("Entering credential: " + credential);
 
-        waitForDeviceIdle(3000);
+        waitForDeviceIdle(SHOW_BOUNCER_TIMEOUT);
         SystemUtil.runWithShellPermissionIdentity(
                 () -> mInstrumentation.sendStringSync(credential));
         pressEnterButton();
@@ -208,18 +285,19 @@ public class LockScreenSession implements AutoCloseable {
         mWmState.waitForKeyguardGone();
     }
 
-    private static void removeLockCredential() {
-        runCommandAndPrintOutput("locksettings clear --old " + LOCK_CREDENTIAL);
+    private void removeLockCredential() {
+        if (mActiveLockType != null) {
+            runCommandAndPrintOutput("locksettings clear --old " + mActiveLockType.mCredential);
+        }
     }
 
     /**
      * Disables the lock screen. Clears the secure credential first if one is set.
      */
     public LockScreenSession disableLockScreen() {
-        // Lock credentials need to be cleared before disabling the lock.
-        if (mLockCredentialSet) {
+        if (mActiveLockType != null) {
             removeLockCredential();
-            mLockCredentialSet = false;
+            mActiveLockType = null;
         }
         setLockDisabled(true);
         return this;
@@ -280,6 +358,7 @@ public class LockScreenSession implements AutoCloseable {
 
     /**
      * Locks the device and wakes it up so that the keyguard is shown.
+     *
      * @param showWhenLockedActivities Activities to check for after showing the keyguard.
      */
     public LockScreenSession gotoKeyguard(ComponentName... showWhenLockedActivities) {
@@ -312,9 +391,9 @@ public class LockScreenSession implements AutoCloseable {
             pressBackButton();
         }
 
-        final boolean wasCredentialSet = mLockCredentialSet;
+        final boolean wasCredentialSet = mActiveLockType != null;
         boolean wasDeviceLocked = false;
-        if (mLockCredentialSet) {
+        if (wasCredentialSet) {
             wasDeviceLocked = mKm != null && mKm.isDeviceLocked();
             long firstRemovalAttempt = -1;
             // The first 2 lockouts in the recommended lockout schedule are at 60s and 5m.
@@ -332,10 +411,7 @@ public class LockScreenSession implements AutoCloseable {
             } while (mKm != null
                     && mKm.isDeviceSecure()
                     && SystemClock.elapsedRealtime() - firstRemovalAttempt < 60000);
-            if (mKm == null) {
-                log("Cannot check if the device is really unlocked.");
-            }
-            mLockCredentialSet = false;
+            mActiveLockType = null;
         }
 
         // Restore the initial state.
@@ -412,8 +488,9 @@ public class LockScreenSession implements AutoCloseable {
 
     @NonNull
     private String oldIfNeeded() {
-        if (mLockCredentialSet) {
-            return " --old " + ActivityManagerTestBase.LOCK_CREDENTIAL + " ";
+        // Check if an active lock type is set, and use its specific credential
+        if (mActiveLockType != null) {
+            return " --old " + mActiveLockType.mCredential + " ";
         }
         return "";
     }

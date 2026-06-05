@@ -42,6 +42,7 @@ import static com.android.cts.mockime.ImeEventStreamTestUtils.eventMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.expectCommand;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.expectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.expectEventWithKeyValue;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.isTextPasswordInput;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.hideSoftInputMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.notExpectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.showSoftInputMatcher;
@@ -81,6 +82,7 @@ import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.server.wm.BuildUtils;
 import android.server.wm.CtsWindowInfoUtils;
 import android.server.wm.LockScreenSession;
 import android.server.wm.WindowManagerState;
@@ -95,6 +97,7 @@ import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.Flags;
 import android.view.inputmethod.InputMethod;
 import android.view.inputmethod.InputMethodInfo;
@@ -130,7 +133,6 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive;
 import com.android.bedstead.harrier.annotations.RequireNotWatch;
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
-import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 import com.android.cts.input.UinputTouchScreen;
@@ -154,6 +156,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
@@ -168,14 +171,17 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
     private static final String TAG = KeyboardVisibilityControlTest.class.getSimpleName();
-    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(6);
+
+    // TODO(b/486022880): Use ImeEventStreamTestUtils timeouts instead.
+    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(6)
+            * BuildUtils.HW_TIMEOUT_MULTIPLIER;
     private static final long START_INPUT_TIMEOUT = TimeUnit.SECONDS.toMillis(10);
     private static final long NOT_EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(1);
     private static final long LAYOUT_STABLE_THRESHOLD = TimeUnit.SECONDS.toMillis(3);
 
     private static final int NEW_KEYBOARD_HEIGHT = 400;
     private static final PreBackPressProcedure NO_OP_PRE_BACK_PRESS_PROCEDURE =
-            (instrumentation, editorRef) -> {};
+            (instrumentation, editorRef, imeSession) -> {};
 
     @Rule
     public final RequireImeCompatFlagRule mRequireImeCompatFlagRule = new RequireImeCompatFlagRule(
@@ -319,7 +325,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
     private interface PreBackPressProcedure {
         void run(
                 Instrumentation instrumentation,
-                AtomicReference<EditText> editorRef) throws Exception;
+                AtomicReference<EditText> editorRef,
+                MockImeSession imeSession)
+                throws Exception;
     }
 
     private void verifyHideImeBackPressed(
@@ -395,7 +403,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     View.VISIBLE, TIMEOUT);
             expectImeVisible(TIMEOUT);
 
-            preBackPressProcedure.run(instrumentation, editorRef);
+            preBackPressProcedure.run(instrumentation, editorRef, imeSession);
 
             // Pressing back key, expect soft-keyboard will become invisible.
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
@@ -496,7 +504,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 /* appRequestsBackCallback= */ false,
                 /* imeRequestsBackCallback= */ false,
                 /* fullscreenInteraction= */ false,
-                (instrumentation, editorRef) -> {} /* pre back press procedure */);
+                NO_OP_PRE_BACK_PRESS_PROCEDURE);
     }
 
     @Test
@@ -756,12 +764,14 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
     public void testHideImeAfterBackPressed_ScreenOffOn() throws Exception {
         final var wmState = new WindowManagerStateHelper();
         try (var ignored = new FixedDeviceOrientationSession(Orientation.PORTRAIT);
-             var lockScreenSession = new LockScreenSession(mInstrumentation, wmState)) {
+                var lockScreenSession =
+                        new LockScreenSession(
+                                mInstrumentation, wmState)) {
             verifyHideImeBackPressed(
                     /* appRequestsBackCallback= */ true,
                     /* imeRequestsBackCallback= */ true,
                     /* fullscreenInteraction= */ false,
-                    (instrumentation, editorRef) -> {
+                    (instrumentation, editorRef, unusedImeSession) -> {
                         lockScreenSession.sleepDevice();
                         TestUtils.waitOnMainUntil(
                                 () -> ((TestActivity) editorRef.get().getContext()).isPaused(),
@@ -784,7 +794,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 /* appRequestsBackCallback= */ true,
                 /* imeRequestsBackCallback= */ true,
                 /* fullscreenInteraction= */ true,
-                (instrumentation, editorRef) -> {
+                (instrumentation, editorRef, unusedImeSession) -> {
                     try (AutoCloseableWrapper<Dialog> dialogWrapper =
                             createDialogWrapper(editorRef.get())) {
                         instrumentation.waitForIdleSync();
@@ -1259,11 +1269,14 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
     private void runImeDoesntReshowAfterKeyguardTest(int softInputState) throws Exception {
         final var wmState = new WindowManagerStateHelper();
-        try (MockImeSession imeSession = MockImeSession.create(
-                mInstrumentation.getContext(),
-                mInstrumentation.getUiAutomation(),
-                new ImeSettings.Builder());
-             var lockScreenSession = new LockScreenSession(mInstrumentation, wmState)) {
+        try (MockImeSession imeSession =
+                        MockImeSession.create(
+                                mInstrumentation.getContext(),
+                                mInstrumentation.getUiAutomation(),
+                                new ImeSettings.Builder());
+                var lockScreenSession =
+                        new LockScreenSession(
+                                mInstrumentation, wmState, LockScreenSession.LockType.PASSWORD)) {
             final ImeEventStream stream = imeSession.openEventStream();
             // Launch a simple test activity
             final TestActivity testActivity = TestActivity.startSync(LinearLayout::new);
@@ -1323,7 +1336,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     notExpectEvent(stream, eventMatcher("showSoftInput"),
                             NOT_EXPECT_TIMEOUT);
                 } else {
-                    // For legacy IME, the fallback input connection will started after screen-off.
+                    // For legacy IME, the fallback input connection will start after screen-off.
                     expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
                     expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
                     // Expect showSoftInput comes when system notify InsetsController to apply
@@ -1334,7 +1347,14 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 }
 
                 // Verify IME will invisible after device unlocked
-                lockScreenSession.unlock();
+                // Use the MockIme injection fix if a secure lock is active;
+                // otherwise, fall back to swiping.
+                if (lockScreenSession.hasActiveLock()) {
+                    showLockBouncerAndUnlock(lockScreenSession, stream, imeSession);
+                } else {
+                    lockScreenSession.unlock();
+                }
+
                 TestUtils.waitOnMainUntil(() -> editTextRef.get().hasWindowFocus()
                         && !editTextRef.get().hasFocus(), TIMEOUT);
                 if (isPreventImeStartup()) {
@@ -1343,8 +1363,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             testActivity.getSystemService(InputMethodManager.class);
                     assertFalse(imm.isImeBoundForTesting());
                 } else {
-                    // Expect hideSoftInput will called by IMMS when the same window
-                    // focused since the editText view focus has been cleared.
+                    // Expect hideSoftInput will be called by IMMS when the same window focused
+                    // since the editText view focus has been cleared.
                     expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
                     if (!imeSession.isFinishInputNoFallbackConnectionEnabled()) {
                         expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
@@ -1353,6 +1373,33 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 expectImeInvisible(TIMEOUT);
             }
         }
+    }
+
+    private static void showLockBouncerAndUnlock(LockScreenSession lockScreenSession,
+            ImeEventStream stream,
+            MockImeSession imeSession) throws TimeoutException {
+        // Show lock bouncer first.
+        lockScreenSession.showBouncer();
+
+        // Wait for onStartInputView with a password input type before committing text.
+        expectEvent(stream, event -> {
+            if (!TextUtils.equals("onStartInputView", event.getEventName())) {
+                return false;
+            }
+            final var editorInfo = event.getArguments().getParcelable(
+                    "editorInfo", EditorInfo.class);
+            return isTextPasswordInput(editorInfo);
+        }, TIMEOUT);
+
+        // Wait for Mock IME to be visible and ready.
+        expectEvent(stream,
+                event -> "onWindowVisibilityChanged".equals(event.getEventName())
+                        && event.getArguments().getInt("visible") == 0,
+                TIMEOUT);
+
+        imeSession.callCommitText(LockScreenSession.LockType.PASSWORD.mCredential,
+                /* newCursorPosition= */ 1);
+        imeSession.callSendDefaultEditorAction(/* fromEnterKey= */ true);
     }
 
     @Test

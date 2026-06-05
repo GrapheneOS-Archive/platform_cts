@@ -352,6 +352,11 @@ public final class MockIme extends InputMethodService {
                         return getMemorizedOrCurrentInputConnection().performEditorAction(
                                 editorAction);
                     }
+                    case "sendDefaultEditorAction": {
+                        // Injects the editor's default action.
+                        final boolean fromKey = command.getExtras().getBoolean("fromEnterKey");
+                        return sendDefaultEditorAction(fromKey);
+                    }
                     case "performContextMenuAction": {
                         final int id = command.getExtras().getInt("id");
                         return getMemorizedOrCurrentInputConnection().performContextMenuAction(id);
