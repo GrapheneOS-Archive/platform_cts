@@ -256,7 +256,7 @@ class NetworkLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveNetworkLogs"])
     fun retrieveNetworkLogs_affiliatedAdditionalUser_doesNotThrowException() {
         TestApis.users().ensureNoOtherUsersExcept {
-            u: UserReference -> u == deviceState.additionalUser()
+            u: UserReference -> u == deviceState.additionalUser() || u == TestApis.users().initial()
         }
 
         val affiliationIds: MutableSet<String> = HashSet(
