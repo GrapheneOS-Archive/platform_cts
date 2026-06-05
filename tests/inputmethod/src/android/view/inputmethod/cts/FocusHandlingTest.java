@@ -53,7 +53,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import android.Manifest;
 import android.app.Instrumentation;
@@ -61,7 +60,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -129,7 +127,6 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -939,10 +936,16 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
                 });
                 TestUtils.waitOnMainUntil(popupTextHasViewFocus::get, TIMEOUT);
 
-                touch.tapOnViewCenter(popupTextView);
+                // Calling requestFocus() triggers WindowFocusHandleService's focus listener,
+                // which clears FLAG_NOT_FOCUSABLE and makes the window focusable.
+                // We must wait for the resulting window focus and onStartInput before tapping,
+                // otherwise the showSoftInput request from the tap might be rejected by WMS
+                // if it arrives before the IME input target is updated.
                 TestUtils.waitOnMainUntil(() -> popupTextHasWindowFocus.get()
                         && !editTextHasWindowFocus.get(), TIMEOUT);
                 expectEvent(stream, editorMatcher("onStartInput", marker2), TIMEOUT);
+
+                touch.tapOnViewCenter(popupTextView);
                 expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
 
                 // Tap editText again, verify soft keyboard and window focus will come back.
@@ -1544,33 +1547,31 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
 
     private static class ServiceSession implements ServiceConnection, AutoCloseable {
         private final Context mContext;
-        private final Instrumentation mInstrumentation;
 
         ServiceSession(Instrumentation instrumentation) {
             mContext = instrumentation.getContext();
-            mInstrumentation = instrumentation;
-            mInstrumentation.getUiAutomation().adoptShellPermissionIdentity(
-                    Manifest.permission.SYSTEM_ALERT_WINDOW);
-            if (mContext.checkSelfPermission(
-                    Manifest.permission.SYSTEM_ALERT_WINDOW) != PackageManager.PERMISSION_GRANTED) {
-                fail("Require SYSTEM_ALERT_WINDOW permission");
-            }
-            Intent service = new Intent(mContext, WindowFocusHandleService.class);
-            mContext.bindService(service, this, Context.BIND_AUTO_CREATE);
+            SystemUtil.runWithShellPermissionIdentity(
+                    instrumentation.getUiAutomation(),
+                    () -> {
+                        Intent service = new Intent(mContext, WindowFocusHandleService.class);
+                        mContext.bindService(service, this, Context.BIND_AUTO_CREATE);
 
-            // Wait for service bound.
-            try {
-                TestUtils.waitOnMainUntil(() -> WindowFocusHandleService.getInstance() != null,
-                        TIMEOUT, "WindowFocusHandleService should be bound");
-            } catch (TimeoutException e) {
-                fail("WindowFocusHandleService should be bound");
-            }
+                        // Wait for service bound.
+                        TestUtils.waitOnMainUntil(
+                                () -> WindowFocusHandleService.getInstance() != null,
+                                TIMEOUT,
+                                "WindowFocusHandleService should be bound");
+                        // Wait for the popup text view to be created before returning.
+                        // This ensures WindowManager#addView has completed and permission check
+                        // passed before subsequent steps drop permissions.
+                        WindowFocusHandleService.getInstance().waitForPopup();
+                    },
+                    Manifest.permission.SYSTEM_ALERT_WINDOW);
         }
 
         @Override
         public void close() throws Exception {
             mContext.unbindService(this);
-            mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
         }
 
         WindowFocusHandleService getService() {
