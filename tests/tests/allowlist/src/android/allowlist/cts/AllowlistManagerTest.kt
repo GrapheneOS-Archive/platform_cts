@@ -54,10 +54,10 @@ import org.junit.Test
 @SuppressLint("MissingPermission")
 class AllowlistManagerTest {
 
-    private val testPackage1 = SignedPackage("test.package.1", byteArrayOf(0x1))
-    private val testPackage2 = SignedPackage("test.package.2", byteArrayOf(0x2))
-    private val testTarget1 = SignedPackage("test.target.1", byteArrayOf(0x3))
-    private val testTarget2 = SignedPackage("test.target.2", byteArrayOf(0x4))
+    private val testPackage1 = SignedPackage("test.package1", byteArrayOf(0x1))
+    private val testPackage2 = SignedPackage("test.package2", byteArrayOf(0x2))
+    private val testTarget1 = SignedPackage("test.target1", byteArrayOf(0x3))
+    private val testTarget2 = SignedPackage("test.target2", byteArrayOf(0x4))
     private val emptyListener = Consumer<AllowlistRequest> { }
     private val context: Context = InstrumentationRegistry.getInstrumentation().context
     private val allowlistManager = context.getSystemService(AllowlistManager::class.java)!!
