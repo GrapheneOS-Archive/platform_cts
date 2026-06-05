@@ -15,6 +15,7 @@
 // Reusable Camera performance test classes and helpers
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_team: "trendy_team_camera_framework",
 }
 
 android_library {
@@ -53,9 +54,9 @@ android_library {
     },
 }
 
-// CtsCameraTestCases package
-android_test {
-    name: "CtsCameraTestCases",
+// CtsCameraTestCases shared defaults
+java_defaults {
+    name: "CtsCameraTestCases_defaults",
     defaults: ["cts_defaults"],
     // Include both the 32 and 64 bit versions
     compile_multilib: "both",
@@ -67,7 +68,6 @@ android_test {
         "cts-hardware-lib",
         "mockito-target-minus-junit4",
         "android-ex-camera2",
-        "CtsCameraUtils",
         "truth",
         "androidx.heifwriter_heifwriter",
         "androidx.test.rules",
@@ -100,17 +100,35 @@ android_test {
         ":CameraCtsPropertyTestApp1",
         ":CameraCtsPropertyTestApp2",
     ],
-    test_suites: [
-        "cts",
-        "dts",
-        "general-tests",
-    ],
     sdk_version: "test_current",
     libs: [
         "android.test.runner.stubs",
         "android.test.base.stubs",
     ],
     per_testcase_directory: true,
+}
+
+// CtsCameraTestCases package
+android_test {
+    name: "CtsCameraTestCases",
+    defaults: ["CtsCameraTestCases_defaults"],
+    test_suites: [
+        "cts",
+        "dts",
+        "general-tests",
+    ],
+    static_libs: ["CtsCameraUtils"],
+}
+
+// CtsCameraTestCasesDev package
+android_test {
+    name: "CtsCameraTestCasesDev",
+    defaults: ["CtsCameraTestCases_defaults"],
+    test_config: "AndroidTestDev.xml",
+    test_suites: [
+        "general-tests",
+    ],
+    static_libs: ["CtsCameraUtilsDev"],
 }
 
 filegroup {
