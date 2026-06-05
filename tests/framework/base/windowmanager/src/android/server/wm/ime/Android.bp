@@ -39,6 +39,7 @@ android_test {
         "cts-wm-overlayapp-base",
         "cts-wm-resources",
         "cts-wm-util",
+        "hamcrest",
         "hamcrest-library",
         "junit",
         "truth",
