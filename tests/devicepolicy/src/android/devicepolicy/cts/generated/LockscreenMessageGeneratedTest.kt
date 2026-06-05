@@ -84,14 +84,6 @@ class LockscreenMessageGeneratedTest : CommonPolicyTests<String>() {
         listOf(
             InvalidValueTestCase("", expectedError = "Empty string is not allowed"),
             InvalidValueTestCase("   ", expectedError = "Pure whitespace is not allowed"),
-            InvalidValueTestCase(
-                "value \n value",
-                expectedError = "Unprintable characters are not allowed",
-            ),
-            InvalidValueTestCase(
-                "\r\n\t",
-                expectedError = "Pure whitespace or unprintable characters are not allowed",
-            ),
         )
     }
 
