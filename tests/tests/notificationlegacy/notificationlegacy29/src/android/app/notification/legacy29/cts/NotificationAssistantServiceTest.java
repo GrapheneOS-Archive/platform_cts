@@ -346,12 +346,23 @@ public class NotificationAssistantServiceTest {
         return -1;
     }
 
+    NotificationRule createSilenceRule(int id, boolean isEnabled) {
+        int primaryAction = PRIMARY_ACTION_LOW;
+        int lightColor = Color.RED;
+
+        return new NotificationRule.Builder(id,
+                new NotificationRule.Action.Builder(primaryAction)
+                        .setLightColorOverride(lightColor)
+                        .build())
+                .setFilters(List.of(new NotificationRule.Filter.Builder()
+                        .build()))
+                .setEnabled(isEnabled)
+                .build();
+    }
 
     NotificationRule createHighlightRule(int id, boolean isEnabled) {
         int primaryAction = NotificationRule.Action.PRIMARY_ACTION_HIGHLIGHT;
         int lightColor = Color.RED;
-        Uri soundHaptics = Settings.System.DEFAULT_NOTIFICATION_URI;
-        List<String> keywords = List.of("weather", "another");
 
         return new NotificationRule.Builder(id,
                 new NotificationRule.Action.Builder(primaryAction)
@@ -1648,6 +1659,7 @@ public class NotificationAssistantServiceTest {
 
         mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
         mNotificationManager.addNotificationRule(createHighlightRule(101, true), 0);
+        mNotificationManager.addNotificationRule(createSilenceRule(102, true), 1);
         mUi.dropShellPermissionIdentity();
 
         try {
@@ -1664,7 +1676,7 @@ public class NotificationAssistantServiceTest {
             Bundle signals = new Bundle();
             ArrayList<Integer> rules = new ArrayList<>();
             rules.add(101);
-            rules.add(RESERVED_ID_STATIC_BUNDLES);
+            rules.add(102);
             signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
             Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
                     "", sbn.getUser().getIdentifier());
@@ -1687,12 +1699,12 @@ public class NotificationAssistantServiceTest {
 
             mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
             assertThat(out.getImportance()).isEqualTo(IMPORTANCE_LOW);
-            assertThat(out.getChannel().isBundleChannel()).isTrue();
+            assertThat(out.getChannel().isBundleChannel()).isFalse();
 
         } finally {
             mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
             mNotificationManager.removeNotificationRule(101);
-            mNotificationManager.removeNotificationRule(103);
+            mNotificationManager.removeNotificationRule(102);
             mUi.dropShellPermissionIdentity();
         }
     }
@@ -1756,6 +1768,7 @@ public class NotificationAssistantServiceTest {
 
         mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
         mNotificationManager.addNotificationRule(createHighlightRule(120, true), 0);
+        mNotificationManager.addNotificationRule(createSilenceRule(121, true), 1);
         mUi.dropShellPermissionIdentity();
 
         try {
@@ -1772,7 +1785,7 @@ public class NotificationAssistantServiceTest {
             Bundle signals = new Bundle();
             ArrayList<Integer> rules = new ArrayList<>();
             rules.add(120);
-            rules.add(RESERVED_ID_STATIC_BUNDLES);
+            rules.add(121);
             signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
             Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
                     "", sbn.getUser().getIdentifier());
@@ -1798,7 +1811,7 @@ public class NotificationAssistantServiceTest {
 
             mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
             assertThat(out.getImportance()).isEqualTo(IMPORTANCE_LOW);
-            assertThat(out.getChannel().isBundleChannel()).isTrue();
+            assertThat(out.getChannel().isBundleChannel()).isFalse();
 
         } finally {
             mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
