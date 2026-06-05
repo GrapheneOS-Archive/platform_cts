@@ -32,6 +32,7 @@ _TEST_REQUIRED_MPC = 33
 _THRESHOLD_MAX_RMS_DIFF_YUV_JPEG = 0.03  # YUV/JPEG bit exactness threshold
 _THRESHOLD_MAX_RMS_DIFF_USE_CASE = 0.1  # Catch swapped color channels
 _THRESHOLD_MAX_E76_DIFF_USE_CASE_ANDROID17 = 5.0  # For Android API 17 and above
+_THRESHOLD_MAX_E76_DIFF_USE_CASE_VIDEO_ANDROID17 = 8.0 # Accommodate BT601 vs BT709 differences
 _USE_CASE_PREVIEW = 1
 _USE_CASE_STILL_CAPTURE = 2
 _USE_CASE_VIDEO_RECORD = 3
@@ -216,13 +217,18 @@ class YuvJpegCaptureSamenessTest(its_base_test.ItsBaseTest):
           msg = (f'E76 diff for single {use_case_name} use case & still '
                  f'capture YUV: {e76_diff:.4f}')
           logging.debug('%s', msg)
+          if use_case in (_USE_CASE_VIDEO_RECORD,
+                          _USE_CASE_PREVIEW_VIDEO_STILL,
+                          _USE_CASE_VIDEO_CALL):
+            threshold = _THRESHOLD_MAX_E76_DIFF_USE_CASE_VIDEO_ANDROID17
+          else:
+            threshold = _THRESHOLD_MAX_E76_DIFF_USE_CASE_ANDROID17
           marginal_pass_tol_use_case = (
-              _THRESHOLD_MAX_E76_DIFF_USE_CASE_ANDROID17 *
+              threshold *
               its_session_utils.MARGINAL_PASS_FACTOR
           )
-          if e76_diff >= _THRESHOLD_MAX_E76_DIFF_USE_CASE_ANDROID17:
-            logging.error('%s, ATOL: %.2f', msg,
-                          _THRESHOLD_MAX_E76_DIFF_USE_CASE_ANDROID17)
+          if e76_diff >= threshold:
+            logging.error('%s, ATOL: %.2f', msg, threshold)
             num_fail += 1
           else:
             if e76_diff >= marginal_pass_tol_use_case:
