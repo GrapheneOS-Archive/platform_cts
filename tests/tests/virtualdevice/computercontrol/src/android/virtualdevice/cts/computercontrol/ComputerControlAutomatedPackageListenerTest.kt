@@ -21,7 +21,6 @@ import android.os.UserHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.extensions.computercontrol.AutomatedPackageListener
-import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.MoreExecutors.directExecutor
@@ -50,8 +49,6 @@ class ComputerControlAutomatedPackageListenerTest {
     val computerControlRule = ComputerControlRule()
 
     private val context = getInstrumentation().context
-    private val extension =
-        ComputerControlExtensions.getInstance(context, ComputerControlExtensions.getVersion())!!
     private val executor = directExecutor()
 
     @Mock
@@ -71,12 +68,12 @@ class ComputerControlAutomatedPackageListenerTest {
     @Before
     fun setUp() {
         openMocks = MockitoAnnotations.openMocks(this)
-        extension.registerAutomatedPackageListener(context, executor, listener)
+        computerControlRule.registerAutomatedPackageListener(executor, listener)
     }
 
     @After
     fun tearDown() {
-        extension.unregisterAutomatedPackageListener(context, listener)
+        computerControlRule.unregisterAutomatedPackageListener(listener)
         openMocks.close()
     }
 
@@ -86,7 +83,7 @@ class ComputerControlAutomatedPackageListenerTest {
             .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
             .build()
 
-        computerControlRule.requestSession(params, extension) {
+        computerControlRule.requestSession(params) {
             verify(listener, timeout(TIMEOUT_MILLIS)).onAutomatedPackagesChanged(
                 automatingPackageCaptor.capture(),
                 automatedPackagesCaptor.capture(),
@@ -104,7 +101,7 @@ class ComputerControlAutomatedPackageListenerTest {
             .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
             .build()
 
-        computerControlRule.requestSession(params, extension) { session ->
+        computerControlRule.requestSession(params) { session ->
             // Wait for initial change
             verify(listener, timeout(TIMEOUT_MILLIS)).onAutomatedPackagesChanged(
                 automatingPackageCaptor.capture(),
@@ -158,7 +155,7 @@ class ComputerControlAutomatedPackageListenerTest {
             .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
             .build()
 
-        computerControlRule.requestSession(params, extension) {
+        computerControlRule.requestSession(params) {
             // Wait for initial change
             verify(listener, timeout(TIMEOUT_MILLIS)).onAutomatedPackagesChanged(
                 automatingPackageCaptor.capture(),
