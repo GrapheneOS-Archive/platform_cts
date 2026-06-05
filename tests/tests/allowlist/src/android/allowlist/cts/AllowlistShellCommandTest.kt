@@ -69,20 +69,24 @@ class AllowlistShellCommandTest {
             val dummyRequest = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, Bundle())
             allowlistManager.queryAllowlist(dummyRequest, context.mainExecutor) {}
             Thread.sleep(2000)
-        }, android.Manifest.permission.QUERY_ALLOWLIST)
 
-        runShellCommand("cmd allowlist clear-shell-allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}")
-        setTestProviderResponse(context, null)
+            runShellCommand(
+                "cmd allowlist clear-shell-allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}"
+            )
+            setTestProviderResponse(context, null)
+        })
     }
 
     @After
     fun tearDown() {
-        runShellCommand("cmd allowlist clear-shell-allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}")
-        setTestProviderResponse(context, null)
-
         runWithShellPermissionIdentity({
+            runShellCommand(
+                "cmd allowlist clear-shell-allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}"
+            )
+            setTestProviderResponse(context, null)
+
             allowlistManager.setTestAllowlistProvider(null)
-        }, android.Manifest.permission.QUERY_ALLOWLIST)
+        })
     }
 
     @Test
@@ -318,7 +322,9 @@ class AllowlistShellCommandTest {
         val customResponse =
             AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
 
-        setTestProviderResponse(context, customResponse)
+        runWithShellPermissionIdentity {
+            setTestProviderResponse(context, customResponse)
+        }
 
         val testPackage3 = SignedPackage("test.package3", byteArrayOf(0x3))
         val request = createRequest(arrayListOf(testPackage1, testPackage2, testPackage3))
@@ -347,7 +353,9 @@ class AllowlistShellCommandTest {
         val customResponse =
             AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
 
-        setTestProviderResponse(context, customResponse)
+        runWithShellPermissionIdentity {
+            setTestProviderResponse(context, customResponse)
+        }
 
         val request = createRequest(arrayListOf(testPackage1), arrayListOf())
         val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
