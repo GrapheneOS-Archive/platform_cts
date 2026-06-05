@@ -31,6 +31,10 @@ import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
 import com.android.os.AtomsProto;
 import com.android.os.StatsLog;
@@ -42,6 +46,7 @@ import com.android.tradefed.util.RunUtil;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -60,6 +65,9 @@ import java.util.regex.Pattern;
  */
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class AppExitHostTest extends BaseHostJUnit4Test implements IBuildReceiver {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
 
     private IBuildInfo mCtsBuild;
 
@@ -150,7 +158,36 @@ public class AppExitHostTest extends BaseHostJUnit4Test implements IBuildReceive
     }
 
     @Test
+    @RequiresFlagsEnabled(
+            com.android.server.am.Flags
+                    .FLAG_PREPEND_CLIENT_PACKAGE_TO_EXTERNAL_SERVICE_PROCESS_NAME)
     public void testLogStatsdOther() throws Exception {
+        final String helperPackage = AppExitInfoConstants.HELPER_PKG1;
+        final int expectedUid = getAppUid(AppExitInfoConstants.TEST_PKG);
+        performLogStatsdTest(
+                "testOther",
+                AppExitInfoConstants.TEST_PKG,
+                2,
+                appDied -> {
+                    assertThat(appDied.getUid()).isEqualTo(expectedUid);
+                    assertThat(appDied.getProcessName())
+                            .isEqualTo(
+                                    AppExitInfoConstants.TEST_PKG
+                                            + ":"
+                                            + helperPackage
+                                            + ":android.externalservice.service"
+                                            + ".ExternalServiceWithZygote");
+                    assertThat(appDied.getReason()).isEqualTo(REASON_OTHER);
+                    assertThat(appDied.getSubReason()).isEqualTo(SUBREASON_ISOLATED_NOT_NEEDED);
+                    assertThat(appDied.getImportance()).isEqualTo(IMPORTANCE_SERVICE);
+                });
+    }
+
+    @Test
+    @RequiresFlagsDisabled(
+            com.android.server.am.Flags
+                    .FLAG_PREPEND_CLIENT_PACKAGE_TO_EXTERNAL_SERVICE_PROCESS_NAME)
+    public void testLogStatsdOther_legacyProcName() throws Exception {
         final String helperPackage = AppExitInfoConstants.HELPER_PKG1;
         final int expectedUid = getAppUid(AppExitInfoConstants.TEST_PKG);
         performLogStatsdTest(
